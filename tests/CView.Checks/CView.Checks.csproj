@@ -7,7 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\CView.Core\CView.Core.csproj" />
+    <ProjectReference Include="..\..\src\CView.Infrastructure\CView.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CView.Playback\CView.Playback.csproj" />
   </ItemGroup>
 
