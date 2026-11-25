@@ -13,12 +13,12 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
-    <PackageReference Include="Irihi.Ursa" />
-    <PackageReference Include="Irihi.Ursa.Themes.Semi" />
     <PackageReference Include="LibVLCSharp.Avalonia" />
     <PackageReference Include="VideoLAN.LibVLC.Windows" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
-    <PackageReference Include="Semi.Avalonia" />
+    <PackageReference Include="TKCode.Arc" />
+    <PackageReference Include="TKCode.Arc.Foundation" />
+    <PackageReference Include="TKCode.Arc.Fonts" />
   </ItemGroup>
 
   <ItemGroup Condition="Exists('..\..\Vendor\ffmpeg\ffmpeg.exe')">

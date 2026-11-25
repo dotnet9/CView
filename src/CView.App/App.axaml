@@ -1,12 +1,8 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:semi="https://irihi.tech/semi"
              x:Class="CView.App.App"
              RequestedThemeVariant="Default">
 
-  <Application.Styles>
-    <semi:SemiTheme Locale="zh-CN" />
-    <semi:UrsaSemiTheme Locale="zh-CN" />
-  </Application.Styles>
+  <!-- Arc 的主题由 Program.cs 的 UseArc(arc => arc.UseArcControls()) 注册,这里不挂任何样式。 -->
 
 </Application>

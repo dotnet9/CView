@@ -1,4 +1,6 @@
 using Avalonia;
+using TKCode.Arc;
+using TKCode.Arc.Fonts;
 
 namespace CView.App;
 
@@ -12,5 +14,7 @@ internal static class Program
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
+            .WithArcFonts()
+            .UseArc(arc => arc.UseArcControls())
             .LogToTrace();
 }

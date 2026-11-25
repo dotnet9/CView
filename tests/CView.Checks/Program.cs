@@ -4,6 +4,7 @@ using CView.Core.Media;
 using CView.Core.Matching;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
+using CView.Infrastructure.Intelligence;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
 using CView.Playback;
@@ -64,6 +65,7 @@ await RunVlcChecks();
 RunSubtitleChecks();
 RunTagIndexChecks();
 RunTokenizerChecks();
+RunEmbedderChecks();
 
 if (failures.Count == 0)
 {
@@ -488,6 +490,49 @@ void RunTokenizerChecks()
     Expect(index.Tags.Any(t => t.Id == "beach" && t.Title == "海边"), "海边标签在表且中文标题正确");
     var prompts = index.Tags.SelectMany(t => t.Prompts).Take(50);
     Expect(prompts.All(p => tokenizer.Encode(p).Length == 64), "标签提示词全部可编码到固定长度");
+}
+
+void RunEmbedderChecks()
+{
+    // 预处理:红像素 → R=1,G=-1,B=-1(SigLIP 的 (x/255-0.5)/0.5)。
+    using var twoByTwo = new SKBitmap(2, 2);
+    twoByTwo.Erase(new SKColor(255, 0, 0));
+    using var embedder = ImageEmbedder.TryCreate(
+        Path.Combine(FindDirectoryUpward("Vendor/models/siglip2") ?? ".", "model_fp16.onnx"))
+        ?? ImageEmbedder.TryCreate("Vendor/models/siglip2/model_fp16.onnx");
+
+    if (embedder is null)
+    {
+        Console.WriteLine("  (SigLIP2 模型未就绪,跳过嵌入器检查;后台下载中)");
+        return;
+    }
+
+    var tensor = embedder.Preprocess(twoByTwo);
+    Expect(Math.Abs(tensor[0, 0, 0] - 1f) < 1e-4, "红通道归一化为 1");
+    Expect(Math.Abs(tensor[0, 1, 0] + 1f) < 1e-4, "绿通道归一化为 -1");
+    Expect(Math.Abs(tensor[0, 2, 0] + 1f) < 1e-4, "蓝通道归一化为 -1");
+
+    // 真实推理:输出 768 维单位向量;红蓝两张图可分;同一张图结果确定。
+    byte[] Solid(SKColor color)
+    {
+        using var bitmap = new SKBitmap(64, 64);
+        bitmap.Erase(color);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    var red = embedder.Embed(Solid(new SKColor(200, 40, 40)));
+    Expect(red.Length == 768, "输出 768 维嵌入");
+    var norm = Math.Sqrt(red.Sum(v => (double)v * v));
+    Expect(Math.Abs(norm - 1.0) < 1e-3, "嵌入已 L2 归一化");
+
+    var blue = embedder.Embed(Solid(new SKColor(40, 40, 200)));
+    var similarity = TagIndex.CosineSimilarity(red, blue);
+    Expect(similarity < 0.999, "红蓝两张图的嵌入可区分");
+
+    var redAgain = embedder.Embed(Solid(new SKColor(200, 40, 40)));
+    Expect(Math.Abs(TagIndex.CosineSimilarity(red, redAgain) - 1.0) < 1e-4, "同图嵌入确定");
 }
 
 void RunTierChecks()

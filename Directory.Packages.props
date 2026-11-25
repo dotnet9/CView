@@ -9,9 +9,11 @@
     <PackageVersion Include="Avalonia" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.0" />
-    <PackageVersion Include="Semi.Avalonia" Version="12.1.0.2" />
-    <PackageVersion Include="Irihi.Ursa" Version="2.3.1" />
-    <PackageVersion Include="Irihi.Ursa.Themes.Semi" Version="2.3.1" />
+
+    <!-- Arc 控件家族(1.3.2-preview.1 基于 Avalonia 12.1.6,范围覆盖 12.2) -->
+    <PackageVersion Include="TKCode.Arc" Version="1.3.2-preview.1" />
+    <PackageVersion Include="TKCode.Arc.Foundation" Version="1.3.2-preview.1" />
+    <PackageVersion Include="TKCode.Arc.Fonts" Version="1.3.2-preview.1" />
 
     <!-- MVVM 与宿主 -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
@@ -19,6 +21,7 @@
 
     <!-- 基础设施:数据与图像 -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
     <PackageVersion Include="SkiaSharp" Version="4.157.0" />
 
     <!-- 播放:libvlc 家族 -->
