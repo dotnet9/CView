@@ -82,6 +82,7 @@ RunWebDavChecks();
 RunQueryChecks();
 RunClipChecks();
 RunTimelineChecks();
+RunSmartAlbumChecks();
 RunAlbumChecks();
 RunProgressChecks();
 
@@ -1251,6 +1252,52 @@ async Task RunClipChecks()
 }
 
 static string Quote(string path) => char.ConvertFromUtf32(34) + path + char.ConvertFromUtf32(34);
+
+
+void RunSmartAlbumChecks()
+{
+    var work = Path.Combine(Path.GetTempPath(), "cview-smart-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var db = new CView.Infrastructure.Data.MetadataStore(new GalleryDatabase(work));
+    db.Initialize();
+
+    var t0 = 1_700_000_000L;
+    db.UpsertAssets(
+    [
+        new("m1.png", "m1.png", t0, t0, 1, 1, 10, AssetKind.Image, false),
+        new("m2.png", "m2.png", t0 + 86_400 * 30, t0 + 86_400 * 30, 1, 1, 20, AssetKind.Image, false),
+        new("v1.mp4", "v1.mp4", t0 + 86_400 * 60, t0 + 86_400 * 60, 1, 1, 30, AssetKind.Video, false),
+    ]);
+
+    var id = db.CreateSmartAlbum("我的视频", AssetKind.Video, null, null, null,
+        CView.Infrastructure.Data.PhotoSort.SizeDesc);
+    var rules = db.GetSmartAlbums();
+    Expect(rules.Count == 1 && rules[0].Name == "我的视频" && rules[0].Kind == AssetKind.Video,
+        "智能相簿规则落库");
+
+    var query = CView.Infrastructure.Data.MetadataStore.ToQuery(rules[0], 0, 10);
+    var page = db.QueryPage(query);
+    Expect(page.Count == 1 && page[0].FileName == "v1.mp4", "规则还原查询命中视频");
+
+    db.SetFavorite("m2.png", true);
+    var favId = db.CreateSmartAlbum("收藏图片", AssetKind.Image, true, null, null,
+        CView.Infrastructure.Data.PhotoSort.CapturedDesc);
+    var favRules = db.GetSmartAlbums().First(r => r.Id == favId);
+    var favPage = db.QueryPage(CView.Infrastructure.Data.MetadataStore.ToQuery(favRules, 0, 10));
+    Expect(favPage.Count == 1 && favPage[0].FileName == "m2.png", "收藏+图片组合命中");
+
+    db.DeleteSmartAlbum(id);
+    Expect(db.GetSmartAlbums().Count == 1, "删除规则生效");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
 
 void RunTierChecks()
 {

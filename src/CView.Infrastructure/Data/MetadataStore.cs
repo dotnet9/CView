@@ -90,6 +90,19 @@ public sealed class MetadataStore
                 PRIMARY KEY (album_id, asset_id)
             );
             """);
+        Execute(connection,
+            """
+            CREATE TABLE IF NOT EXISTS smart_albums (
+                id       TEXT PRIMARY KEY NOT NULL,
+                name     TEXT NOT NULL,
+                kind     TEXT,
+                favorite INTEGER,
+                keyword  TEXT,
+                month    TEXT,
+                sort     TEXT NOT NULL,
+                added_at INTEGER NOT NULL
+            );
+            """);
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_album_assets_album ON album_assets(album_id);");
 
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_captured ON assets(captured_at);");
@@ -442,6 +455,79 @@ public sealed class MetadataStore
         command.Parameters.AddWithValue("$id", albumId);
         command.ExecuteNonQuery();
     }
+
+    /// <summary>一条智能相簿规则:可整体还原为查询条件。</summary>
+    public sealed record SmartAlbum(
+        string Id,
+        string Name,
+        AssetKind? Kind,
+        bool? Favorite,
+        string? Keyword,
+        string? Month,
+        PhotoSort Sort);
+
+    /// <summary>创建智能相簿规则;返回 ID。</summary>
+    public string CreateSmartAlbum(string name, AssetKind? kind, bool? favorite,
+        string? keyword, string? month, PhotoSort sort)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO smart_albums (id, name, kind, favorite, keyword, month, sort, added_at)
+            VALUES ($id, $name, $kind, $fav, $kw, $month, $sort, $at)
+            """;
+        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$kind", kind?.ToString() ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("$fav", favorite is null ? DBNull.Value : (favorite.Value ? 1 : 0));
+        command.Parameters.AddWithValue("$kw", keyword ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("$month", month ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("$sort", sort.ToString());
+        command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        command.ExecuteNonQuery();
+        return id;
+    }
+
+    /// <summary>全部智能相簿规则,按创建顺序。</summary>
+    public IReadOnlyList<SmartAlbum> GetSmartAlbums()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT id, name, kind, favorite, keyword, month, sort FROM smart_albums ORDER BY added_at";
+        using var reader = command.ExecuteReader();
+        var list = new List<SmartAlbum>();
+        while (reader.Read())
+        {
+            list.Add(new SmartAlbum(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.IsDBNull(2) ? null : Enum.Parse<AssetKind>(reader.GetString(2)),
+                reader.IsDBNull(3) ? null : reader.GetInt64(3) != 0,
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.IsDBNull(5) ? null : reader.GetString(5),
+                Enum.TryParse<PhotoSort>(reader.GetString(6), out var s) ? s : PhotoSort.CapturedDesc));
+        }
+
+        return list;
+    }
+
+    /// <summary>删除智能相簿规则。</summary>
+    public void DeleteSmartAlbum(string id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM smart_albums WHERE id = $id";
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>智能相簿规则 → 查询条件(与图库分页同构)。</summary>
+    public static AssetQuery ToQuery(SmartAlbum album, int offset, int limit) => new(
+        offset, limit, album.Kind, album.Favorite, album.Keyword, album.Sort,
+        string.IsNullOrEmpty(album.Month) ? null : album.Month, AlbumId: null);
 
     private static void ExecuteTx(SqliteConnection connection, SqliteTransaction transaction,
         string text, params (string Name, object? Value)[] parameters)
