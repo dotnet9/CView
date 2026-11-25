@@ -68,6 +68,7 @@ RunTagIndexChecks();
 RunTokenizerChecks();
 await RunEmbedderChecks();
 RunIptvChecks();
+RunEpgChecks();
 
 if (failures.Count == 0)
 {
@@ -613,6 +614,60 @@ void RunIptvChecks()
 
     // 清洗与画质工具函数。
     Expect(M3UPlaylist.CleanName("新闻 (4K) [Not 24/7]") == "新闻", "4K 后缀与状态标记一并清洗");
+}
+
+void RunEpgChecks()
+{
+    var xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <tv>
+          <channel id="CCTV1.cn">
+            <display-name lang="zh">CCTV-1 综合</display-name>
+            <display-name>CCTV1</display-name>
+            <display-name lang="zh">CCTV-1 综合</display-name>
+          </channel>
+          <channel id="gz.nanlong">
+            <display-name>广东南方</display-name>
+          </channel>
+          <programme start="20261125120000 +0800" stop="20261125130000 +0800" channel="CCTV1.cn">
+            <title lang="zh">新闻联播</title>
+            <sub-title lang="zh">晚间报道</sub-title>
+            <desc lang="zh">多行简介
+            第二行内容。</desc>
+          </programme>
+          <programme start="20261125130000 +0800" stop="20261125120000 +0800" channel="CCTV1.cn">
+            <title>倒挂节目应被丢弃</title>
+          </programme>
+          <programme start="20261125130000 +0800" stop="20261125123000 +0800" channel="gz.nanlong">
+            <desc>只有简介没有标题,也丢弃</desc>
+          </programme>
+          <programme start="20261125130000 +0800" stop="20261125140000 +0800" channel="CCTV1.cn">
+            <title>天气预报</title>
+          </programme>
+        </tv>
+        """;
+
+    using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+    var (channels, programs) = XmltvParser.Parse(stream);
+    Expect(channels.Count == 2, "解析出 2 个频道");
+    var cctv = channels.Single(c => c.Id == "CCTV1.cn");
+    Expect(cctv.Names.Count == 2 && cctv.Names[0] == "CCTV-1 综合", "display-name 去重收集");
+
+    Expect(programs.Count == 2, "倒挂与无标题节目被丢弃");
+    var news = programs[0];
+    Expect(news.Id == "CCTV1.cn#1795579200", "节目 id 为频道#起始秒");
+    Expect(news.Title == "新闻联播" && news.Subtitle == "晚间报道", "标题与副标题提取");
+    Expect(news.Overview!.Contains('\n') && news.Overview.Contains("第二行内容"), "多行简介保留换行");
+    Expect(news.EndMs - news.StartMs == 3_600_000, "+0800 时区换算为一小时时长");
+
+    var weather = programs[1];
+    Expect(weather.ChannelId == "CCTV1.cn" && weather.Title == "天气预报", "后续节目继续正确解析");
+
+    // 日期工具:无时区按本地、ISO8601 兜底。
+    Expect(XmltvParser.ParseXmltvDate("20261125120000 +0800") is not null, "标准带时区可解析");
+    Expect(XmltvParser.ParseXmltvDate("2026-11-25T12:00:00Z") is not null, "ISO8601 兜底可解析");
+    Expect(XmltvParser.ParseXmltvDate("") is null && XmltvParser.ParseXmltvDate(null) is null,
+        "空值返回 null");
 }
 
 void RunTierChecks()
