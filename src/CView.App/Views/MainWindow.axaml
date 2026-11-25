@@ -101,7 +101,12 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:PhotoRowViewModel">
-                  <ItemsControl ItemsSource="{Binding Cells}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="16"
+                               Margin="2,10,0,4"
+                               Foreground="{arc:ArcDesignTokenResource Foreground}"
+                               IsVisible="{Binding IsHeader}" />
+                    <ItemsControl ItemsSource="{Binding Cells}" IsVisible="{Binding !IsHeader}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
                         <StackPanel Orientation="Horizontal" />
@@ -113,6 +118,7 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

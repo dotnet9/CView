@@ -36,6 +36,7 @@ public partial class MainWindowViewModel : ObservableObject
     private string? _activeMonth;
     private string? _activeAlbumId;
     private List<string>? _pendingSelectionIds;
+    private string? _lastHeaderMonth;
 
     public MainWindowViewModel(
         ILibrarySessionFactory sessionFactory,
@@ -429,12 +430,30 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // 无月筛选且按拍摄时间排序时,按月插入分组头行(时间轴的文字层)。
+        var monthMode = string.IsNullOrEmpty(_activeMonth) &&
+                        _sort is PhotoSort.CapturedDesc or PhotoSort.CapturedAsc;
+        var lastMonth = _lastHeaderMonth;
         foreach (var asset in page)
         {
+            if (monthMode)
+            {
+                var captured = DateTimeOffset.FromUnixTimeSeconds(asset.CapturedAt).ToLocalTime();
+                var monthKey = captured.ToString("yyyy-MM");
+                if (monthKey != lastMonth)
+                {
+                    lastMonth = monthKey;
+                    var count = Months.FirstOrDefault(m => m.Month == monthKey).Count;
+                    Rows.Add(PhotoRowViewModel.MonthHeader(
+                        $"{monthKey[..4]}年{monthKey[5..]}月 · {count} 张"));
+                }
+            }
+
             var cell = new PhotoCellViewModel(asset);
             AppendCell(cell);
         }
 
+        _lastHeaderMonth = monthMode ? lastMonth : _lastHeaderMonth;
         _offset += page.Count;
     }
 
@@ -492,6 +511,7 @@ public partial class MainWindowViewModel : ObservableObject
     public async Task OpenAlbumAsync(string? albumId)
     {
         _activeAlbumId = albumId;
+        _lastHeaderMonth = null;
         SelectedAlbumId = albumId;
         var name = albumId is null
             ? "全部"
@@ -646,5 +666,6 @@ public partial class MainWindowViewModel : ObservableObject
         Rows.Clear();
         _offset = 0;
         _totalVisible = 0;
+        _lastHeaderMonth = null;
     }
 }
