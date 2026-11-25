@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CView.App.ViewModels"
+        xmlns:u="https://irihi.tech/ursa"
+        x:Class="CView.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}"
+        Width="960" Height="600">
+
+  <Grid RowDefinitions="Auto,*" Margin="24" RowSpacing="16">
+
+    <StackPanel Grid.Row="0" Spacing="8">
+      <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding Subtitle}" TextWrapping="Wrap" Opacity="0.72" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                Spacing="16" MaxWidth="420">
+      <TextBlock Text="Ursa 控件挂载占位(M1 换成图库选择器)" Opacity="0.6" />
+      <u:TagInput />
+      <Button Content="验证 MVVM 链路"
+              HorizontalAlignment="Stretch"
+              Command="{Binding ReadyCommand}" />
+    </StackPanel>
+
+  </Grid>
+
+</Window>

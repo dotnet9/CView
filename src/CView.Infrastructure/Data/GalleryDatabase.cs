@@ -1,0 +1,41 @@
+using Microsoft.Data.Sqlite;
+
+namespace CView.Infrastructure.Data;
+
+/// <summary>
+/// 图库级数据库:一个图库 = 一个文件夹,主库与派生缓存分库,
+/// 补充数据全部落在图库内、不碰任何外部系统。
+/// </summary>
+public sealed class GalleryDatabase
+{
+    public GalleryDatabase(string rootPath)
+    {
+        RootPath = rootPath;
+        Directory.CreateDirectory(rootPath);
+    }
+
+    /// <summary>图库根目录。</summary>
+    public string RootPath { get; }
+
+    /// <summary>主元数据库:资产、相簿、关键词、评分与查询命中。</summary>
+    public string MetadataPath => Path.Combine(RootPath, "Metadata.db");
+
+    /// <summary>派生缓存库:缩略图记录、识别结果,可随时删除重建。</summary>
+    public string DerivedCachePath => Path.Combine(RootPath, "DerivedCache.db");
+
+    /// <summary>打开主库连接并启用 WAL;生命周期归调用方。</summary>
+    public SqliteConnection OpenMetadata()
+    {
+        var connection = new SqliteConnection($"Data Source={MetadataPath}");
+        connection.Open();
+        Execute(connection, "PRAGMA journal_mode=WAL;");
+        return connection;
+    }
+
+    private static void Execute(SqliteConnection connection, string text)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = text;
+        command.ExecuteNonQuery();
+    }
+}

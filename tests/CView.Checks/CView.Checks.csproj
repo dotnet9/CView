@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 命令行工具链下的无 UI 断言检查:dotnet run 跑 tests/CView.Checks -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Description>无 UI 断言自测。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CView.Core\CView.Core.csproj" />
+    <ProjectReference Include="..\..\src\CView.Playback\CView.Playback.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 播放内核:平台直连与 ffmpeg 管道引擎、字幕解析。只依赖 BCL,不引入 Avalonia。 -->
+  <PropertyGroup>
+    <Description>播放内核:引擎抽象、ffmpeg 管道、字幕解析;不依赖 UI。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CView.Core\CView.Core.csproj" />
+  </ItemGroup>
+
+</Project>
