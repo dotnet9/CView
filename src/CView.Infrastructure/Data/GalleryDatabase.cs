@@ -32,6 +32,9 @@ public sealed class GalleryDatabase
     /// <summary>播放进度库:续看位置;换图库自动换库。</summary>
     public string PlaybackPath => Path.Combine(RootPath, "Playback.db");
 
+    /// <summary>台标缓存目录(电视库同级 Logos/)。</summary>
+    public string LogoDir => Path.Combine(RootPath, "Logos");
+
     /// <summary>打开主库连接并启用 WAL;生命周期归调用方。</summary>
     public SqliteConnection OpenMetadata()
     {

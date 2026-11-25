@@ -38,6 +38,9 @@ public sealed class TVDatabase
 {
     private readonly string _dbPath;
 
+    /// <summary>库文件路径(台标缓存目录按它推导)。</summary>
+    public string DbPath => _dbPath;
+
     public TVDatabase(string dbPath)
     {
         _dbPath = dbPath;

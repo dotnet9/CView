@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CView.Content.Iptv;
 using CView.Infrastructure.TV;
 using CView.Playback.Engine;
@@ -11,6 +14,9 @@ namespace CView.App.ViewModels;
 public partial class TVViewModel : ObservableObject
 {
     private readonly TVDatabase _db;
+    private readonly CView.Infrastructure.TV.TvLogoCache _logoCache;
+    private readonly System.Net.Http.HttpClient _logoHttp = new();
+    private readonly SemaphoreSlim _logoGate = new(4, 4);
 
     public TVViewModel(TVDatabase database, Func<VideoPlayerSession> playerFactory,
         Action<string, string> playFile)
@@ -18,6 +24,8 @@ public partial class TVViewModel : ObservableObject
         _db = database;
         PlayerFactory = playerFactory;
         _playFile = playFile;
+        _logoCache = new CView.Infrastructure.TV.TvLogoCache(
+            Path.Combine(Path.GetDirectoryName(database.DbPath) ?? ".", "Logos"));
         ReloadPlaylists();
     }
 
@@ -34,6 +42,9 @@ public partial class TVViewModel : ObservableObject
 
     [ObservableProperty]
     public partial TVChannel? SelectedChannel { get; set; }
+
+    [ObservableProperty]
+    public partial IImage? SelectedLogo { get; private set; }
 
     [ObservableProperty]
     public partial string StatusLine { get; set; } = "导入 M3U 文件或在线地址开始。";
@@ -70,9 +81,43 @@ public partial class TVViewModel : ObservableObject
         }
 
         StatusLine = $"{value.Name}:{value.ChannelCount} 个频道";
+        SelectedChannel = Channels.FirstOrDefault();
     }
 
-    partial void OnSelectedChannelChanged(TVChannel? value) => RefreshNowNext();
+    partial void OnSelectedChannelChanged(TVChannel? value)
+    {
+        RefreshNowNext();
+        SelectedLogo = null;
+        if (value?.LogoUrl is { Length: > 0 } url)
+        {
+            _ = LoadLogoAsync(url);
+        }
+    }
+
+    /// <summary>台标懒加载:缓存命中读盘,未命中网络取后落缓存;失败静默。</summary>
+    public async Task LoadLogoAsync(string url)
+    {
+        try
+        {
+            byte[] bytes;
+            if (_logoCache.TryGetCached(url, out var cached))
+            {
+                bytes = await File.ReadAllBytesAsync(cached);
+            }
+            else
+            {
+                bytes = await _logoHttp.GetByteArrayAsync(url);
+                _logoCache.Write(url, bytes);
+            }
+
+            var bitmap = new Bitmap(new MemoryStream(bytes));
+            Dispatcher.UIThread.Post(() => SelectedLogo = bitmap);
+        }
+        catch
+        {
+            // 台标失败静默,不影响频道功能。
+        }
+    }
 
     public async Task ImportFromFileAsync(string path)
     {
