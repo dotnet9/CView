@@ -14,14 +14,15 @@ public enum PhotoSort
     SizeAsc,
 }
 
-/// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序。</summary>
+/// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序 + 月份(yyyy-MM)。</summary>
 public sealed record AssetQuery(
     int Offset,
     int Limit,
     AssetKind? Kind = null,
     bool? Favorite = null,
     string? Keyword = null,
-    PhotoSort Sort = PhotoSort.CapturedDesc);
+    PhotoSort Sort = PhotoSort.CapturedDesc,
+    string? Month = null);
 
 /// <summary>
 /// 图库主元数据库访问:assets 表的建表、批量对账、分页查询。
@@ -173,6 +174,11 @@ public sealed class MetadataStore
             where += " AND (filename LIKE $kw OR keywords LIKE $kw)";
         }
 
+        if (query.Month is { Length: > 0 } month)
+        {
+            where += " AND strftime('%Y-%m', captured_at, 'unixepoch') = $month";
+        }
+
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
@@ -189,6 +195,10 @@ public sealed class MetadataStore
         }
 
         command.Parameters.AddWithValue("$kw", $"%{query.Keyword ?? string.Empty}%");
+        if (query.Month is { Length: > 0 } m)
+        {
+            command.Parameters.AddWithValue("$month", m);
+        }
         command.Parameters.AddWithValue("$limit", query.Limit);
         command.Parameters.AddWithValue("$offset", query.Offset);
 
@@ -257,6 +267,27 @@ public sealed class MetadataStore
         _ => "captured_at DESC, id DESC",
     };
 
+    /// <summary>月份统计(yyyy-MM → 张数),倒序;时间轴分组数据源。</summary>
+    public IReadOnlyList<(string Month, int Count)> GetMonthCounts()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT strftime('%Y-%m', captured_at, 'unixepoch') AS month, COUNT(*) AS n
+            FROM assets WHERE deleted_at IS NULL
+            GROUP BY month ORDER BY month DESC
+            """;
+        using var reader = command.ExecuteReader();
+        var list = new List<(string, int)>();
+        while (reader.Read())
+        {
+            list.Add((reader.GetString(0), reader.GetInt32(1)));
+        }
+
+        return list;
+    }
+
     private static bool ColumnExists(SqliteConnection connection, string table, string column)
     {
         using var command = connection.CreateCommand();
@@ -294,7 +325,8 @@ public sealed class MetadataStore
     /// 查看器据此定位,不必把整个列表拉进内存。
     /// </summary>
     public int GetVisibleIndex(string id, PhotoSort sort = PhotoSort.CapturedDesc,
-        AssetKind? kind = null, bool? favorite = null, string? keyword = null)
+        AssetKind? kind = null, bool? favorite = null, string? keyword = null,
+        string? month = null)
     {
         var where = "deleted_at IS NULL";
         if (kind is { } k)
@@ -311,6 +343,11 @@ public sealed class MetadataStore
         {
             var escaped = kw.Replace("'", "''");
             where += $" AND (filename LIKE '%{escaped}%' OR keywords LIKE '%{escaped}%')";
+        }
+
+        if (month is { Length: > 0 } m)
+        {
+            where += $" AND strftime('%Y-%m', captured_at, 'unixepoch') = '{m}'";
         }
 
         using var connection = Open();

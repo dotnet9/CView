@@ -48,6 +48,7 @@
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <arc:Button Content="{Binding SortLabel}" Variant="Secondary" Click="OnCycleSortClicked" />
             <arc:Button Content="{Binding FilterLabel}" Variant="Secondary" Click="OnCycleFilterClicked" />
+            <arc:Button Content="{Binding MonthLabel}" Variant="Secondary" Click="OnCycleMonthClicked" />
             <arc:Input Width="220" PlaceholderText="搜索文件名 / 关键词" Text="{Binding Keyword}" />
             <arc:Button Content="搜索" Variant="Ghost" Command="{Binding ApplyFiltersCommand}" />
             <ProgressBar Width="120" VerticalAlignment="Center"

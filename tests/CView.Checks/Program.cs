@@ -76,6 +76,7 @@ RunTmdbChecks();
 RunCinemaChecks();
 RunWebDavChecks();
 RunQueryChecks();
+RunTimelineChecks();
 RunProgressChecks();
 
 if (failures.Count == 0)
@@ -1029,6 +1030,48 @@ void RunProgressChecks()
     catch (IOException)
     {
         // 临时文件清理失败不作为检查失败。
+    }
+}
+
+void RunTimelineChecks()
+{
+    // 时间轴:跨两个月份的资产,月度统计与月筛选。
+    var work = Path.Combine(Path.GetTempPath(), "cview-timeline-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var db = new CView.Infrastructure.Data.MetadataStore(new GalleryDatabase(work));
+    db.Initialize();
+
+    // 2026-10 两张、2026-11 一张(captured_at unix 秒)。
+    var oct = 1791782400L; // 2026-10-12 UTC
+    var nov = 1794460800L; // 2026-11-12 UTC
+    db.UpsertAssets(
+    [
+        new("a.png", "a.png", oct, oct, 1, 1, 1, AssetKind.Image, false),
+        new("b.png", "b.png", oct + 86_400, oct + 86_400, 1, 1, 1, AssetKind.Image, false),
+        new("c.png", "c.png", nov, nov, 1, 1, 1, AssetKind.Image, false),
+    ]);
+
+    var months = db.GetMonthCounts();
+    Expect(months.Count == 2, "两个月份分组");
+    Expect(months[0].Month == "2026-11" && months[0].Count == 1, "最新月在前");
+    Expect(months[1].Month == "2026-10" && months[1].Count == 2, "上月计数正确");
+
+    var novPage = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10, Month: "2026-11"));
+    Expect(novPage.Count == 1 && novPage[0].FileName == "c.png", "按月筛选命中");
+
+    var octPage = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        Month: "2026-10", Sort: CView.Infrastructure.Data.PhotoSort.CapturedAsc));
+    Expect(octPage.Count == 2 && octPage[0].FileName == "a.png", "月内排序生效");
+
+    Expect(db.GetVisibleIndex("c.png", month: "2026-11") == 0, "月内序号定位");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
     }
 }
 

@@ -33,6 +33,7 @@ public partial class MainWindowViewModel : ObservableObject
     private AssetKind? _kindFilter;
     private bool? _favoriteFilter;
     private string _activeKeyword = string.Empty;
+    private string? _activeMonth;
 
     public MainWindowViewModel(
         ILibrarySessionFactory sessionFactory,
@@ -93,6 +94,14 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Keyword { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string MonthLabel { get; set; } = "时间:全部";
+
+    /// <summary>时间轴月份(yyyy-MM → 张数),倒序;空 = 还没扫过。</summary>
+    public ObservableCollection<(string Month, int Count)> Months { get; } = new();
+
+    private int _monthCursor = -1; // -1 = 全部;0 = 最新月
 
     public bool ShowGallery => CurrentModule == "gallery";
     public bool ShowTV => CurrentModule == "tv";
@@ -287,6 +296,30 @@ public partial class MainWindowViewModel : ObservableObject
         await ReloadAsync();
     }
 
+    /// <summary>时间轴循环:全部 → 最新月 → 次新 → … → 全部。</summary>
+    public async Task CycleMonthAsync()
+    {
+        if (Months.Count == 0)
+        {
+            return;
+        }
+
+        _monthCursor = _monthCursor + 1 > Months.Count - 1 ? -1 : _monthCursor + 1;
+        if (_monthCursor < 0)
+        {
+            _activeMonth = null;
+            MonthLabel = "时间:全部";
+        }
+        else
+        {
+            var (month, count) = Months[_monthCursor];
+            _activeMonth = month;
+            MonthLabel = $"时间:{month[..4]}年{month[5..]}月({count})";
+        }
+
+        await ReloadAsync();
+    }
+
     [RelayCommand]
     private async Task ApplyFiltersAsync() => await ReloadAsync();
 
@@ -321,6 +354,7 @@ public partial class MainWindowViewModel : ObservableObject
             StatusLine = $"扫描中… 已入库 {report.Upserted} 个");
         var report = await session.Scanner.ScanAsync(session.PhotoRoot, session.Store, progress);
         _totalVisible = session.Store.CountVisibleAssets();
+        RefreshMonths();
         StatusLine = $"扫描完成:入库 {report.Upserted},移入回收站 {report.Removed},可见 {_totalVisible} 张";
     }
 
@@ -334,7 +368,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         var page = await Task.Run(() => session.Store.QueryPage(new AssetQuery(
             _offset, PageSize, _kindFilter, _favoriteFilter,
-            NullIfEmpty(_activeKeyword), _sort)));
+            NullIfEmpty(_activeKeyword), _sort, _activeMonth)));
         if (page.Count == 0)
         {
             _reachedEnd = true;
@@ -379,7 +413,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var index = await Task.Run(() => session.Store.GetVisibleIndex(
-            cell.Asset.Id, _sort, _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword)));
+            cell.Asset.Id, _sort, _kindFilter, _favoriteFilter,
+            NullIfEmpty(_activeKeyword), _activeMonth));
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
     }
 
@@ -419,6 +454,19 @@ public partial class MainWindowViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>扫描后刷新时间轴月份;游标指向保持"全部"。</summary>
+    private void RefreshMonths()
+    {
+        Months.Clear();
+        _monthCursor = -1;
+        _activeMonth = null;
+        MonthLabel = "时间:全部";
+        foreach (var (month, count) in _session?.Store.GetMonthCounts() ?? [])
+        {
+            Months.Add((month, count));
         }
     }
 
