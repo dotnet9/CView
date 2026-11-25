@@ -14,6 +14,7 @@ using CView.Infrastructure.TV;
 using CView.Playback;
 using CView.Playback.Ffmpeg;
 using CView.Playback.Probe;
+using CView.Playback.TvClip;
 using CView.Playback.Subtitles;
 using LibVLCSharp.Shared;
 using SkiaSharp;
@@ -79,6 +80,7 @@ RunTmdbChecks();
 RunCinemaChecks();
 RunWebDavChecks();
 RunQueryChecks();
+RunClipChecks();
 RunTimelineChecks();
 RunAlbumChecks();
 RunProgressChecks();
@@ -1205,6 +1207,50 @@ void RunLogoChecks()
         // 临时目录清理失败不作为检查失败。
     }
 }
+
+
+async Task RunClipChecks()
+{
+    var paths = FfmpegPaths.Resolve();
+    if (paths is null)
+    {
+        Console.WriteLine("  (未找到 ffmpeg,跳过片段录制检查)");
+        return;
+    }
+
+    var work = Path.Combine(Path.GetTempPath(), "cview-clip-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var source = Path.Combine(work, "src.mp4");
+    var generated = await FfmpegRunner.RunAsync(paths,
+        $"-f lavfi -i testsrc2=s=320x240:d=4 -f lavfi -i sine=frequency=330:duration=4 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -y {Quote(source)}");
+    if (!generated.Success)
+    {
+        Expect(false, "录制前置:生成源片");
+        return;
+    }
+
+    var target = Path.Combine(work, "clip.mp4");
+    var result = await TvClipRecorder.RecordAsync(paths, source, target, 2);
+    Expect(File.Exists(target) && new FileInfo(target).Length > 0, "片段录制落盘");
+    var probe = await MediaProbe.ProbeAsync(paths, target);
+    Expect(probe is not null && probe.VideoCodec == "h264", "录制片段可探针且为 h264");
+    var dur = await FfmpegRunner.RunAsync(paths.Ffprobe,
+        $"-v quiet -show_entries format=duration -of csv=p=0 {Quote(target)}");
+    var seconds = double.TryParse(dur.StdOut.Trim(), System.Globalization.CultureInfo.InvariantCulture, out var d)
+        ? d : 0;
+    Expect(seconds is > 1.5 and < 3.0, $"录制时长约 2 秒(实测 {seconds:0.0})");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+static string Quote(string path) => char.ConvertFromUtf32(34) + path + char.ConvertFromUtf32(34);
 
 void RunTierChecks()
 {
