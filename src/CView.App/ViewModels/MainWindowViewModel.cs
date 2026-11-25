@@ -11,8 +11,8 @@ using CommunityToolkit.Mvvm.Input;
 namespace CView.App.ViewModels;
 
 /// <summary>
-/// 主窗口状态树:选库 → 扫描对账 → 按拍摄时间倒序分页窗口。
-/// 大图库不整表拉取:每页 <see cref="PageSize" /> 条,滚近页尾再续载(窗口策略)。
+/// 主外壳状态树:左侧模块导航(图库/电视/影院),右侧对应面板;
+/// 排序/筛选/关键词在图库模块内;模块共用同一播放内核与续看库。
 /// </summary>
 public partial class MainWindowViewModel : ObservableObject
 {
@@ -28,7 +28,7 @@ public partial class MainWindowViewModel : ObservableObject
     private long _totalVisible;
     private bool _reachedEnd;
 
-    // 排序/筛选(应用中的生效值)与待切换值。
+    // 排序/筛选:生效值在每次重载时从待切换值提交。
     private PhotoSort _sort = PhotoSort.CapturedDesc;
     private AssetKind? _kindFilter;
     private bool? _favoriteFilter;
@@ -61,8 +61,17 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>当前图库的播放进度库;没开图库为 null。</summary>
     public CView.Infrastructure.Playback.PlaybackProgressStore? Playback => _session?.Playback;
 
-    /// <summary>应用级设置存取(影院窗读 TMDB Key)。</summary>
+    /// <summary>应用级设置存取(影院读 TMDB Key)。</summary>
     public SettingsStore Settings => _settings;
+
+    /// <summary>电视模块(开库后创建)。</summary>
+    public TVViewModel? TvModule { get; private set; }
+
+    /// <summary>影院模块(开库后创建)。</summary>
+    public CinemaViewModel? CinemaModule { get; private set; }
+
+    [ObservableProperty]
+    public partial string CurrentModule { get; set; } = "gallery";
 
     [ObservableProperty]
     public partial string Title { get; set; } = "CView";
@@ -84,6 +93,44 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Keyword { get; set; } = string.Empty;
+
+    public bool ShowGallery => CurrentModule == "gallery";
+    public bool ShowTV => CurrentModule == "tv";
+    public bool ShowCinema => CurrentModule == "cinema";
+
+    partial void OnCurrentModuleChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowGallery));
+        OnPropertyChanged(nameof(ShowTV));
+        OnPropertyChanged(nameof(ShowCinema));
+    }
+
+    /// <summary>切模块;电视/影院依赖图库,没开库提示。</summary>
+    public async Task NavigateToAsync(string module)
+    {
+        if (module != "gallery" && _session is null)
+        {
+            StatusLine = "先选择一个图库,模块数据跟随图库存放。";
+            return;
+        }
+
+        if (module == "cinema")
+        {
+            var module0 = CinemaModule;
+            if (module0 is not null && module0.MoviesRoot is not null)
+            {
+                var cinema = Cinema!;
+                var count = await Task.Run(() => cinema.ImportFolder(module0.MoviesRoot));
+                module0.Reload();
+                if (count > 0)
+                {
+                    module0.StatusLine = $"新入库 {count} 部";
+                }
+            }
+        }
+
+        CurrentModule = module;
+    }
 
     public async Task OpenLibraryAsync(string photoRoot)
     {
@@ -198,6 +245,51 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>排序循环:拍摄↓ → 拍摄↑ → 名称 A-Z → 名称 Z-A → 大→小 → 小→大。</summary>
+    public async Task CycleSortAsync()
+    {
+        _sort = _sort switch
+        {
+            PhotoSort.CapturedDesc => PhotoSort.CapturedAsc,
+            PhotoSort.CapturedAsc => PhotoSort.TitleAsc,
+            PhotoSort.TitleAsc => PhotoSort.TitleDesc,
+            PhotoSort.TitleDesc => PhotoSort.SizeDesc,
+            PhotoSort.SizeDesc => PhotoSort.SizeAsc,
+            _ => PhotoSort.CapturedDesc,
+        };
+        SortLabel = _sort switch
+        {
+            PhotoSort.CapturedDesc => "排序:拍摄时间 ↓",
+            PhotoSort.CapturedAsc => "排序:拍摄时间 ↑",
+            PhotoSort.TitleAsc => "排序:名称 A-Z",
+            PhotoSort.TitleDesc => "排序:名称 Z-A",
+            PhotoSort.SizeDesc => "排序:体积 大→小",
+            _ => "排序:体积 小→大",
+        };
+        await ReloadAsync();
+    }
+
+    /// <summary>类型筛选循环:全部 → 照片 → 视频 → 全部。</summary>
+    public async Task CycleFilterAsync()
+    {
+        _kindFilter = _kindFilter switch
+        {
+            null => AssetKind.Image,
+            AssetKind.Image => AssetKind.Video,
+            _ => null,
+        };
+        FilterLabel = _kindFilter switch
+        {
+            AssetKind.Image => "筛选:照片",
+            AssetKind.Video => "筛选:视频",
+            _ => "筛选:全部",
+        };
+        await ReloadAsync();
+    }
+
+    [RelayCommand]
+    private async Task ApplyFiltersAsync() => await ReloadAsync();
+
     private IEnumerable<PhotoCellViewModel> VisibleCells() =>
         Rows.SelectMany(row => row.Cells).Where(cell => cell is not null).Select(cell => cell!);
 
@@ -210,6 +302,16 @@ public partial class MainWindowViewModel : ObservableObject
         _session = _sessionFactory.Create(photoRoot);
         HasLibrary = true;
         _reachedEnd = false;
+
+        // 模块随图库重建:电视/影院数据都在图库旁挂目录里。
+        TvModule = new TVViewModel(_session.TV, _playerFactory, PlayFile);
+        CinemaModule = new CinemaViewModel(
+            _session.Cinema, _settings, _playerFactory, _session.Playback, PlayFile);
+        OnPropertyChanged(nameof(TvModule));
+        OnPropertyChanged(nameof(CinemaModule));
+        OnPropertyChanged(nameof(Playback));
+        OnPropertyChanged(nameof(Cinema));
+        OnPropertyChanged(nameof(TV));
     }
 
     private async Task ScanAsync()
@@ -255,8 +357,7 @@ public partial class MainWindowViewModel : ObservableObject
             Rows.Add(new PhotoRowViewModel());
         }
 
-        var row = Rows[^1];
-        row.Append(cell);
+        Rows[^1].Append(cell);
         cell.LoadThumbnail(_session!.Thumbnails);
         cell.OpenRequested += (_, _) => _ = OpenViewerAsync(cell);
     }
@@ -273,10 +374,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (cell.Asset.Kind == AssetKind.Video)
         {
             var filePath = Path.Combine(session.PhotoRoot, cell.Asset.Id);
-            var resume = session.Playback.GetResumable(filePath)?.PositionMs ?? 0;
-            PlayerReady?.Invoke(this, new PlayerViewModel(
-                _playerFactory(), cell.Asset.FileName, new Uri(filePath), resume,
-                (position, duration) => session.Playback.Save(filePath, position, duration)));
+            PlayFile(cell.Asset.FileName, filePath);
             return;
         }
 
@@ -285,50 +383,20 @@ public partial class MainWindowViewModel : ObservableObject
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
     }
 
-    /// <summary>排序循环:拍摄↓ → 拍摄↑ → 名称 A-Z → 名称 Z-A → 大→小 → 小→大。</summary>
-    public async Task CycleSortAsync()
+    /// <summary>统一视频播放入口:图库视频、电视频道、影院影片都汇到这。</summary>
+    private void PlayFile(string title, string filePath)
     {
-        _sort = _sort switch
+        var session = _session;
+        if (session is null)
         {
-            PhotoSort.CapturedDesc => PhotoSort.CapturedAsc,
-            PhotoSort.CapturedAsc => PhotoSort.TitleAsc,
-            PhotoSort.TitleAsc => PhotoSort.TitleDesc,
-            PhotoSort.TitleDesc => PhotoSort.SizeDesc,
-            PhotoSort.SizeDesc => PhotoSort.SizeAsc,
-            _ => PhotoSort.CapturedDesc,
-        };
-        SortLabel = _sort switch
-        {
-            PhotoSort.CapturedDesc => "排序:拍摄时间 ↓",
-            PhotoSort.CapturedAsc => "排序:拍摄时间 ↑",
-            PhotoSort.TitleAsc => "排序:名称 A-Z",
-            PhotoSort.TitleDesc => "排序:名称 Z-A",
-            PhotoSort.SizeDesc => "排序:体积 大→小",
-            _ => "排序:体积 小→大",
-        };
-        await ReloadAsync();
-    }
+            return;
+        }
 
-    /// <summary>类型筛选循环:全部 → 照片 → 视频 → 全部。</summary>
-    public async Task CycleFilterAsync()
-    {
-        _kindFilter = _kindFilter switch
-        {
-            null => AssetKind.Image,
-            AssetKind.Image => AssetKind.Video,
-            _ => null,
-        };
-        FilterLabel = _kindFilter switch
-        {
-            AssetKind.Image => "筛选:照片",
-            AssetKind.Video => "筛选:视频",
-            _ => "筛选:全部",
-        };
-        await ReloadAsync();
+        var resume = session.Playback.GetResumable(filePath)?.PositionMs ?? 0;
+        PlayerReady?.Invoke(this, new PlayerViewModel(
+            _playerFactory(), title, new Uri(filePath), resume,
+            (position, duration) => session.Playback.Save(filePath, position, duration)));
     }
-
-    [RelayCommand]
-    private async Task ApplyFiltersAsync() => await ReloadAsync();
 
     private async Task ReloadAsync()
     {

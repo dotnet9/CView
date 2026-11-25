@@ -14,6 +14,7 @@ public partial class MainWindow : ArcWindow
     public MainWindow()
     {
         InitializeComponent();
+
         GridScroller.ScrollChanged += (_, _) =>
         {
             if (GridScroller.Extent.Height > 0 &&
@@ -23,6 +24,7 @@ public partial class MainWindow : ArcWindow
                 Vm.LoadMore();
             }
         };
+
         Opened += async (_, _) => await Vm.OpenLastLibraryAsync();
 
         KeyDown += (_, e) =>
@@ -44,7 +46,6 @@ public partial class MainWindow : ArcWindow
             }
         };
 
-        // DataContext 在构造之后由宿主注入,订阅挂在其变化上。
         DataContextChanged += (_, _) =>
         {
             if (DataContext is MainWindowViewModel viewModel)
@@ -75,36 +76,12 @@ public partial class MainWindow : ArcWindow
 
     private async void OnCycleFilterClicked(object? sender, RoutedEventArgs e) => await Vm.CycleFilterAsync();
 
-    private void OnOpenTVClicked(object? sender, RoutedEventArgs e)
-    {
-        var tv = Vm.TV;
-        if (tv is null)
-        {
-            Vm.StatusLine = "先选择一个图库,电视列表跟随图库存放。";
-            return;
-        }
+    private async void OnNavGalleryClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.NavigateToAsync("gallery");
 
-        var sessionFactory = ((App)Avalonia.Application.Current!).AppHost
-            .Services.GetRequiredService<Func<CView.Playback.Engine.VideoPlayerSession>>();
-        var window = new TVWindow(new TVViewModel(tv, sessionFactory));
-        window.Show(this);
-    }
+    private async void OnNavTVClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.NavigateToAsync("tv");
 
-    private void OnOpenCinemaClicked(object? sender, RoutedEventArgs e)
-    {
-        var cinema = Vm.Cinema;
-        if (cinema is null)
-        {
-            Vm.StatusLine = "先选择一个图库,影院跟随图库存放。";
-            return;
-        }
-
-        var sessionFactory = ((App)Avalonia.Application.Current!).AppHost
-            .Services.GetRequiredService<Func<CView.Playback.Engine.VideoPlayerSession>>();
-        var playback = ((App)Avalonia.Application.Current!).AppHost.Services
-            .GetRequiredService<MainWindowViewModel>().Playback
-            ?? throw new InvalidOperationException("图库未打开。");
-        var window = new CinemaWindow(new CinemaViewModel(cinema, Vm.Settings, sessionFactory, playback));
-        window.Show(this);
-    }
+    private async void OnNavCinemaClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.NavigateToAsync("cinema");
 }

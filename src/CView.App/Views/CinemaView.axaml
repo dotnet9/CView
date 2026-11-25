@@ -1,12 +1,10 @@
-<arc:ArcWindow xmlns="https://github.com/avaloniaui"
-               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-               xmlns:vm="using:CView.App.ViewModels"
-               xmlns:cinema="using:CView.Infrastructure.Cinema"
-               xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-               x:Class="CView.App.Views.CinemaWindow"
-               x:DataType="vm:CinemaViewModel"
-               Title="影院"
-               Width="1280" Height="800">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.App.ViewModels"
+             xmlns:cinema="using:CView.Infrastructure.Cinema"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.App.Views.CinemaView"
+             x:DataType="vm:CinemaViewModel">
 
   <Grid RowDefinitions="Auto,*,Auto" Margin="12" RowSpacing="10">
 
@@ -58,4 +56,4 @@
 
   </Grid>
 
-</arc:ArcWindow>
+</UserControl>

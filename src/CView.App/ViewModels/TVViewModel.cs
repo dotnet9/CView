@@ -11,14 +11,18 @@ public partial class TVViewModel : ObservableObject
 {
     private readonly TVDatabase _db;
 
-    public TVViewModel(TVDatabase database, Func<VideoPlayerSession> playerFactory)
+    public TVViewModel(TVDatabase database, Func<VideoPlayerSession> playerFactory,
+        Action<string, string> playFile)
     {
         _db = database;
         PlayerFactory = playerFactory;
+        _playFile = playFile;
         ReloadPlaylists();
     }
 
     public Func<VideoPlayerSession> PlayerFactory { get; }
+
+    private readonly Action<string, string> _playFile;
 
     public ObservableCollection<TVPlaylist> Playlists { get; } = new();
 
@@ -42,7 +46,7 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial string NextLine { get; set; } = string.Empty;
 
-    /// <summary>双击频道请求播放;由窗口转成播放会话。</summary>
+    /// <summary>双击频道请求播放;由视图转成播放会话。</summary>
     public event EventHandler<TVChannel>? PlayRequested;
 
     partial void OnSelectedPlaylistChanged(TVPlaylist? value)
@@ -139,9 +143,10 @@ public partial class TVViewModel : ObservableObject
     [RelayCommand]
     private void Play()
     {
-        if (SelectedChannel is not null)
+        if (SelectedChannel is { } channel)
         {
-            PlayRequested?.Invoke(this, SelectedChannel);
+            PlayRequested?.Invoke(this, channel);
+            _playFile(channel.Name, channel.Url);
         }
     }
 

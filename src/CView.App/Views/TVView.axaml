@@ -1,12 +1,10 @@
-<arc:ArcWindow xmlns="https://github.com/avaloniaui"
-               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-               xmlns:vm="using:CView.App.ViewModels"
-               xmlns:tv="using:CView.Infrastructure.TV"
-               xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-               x:Class="CView.App.Views.TVWindow"
-               x:DataType="vm:TVViewModel"
-               Title="电视直播"
-               Width="1200" Height="760">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.App.ViewModels"
+             xmlns:tv="using:CView.Infrastructure.TV"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.App.Views.TVView"
+             x:DataType="vm:TVViewModel">
 
   <Grid ColumnDefinitions="320,*" Margin="12" ColumnSpacing="12">
 
@@ -51,7 +49,7 @@
 
       <ListBox Grid.Row="1" ItemsSource="{Binding Channels}"
                SelectedItem="{Binding SelectedChannel}"
-               DoubleTapped="OnChannelDoubleTapped">
+               DoubleTapped="OnChannelDoubleTapped" x:Name="ChannelsList">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="tv:TVChannel">
             <Border Padding="8,6" CornerRadius="6">
@@ -72,4 +70,4 @@
 
   </Grid>
 
-</arc:ArcWindow>
+</UserControl>

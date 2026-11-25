@@ -6,79 +6,99 @@
                x:Class="CView.App.Views.MainWindow"
                x:DataType="vm:MainWindowViewModel"
                Title="CView"
-               Width="1280" Height="820">
+               Width="1360" Height="860">
 
-  <DockPanel>
+  <Grid ColumnDefinitions="200,*">
 
-    <!-- 顶栏:Arc 设计令牌描边,按钮走 arc: 控件。 -->
-    <StackPanel DockPanel.Dock="Top" Spacing="0">
-      <Border Height="56" Padding="16,0"
-              BorderThickness="0,0,0,1"
-              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <arc:Button Content="选择图库文件夹" Variant="Secondary" Click="OnChooseLibraryClicked" />
-          <arc:Button Content="重新扫描" Variant="Ghost" Click="OnRescanClicked" />
-          <arc:Button Content="电视直播" Variant="Ghost" Click="OnOpenTVClicked" />
-          <arc:Button Content="影院" Variant="Ghost" Click="OnOpenCinemaClicked" />
-          <ProgressBar Width="140" VerticalAlignment="Center"
-                       IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
-          <TextBlock Text="{Binding StatusLine}" VerticalAlignment="Center"
+    <!-- 侧边栏:模块导航 + 主题切换。 -->
+    <Border Grid.Column="0" Padding="12"
+            BorderThickness="0,0,1,0"
+            BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+      <DockPanel>
+        <arc:ThemeSwitcher DockPanel.Dock="Bottom" IsIconOnly="True" HorizontalAlignment="Left" />
+
+        <StackPanel Spacing="6">
+          <TextBlock Text="CView" FontSize="18" FontWeight="Bold" Margin="0,4,0,12"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <arc:Button Content="图库" HorizontalAlignment="Stretch"
+                      Variant="Secondary" Click="OnNavGalleryClicked" />
+          <arc:Button Content="电视直播" HorizontalAlignment="Stretch"
+                      Variant="Ghost" Click="OnNavTVClicked" />
+          <arc:Button Content="影院" HorizontalAlignment="Stretch"
+                      Variant="Ghost" Click="OnNavCinemaClicked" />
+          <Separator Margin="0,8" />
+          <arc:Button Content="选择图库文件夹" HorizontalAlignment="Stretch"
+                      Variant="Secondary" Click="OnChooseLibraryClicked" />
+          <arc:Button Content="重新扫描" HorizontalAlignment="Stretch"
+                      Variant="Ghost" Click="OnRescanClicked" />
+          <TextBlock Text="{Binding StatusLine}" TextWrapping="Wrap" Margin="0,12,0,0"
                      FontSize="{arc:ArcDesignTokenResource TypeSM}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </StackPanel>
-      </Border>
-      <Border Height="44" Padding="16,0"
-              BorderThickness="0,0,0,1"
-              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <arc:Button Content="{Binding SortLabel}" Variant="Secondary" Click="OnCycleSortClicked" />
-          <arc:Button Content="{Binding FilterLabel}" Variant="Secondary" Click="OnCycleFilterClicked" />
-          <arc:Input Width="220" PlaceholderText="搜索文件名 / 关键词" Text="{Binding Keyword}" />
-          <arc:Button Content="搜索" Variant="Ghost" Command="{Binding ApplyFiltersCommand}" />
-        </StackPanel>
-      </Border>
-    </StackPanel>
+      </DockPanel>
+    </Border>
 
-    <Panel>
-      <!-- 空态:尚未选库 -->
-      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
-                  IsVisible="{Binding !HasLibrary}">
-        <TextBlock Text="选择一个照片文件夹,建立你的图库。"
-                   FontSize="{arc:ArcDesignTokenResource TypeLG}"
-                   FontWeight="Medium"
-                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
-        <TextBlock Text="元数据旁挂保存,不改你的照片;扫描、缩略图与识别结果都在图库数据目录里。"
-                   FontSize="{arc:ArcDesignTokenResource TypeSM}"
-                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-      </StackPanel>
+    <!-- 右侧:三个模块面板,按导航切换。 -->
+    <Grid Grid.Column="1">
 
-      <ScrollViewer x:Name="GridScroller" Padding="12">
-        <ItemsControl ItemsSource="{Binding Rows}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <VirtualizingStackPanel />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PhotoRowViewModel">
-              <ItemsControl ItemsSource="{Binding Cells}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:PhotoCellViewModel">
-                    <views:PhotoCell Width="150" Height="150" Margin="0,0,8,8" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-    </Panel>
+      <Grid IsVisible="{Binding ShowGallery}" RowDefinitions="Auto,*" RowSpacing="0">
+        <Border Grid.Row="0" Height="44" Padding="12,0"
+                BorderThickness="0,0,0,1"
+                BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <arc:Button Content="{Binding SortLabel}" Variant="Secondary" Click="OnCycleSortClicked" />
+            <arc:Button Content="{Binding FilterLabel}" Variant="Secondary" Click="OnCycleFilterClicked" />
+            <arc:Input Width="220" PlaceholderText="搜索文件名 / 关键词" Text="{Binding Keyword}" />
+            <arc:Button Content="搜索" Variant="Ghost" Command="{Binding ApplyFiltersCommand}" />
+            <ProgressBar Width="120" VerticalAlignment="Center"
+                         IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
+          </StackPanel>
+        </Border>
 
-  </DockPanel>
+        <Panel Grid.Row="1">
+          <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Text="图库是空的:重新扫描,或往文件夹里放照片。"
+                     FontSize="{arc:ArcDesignTokenResource TypeLG}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}"
+                     IsVisible="{Binding !HasLibrary}" />
+          <ScrollViewer x:Name="GridScroller" Padding="12">
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PhotoRowViewModel">
+                  <ItemsControl ItemsSource="{Binding Cells}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PhotoCellViewModel">
+                        <views:PhotoCell Width="150" Height="150" Margin="0,0,8,8" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </Grid>
+
+      <Panel Grid.Column="1" IsVisible="{Binding ShowTV}">
+        <views:TVView DataContext="{Binding TvModule}" />
+      </Panel>
+
+      <Panel Grid.Column="1" IsVisible="{Binding ShowCinema}">
+        <views:CinemaView DataContext="{Binding CinemaModule}" />
+      </Panel>
+
+    </Grid>
+
+  </Grid>
 
 </arc:ArcWindow>

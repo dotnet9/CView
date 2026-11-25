@@ -19,15 +19,18 @@ public partial class CinemaViewModel : ObservableObject
     private readonly CView.Infrastructure.Playback.PlaybackProgressStore _playback;
     private readonly HttpClient _http = new();
     private readonly SemaphoreSlim _posterGate = new(4, 4);
+    private readonly Action<string, string> _playFile;
 
     public CinemaViewModel(CinemaDatabase database, SettingsStore settings,
         Func<VideoPlayerSession> playerFactory,
-        CView.Infrastructure.Playback.PlaybackProgressStore playback)
+        CView.Infrastructure.Playback.PlaybackProgressStore playback,
+        Action<string, string> playFile)
     {
         _db = database;
         _settings = settings;
         _playback = playback;
         PlayerFactory = playerFactory;
+        _playFile = playFile;
         Reload();
     }
 
@@ -49,8 +52,12 @@ public partial class CinemaViewModel : ObservableObject
     /// <summary>双击请求播放;由窗口转成播放会话。</summary>
     public event EventHandler<CinemaMovie>? PlayRequested;
 
+    /// <summary>扫描根目录;外壳「重新扫描影院」复用。</summary>
+    public string? MoviesRoot { get; private set; }
+
     public async Task ScanFolderAsync(string folder)
     {
+        MoviesRoot = folder;
         StatusLine = "扫描影片中…";
         var count = await Task.Run(() => _db.ImportFolder(folder));
         Reload();
@@ -104,9 +111,10 @@ public partial class CinemaViewModel : ObservableObject
     [RelayCommand]
     private void Play()
     {
-        if (Selected is not null)
+        if (Selected is { } movie)
         {
-            PlayRequested?.Invoke(this, Selected);
+            PlayRequested?.Invoke(this, movie);
+            _playFile(movie.Title, movie.FilePath);
         }
     }
 
@@ -149,7 +157,7 @@ public partial class CinemaViewModel : ObservableObject
         });
     }
 
-    private void Reload()
+    public void Reload()
     {
         Movies.Clear();
         foreach (var movie in _db.GetAll())
