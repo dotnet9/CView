@@ -1,0 +1,20 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using CView.App.ViewModels;
+
+namespace CView.App.Views;
+
+public partial class PhotoCell : UserControl
+{
+    public PhotoCell()
+    {
+        InitializeComponent();
+        Tapped += (_, _) =>
+        {
+            if (DataContext is PhotoCellViewModel cell)
+            {
+                cell.IsSelected = !cell.IsSelected;
+            }
+        };
+    }
+}

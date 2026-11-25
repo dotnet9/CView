@@ -3,7 +3,8 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using CView.App.ViewModels;
 using CView.App.Views;
-using CView.Infrastructure.Data;
+using CView.Infrastructure.Library;
+using CView.Infrastructure.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -37,11 +38,12 @@ public partial class App : Application
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
 
-        // 图库根目录:首版固定在本地应用数据;M1 建库引导再做成可选路径。
-        var libraryRoot = Path.Combine(
+        // 数据根目录:旁挂数据(元数据/缩略图/设置)都在应用数据区,照片目录保持原样。
+        var dataRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CView", "Library");
-        builder.Services.AddSingleton(new GalleryDatabase(libraryRoot));
+            "CView");
+        builder.Services.AddSingleton(new SettingsStore(Path.Combine(dataRoot, "settings.json")));
+        builder.Services.AddSingleton<ILibrarySessionFactory>(new LibrarySessionFactory(dataRoot));
         builder.Services.AddSingleton<MainWindowViewModel>();
 
         return builder.Build();

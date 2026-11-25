@@ -12,13 +12,15 @@ namespace CView.Infrastructure.Imaging;
 /// </summary>
 public sealed class ThumbnailService
 {
-    private readonly string _rootFolder;
+    private readonly string _photoRoot;
     private readonly string _cacheFolder;
     private readonly string _cacheDbPath;
 
-    public ThumbnailService(GalleryDatabase gallery)
+    /// <param name="photoRoot">照片所在文件夹;资产 ID 相对它解析。</param>
+    /// <param name="gallery">旁挂数据目录:缩略图文件与记账库都放这里,不污染照片目录。</param>
+    public ThumbnailService(string photoRoot, GalleryDatabase gallery)
     {
-        _rootFolder = gallery.RootPath;
+        _photoRoot = photoRoot;
         _cacheFolder = Path.Combine(gallery.RootPath, "Thumbnails");
         _cacheDbPath = gallery.DerivedCachePath;
     }
@@ -26,7 +28,7 @@ public sealed class ThumbnailService
     /// <summary>取缩略图文件路径;缓存失效或缺失时当场渲染。源文件不存在则抛异常。</summary>
     public string GetOrRender(AssetRecord asset, ThumbnailTier tier)
     {
-        var sourcePath = Path.Combine(_rootFolder, asset.Id);
+        var sourcePath = Path.Combine(_photoRoot, asset.Id);
         var sourceMtime = new DateTimeOffset(File.GetLastWriteTimeUtc(sourcePath)).ToUnixTimeSeconds();
 
         if (TryGetCached(asset.Id, tier, sourceMtime, out var cachedPath))

@@ -1,0 +1,57 @@
+using System.Security.Cryptography;
+using System.Text;
+using CView.Infrastructure.Data;
+using CView.Infrastructure.Imaging;
+using CView.Infrastructure.Scanning;
+
+namespace CView.Infrastructure.Library;
+
+/// <summary>一次打开的图库会话:照片根目录 + 旁挂数据(元数据/缩略图/扫描)。</summary>
+public interface ILibrarySession
+{
+    /// <summary>照片所在根目录,资产 ID 相对它解析。</summary>
+    string PhotoRoot { get; }
+
+    MetadataStore Store { get; }
+
+    ThumbnailService Thumbnails { get; }
+
+    LibraryScanner Scanner { get; }
+}
+
+public sealed class LibrarySession : ILibrarySession
+{
+    public LibrarySession(string photoRoot, string dataRoot)
+    {
+        PhotoRoot = photoRoot;
+        var gallery = new GalleryDatabase(dataRoot);
+        Store = new MetadataStore(gallery);
+        Thumbnails = new ThumbnailService(photoRoot, gallery);
+        Scanner = new LibraryScanner();
+        Store.Initialize();
+    }
+
+    public string PhotoRoot { get; }
+
+    public MetadataStore Store { get; }
+
+    public ThumbnailService Thumbnails { get; }
+
+    public LibraryScanner Scanner { get; }
+}
+
+/// <summary>会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。</summary>
+public interface ILibrarySessionFactory
+{
+    ILibrarySession Create(string photoRoot);
+}
+
+public sealed class LibrarySessionFactory(string baseDataRoot) : ILibrarySessionFactory
+{
+    public ILibrarySession Create(string photoRoot)
+    {
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(photoRoot))))[..12];
+        var dataRoot = Path.Combine(baseDataRoot, "Libraries", key);
+        return new LibrarySession(photoRoot, dataRoot);
+    }
+}

@@ -1,8 +1,42 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using CView.App.ViewModels;
 
 namespace CView.App.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    private MainWindowViewModel Vm => (MainWindowViewModel)DataContext!;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        GridScroller.ScrollChanged += (_, _) =>
+        {
+            if (GridScroller.Extent.Height > 0 &&
+                GridScroller.Offset.Y + GridScroller.Viewport.Height >=
+                GridScroller.Extent.Height - GridScroller.Viewport.Height * 1.5)
+            {
+                Vm.LoadMore();
+            }
+        };
+        Opened += async (_, _) => await Vm.OpenLastLibraryAsync();
+    }
+
+    private async void OnChooseLibraryClicked(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "选择照片文件夹",
+            AllowMultiple = false,
+        });
+
+        if (folders.Count > 0)
+        {
+            await Vm.OpenLibraryAsync(folders[0].Path.LocalPath);
+        }
+    }
+
+    private async void OnRescanClicked(object? sender, RoutedEventArgs e) => await Vm.RescanAsync();
 }

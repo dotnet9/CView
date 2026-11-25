@@ -3,6 +3,7 @@ using CView.Core.Layout;
 using CView.Core.Media;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
+using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
 using SkiaSharp;
 
@@ -13,6 +14,7 @@ RunHashChecks();
 RunTierChecks();
 await RunGalleryChecks();
 RunThumbnailChecks();
+RunSettingsChecks();
 
 if (failures.Count == 0)
 {
@@ -63,7 +65,7 @@ void RunThumbnailChecks()
     File.WriteAllBytes(sourcePath, EncodePng(400, 300));
     var asset = new AssetRecord("photo.png", "photo.png", 0, 0, 400, 300, 100, AssetKind.Image, IsDeleted: false);
 
-    var service = new ThumbnailService(new GalleryDatabase(root));
+    var service = new ThumbnailService(root, new GalleryDatabase(root));
     var cached = service.GetOrRender(asset, ThumbnailTier.Small);
     Expect(File.Exists(cached), "首渲染落盘");
     using (var decoded = SKBitmap.Decode(cached))
@@ -103,6 +105,31 @@ void RunThumbnailChecks()
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
+    }
+}
+
+void RunSettingsChecks()
+{
+    // 设置存取:写读回环,损坏文件回退默认值。
+    var file = Path.Combine(Path.GetTempPath(), "cview-settings-" + Guid.NewGuid().ToString("N") + ".json");
+    var store = new SettingsStore(file);
+
+    Expect(store.Load().LastLibraryPath is null, "无文件时返回默认设置");
+
+    store.Save(new AppSettings(@"D:\Photos"));
+    var reloaded = new SettingsStore(file).Load();
+    Expect(reloaded.LastLibraryPath == @"D:\Photos", "保存后能原样读回");
+
+    File.WriteAllText(file, "{ broken json");
+    Expect(new SettingsStore(file).Load().LastLibraryPath is null, "损坏文件回退默认值");
+
+    try
+    {
+        File.Delete(file);
+    }
+    catch (IOException)
+    {
+        // 临时文件清理失败不作为检查失败。
     }
 }
 

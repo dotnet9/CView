@@ -1,19 +1,165 @@
+using System.Collections.ObjectModel;
+using CView.Infrastructure.Library;
+using CView.Infrastructure.Platform;
+using CView.Infrastructure.Scanning;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace CView.App.ViewModels;
 
-/// <summary>主窗口状态树骨架:M1 起按「图库 / 网盘 / 影院 / 电视」分域扩展。</summary>
+/// <summary>
+/// 主窗口状态树:选库 → 扫描对账 → 按拍摄时间倒序分页窗口。
+/// 大图库不整表拉取:每页 <see cref="PageSize" /> 条,滚近页尾再续载(窗口策略)。
+/// </summary>
 public partial class MainWindowViewModel : ObservableObject
 {
+    private const int PageSize = 300;
+
+    private readonly ILibrarySessionFactory _sessionFactory;
+    private readonly SettingsStore _settings;
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
+
+    private ILibrarySession? _session;
+    private int _offset;
+    private long _totalVisible;
+    private bool _reachedEnd;
+
+    public MainWindowViewModel(ILibrarySessionFactory sessionFactory, SettingsStore settings)
+    {
+        _sessionFactory = sessionFactory;
+        _settings = settings;
+    }
+
+    public ObservableCollection<PhotoCellViewModel> Cells { get; } = new();
+
     [ObservableProperty]
     public partial string Title { get; set; } = "CView";
 
     [ObservableProperty]
-    public partial string Subtitle { get; set; } =
-        "本地优先照片与媒体库 · M0 骨架:分层 / Semi+Ursa / DI 宿主已就绪";
+    public partial string StatusLine { get; set; } = "选择一个照片文件夹开始;元数据旁挂保存,不改你的照片。";
 
-    [RelayCommand]
-    private void Ready() =>
-        Subtitle = "按钮 → 命令 → 状态通知链路 ✓,下一步 M1:文件夹图库扫描与网格。";
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasLibrary { get; set; }
+
+    public async Task OpenLibraryAsync(string photoRoot)
+    {
+        IsBusy = true;
+        try
+        {
+            SwitchLibrary(photoRoot);
+            await ScanAsync();
+            await LoadNextPageAsync();
+            _settings.Save(new AppSettings(photoRoot));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>启动时静默恢复上次图库;失败不拦启动。</summary>
+    public async Task OpenLastLibraryAsync()
+    {
+        var last = _settings.Load().LastLibraryPath;
+        if (last is not null && Directory.Exists(last))
+        {
+            await OpenLibraryAsync(last);
+        }
+    }
+
+    public async Task RescanAsync()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await ScanAsync();
+            ResetWindow();
+            await LoadNextPageAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>滚近页尾时由视图触发续载;栅栏防抖。</summary>
+    public async void LoadMore()
+    {
+        if (_session is null || IsBusy || _reachedEnd)
+        {
+            return;
+        }
+
+        await _loadGate.WaitAsync();
+        try
+        {
+            await LoadNextPageAsync();
+        }
+        finally
+        {
+            _loadGate.Release();
+        }
+    }
+
+    private void SwitchLibrary(string photoRoot)
+    {
+        ResetWindow();
+        _session = _sessionFactory.Create(photoRoot);
+        HasLibrary = true;
+        _reachedEnd = false;
+    }
+
+    private async Task ScanAsync()
+    {
+        var session = _session!;
+        var progress = new Progress<ScanReport>(report =>
+            StatusLine = $"扫描中… 已入库 {report.Upserted} 个");
+        var report = await session.Scanner.ScanAsync(session.PhotoRoot, session.Store, progress);
+        _totalVisible = session.Store.CountVisibleAssets();
+        StatusLine = $"扫描完成:入库 {report.Upserted},移入回收站 {report.Removed},可见 {_totalVisible} 张";
+    }
+
+    private async Task LoadNextPageAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var page = await Task.Run(() => session.Store.QueryPage(_offset, PageSize));
+        if (page.Count == 0)
+        {
+            _reachedEnd = true;
+            return;
+        }
+
+        foreach (var asset in page)
+        {
+            var cell = new PhotoCellViewModel(asset);
+            cell.LoadThumbnail(session.Thumbnails);
+            Cells.Add(cell);
+        }
+
+        _offset += page.Count;
+    }
+
+    private void ResetWindow()
+    {
+        foreach (var cell in Cells)
+        {
+            cell.Unload();
+        }
+
+        Cells.Clear();
+        _offset = 0;
+        _totalVisible = 0;
+    }
 }
