@@ -63,6 +63,7 @@ await RunPlaybackChecks();
 await RunVlcChecks();
 RunSubtitleChecks();
 RunTagIndexChecks();
+RunTokenizerChecks();
 
 if (failures.Count == 0)
 {
@@ -84,6 +85,32 @@ void Expect(bool condition, string name)
     {
         failures.Add(name);
     }
+}
+
+/// <summary>从当前目录向上找指定相对路径(仓库根处运行 dotnet run 时即命中)。</summary>
+static string? FindDirectoryUpward(string relativePath)
+{
+    var directory = new DirectoryInfo(Environment.CurrentDirectory);
+    for (var i = 0; i < 6 && directory is not null; i++)
+    {
+        var candidate = Path.Combine(directory.FullName, relativePath);
+        if (Directory.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        directory = directory.Parent;
+    }
+
+    return null;
+}
+
+/// <summary>编码布局校验:pad 段之前一位必须是 eos(全满时 eos 在末尾)。</summary>
+static bool EndsWithEosBeforePads(int[] ids, SiglipTokenizer tokenizer)
+{
+    var padStart = Array.IndexOf(ids, tokenizer.PadId);
+    var eosIndex = padStart < 0 ? ids.Length - 1 : padStart - 1;
+    return eosIndex >= 0 && ids[eosIndex] == tokenizer.EosId;
 }
 
 void RunHashChecks()
@@ -423,6 +450,44 @@ void RunTagIndexChecks()
     Expect(TagIndex.CosineSimilarity([1f, 0f], [0f, 1f]) == 0, "正交向量相似度为 0");
     Expect(Math.Abs(TagIndex.CosineSimilarity([2f, 0f], [0.5f, 0f]) - 1.0) < 1e-9, "同向相似度为 1");
     Expect(TagIndex.CosineSimilarity([0f, 0f], [1f, 1f]) == 0, "零向量相似度安全为 0");
+}
+
+void RunTokenizerChecks()
+{
+    var assets = FindDirectoryUpward("Resources/Models/SigLIP2");
+    if (assets is null)
+    {
+        Console.WriteLine("  (未找到 SigLIP2 数据资产,跳过分词器检查)");
+        return;
+    }
+
+    var tokenizer = SiglipTokenizer.Load(assets);
+    Expect(tokenizer.MaxLength == 64 && tokenizer.PadId == 0 && tokenizer.EosId == 1,
+        "分词器元数据正确(pad=0 eos=1 max=64)");
+
+    var ids = tokenizer.Encode("a photo of a mountain");
+    Expect(ids.Length == 64, "编码补齐到 64");
+    Expect(EndsWithEosBeforePads(ids, tokenizer), "eos 紧挨 pad 段之前");
+    Expect(ids.Take(8).All(i => i >= 0 && i < tokenizer.VocabSize), "前段是合法词元 ID");
+    Expect(ids.SequenceEqual(tokenizer.Encode("a photo of a mountain")), "编码确定性");
+
+    var chinese = tokenizer.Encode("海边 beach");
+    Expect(EndsWithEosBeforePads(chinese, tokenizer), "中文编码同样以 eos 收尾");
+    Expect(chinese.Take(20).Any(i => i != tokenizer.PadId && i != tokenizer.EosId),
+        "中文编码产生实词元");
+
+    // BPE 合并真实发生:▁ 与 photo 应并成单 id 而非逐字符。
+    var photoId = tokenizer.IdOf("▁photo");
+    Expect(photoId is not null && ids.Contains(photoId.Value), "▁photo 经合并命中单 id");
+
+    // 真实标签索引与分词器同源加载,构成零样本管线的两半。
+    using var tagsStream = File.OpenRead(Path.Combine(assets, "tags.json"));
+    using var embeddingsStream = File.OpenRead(Path.Combine(assets, "tag_embeddings.bin"));
+    var index = TagIndex.Load(tagsStream, embeddingsStream);
+    Expect(index.Tags.Count == 208, "真实标签表 208 条");
+    Expect(index.Tags.Any(t => t.Id == "beach" && t.Title == "海边"), "海边标签在表且中文标题正确");
+    var prompts = index.Tags.SelectMany(t => t.Prompts).Take(50);
+    Expect(prompts.All(p => tokenizer.Encode(p).Length == 64), "标签提示词全部可编码到固定长度");
 }
 
 void RunTierChecks()
