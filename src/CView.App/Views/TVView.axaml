@@ -64,8 +64,13 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <arc:Button Grid.Row="2" Content="▶ 播放选中频道" Command="{Binding PlayCommand}"
-                  HorizontalAlignment="Left" />
+      <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+        <arc:Button Content="▶ 播放选中频道" Command="{Binding PlayCommand}" />
+        <arc:Button Content="⏪ 回看当前档" Command="{Binding PlayCatchupNowCommand}"
+                    IsVisible="{Binding NowProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <arc:Button Content="⏩ 回看下一档" Command="{Binding PlayCatchupNextCommand}"
+                    IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
     </Grid>
 
   </Grid>

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CView.Content.Iptv;
 using CView.Infrastructure.TV;
 using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -45,6 +46,12 @@ public partial class TVViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string NextLine { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial TVProgram? NowProgram { get; set; }
+
+    [ObservableProperty]
+    public partial TVProgram? NextProgram { get; set; }
 
     /// <summary>双击频道请求播放;由视图转成播放会话。</summary>
     public event EventHandler<TVChannel>? PlayRequested;
@@ -157,14 +164,60 @@ public partial class TVViewModel : ObservableObject
         {
             NowLine = string.Empty;
             NextLine = string.Empty;
+            NowProgram = null;
+            NextProgram = null;
             return;
         }
 
         var around = _db.GetAround(channel.Id, DateTimeOffset.Now.ToUnixTimeMilliseconds());
-        NowLine = around.Count > 0 ? $"正在播:{around[0].Title}" : "现在:暂无节目单";
-        NextLine = around.Count > 1
-            ? $"接下来 {HHmm(around[1].StartMs)} {around[1].Title}"
-            : string.Empty;
+        NowProgram = around.Count > 0 ? around[0] : null;
+        NextProgram = around.Count > 1 ? around[1] : null;
+        NowLine = NowProgram is null
+            ? "现在:暂无节目单"
+            : $"正在播:{NowProgram.Title} {HHmm(NowProgram.StartMs)}-{HHmm(NowProgram.EndMs)}";
+        NextLine = NextProgram is null
+            ? string.Empty
+            : $"接下来 {HHmm(NextProgram.StartMs)} {NextProgram.Title}";
+    }
+
+    /// <summary>回看指定档节目:频道带 catchup-source 模板才可用。</summary>
+    [RelayCommand]
+    public async Task PlayCatchupNowAsync()
+    {
+        await PlayCatchupAsync(NowProgram, "回看:正在播档");
+    }
+
+    [RelayCommand]
+    public async Task PlayCatchupNextAsync()
+    {
+        await PlayCatchupAsync(NextProgram, "回看:下一档");
+    }
+
+    private async Task PlayCatchupAsync(TVProgram? program, string label)
+    {
+        var channel = SelectedChannel;
+        if (channel is null || program is null)
+        {
+            return;
+        }
+
+        var template = channel.CatchUpSource;
+        if (string.IsNullOrWhiteSpace(template))
+        {
+            StatusLine = "该频道未声明回看模板。";
+            return;
+        }
+
+        var url = CatchupBuilder.Build(template, channel.Url, new CatchupWindow(program.StartMs, program.EndMs));
+        if (url is null)
+        {
+            StatusLine = "回看地址构建失败。";
+            return;
+        }
+
+        _playFile($"{label} {program.Title}", url);
+        StatusLine = $"{label}:{program.Title}";
+        await Task.CompletedTask;
     }
 
     private static string HHmm(long ms) =>
