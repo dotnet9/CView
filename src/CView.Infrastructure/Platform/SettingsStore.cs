@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace CView.Infrastructure.Platform;
 
-/// <summary>应用级持久化设置(v0 只有最近图库)。</summary>
-public sealed record AppSettings(string? LastLibraryPath);
+/// <summary>应用级持久化设置:最近图库与 TMDB 刮削密钥。</summary>
+public sealed record AppSettings(string? LastLibraryPath, string? TmdbApiKey = null);
 
 /// <summary>JSON 文件存取;文件损坏时回退默认值,不让坏文件挡住启动。</summary>
 public sealed class SettingsStore

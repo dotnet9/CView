@@ -15,6 +15,7 @@
         <Button Content="选择图库文件夹" Click="OnChooseLibraryClicked" />
         <Button Content="重新扫描" Click="OnRescanClicked" />
         <Button Content="电视直播" Click="OnOpenTVClicked" />
+        <Button Content="影院" Click="OnOpenCinemaClicked" />
         <ProgressBar Width="160" VerticalAlignment="Center"
                      IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
         <TextBlock Text="{Binding StatusLine}" VerticalAlignment="Center" Opacity="0.75" />

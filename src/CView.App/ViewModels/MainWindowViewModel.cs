@@ -47,6 +47,12 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>当前图库的电视库;没开图库为 null。</summary>
     public CView.Infrastructure.TV.TVDatabase? TV => _session?.TV;
 
+    /// <summary>当前图库的影院库;没开图库为 null。</summary>
+    public CView.Infrastructure.Cinema.CinemaDatabase? Cinema => _session?.Cinema;
+
+    /// <summary>应用级设置存取(影院窗读 TMDB Key)。</summary>
+    public SettingsStore Settings => _settings;
+
     [ObservableProperty]
     public partial string Title { get; set; } = "CView";
 

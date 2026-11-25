@@ -85,4 +85,19 @@ public partial class MainWindow : Window
         var window = new TVWindow(new TVViewModel(tv, sessionFactory));
         window.Show(this);
     }
+
+    private void OnOpenCinemaClicked(object? sender, RoutedEventArgs e)
+    {
+        var cinema = Vm.Cinema;
+        if (cinema is null)
+        {
+            Vm.StatusLine = "先选择一个图库,影院跟随图库存放。";
+            return;
+        }
+
+        var sessionFactory = ((App)Avalonia.Application.Current!).AppHost
+            .Services.GetRequiredService<Func<CView.Playback.Engine.VideoPlayerSession>>();
+        var window = new CinemaWindow(new CinemaViewModel(cinema, Vm.Settings, sessionFactory));
+        window.Show(this);
+    }
 }
