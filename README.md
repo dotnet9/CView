@@ -27,7 +27,7 @@ dotnet run --project tests/CView.Checks     # 逻辑自检
 ## 路线
 
 - [x] M0 骨架:分层 / Semi+Ursa 主题 / DI 宿主
-- [ ] M1 文件夹图库:扫描、缩略图、四种网格、查看器
+- [x] M1 文件夹图库:扫描、缩略图、虚拟化网格、查看器、选择与回收站
 - [ ] M2 播放内核:ffmpeg 管道转封装、字幕
 - [ ] M3 端侧智能:ONNX 场景 / OCR / 相似度
 - [ ] M4 IPTV:M3U / EPG / 回看

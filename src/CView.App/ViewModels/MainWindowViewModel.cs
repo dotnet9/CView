@@ -111,6 +111,60 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>全选可见窗口里的资产(⌘/Ctrl+A)。</summary>
+    public void SelectAll()
+    {
+        foreach (var cell in VisibleCells())
+        {
+            cell.IsSelected = true;
+        }
+    }
+
+    public void ClearSelection()
+    {
+        foreach (var cell in VisibleCells())
+        {
+            cell.IsSelected = false;
+        }
+    }
+
+    /// <summary>选中项软删除进回收站并清掉其缩略图缓存,随后重载窗口。</summary>
+    public async Task DeleteSelectedAsync()
+    {
+        var session = _session;
+        var ids = SelectedIds().ToList();
+        if (session is null || ids.Count == 0)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await Task.Run(() => session.Store.MarkDeleted(ids));
+            foreach (var id in ids)
+            {
+                session.Thumbnails.Evict(id);
+            }
+
+            var removed = ids.Count;
+            ResetWindow();
+            _totalVisible = session.Store.CountVisibleAssets();
+            StatusLine = $"已删除 {removed} 张进回收站,可见 {_totalVisible} 张";
+            await LoadNextPageAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private IEnumerable<PhotoCellViewModel> VisibleCells() =>
+        Rows.SelectMany(row => row.Cells).Where(cell => cell is not null).Select(cell => cell!);
+
+    private IEnumerable<string> SelectedIds() =>
+        VisibleCells().Where(cell => cell.IsSelected).Select(cell => cell.Asset.Id);
+
     private void SwitchLibrary(string photoRoot)
     {
         ResetWindow();

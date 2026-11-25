@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CView.App.ViewModels;
@@ -22,6 +23,25 @@ public partial class MainWindow : Window
             }
         };
         Opened += async (_, _) => await Vm.OpenLastLibraryAsync();
+
+        KeyDown += (_, e) =>
+        {
+            switch (e.Key)
+            {
+                case Key.A when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                    Vm.SelectAll();
+                    e.Handled = true;
+                    break;
+                case Key.Delete:
+                    _ = Vm.DeleteSelectedAsync();
+                    e.Handled = true;
+                    break;
+                case Key.Escape:
+                    Vm.ClearSelection();
+                    e.Handled = true;
+                    break;
+            }
+        };
 
         // DataContext 在构造之后由宿主注入,订阅挂在其变化上。
         DataContextChanged += (_, _) =>
