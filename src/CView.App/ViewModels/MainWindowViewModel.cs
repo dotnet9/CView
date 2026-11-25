@@ -58,6 +58,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>当前图库的影院库;没开图库为 null。</summary>
     public CView.Infrastructure.Cinema.CinemaDatabase? Cinema => _session?.Cinema;
 
+    /// <summary>当前图库的播放进度库;没开图库为 null。</summary>
+    public CView.Infrastructure.Playback.PlaybackProgressStore? Playback => _session?.Playback;
+
     /// <summary>应用级设置存取(影院窗读 TMDB Key)。</summary>
     public SettingsStore Settings => _settings;
 
@@ -269,9 +272,11 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (cell.Asset.Kind == AssetKind.Video)
         {
-            var source = new Uri(Path.Combine(session.PhotoRoot, cell.Asset.Id));
-            PlayerReady?.Invoke(this,
-                new PlayerViewModel(_playerFactory(), cell.Asset.FileName, source));
+            var filePath = Path.Combine(session.PhotoRoot, cell.Asset.Id);
+            var resume = session.Playback.GetResumable(filePath)?.PositionMs ?? 0;
+            PlayerReady?.Invoke(this, new PlayerViewModel(
+                _playerFactory(), cell.Asset.FileName, new Uri(filePath), resume,
+                (position, duration) => session.Playback.Save(filePath, position, duration)));
             return;
         }
 

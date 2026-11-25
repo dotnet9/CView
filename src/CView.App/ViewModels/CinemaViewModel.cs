@@ -16,19 +16,24 @@ public partial class CinemaViewModel : ObservableObject
 {
     private readonly CinemaDatabase _db;
     private readonly SettingsStore _settings;
+    private readonly CView.Infrastructure.Playback.PlaybackProgressStore _playback;
     private readonly HttpClient _http = new();
     private readonly SemaphoreSlim _posterGate = new(4, 4);
 
     public CinemaViewModel(CinemaDatabase database, SettingsStore settings,
-        Func<VideoPlayerSession> playerFactory)
+        Func<VideoPlayerSession> playerFactory,
+        CView.Infrastructure.Playback.PlaybackProgressStore playback)
     {
         _db = database;
         _settings = settings;
+        _playback = playback;
         PlayerFactory = playerFactory;
         Reload();
     }
 
     public Func<VideoPlayerSession> PlayerFactory { get; }
+
+    public CView.Infrastructure.Playback.PlaybackProgressStore Playback => _playback;
 
     public ObservableCollection<CinemaMovie> Movies { get; } = new();
 

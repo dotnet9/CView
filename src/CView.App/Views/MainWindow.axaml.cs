@@ -101,7 +101,10 @@ public partial class MainWindow : ArcWindow
 
         var sessionFactory = ((App)Avalonia.Application.Current!).AppHost
             .Services.GetRequiredService<Func<CView.Playback.Engine.VideoPlayerSession>>();
-        var window = new CinemaWindow(new CinemaViewModel(cinema, Vm.Settings, sessionFactory));
+        var playback = ((App)Avalonia.Application.Current!).AppHost.Services
+            .GetRequiredService<MainWindowViewModel>().Playback
+            ?? throw new InvalidOperationException("图库未打开。");
+        var window = new CinemaWindow(new CinemaViewModel(cinema, Vm.Settings, sessionFactory, playback));
         window.Show(this);
     }
 }

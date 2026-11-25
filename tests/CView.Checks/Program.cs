@@ -76,6 +76,7 @@ RunTmdbChecks();
 RunCinemaChecks();
 RunWebDavChecks();
 RunQueryChecks();
+RunProgressChecks();
 
 if (failures.Count == 0)
 {
@@ -992,6 +993,42 @@ void RunQueryChecks()
     catch (IOException)
     {
         // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunProgressChecks()
+{
+    // 续看语义:5 秒内不续、接近片尾清零、中间可续、清单按时间倒序。
+    var dbPath = Path.Combine(Path.GetTempPath(), "cview-progress-" + Guid.NewGuid().ToString("N"));
+    var db = new CView.Infrastructure.Playback.PlaybackProgressStore(dbPath);
+
+    Expect(db.GetResumable("a.mkv") is null, "无记录不续播");
+
+    db.Save("a.mkv", 2_000, 120_000);
+    Expect(db.GetResumable("a.mkv") is null, "不足 5 秒不续播");
+
+    db.Save("a.mkv", 30_000, 120_000);
+    var resume = db.GetResumable("a.mkv");
+    Expect(resume is not null && resume!.PositionMs == 30_000 && resume.DurationMs == 120_000,
+        "中间位置可续播");
+
+    db.Save("b.mkv", 115_000, 120_000);
+    Expect(db.GetResumable("b.mkv") is null, "接近片尾按看完处理(清零)");
+
+    db.Save("a.mkv", 45_000, 120_000);
+    var all = db.GetResumableAll();
+    Expect(all.Count == 1 && all[0].PositionMs == 45_000, "清单只含可续播且为最新位置");
+
+    db.Save("c.mp4", 10_000, 90_000);
+    Expect(db.GetResumableAll().Count == 2, "两部影片均在续看清单");
+
+    try
+    {
+        File.Delete(dbPath);
+    }
+    catch (IOException)
+    {
+        // 临时文件清理失败不作为检查失败。
     }
 }
 

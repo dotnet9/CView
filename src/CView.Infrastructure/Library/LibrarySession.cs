@@ -3,6 +3,7 @@ using System.Text;
 using CView.Infrastructure.Cinema;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
+using CView.Infrastructure.Playback;
 using CView.Infrastructure.Scanning;
 using CView.Infrastructure.TV;
 
@@ -23,6 +24,8 @@ public interface ILibrarySession
     TVDatabase TV { get; }
 
     CinemaDatabase Cinema { get; }
+
+    PlaybackProgressStore Playback { get; }
 }
 
 public sealed class LibrarySession : ILibrarySession
@@ -36,6 +39,7 @@ public sealed class LibrarySession : ILibrarySession
         Scanner = new LibraryScanner();
         TV = new TVDatabase(gallery.TelevisionPath);
         Cinema = new CinemaDatabase(gallery.CinemaPath);
+        Playback = new PlaybackProgressStore(gallery.PlaybackPath);
         Store.Initialize();
     }
 
@@ -50,6 +54,8 @@ public sealed class LibrarySession : ILibrarySession
     public TVDatabase TV { get; }
 
     public CinemaDatabase Cinema { get; }
+
+    public PlaybackProgressStore Playback { get; }
 }
 
 /// <summary>会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。</summary>

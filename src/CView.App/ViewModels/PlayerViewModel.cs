@@ -10,17 +10,26 @@ public partial class PlayerViewModel : ObservableObject
 {
     private readonly VideoPlayerSession _session;
 
-    public PlayerViewModel(VideoPlayerSession session, string title, Uri source)
+    public PlayerViewModel(VideoPlayerSession session, string title, Uri source,
+        long resumeMs = 0, Action<long, long>? persist = null)
     {
         _session = session;
         Title = title;
         Source = source;
+        ResumeMs = resumeMs;
+        Persist = persist;
     }
 
     public VideoPlayerSession Session => _session;
 
     /// <summary>播放目标;窗口绑定视频宿主后再启动播放。</summary>
     public Uri Source { get; }
+
+    /// <summary>续播起点毫秒;0 表示从头播。</summary>
+    public long ResumeMs { get; }
+
+    /// <summary>进度落盘回调(位置,时长);窗口节拍器周期调用。</summary>
+    public Action<long, long>? Persist { get; }
 
     [ObservableProperty]
     public partial string Title { get; set; }

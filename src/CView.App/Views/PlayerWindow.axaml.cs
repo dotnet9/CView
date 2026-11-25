@@ -23,6 +23,18 @@ public partial class PlayerWindow : Window
         _vm.Open(_vm.Source);
         _vm.RefreshFromPlayer();
 
+        // 有续播点:进入 Playing 后跳一次(过早 Seek 会被解码器吞掉)。
+        if (_vm.ResumeMs > 0)
+        {
+            void SeekHandler(object? s, EventArgs e)
+            {
+                ((MediaPlayer)s!).Time = _vm.ResumeMs;
+                _vm.Session.Player.Playing -= SeekHandler;
+            }
+
+            _vm.Session.Player.Playing += SeekHandler;
+        }
+
         _vm.RequestClose += (_, _) => Close();
         _vm.Session.Player.EndReached += (_, _) =>
             Dispatcher.UIThread.Post(() => _vm.Stop());
@@ -30,11 +42,20 @@ public partial class PlayerWindow : Window
         {
             _ticker.Stop();
             VideoHost.MediaPlayer = null;
+            _vm.Persist?.Invoke(_vm.Session.Player.Time, _vm.Session.Player.Length);
             _vm.Stop();
         };
 
         _ticker = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background,
-            (_, _) => _vm.RefreshFromPlayer());
+            (_, _) =>
+            {
+                _vm.RefreshFromPlayer();
+                var player = _vm.Session.Player;
+                if (player.IsPlaying && player.Length > 0)
+                {
+                    _vm.Persist?.Invoke(player.Time, player.Length);
+                }
+            });
         _ticker.Start();
 
         KeyDown += (_, e) =>

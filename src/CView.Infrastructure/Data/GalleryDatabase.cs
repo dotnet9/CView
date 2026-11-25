@@ -29,6 +29,9 @@ public sealed class GalleryDatabase
     /// <summary>影院库:本地影片与 TMDB 刮削缓存;换图库自动换库。</summary>
     public string CinemaPath => Path.Combine(RootPath, "Cinema.db");
 
+    /// <summary>播放进度库:续看位置;换图库自动换库。</summary>
+    public string PlaybackPath => Path.Combine(RootPath, "Playback.db");
+
     /// <summary>打开主库连接并启用 WAL;生命周期归调用方。</summary>
     public SqliteConnection OpenMetadata()
     {

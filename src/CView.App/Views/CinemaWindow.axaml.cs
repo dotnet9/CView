@@ -46,7 +46,9 @@ public partial class CinemaWindow : ArcWindow
     private void Play(CinemaMovie movie)
     {
         var session = _vm.PlayerFactory();
-        var player = new PlayerViewModel(session, movie.Title, new Uri(movie.FilePath));
+        var resume = _vm.Playback.GetResumable(movie.FilePath)?.PositionMs ?? 0;
+        var player = new PlayerViewModel(session, movie.Title, new Uri(movie.FilePath),
+            resume, (position, duration) => _vm.Playback.Save(movie.FilePath, position, duration));
         _ = new PlayerWindow(player).ShowDialog(this);
     }
 
