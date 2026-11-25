@@ -11,21 +11,33 @@
   <DockPanel>
 
     <!-- 顶栏:Arc 设计令牌描边,按钮走 arc: 控件。 -->
-    <Border DockPanel.Dock="Top" Height="56" Padding="16,0"
-            BorderThickness="0,0,0,1"
-            BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <arc:Button Content="选择图库文件夹" Variant="Secondary" Click="OnChooseLibraryClicked" />
-        <arc:Button Content="重新扫描" Variant="Ghost" Click="OnRescanClicked" />
-        <arc:Button Content="电视直播" Variant="Ghost" Click="OnOpenTVClicked" />
-        <arc:Button Content="影院" Variant="Ghost" Click="OnOpenCinemaClicked" />
-        <ProgressBar Width="140" VerticalAlignment="Center"
-                     IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
-        <TextBlock Text="{Binding StatusLine}" VerticalAlignment="Center"
-                   FontSize="{arc:ArcDesignTokenResource TypeSM}"
-                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-      </StackPanel>
-    </Border>
+    <StackPanel DockPanel.Dock="Top" Spacing="0">
+      <Border Height="56" Padding="16,0"
+              BorderThickness="0,0,0,1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <arc:Button Content="选择图库文件夹" Variant="Secondary" Click="OnChooseLibraryClicked" />
+          <arc:Button Content="重新扫描" Variant="Ghost" Click="OnRescanClicked" />
+          <arc:Button Content="电视直播" Variant="Ghost" Click="OnOpenTVClicked" />
+          <arc:Button Content="影院" Variant="Ghost" Click="OnOpenCinemaClicked" />
+          <ProgressBar Width="140" VerticalAlignment="Center"
+                       IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
+          <TextBlock Text="{Binding StatusLine}" VerticalAlignment="Center"
+                     FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+      <Border Height="44" Padding="16,0"
+              BorderThickness="0,0,0,1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <arc:Button Content="{Binding SortLabel}" Variant="Secondary" Click="OnCycleSortClicked" />
+          <arc:Button Content="{Binding FilterLabel}" Variant="Secondary" Click="OnCycleFilterClicked" />
+          <arc:Input Width="220" PlaceholderText="搜索文件名 / 关键词" Text="{Binding Keyword}" />
+          <arc:Button Content="搜索" Variant="Ghost" Command="{Binding ApplyFiltersCommand}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
 
     <Panel>
       <!-- 空态:尚未选库 -->

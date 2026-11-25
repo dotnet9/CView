@@ -3,6 +3,26 @@ using Microsoft.Data.Sqlite;
 
 namespace CView.Infrastructure.Data;
 
+/// <summary>排序方式:六种覆盖名称/时间/尺寸。</summary>
+public enum PhotoSort
+{
+    CapturedDesc,
+    CapturedAsc,
+    TitleAsc,
+    TitleDesc,
+    SizeDesc,
+    SizeAsc,
+}
+
+/// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序。</summary>
+public sealed record AssetQuery(
+    int Offset,
+    int Limit,
+    AssetKind? Kind = null,
+    bool? Favorite = null,
+    string? Keyword = null,
+    PhotoSort Sort = PhotoSort.CapturedDesc);
+
 /// <summary>
 /// 图库主元数据库访问:assets 表的建表、批量对账、分页查询。
 /// 查询下推 SQLite、按窗口翻页,大图库不把全量拉进内存。
@@ -39,6 +59,17 @@ public sealed class MetadataStore
                 analyzed_at REAL NOT NULL
             );
             """);
+        // 旧库升列:M1 的库没有 favorite / keywords 列。
+        if (!ColumnExists(connection, "assets", "favorite"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;");
+        }
+
+        if (!ColumnExists(connection, "assets", "keywords"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN keywords TEXT NOT NULL DEFAULT '';");
+        }
+
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_captured ON assets(captured_at);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_deleted ON assets(deleted_at);");
     }
@@ -119,21 +150,47 @@ public sealed class MetadataStore
         transaction.Commit();
     }
 
-    /// <summary>按拍摄时间倒序分页;deleted 资产默认不出现。</summary>
-    public IReadOnlyList<AssetRecord> QueryPage(int offset, int limit)
+    /// <summary>按拍摄时间倒序分页(默认查询的便捷重载);deleted 资产默认不出现。</summary>
+    public IReadOnlyList<AssetRecord> QueryPage(int offset, int limit) =>
+        QueryPage(new AssetQuery(offset, limit));
+
+    /// <summary>带排序与筛选的分页查询:排序 6 种、类型/收藏筛选、关键词模糊(文件名+关键词列)。</summary>
+    public IReadOnlyList<AssetRecord> QueryPage(AssetQuery query)
     {
+        var where = "WHERE deleted_at IS NULL";
+        if (query.Kind is { } kind)
+        {
+            where += " AND kind = $kind";
+        }
+
+        if (query.Favorite is { } favorite)
+        {
+            where += $" AND favorite = {(favorite ? 1 : 0)}";
+        }
+
+        if (query.Keyword is { Length: > 0 } keyword)
+        {
+            where += " AND (filename LIKE $kw OR keywords LIKE $kw)";
+        }
+
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
-            """
+            $"""
             SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at
             FROM assets
-            WHERE deleted_at IS NULL
-            ORDER BY captured_at DESC, id DESC
+            {where}
+            ORDER BY {SortClause(query.Sort)}
             LIMIT $limit OFFSET $offset
             """;
-        command.Parameters.AddWithValue("$limit", limit);
-        command.Parameters.AddWithValue("$offset", offset);
+        if (query.Kind is { } k)
+        {
+            command.Parameters.AddWithValue("$kind", k.ToString());
+        }
+
+        command.Parameters.AddWithValue("$kw", $"%{query.Keyword ?? string.Empty}%");
+        command.Parameters.AddWithValue("$limit", query.Limit);
+        command.Parameters.AddWithValue("$offset", query.Offset);
 
         using var reader = command.ExecuteReader();
         var result = new List<AssetRecord>();
@@ -143,6 +200,69 @@ public sealed class MetadataStore
         }
 
         return result;
+    }
+
+    /// <summary>收藏开关。</summary>
+    public void SetFavorite(string id, bool favorite)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE assets SET favorite = $f WHERE id = $id";
+        command.Parameters.AddWithValue("$f", favorite ? 1 : 0);
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>关键词增删(逗号分隔存列);返回更新后的关键词集。</summary>
+    public IReadOnlyList<string> ToggleKeyword(string id, string keyword)
+    {
+        var current = GetKeywords(id).ToList();
+        if (current.Contains(keyword, StringComparer.OrdinalIgnoreCase))
+        {
+            current.RemoveAll(k => k.Equals(keyword, StringComparison.OrdinalIgnoreCase));
+        }
+        else
+        {
+            current.Add(keyword);
+        }
+
+        var joined = string.Join(',', current);
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE assets SET keywords = $kw WHERE id = $id";
+        command.Parameters.AddWithValue("$kw", joined);
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+        return current;
+    }
+
+    public IReadOnlyList<string> GetKeywords(string id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT keywords FROM assets WHERE id = $id";
+        command.Parameters.AddWithValue("$id", id);
+        var value = command.ExecuteScalar() as string ?? string.Empty;
+        return value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    /// <summary>排序子句:全部可走索引或小结果集,不进内存排序。</summary>
+    private static string SortClause(PhotoSort sort) => sort switch
+    {
+        PhotoSort.CapturedAsc => "captured_at ASC, id ASC",
+        PhotoSort.TitleAsc => "filename COLLATE NOCASE ASC",
+        PhotoSort.TitleDesc => "filename COLLATE NOCASE DESC",
+        PhotoSort.SizeDesc => "file_size DESC",
+        PhotoSort.SizeAsc => "file_size ASC",
+        _ => "captured_at DESC, id DESC",
+    };
+
+    private static bool ColumnExists(SqliteConnection connection, string table, string column)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = $c";
+        command.Parameters.AddWithValue("$c", column);
+        return Convert.ToInt32(command.ExecuteScalar()) > 0;
     }
 
     /// <summary>全部资产 ID(含已删除),扫描对账用。</summary>
@@ -170,24 +290,69 @@ public sealed class MetadataStore
     }
 
     /// <summary>
-    /// 资产在「可见集按拍摄时间倒序」中的序号(0 基);网格顺序与此一致,
+    /// 资产在「可见集按当前排序」中的序号(0 基);网格顺序与此一致,
     /// 查看器据此定位,不必把整个列表拉进内存。
     /// </summary>
-    public int GetVisibleIndex(string id)
+    public int GetVisibleIndex(string id, PhotoSort sort = PhotoSort.CapturedDesc,
+        AssetKind? kind = null, bool? favorite = null, string? keyword = null)
     {
+        var where = "deleted_at IS NULL";
+        if (kind is { } k)
+        {
+            where += $" AND kind = '{k}'";
+        }
+
+        if (favorite is { } f)
+        {
+            where += $" AND favorite = {(f ? 1 : 0)}";
+        }
+
+        if (keyword is { Length: > 0 } kw)
+        {
+            var escaped = kw.Replace("'", "''");
+            where += $" AND (filename LIKE '%{escaped}%' OR keywords LIKE '%{escaped}%')";
+        }
+
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
-            """
-            SELECT COUNT(*) FROM assets
-            WHERE deleted_at IS NULL
-              AND (captured_at > (SELECT captured_at FROM assets WHERE id = $id)
-                   OR (captured_at = (SELECT captured_at FROM assets WHERE id = $id)
-                       AND id > $id))
+            $"""
+            SELECT idx FROM (
+                SELECT id, ROW_NUMBER() OVER (ORDER BY {SortClause(sort)}) AS idx
+                FROM assets
+                WHERE {where}
+            )
+            WHERE id = $id
             """;
         command.Parameters.AddWithValue("$id", id);
         var value = command.ExecuteScalar();
-        return value is long count ? (int)count : Convert.ToInt32(value ?? 0L);
+        return value is long count ? (int)count - 1 : Convert.ToInt32(value ?? 0L);
+    }
+
+    /// <summary>可见资产计数;与查询同条件,供分页与状态行。</summary>
+    public int CountVisibleAssets(AssetKind? kind = null, bool? favorite = null, string? keyword = null)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        var where = "deleted_at IS NULL";
+        if (kind is { } k)
+        {
+            where += $" AND kind = '{k}'";
+        }
+
+        if (favorite is { } f)
+        {
+            where += $" AND favorite = {(f ? 1 : 0)}";
+        }
+
+        if (keyword is { Length: > 0 } kw)
+        {
+            var escaped = kw.Replace("'", "''");
+            where += $" AND (filename LIKE '%{escaped}%' OR keywords LIKE '%{escaped}%')";
+        }
+
+        command.CommandText = $"SELECT COUNT(*) FROM assets WHERE {where}";
+        return Convert.ToInt32(command.ExecuteScalar());
     }
 
     private static AssetRecord ReadAsset(SqliteDataReader reader)

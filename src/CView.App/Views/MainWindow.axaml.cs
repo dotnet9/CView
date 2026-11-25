@@ -71,6 +71,10 @@ public partial class MainWindow : ArcWindow
 
     private async void OnRescanClicked(object? sender, RoutedEventArgs e) => await Vm.RescanAsync();
 
+    private async void OnCycleSortClicked(object? sender, RoutedEventArgs e) => await Vm.CycleSortAsync();
+
+    private async void OnCycleFilterClicked(object? sender, RoutedEventArgs e) => await Vm.CycleFilterAsync();
+
     private void OnOpenTVClicked(object? sender, RoutedEventArgs e)
     {
         var tv = Vm.TV;

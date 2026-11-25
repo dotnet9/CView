@@ -75,6 +75,7 @@ RunTVChecks();
 RunTmdbChecks();
 RunCinemaChecks();
 RunWebDavChecks();
+RunQueryChecks();
 
 if (failures.Count == 0)
 {
@@ -907,6 +908,91 @@ void RunWebDavChecks()
         Environment.GetEnvironmentVariable("WEBDAV_PASS") ?? string.Empty);
     var live = client.ListAsync("/").GetAwaiter().GetResult();
     Expect(live.Count >= 0, "真实列目录返回");
+}
+
+void RunQueryChecks()
+{
+    // 排序/筛选/关键词:纯数据库,不落真实文件。
+    var work = Path.Combine(Path.GetTempPath(), "cview-query-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+
+    // 先在工作目录造一个「旧版」Metadata.db(无 favorite/keywords 列)验证升列迁移。
+    using (var legacy = new Microsoft.Data.Sqlite.SqliteConnection(
+        $"Data Source={Path.Combine(work, "Metadata.db")}"))
+    {
+        legacy.Open();
+        using var command = legacy.CreateCommand();
+        command.CommandText =
+            """
+            CREATE TABLE assets (
+                id TEXT PRIMARY KEY NOT NULL, filename TEXT NOT NULL,
+                captured_at REAL NOT NULL, added_at REAL NOT NULL,
+                pixel_width INTEGER NOT NULL, pixel_height INTEGER NOT NULL,
+                file_size INTEGER NOT NULL, kind TEXT NOT NULL, deleted_at REAL
+            );
+            INSERT INTO assets VALUES ('old.jpg','old.jpg',1,1,1,1,1,'Image',NULL);
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    var db = new CView.Infrastructure.Data.MetadataStore(new GalleryDatabase(work));
+    db.Initialize();
+
+    var t0 = 1_000_000L;
+    var records = new List<AssetRecord>
+    {
+        new("alpha.png", "alpha.png", t0, t0, 10, 10, 100, AssetKind.Image, false),
+        new("beta.mp4", "beta.mp4", t0 + 10, t0 + 10, 20, 20, 500, AssetKind.Video, false),
+        new("gamma.png", "gamma.png", t0 + 20, t0 + 20, 30, 30, 300, AssetKind.Image, false),
+    };
+    db.UpsertAssets(records);
+
+    var titleAsc = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        Sort: CView.Infrastructure.Data.PhotoSort.TitleAsc));
+    Expect(titleAsc[0].FileName == "alpha.png" && titleAsc[2].FileName == "gamma.png",
+        "名称 A-Z 排序正确");
+
+    var sizeDesc = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        Sort: CView.Infrastructure.Data.PhotoSort.SizeDesc));
+    Expect(sizeDesc[0].FileName == "beta.mp4" && sizeDesc[0].FileSize == 500,
+        "体积 大→小 排序正确");
+
+    var images = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        Kind: AssetKind.Image));
+    Expect(images.Count == 3, "类型筛选含迁移旧图共 3 张");
+
+    db.SetFavorite("gamma.png", true);
+    var favorites = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        Favorite: true));
+    Expect(favorites.Count == 1 && favorites[0].FileName == "gamma.png", "收藏筛选");
+
+    db.ToggleKeyword("alpha.png", "mountain");
+    var byKeyword = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        Keyword: "mountain"));
+    Expect(byKeyword.Count == 1 && byKeyword[0].FileName == "alpha.png", "关键词命中");
+
+    var byFilename = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        Keyword: "alph"));
+    Expect(byFilename.Count == 1 && byFilename[0].FileName == "alpha.png", "文件名模糊命中");
+
+    Expect(db.GetVisibleIndex("alpha.png",
+        CView.Infrastructure.Data.PhotoSort.TitleAsc) == 0, "当前排序下序号 0(查看器定位)");
+    Expect(db.GetVisibleIndex("gamma.png",
+        CView.Infrastructure.Data.PhotoSort.TitleAsc) == 2, "当前排序下序号 2");
+
+    // 旧库迁移:同文件升列后,旧数据仍在、新功能可用。
+    var old = db.QueryPage(0, 10);
+    Expect(old.Count == 4, "升列迁移后含旧数据 1 条 + 新写入 3 条");
+    Expect(db.CountVisibleAssets(favorite: true) == 1, "升列库上收藏筛选可用");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
 }
 
 void RunTierChecks()

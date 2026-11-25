@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
 using CView.Core.Media;
+using CView.Infrastructure.Data;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
 using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CView.App.ViewModels;
 
@@ -25,6 +27,12 @@ public partial class MainWindowViewModel : ObservableObject
     private int _offset;
     private long _totalVisible;
     private bool _reachedEnd;
+
+    // 排序/筛选(应用中的生效值)与待切换值。
+    private PhotoSort _sort = PhotoSort.CapturedDesc;
+    private AssetKind? _kindFilter;
+    private bool? _favoriteFilter;
+    private string _activeKeyword = string.Empty;
 
     public MainWindowViewModel(
         ILibrarySessionFactory sessionFactory,
@@ -64,6 +72,15 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool HasLibrary { get; set; }
+
+    [ObservableProperty]
+    public partial string SortLabel { get; set; } = "排序:拍摄时间 ↓";
+
+    [ObservableProperty]
+    public partial string FilterLabel { get; set; } = "筛选:全部";
+
+    [ObservableProperty]
+    public partial string Keyword { get; set; } = string.Empty;
 
     public async Task OpenLibraryAsync(string photoRoot)
     {
@@ -210,7 +227,9 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var page = await Task.Run(() => session.Store.QueryPage(_offset, PageSize));
+        var page = await Task.Run(() => session.Store.QueryPage(new AssetQuery(
+            _offset, PageSize, _kindFilter, _favoriteFilter,
+            NullIfEmpty(_activeKeyword), _sort)));
         if (page.Count == 0)
         {
             _reachedEnd = true;
@@ -239,7 +258,7 @@ public partial class MainWindowViewModel : ObservableObject
         cell.OpenRequested += (_, _) => _ = OpenViewerAsync(cell);
     }
 
-    /// <summary>双击单元格:视频进播放窗口,照片进查看器。</summary>
+    /// <summary>双击单元格:视频进播放窗口,照片进查看器(序号按当前排序/筛选)。</summary>
     public async Task OpenViewerAsync(PhotoCellViewModel cell)
     {
         var session = _session;
@@ -256,9 +275,82 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var index = await Task.Run(() => session.Store.GetVisibleIndex(cell.Asset.Id));
+        var index = await Task.Run(() => session.Store.GetVisibleIndex(
+            cell.Asset.Id, _sort, _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword)));
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
     }
+
+    /// <summary>排序循环:拍摄↓ → 拍摄↑ → 名称 A-Z → 名称 Z-A → 大→小 → 小→大。</summary>
+    public async Task CycleSortAsync()
+    {
+        _sort = _sort switch
+        {
+            PhotoSort.CapturedDesc => PhotoSort.CapturedAsc,
+            PhotoSort.CapturedAsc => PhotoSort.TitleAsc,
+            PhotoSort.TitleAsc => PhotoSort.TitleDesc,
+            PhotoSort.TitleDesc => PhotoSort.SizeDesc,
+            PhotoSort.SizeDesc => PhotoSort.SizeAsc,
+            _ => PhotoSort.CapturedDesc,
+        };
+        SortLabel = _sort switch
+        {
+            PhotoSort.CapturedDesc => "排序:拍摄时间 ↓",
+            PhotoSort.CapturedAsc => "排序:拍摄时间 ↑",
+            PhotoSort.TitleAsc => "排序:名称 A-Z",
+            PhotoSort.TitleDesc => "排序:名称 Z-A",
+            PhotoSort.SizeDesc => "排序:体积 大→小",
+            _ => "排序:体积 小→大",
+        };
+        await ReloadAsync();
+    }
+
+    /// <summary>类型筛选循环:全部 → 照片 → 视频 → 全部。</summary>
+    public async Task CycleFilterAsync()
+    {
+        _kindFilter = _kindFilter switch
+        {
+            null => AssetKind.Image,
+            AssetKind.Image => AssetKind.Video,
+            _ => null,
+        };
+        FilterLabel = _kindFilter switch
+        {
+            AssetKind.Image => "筛选:照片",
+            AssetKind.Video => "筛选:视频",
+            _ => "筛选:全部",
+        };
+        await ReloadAsync();
+    }
+
+    [RelayCommand]
+    private async Task ApplyFiltersAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _activeKeyword = Keyword.Trim();
+        ResetWindow();
+        _reachedEnd = false;
+        IsBusy = true;
+        try
+        {
+            await LoadNextPageAsync();
+            _totalVisible = _session.Store.CountVisibleAssets(
+                _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword));
+            StatusLine = $"当前 {_totalVisible} 张";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private static string? NullIfEmpty(string value) =>
+        value.Length == 0 ? null : value;
 
     private void ResetWindow()
     {
