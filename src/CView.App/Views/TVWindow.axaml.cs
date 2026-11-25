@@ -5,11 +5,12 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CView.App.ViewModels;
 using CView.Infrastructure.TV;
+using TKCode.Arc;
 
 namespace CView.App.Views;
 
 /// <summary>电视直播窗口:导入列表、选频道看节目单、双击起播。</summary>
-public partial class TVWindow : Window
+public partial class TVWindow : ArcWindow
 {
     private readonly TVViewModel _vm;
 

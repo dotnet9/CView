@@ -3,11 +3,12 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CView.App.ViewModels;
 using CView.Infrastructure.Cinema;
+using TKCode.Arc;
 
 namespace CView.App.Views;
 
 /// <summary>影院窗口:扫描影片文件夹、TMDB 补全、详情与播放。</summary>
-public partial class CinemaWindow : Window
+public partial class CinemaWindow : ArcWindow
 {
     private readonly CinemaViewModel _vm;
 

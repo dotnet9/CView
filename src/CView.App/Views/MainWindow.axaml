@@ -1,35 +1,44 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:CView.App.ViewModels"
-        xmlns:views="using:CView.App.Views"
-        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-        x:Class="CView.App.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Title="{Binding Title}"
-        Width="1200" Height="800">
+<arc:ArcWindow xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:vm="using:CView.App.ViewModels"
+               xmlns:views="using:CView.App.Views"
+               xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+               x:Class="CView.App.Views.MainWindow"
+               x:DataType="vm:MainWindowViewModel"
+               Title="CView"
+               Width="1280" Height="820">
 
   <DockPanel>
 
-    <Border DockPanel.Dock="Top" Padding="16,10" BorderBrush="#22000000" BorderThickness="0,0,0,1">
-      <StackPanel Orientation="Horizontal" Spacing="12">
-        <Button Content="选择图库文件夹" Click="OnChooseLibraryClicked" />
-        <Button Content="重新扫描" Click="OnRescanClicked" />
-        <Button Content="电视直播" Click="OnOpenTVClicked" />
-        <Button Content="影院" Click="OnOpenCinemaClicked" />
-        <ProgressBar Width="160" VerticalAlignment="Center"
+    <!-- 顶栏:Arc 设计令牌描边,按钮走 arc: 控件。 -->
+    <Border DockPanel.Dock="Top" Height="56" Padding="16,0"
+            BorderThickness="0,0,0,1"
+            BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <arc:Button Content="选择图库文件夹" Variant="Secondary" Click="OnChooseLibraryClicked" />
+        <arc:Button Content="重新扫描" Variant="Ghost" Click="OnRescanClicked" />
+        <arc:Button Content="电视直播" Variant="Ghost" Click="OnOpenTVClicked" />
+        <arc:Button Content="影院" Variant="Ghost" Click="OnOpenCinemaClicked" />
+        <ProgressBar Width="140" VerticalAlignment="Center"
                      IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
-        <TextBlock Text="{Binding StatusLine}" VerticalAlignment="Center" Opacity="0.75" />
+        <TextBlock Text="{Binding StatusLine}" VerticalAlignment="Center"
+                   FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
     </Border>
 
     <Panel>
       <!-- 空态:尚未选库 -->
-      <TextBlock Text="选择一个照片文件夹,建立你的图库。"
-                 FontSize="16"
-                 Opacity="0.5"
-                 HorizontalAlignment="Center"
-                 VerticalAlignment="Center"
-                 IsVisible="{Binding !HasLibrary}" />
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
+                  IsVisible="{Binding !HasLibrary}">
+        <TextBlock Text="选择一个照片文件夹,建立你的图库。"
+                   FontSize="{arc:ArcDesignTokenResource TypeLG}"
+                   FontWeight="Medium"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock Text="元数据旁挂保存,不改你的照片;扫描、缩略图与识别结果都在图库数据目录里。"
+                   FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
 
       <ScrollViewer x:Name="GridScroller" Padding="12">
         <ItemsControl ItemsSource="{Binding Rows}">
@@ -60,4 +69,4 @@
 
   </DockPanel>
 
-</Window>
+</arc:ArcWindow>

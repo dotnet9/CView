@@ -1,13 +1,13 @@
-using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using CView.App.ViewModels;
+using TKCode.Arc;
 
 namespace CView.App.Views;
 
-public partial class MainWindow : Window
+public partial class MainWindow : ArcWindow
 {
     private MainWindowViewModel Vm => (MainWindowViewModel)DataContext!;
 
