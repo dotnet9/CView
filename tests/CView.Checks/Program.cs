@@ -5,16 +5,57 @@ using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
+using CView.Playback;
+using CView.Playback.Ffmpeg;
+using CView.Playback.Probe;
 using SkiaSharp;
 
 // 无 UI 断言自测(命令行工具链不引测试框架,先用可执行 target 做检查)。
 var failures = new List<string>();
+
+const string SampleFfprobeJson = """
+{
+  "streams": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "field_order": "progressive",
+      "color_range": "tv"
+    },
+    {
+      "codec_name": "aac",
+      "codec_type": "audio"
+    }
+  ],
+  "format": {
+    "format_name": "mov,mp4,m4a,3gp,3g2,mj2"
+  }
+}
+""";
+
+const string SampleFfprobeHdrJson = """
+{
+  "streams": [
+    {
+      "codec_name": "hevc",
+      "codec_type": "video",
+      "field_order": "tt",
+      "color_transfer": "smpte2084",
+      "color_primaries": "bt2020"
+    }
+  ],
+  "format": {
+    "format_name": "mov,mp4,m4a,3gp,3g2,mj2"
+  }
+}
+""";
 
 RunHashChecks();
 RunTierChecks();
 await RunGalleryChecks();
 RunThumbnailChecks();
 RunSettingsChecks();
+await RunPlaybackChecks();
 
 if (failures.Count == 0)
 {
@@ -130,6 +171,71 @@ void RunSettingsChecks()
     catch (IOException)
     {
         // 临时文件清理失败不作为检查失败。
+    }
+}
+
+async Task RunPlaybackChecks()
+{
+    // 直连判定矩阵:容器/编码/隔行/HDR 的排列组合。
+    Expect(DirectPlayResolver.CanPlayDirect(
+            new MediaTrackInfo("mov,mp4,m4a,3gp,3g2,mj2", "h264", "aac", IsHdr: false, IsInterlaced: false)),
+        "mp4+h264+aac 直连");
+    Expect(DirectPlayResolver.CanPlayDirect(
+            new MediaTrackInfo("mp4", "hevc", "", IsHdr: false, IsInterlaced: false)),
+        "mp4+hevc 无音轨直连");
+    Expect(!DirectPlayResolver.CanPlayDirect(
+            new MediaTrackInfo("matroska,mkv", "h264", "aac", IsHdr: false, IsInterlaced: false)),
+        "mkv 不直连");
+    Expect(!DirectPlayResolver.CanPlayDirect(
+            new MediaTrackInfo("mp4", "mpeg2video", "aac", IsHdr: false, IsInterlaced: false)),
+        "mpeg2 不直连");
+    Expect(!DirectPlayResolver.CanPlayDirect(
+            new MediaTrackInfo("mp4", "h264", "dts", IsHdr: false, IsInterlaced: false)),
+        "dts 音轨不直连");
+    Expect(!DirectPlayResolver.CanPlayDirect(
+            new MediaTrackInfo("mp4", "h264", "aac", IsHdr: false, IsInterlaced: true)),
+        "隔行不直连");
+    Expect(!DirectPlayResolver.CanPlayDirect(
+            new MediaTrackInfo("mp4", "h264", "aac", IsHdr: true, IsInterlaced: false)),
+        "HDR 不直连");
+
+    // 探针解析:用采样 JSON 断言字段提取与 HDR/隔行标记。
+    var probed = MediaProbe.Parse(SampleFfprobeJson);
+    Expect(probed is not null, "采样 ffprobe JSON 可解析");
+    Expect(probed!.Container.Contains("mov") && probed.Container.Contains("mp4"), "容器名完整保留");
+    Expect(probed.VideoCodec == "h264" && probed.AudioCodec == "aac", "主视频/音频编码提取正确");
+    Expect(!probed.IsHdr && !probed.IsInterlaced, "SDR 逐行采样无 HDR/隔行标记");
+
+    var hdrProbed = MediaProbe.Parse(SampleFfprobeHdrJson);
+    Expect(hdrProbed is not null && hdrProbed.IsHdr && hdrProbed.IsInterlaced,
+        "HDR10 隔行采样正确标记");
+
+    // 真实链路:本机有 ffmpeg 才跑 —— 定位、生成测试片、探针回读。
+    var paths = FfmpegPaths.Resolve();
+    if (paths is null)
+    {
+        Console.WriteLine("  (未找到 ffmpeg,跳过真实探针链路;tools/fetch-ffmpeg.ps1 可补齐)");
+        return;
+    }
+
+    var work = Path.Combine(Path.GetTempPath(), "cview-playback-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var clip = Path.Combine(work, "clip.mp4");
+    var generated = await FfmpegRunner.RunAsync(paths,
+        $"-f lavfi -i testsrc=duration=0.5:size=128x96:rate=15 -pix_fmt yuv420p -y \"{clip}\"");
+    Expect(generated.Success && File.Exists(clip), "ffmpeg 生成测试片成功");
+
+    var info = await MediaProbe.ProbeAsync(paths, clip);
+    Expect(info is not null && info.Container.Contains("mp4") && info.VideoCodec == "h264",
+        "真实探针回读 mp4/h264");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
     }
 }
 

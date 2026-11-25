@@ -19,6 +19,12 @@
     <PackageReference Include="Semi.Avalonia" />
   </ItemGroup>
 
+  <ItemGroup Condition="Exists('..\..\Vendor\ffmpeg\ffmpeg.exe')">
+    <!-- 构建期脚本下载的 ffmpeg 随应用输出,运行时 FfmpegPaths 自动发现 -->
+    <Content Include="..\..\Vendor\ffmpeg\**\*" CopyToOutputDirectory="PreserveNewest"
+             Link="Vendor\ffmpeg\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\CView.Core\CView.Core.csproj" />
     <ProjectReference Include="..\CView.Playback\CView.Playback.csproj" />
