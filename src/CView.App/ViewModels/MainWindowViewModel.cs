@@ -109,6 +109,7 @@ public partial class MainWindowViewModel : ObservableObject
     private static int ColumnsFor(GridMode mode) => mode switch
     {
         GridMode.Aspect => 4,
+        GridMode.Waterfall => 4,
         GridMode.List => 1,
         _ => 6,
     };
@@ -359,12 +360,14 @@ public partial class MainWindowViewModel : ObservableObject
         _gridMode = _gridMode switch
         {
             GridMode.Square => GridMode.Aspect,
-            GridMode.Aspect => GridMode.List,
+            GridMode.Aspect => GridMode.Waterfall,
+            GridMode.Waterfall => GridMode.List,
             _ => GridMode.Square,
         };
         GridModeLabel = _gridMode switch
         {
             GridMode.Aspect => "网格:比例",
+            GridMode.Waterfall => "网格:瀑布流",
             GridMode.List => "网格:列表",
             _ => "网格:方形",
         };

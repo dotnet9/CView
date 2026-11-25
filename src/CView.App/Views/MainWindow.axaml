@@ -108,8 +108,8 @@
                                IsVisible="{Binding IsHeader}" />
                     <ItemsControl ItemsSource="{Binding Cells}" IsVisible="{Binding !IsHeader}">
                     <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" />
+                      <ItemsPanelTemplate x:DataType="vm:PhotoRowViewModel">
+                        <views:MasonryPanel ColumnCount="{Binding Columns}" ColumnSpacing="8" />
                       </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>

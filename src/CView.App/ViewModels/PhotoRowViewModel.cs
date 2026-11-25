@@ -15,10 +15,13 @@ public enum PhotoRowKind
 /// </summary>
 public partial class PhotoRowViewModel : ObservableObject
 {
+    private readonly int _columns;
+
     private PhotoRowViewModel(PhotoRowKind kind, string headerText, int columns)
     {
         Kind = kind;
         HeaderText = headerText;
+        _columns = columns;
         for (var i = 0; i < columns; i++)
         {
             Cells.Add(null);
@@ -35,6 +38,9 @@ public partial class PhotoRowViewModel : ObservableObject
     public PhotoRowKind Kind { get; }
 
     public string HeaderText { get; }
+
+    /// <summary>列数(模式给定;分组头行恒 0)。</summary>
+    public int Columns => Kind == PhotoRowKind.MonthHeader ? 0 : _columns;
 
     /// <summary>月度分组头行:模板据此显示文字、隐藏照片格。</summary>
     public bool IsHeader => Kind == PhotoRowKind.MonthHeader;

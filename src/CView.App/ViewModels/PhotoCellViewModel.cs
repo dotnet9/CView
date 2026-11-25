@@ -8,11 +8,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CView.App.ViewModels;
 
-/// <summary>网格形态:方形 / 完整宽高比 / 列表行。</summary>
+/// <summary>网格形态:方形 / 完整宽高比 / 瀑布流 / 列表行。</summary>
 public enum GridMode
 {
     Square,
     Aspect,
+    Waterfall,
     List,
 }
 
@@ -47,11 +48,12 @@ public partial class PhotoCellViewModel : ObservableObject
         switch (mode)
         {
             case GridMode.Aspect:
-                var h = Asset.PixelWidth > 0
-                    ? (int)(260 * Asset.PixelHeight / Asset.PixelWidth)
-                    : 180;
-                CellWidth = 260;
-                CellHeight = Math.Clamp(h, 120, 400);
+                CellWidth = 300;
+                CellHeight = HeightByRatio(300, clamp: (120, 400));
+                break;
+            case GridMode.Waterfall:
+                CellWidth = 280;
+                CellHeight = HeightByRatio(280, clamp: (140, 460), fallback: 210);
                 break;
             case GridMode.List:
                 CellWidth = 560;
@@ -62,6 +64,17 @@ public partial class PhotoCellViewModel : ObservableObject
                 CellHeight = 150;
                 break;
         }
+    }
+
+    private int HeightByRatio(double width, (int Min, int Max) clamp, int fallback = 180)
+    {
+        if (Asset.PixelWidth <= 0 || Asset.PixelHeight <= 0)
+        {
+            return fallback;
+        }
+
+        var height = (int)(width * Asset.PixelHeight / Asset.PixelWidth);
+        return Math.Clamp(height, clamp.Min, clamp.Max);
     }
 
     public void NotifyOpen() => OpenRequested?.Invoke(this, EventArgs.Empty);
