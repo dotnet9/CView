@@ -1,4 +1,5 @@
 using CView.Playback.Engine;
+using CView.Playback.Subtitles;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -32,7 +33,19 @@ public partial class PlayerViewModel : ObservableObject
 
     public event EventHandler? RequestClose;
 
-    public void Open(Uri source) => _session.Play(source);
+    public void Open(Uri source)
+    {
+        // 本地文件顺手找外挂字幕;网络源不管。
+        IReadOnlyList<Uri>? slaves = null;
+        if (source.IsFile)
+        {
+            slaves = SubtitleLoader.FindSidecarFiles(source.LocalPath)
+                .Select(file => new Uri(file))
+                .ToList();
+        }
+
+        _session.Play(source, slaves);
+    }
 
     [RelayCommand]
     private void Toggle()

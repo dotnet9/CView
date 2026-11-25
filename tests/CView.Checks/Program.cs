@@ -8,8 +8,10 @@ using CView.Infrastructure.Scanning;
 using CView.Playback;
 using CView.Playback.Ffmpeg;
 using CView.Playback.Probe;
+using CView.Playback.Subtitles;
 using LibVLCSharp.Shared;
 using SkiaSharp;
+using System.Text;
 
 // 无 UI 断言自测(命令行工具链不引测试框架,先用可执行 target 做检查)。
 var failures = new List<string>();
@@ -58,6 +60,7 @@ RunThumbnailChecks();
 RunSettingsChecks();
 await RunPlaybackChecks();
 await RunVlcChecks();
+RunSubtitleChecks();
 
 if (failures.Count == 0)
 {
@@ -286,6 +289,83 @@ async Task RunVlcChecks()
     try
     {
         Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunSubtitleChecks()
+{
+    // SRT:标签剥离、逗号/点毫秒都认、无序号块也认。
+    var srt = SubtitleParser.Parse(
+        """
+        1
+        00:00:01,000 --> 00:00:04,500
+        <i>Hello</i> world
+
+        2
+        00:00:05.000 --> 00:00:07,000
+        第二行字幕
+        多行文本
+
+        损坏块没有时间轴,应被跳过
+        """, "demo.srt");
+    Expect(srt.Format == "SRT" && srt.Cues.Count == 2, "SRT 解析出 2 条并跳过坏块");
+    Expect(srt.Cues[0].StartMs == 1_000 && srt.Cues[0].EndMs == 4_500, "SRT 逗号毫秒换算正确");
+    Expect(srt.Cues[0].Text == "Hello world", "SRT 标签已剥离");
+    Expect(srt.Cues[1].Text.Contains('\n'), "SRT 多行文本保留换行");
+
+    // VTT:小数毫秒与 cue 设置尾巴不干扰。
+    var vtt = SubtitleParser.Parse(
+        """
+        WEBVTT
+
+        00:01.000 --> 00:03.000 position:50%
+        Web cue
+        """, "demo.vtt");
+    Expect(vtt.Format == "WEBVTT" && vtt.Cues.Count == 1, "VTT 解析 1 条");
+    Expect(vtt.Cues[0].StartMs == 1_000, "VTT 分钟:秒.毫秒换算正确");
+
+    // ASS:Format 行定字段序、覆盖标签剥离、\N 折行、文本含逗号。
+    var ass = SubtitleParser.Parse(
+        """
+        [Script Info]
+        Title: demo
+
+        [Events]
+        Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+        Dialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,{\pos(1,2)}你好,世界
+        Dialogue: 0,0:00:04.00,0:00:06.00,Default,,0,0,0,,第一行\N第二行
+        """, "demo.ass");
+    Expect(ass.Format == "ASS" && ass.Cues.Count == 2, "ASS 解析 2 条 Dialogue");
+    Expect(ass.Cues[0].StartMs == 1_000 && ass.Cues[0].EndMs == 3_500, "ASS 百分秒时间换算正确");
+    Expect(ass.Cues[0].Text == "你好,世界", "ASS 覆盖标签剥离且文本逗号保留");
+    Expect(ass.Cues[1].Text.Contains('\n'), "ASS \\N 折成换行");
+
+    // 外挂发现:同名优先、语言尾巴在后。
+    var sidecarDir = Path.Combine(Path.GetTempPath(), "cview-subs-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(sidecarDir);
+    var mediaFile = Path.Combine(sidecarDir, "Movie.mp4");
+    File.WriteAllBytes(mediaFile, []);
+    File.WriteAllBytes(Path.Combine(sidecarDir, "Movie.ass"), "empty"u8);
+    File.WriteAllBytes(Path.Combine(sidecarDir, "Movie.chs.srt"), "empty"u8);
+    File.WriteAllBytes(Path.Combine(sidecarDir, "Unrelated.srt"), "empty"u8);
+    var sidecars = SubtitleLoader.FindSidecarFiles(mediaFile);
+    Expect(sidecars.Count == 2, "只发现 Movie 的 2 个外挂字幕");
+    Expect(sidecars[0].EndsWith("Movie.ass", StringComparison.OrdinalIgnoreCase),
+        "同名 ass 排在语言尾巴 srt 之前");
+
+    // GB18030 兜底:非 UTF-8 中文字幕可读。
+    File.WriteAllBytes(Path.Combine(sidecarDir, "Movie.srt"),
+        Encoding.GetEncoding("GB18030").GetBytes("1\n00:00:01,000 --> 00:00:02,000\n中文测试\n"));
+    var gbkTrack = SubtitleLoader.LoadFile(Path.Combine(sidecarDir, "Movie.srt"));
+    Expect(gbkTrack is not null && gbkTrack.Cues[0].Text == "中文测试", "GB18030 字幕正确解码");
+
+    try
+    {
+        Directory.Delete(sidecarDir, recursive: true);
     }
     catch (IOException)
     {

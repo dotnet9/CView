@@ -35,8 +35,20 @@ public sealed class VideoPlayerSession : IDisposable
     /// <summary>绑定到界面视频宿主后使用。</summary>
     public MediaPlayer Player { get; }
 
-    /// <summary>播放本地文件或网络地址。</summary>
-    public void Play(Uri source) => Player.Play(new Media(_libVlc, source));
+    /// <summary>播放本地文件或网络地址;可选挂载外挂字幕(slave)。</summary>
+    public void Play(Uri source, IReadOnlyList<Uri>? subtitleSlaves = null)
+    {
+        var media = new Media(_libVlc, source);
+        if (subtitleSlaves is not null)
+        {
+            foreach (var slave in subtitleSlaves)
+            {
+                media.AddSlave(MediaSlaveType.Subtitle, 0, slave.ToString());
+            }
+        }
+
+        Player.Play(media);
+    }
 
     public void Stop() => Player.Stop();
 
