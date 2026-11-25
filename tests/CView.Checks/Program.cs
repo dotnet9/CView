@@ -72,6 +72,7 @@ RunIptvChecks();
 RunEpgChecks();
 RunTVChecks();
 RunTmdbChecks();
+RunCinemaChecks();
 
 if (failures.Count == 0)
 {
@@ -797,6 +798,55 @@ void RunTmdbChecks()
     var client = new TmdbClient(apiKey);
     var results = client.SearchMovieAsync("Inception", 2010).GetAwaiter().GetResult();
     Expect(results.Count > 0 && results.Any(r => r.Id == 27205), "真实搜索命中盗梦空间");
+}
+
+void RunCinemaChecks()
+{
+    // 文件名解析:中文+年份+发布标签、纯英文名、无信息名。
+    var p1 = MovieNameParser.Parse("肖申克的救赎.1994.BluRay.1080p.x264-CHS.mkv");
+    Expect(p1.Title == "肖申克的救赎" && p1.Year == 1994, "中文名+年份+标签解析");
+    var p2 = MovieNameParser.Parse("Inception (2010) 1080p WEB-DL H265.mp4");
+    Expect(p2.Title == "Inception" && p2.Year == 2010, "括号年份与 Web-DL 标签解析");
+    var p3 = MovieNameParser.Parse(" home movie.mp4 ");
+    Expect(p3.Title == "home movie" && p3.Year is null, "无标签文件名原样保留");
+
+    // 影院库:扫描入库 → 待刮削 → 匹配写回。
+    var work = Path.Combine(Path.GetTempPath(), "cview-cinema-" + Guid.NewGuid().ToString("N"));
+    var movies = Path.Combine(work, "movies");
+    Directory.CreateDirectory(Path.Combine(movies, "sub"));
+    File.WriteAllBytes(Path.Combine(movies, "肖申克的救赎.1994.mkv"), "v"u8);
+    File.WriteAllBytes(Path.Combine(movies, "sub", "Inception.2010.1080p.BluRay.mkv"), "v"u8);
+    File.WriteAllBytes(Path.Combine(movies, "notes.txt"), "忽略"u8);
+
+    var db = new CView.Infrastructure.Cinema.CinemaDatabase(Path.Combine(work, "Cinema.db"));
+    var inserted = db.ImportFolder(movies);
+    Expect(inserted == 2, "递归扫描入库 2 部影片(文本文件忽略)");
+
+    var unmatched = db.GetUnmatched();
+    Expect(unmatched.Count == 2 && unmatched.All(m => m.TmdbId is null), "初始全部待刮削");
+
+    var detail = new TmdbMovieDetail(27205, "Inception", "Inception", "A thief...",
+        "https://image.tmdb.org/t/p/w500/x.jpg", string.Empty, "2010-07-16", 8.4,
+        ["科幻"], 148, ["诺兰"], "https://youtu.be/x");
+    var inception = unmatched.Single(m => m.Title == "Inception");
+    db.SaveMatch(inception.FilePath, detail, 27205);
+
+    var all = db.GetAll();
+    Expect(all.Count == 2, "影片总数不变");
+    var matched = all.Single(m => m.TmdbId is not null);
+    Expect(matched.TmdbId == 27205 && matched.Title == "Inception" && matched.RuntimeMinutes == 148
+        && matched.PosterPath is not null && matched.Year == 2010,
+        "刮削信息写回且本地年份保留");
+    Expect(db.GetUnmatched().Count == 1, "余下一部待刮削");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
 }
 
 void RunTierChecks()

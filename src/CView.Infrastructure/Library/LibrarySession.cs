@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using CView.Infrastructure.Cinema;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Scanning;
@@ -7,7 +8,7 @@ using CView.Infrastructure.TV;
 
 namespace CView.Infrastructure.Library;
 
-/// <summary>一次打开的图库会话:照片根目录 + 旁挂数据(元数据/缩略图/扫描/电视)。</summary>
+/// <summary>一次打开的图库会话:照片根目录 + 旁挂数据(元数据/缩略图/扫描/电视/影院)。</summary>
 public interface ILibrarySession
 {
     /// <summary>照片所在根目录,资产 ID 相对它解析。</summary>
@@ -20,6 +21,8 @@ public interface ILibrarySession
     LibraryScanner Scanner { get; }
 
     TVDatabase TV { get; }
+
+    CinemaDatabase Cinema { get; }
 }
 
 public sealed class LibrarySession : ILibrarySession
@@ -32,6 +35,7 @@ public sealed class LibrarySession : ILibrarySession
         Thumbnails = new ThumbnailService(photoRoot, gallery);
         Scanner = new LibraryScanner();
         TV = new TVDatabase(gallery.TelevisionPath);
+        Cinema = new CinemaDatabase(gallery.CinemaPath);
         Store.Initialize();
     }
 
@@ -44,6 +48,8 @@ public sealed class LibrarySession : ILibrarySession
     public LibraryScanner Scanner { get; }
 
     public TVDatabase TV { get; }
+
+    public CinemaDatabase Cinema { get; }
 }
 
 /// <summary>会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。</summary>
