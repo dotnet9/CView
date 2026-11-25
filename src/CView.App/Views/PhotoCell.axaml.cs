@@ -16,5 +16,12 @@ public partial class PhotoCell : UserControl
                 cell.IsSelected = !cell.IsSelected;
             }
         };
+        DoubleTapped += (_, _) =>
+        {
+            if (DataContext is PhotoCellViewModel cell)
+            {
+                cell.NotifyOpen();
+            }
+        };
     }
 }

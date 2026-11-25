@@ -22,6 +22,15 @@ public partial class MainWindow : Window
             }
         };
         Opened += async (_, _) => await Vm.OpenLastLibraryAsync();
+
+        // DataContext 在构造之后由宿主注入,订阅挂在其变化上。
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                viewModel.ViewerReady += (_, viewer) => _ = new ViewerWindow(viewer).ShowDialog(this);
+            }
+        };
     }
 
     private async void OnChooseLibraryClicked(object? sender, RoutedEventArgs e)

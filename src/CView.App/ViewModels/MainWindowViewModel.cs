@@ -31,6 +31,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     public ObservableCollection<PhotoRowViewModel> Rows { get; } = new();
 
+    /// <summary>查看会话就绪;视图据此弹出查看器窗口。</summary>
+    public event EventHandler<ViewerViewModel>? ViewerReady;
+
     [ObservableProperty]
     public partial string Title { get; set; } = "CView";
 
@@ -160,6 +163,20 @@ public partial class MainWindowViewModel : ObservableObject
         var row = Rows[^1];
         row.Append(cell);
         cell.LoadThumbnail(_session!.Thumbnails);
+        cell.OpenRequested += (_, _) => _ = OpenViewerAsync(cell);
+    }
+
+    /// <summary>双击单元格 → 定位可见序号 → 通知视图弹查看器。</summary>
+    public async Task OpenViewerAsync(PhotoCellViewModel cell)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var index = await Task.Run(() => session.Store.GetVisibleIndex(cell.Asset.Id));
+        ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
     }
 
     private void ResetWindow()

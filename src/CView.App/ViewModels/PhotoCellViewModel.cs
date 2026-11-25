@@ -17,8 +17,13 @@ public partial class PhotoCellViewModel : ObservableObject
 
     public AssetRecord Asset { get; }
 
+    /// <summary>双击打开查看器;由主状态树订阅转译为查看会话。</summary>
+    public event EventHandler? OpenRequested;
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    public void NotifyOpen() => OpenRequested?.Invoke(this, EventArgs.Empty);
 
     [ObservableProperty]
     public partial IImage? Thumbnail { get; private set; }

@@ -161,6 +161,27 @@ public sealed class MetadataStore
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
+    /// <summary>
+    /// 资产在「可见集按拍摄时间倒序」中的序号(0 基);网格顺序与此一致,
+    /// 查看器据此定位,不必把整个列表拉进内存。
+    /// </summary>
+    public int GetVisibleIndex(string id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT COUNT(*) FROM assets
+            WHERE deleted_at IS NULL
+              AND (captured_at > (SELECT captured_at FROM assets WHERE id = $id)
+                   OR (captured_at = (SELECT captured_at FROM assets WHERE id = $id)
+                       AND id > $id))
+            """;
+        command.Parameters.AddWithValue("$id", id);
+        var value = command.ExecuteScalar();
+        return value is long count ? (int)count : Convert.ToInt32(value ?? 0L);
+    }
+
     private static AssetRecord ReadAsset(SqliteDataReader reader)
     {
         var deletedAt = reader.IsDBNull(8) ? null : (double?)reader.GetDouble(8);

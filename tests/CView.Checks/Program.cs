@@ -171,6 +171,8 @@ async Task RunGalleryChecks()
     var image = page[1];
     Expect(image.Id == "alpha.png" && image.PixelWidth == 24 && image.PixelHeight == 18,
         "相对路径作 ID 且尺寸读自文件头");
+    Expect(store.GetVisibleIndex("nested/clip.mp4") == 0, "最新资产序号为 0(查看器定位)");
+    Expect(store.GetVisibleIndex("alpha.png") == 1, "次新资产序号为 1");
 
     // 删盘上的视频再扫:软删除进回收站,不影响可见集。
     File.Delete(Path.Combine(root, "nested", "clip.mp4"));
