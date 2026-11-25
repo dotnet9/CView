@@ -18,16 +18,23 @@ public sealed class ImageEmbedder : IDisposable
     private readonly InferenceSession _session;
     private readonly string _inputName;
     private readonly string _outputName;
+    private readonly ProjectionLoader.Projection? _projection;
 
-    private ImageEmbedder(InferenceSession session, string inputName, string outputName)
+    private ImageEmbedder(InferenceSession session, string inputName, string outputName,
+        ProjectionLoader.Projection? projection)
     {
         _session = session;
         _inputName = inputName;
         _outputName = outputName;
+        _projection = projection;
     }
 
-    /// <summary>模型不存在或加载失败返回 null,调用方降级为无智能模式。</summary>
-    public static ImageEmbedder? TryCreate(string modelPath)
+    /// <summary>
+    /// 模型不存在或加载失败返回 null,调用方降级为无智能模式。
+    /// 给了投影层则用视觉塔(pooler_output + 手动投影),否则要求全模型(image_embeds)。
+    /// </summary>
+    public static ImageEmbedder? TryCreate(string modelPath, ProjectionLoader.Projection? projection = null,
+        bool disableGraphOptimization = false)
     {
         if (!File.Exists(modelPath))
         {
@@ -36,12 +43,25 @@ public sealed class ImageEmbedder : IDisposable
 
         try
         {
-            var session = new InferenceSession(modelPath);
-            var inputName = session.InputMetadata.Keys.First();
+            var options = new SessionOptions();
+            if (disableGraphOptimization)
+            {
+                // 部分 fp16 全模型导出在优化融合后子图裁剪失效,关掉可解。
+                options.GraphOptimizationLevel = GraphOptimizationLevel.ORT_DISABLE_ALL;
+            }
+
+            var session = new InferenceSession(modelPath, options);
+            var inputName = session.InputMetadata.Keys
+                .FirstOrDefault(k => k.Contains("pixel", StringComparison.OrdinalIgnoreCase))
+                ?? session.InputMetadata.Keys.First();
             var outputName = session.OutputMetadata.Keys
-                .FirstOrDefault(k => k.Contains("embed", StringComparison.OrdinalIgnoreCase))
+                .FirstOrDefault(k => k.Contains("image_embeds", StringComparison.OrdinalIgnoreCase))
+                ?? session.OutputMetadata.Keys
+                    .FirstOrDefault(k => k.Contains("pooler", StringComparison.OrdinalIgnoreCase))
+                ?? session.OutputMetadata.Keys
+                    .FirstOrDefault(k => k.Contains("embed", StringComparison.OrdinalIgnoreCase))
                 ?? session.OutputMetadata.Keys.First();
-            return new ImageEmbedder(session, inputName, outputName);
+            return new ImageEmbedder(session, inputName, outputName, projection);
         }
         catch (Exception ex) when (ex is OnnxRuntimeException or IOException)
         {
@@ -49,14 +69,33 @@ public sealed class ImageEmbedder : IDisposable
         }
     }
 
+    /// <summary>模型输入元数据(名字→形状/类型),诊断用。</summary>
+    public IReadOnlyDictionary<string, NodeMetadata> Inputs => _session.InputMetadata;
+
+    /// <summary>模型输出元数据,诊断用。</summary>
+    public IReadOnlyDictionary<string, NodeMetadata> Outputs => _session.OutputMetadata;
+
+    /// <summary>实际请求的输入/输出名,诊断用。</summary>
+    public string InputName => _inputName;
+
+    public string OutputName => _outputName;
+
     /// <summary>图像字节 → 归一化嵌入向量;解码失败抛 InvalidDataException。</summary>
     public float[] Embed(byte[] imageBytes)
     {
         using var bitmap = SKBitmap.Decode(imageBytes)
             ?? throw new InvalidDataException("无法解码图像。");
         var tensor = Preprocess(bitmap);
-        using var results = _session.Run(new NamedOnnxValue[] { NamedOnnxValue.CreateFromTensor(_inputName, tensor) });
+        // 只请求所需输出;有投影层时拿 pooler_output,否则拿全模型的 image_embeds。
+        using var results = _session.Run(
+            new NamedOnnxValue[] { NamedOnnxValue.CreateFromTensor(_inputName, tensor) },
+            new[] { _outputName });
         var raw = results.First().AsEnumerable<float>().ToArray();
+        if (_projection is not null)
+        {
+            raw = ProjectionLoader.Apply(_projection, raw);
+        }
+
         Normalize(raw);
         return raw;
     }
@@ -66,17 +105,18 @@ public sealed class ImageEmbedder : IDisposable
         using var resized = source.Resize(
             new SKImageInfo(InputSize, InputSize), new SKSamplingOptions(SKCubicResampler.Mitchell));
 
-        var tensor = new DenseTensor<float>([1, 3, InputSize, InputSize]);
         var plane = InputSize * InputSize;
+        var data = new float[3 * plane];
+        var tensor = new DenseTensor<float>(data, new[] { 1, 3, InputSize, InputSize });
         for (var y = 0; y < InputSize; y++)
         {
             for (var x = 0; x < InputSize; x++)
             {
                 var pixel = resized.GetPixel(x, y);
                 var target = y * InputSize + x;
-                tensor[0, 0, target] = NormalizeChannel(pixel.Red);
-                tensor[0, 1, target] = NormalizeChannel(pixel.Green);
-                tensor[0, 2, target] = NormalizeChannel(pixel.Blue);
+                data[target] = NormalizeChannel(pixel.Red);
+                data[plane + target] = NormalizeChannel(pixel.Green);
+                data[plane * 2 + target] = NormalizeChannel(pixel.Blue);
             }
         }
 

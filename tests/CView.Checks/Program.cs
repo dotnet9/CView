@@ -65,7 +65,7 @@ await RunVlcChecks();
 RunSubtitleChecks();
 RunTagIndexChecks();
 RunTokenizerChecks();
-RunEmbedderChecks();
+await RunEmbedderChecks();
 
 if (failures.Count == 0)
 {
@@ -492,14 +492,17 @@ void RunTokenizerChecks()
     Expect(prompts.All(p => tokenizer.Encode(p).Length == 64), "标签提示词全部可编码到固定长度");
 }
 
-void RunEmbedderChecks()
+async Task RunEmbedderChecks()
 {
     // 预处理:红像素 → R=1,G=-1,B=-1(SigLIP 的 (x/255-0.5)/0.5)。
     using var twoByTwo = new SKBitmap(2, 2);
     twoByTwo.Erase(new SKColor(255, 0, 0));
-    using var embedder = ImageEmbedder.TryCreate(
-        Path.Combine(FindDirectoryUpward("Vendor/models/siglip2") ?? ".", "model_fp16.onnx"))
-        ?? ImageEmbedder.TryCreate("Vendor/models/siglip2/model_fp16.onnx");
+    var modelsDir = FindDirectoryUpward("Vendor/models/siglip2") ?? "Vendor/models/siglip2";
+    var assetsDir = FindDirectoryUpward("Resources/Models/SigLIP2") ?? modelsDir;
+
+    // 视觉塔的 pooler_output 即共享空间(SigLIP2 的注意力池化头内置投影)。
+    using var embedder = ImageEmbedder.TryCreate(Path.Combine(modelsDir, "vision_model_fp16.onnx"))
+        ?? ImageEmbedder.TryCreate(Path.Combine(modelsDir, "model_fp16.onnx"), disableGraphOptimization: true);
 
     if (embedder is null)
     {
@@ -508,6 +511,7 @@ void RunEmbedderChecks()
     }
 
     var tensor = embedder.Preprocess(twoByTwo);
+    Console.WriteLine($"  输入={embedder.InputName} 输出={embedder.OutputName} 全部输出: {string.Join(", ", embedder.Outputs.Keys)}");
     Expect(Math.Abs(tensor[0, 0, 0] - 1f) < 1e-4, "红通道归一化为 1");
     Expect(Math.Abs(tensor[0, 1, 0] + 1f) < 1e-4, "绿通道归一化为 -1");
     Expect(Math.Abs(tensor[0, 2, 0] + 1f) < 1e-4, "蓝通道归一化为 -1");
@@ -522,7 +526,17 @@ void RunEmbedderChecks()
         return data.ToArray();
     }
 
-    var red = embedder.Embed(Solid(new SKColor(200, 40, 40)));
+    float[] red;
+    try
+    {
+        red = embedder.Embed(Solid(new SKColor(200, 40, 40)));
+    }
+    catch (Exception ex)
+    {
+        Expect(false, $"真实推理异常:{ex.Message}");
+        return;
+    }
+
     Expect(red.Length == 768, "输出 768 维嵌入");
     var norm = Math.Sqrt(red.Sum(v => (double)v * v));
     Expect(Math.Abs(norm - 1.0) < 1e-3, "嵌入已 L2 归一化");
@@ -533,6 +547,22 @@ void RunEmbedderChecks()
 
     var redAgain = embedder.Embed(Solid(new SKColor(200, 40, 40)));
     Expect(Math.Abs(TagIndex.CosineSimilarity(red, redAgain) - 1.0) < 1e-4, "同图嵌入确定");
+
+    // 语义诊断(打印人工判读,不作硬断言):真实照片 → 前 8 个中文标签是否合理。
+    var sample = Path.Combine(assetsDir, "sample.jpg");
+    if (File.Exists(sample))
+    {
+        var vector = embedder.Embed(File.ReadAllBytes(sample));
+        using var tagsStream = File.OpenRead(Path.Combine(assetsDir, "tags.json"));
+        using var embeddingsStream = File.OpenRead(Path.Combine(assetsDir, "tag_embeddings.bin"));
+        var index = TagIndex.Load(tagsStream, embeddingsStream);
+        var top = index.Rank(vector, max: 8);
+        Console.WriteLine($"  样例图语义标签: {string.Join("、", top.Select(m => $"{m.Tag.Title}({m.Similarity:0.00})"))}");
+    }
+    else
+    {
+        Console.WriteLine("  (无 Resources/Models/SigLIP2/sample.jpg,跳过语义诊断)");
+    }
 }
 
 void RunTierChecks()
@@ -575,6 +605,17 @@ async Task RunGalleryChecks()
         "相对路径作 ID 且尺寸读自文件头");
     Expect(store.GetVisibleIndex("nested/clip.mp4") == 0, "最新资产序号为 0(查看器定位)");
     Expect(store.GetVisibleIndex("alpha.png") == 1, "次新资产序号为 1");
+
+    // 分析落库:写读回环 + 覆盖写 + 计数。
+    store.SaveAnalysis("alpha.png", [("mountain", 0.9123), ("sea", 0.1101)]);
+    var analysis = store.GetAnalysis("alpha.png");
+    Expect(analysis.Count == 2 && analysis[0].TagId == "mountain" && analysis[0].Item2 == 0.9123,
+        "分析标签写读回环,分数保留四位");
+    store.SaveAnalysis("alpha.png", [("city", 0.5)]);
+    Expect(store.GetAnalysis("alpha.png").Count == 1 && store.GetAnalysis("alpha.png")[0].TagId == "city",
+        "重复分析覆盖旧结果");
+    store.SaveAnalysis("nested/clip.mp4", []);
+    Expect(store.CountAnalyzedAssets() == 2, "分析计数为 2");
 
     // 删盘上的视频再扫:软删除进回收站,不影响可见集。
     File.Delete(Path.Combine(root, "nested", "clip.mp4"));
