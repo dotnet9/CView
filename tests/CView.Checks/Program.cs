@@ -1,5 +1,6 @@
 using CView.Core.Imaging;
 using CView.Core.Layout;
+using CView.Content.Cinema;
 using CView.Content.Iptv;
 using CView.Core.Media;
 using CView.Core.Matching;
@@ -70,6 +71,7 @@ await RunEmbedderChecks();
 RunIptvChecks();
 RunEpgChecks();
 RunTVChecks();
+RunTmdbChecks();
 
 if (failures.Count == 0)
 {
@@ -725,6 +727,76 @@ void RunTVChecks()
     {
         // 临时目录清理失败不作为检查失败。
     }
+}
+
+void RunTmdbChecks()
+{
+    // 解析层:采样搜索与详情 JSON,不联网。
+    const string searchJson = """
+    {
+      "results": [
+        {
+          "id": 27205,
+          "title": "盗梦空间",
+          "original_title": "Inception",
+          "overview": "A thief who steals corporate secrets...",
+          "poster_path": "/9gk7adHYeDvHkCfiPzby9zsoawW.jpg",
+          "release_date": "2010-07-16",
+          "vote_average": 8.4
+        },
+        { "id": 999 }
+      ]
+    }
+    """;
+    var search = TmdbClient.ParseSearch(searchJson);
+    Expect(search.Count == 2, "搜索解析 2 条(缺字段的也容忍)");
+    Expect(search[0].Id == 27205 && search[0].Title == "盗梦空间" && search[0].OriginalTitle == "Inception",
+        "搜索标题与原名");
+    Expect(search[0].PosterUrl.EndsWith("/9gk7adHYeDvHkCfiPzby9zsoawW.jpg") && search[0].PosterUrl.StartsWith("https://image.tmdb.org/t/p/w342"),
+        "海报地址拼装为 w342");
+    Expect(search[1].Title.Length == 0 && search[1].PosterUrl.Length == 0, "缺字段条目安全降级");
+
+    const string detailJson = """
+    {
+      "id": 27205,
+      "title": "盗梦空间",
+      "overview": "科布是一名熟练的窃贼……",
+      "backdrop_path": "/s3TBrRGB1iav7gFOCNx3H31MoES.jpg",
+      "vote_average": 8.4,
+      "genres": [ { "id": 28, "name": "动作" }, { "id": 878, "name": "科幻" } ],
+      "runtime": 148,
+      "credits": {
+        "crew": [
+          { "name": "诺兰", "job": "Director" },
+          { "name": "摄影", "job": "Director of Photography" }
+        ]
+      },
+      "videos": {
+        "results": [
+          { "site": "YouTube", "type": "Clip", "key": "clip123" },
+          { "site": "YouTube", "type": "Trailer", "key": "trailerXYZ" }
+        ]
+      }
+    }
+    """;
+    var detail = TmdbClient.ParseDetail(detailJson);
+    Expect(detail.Id == 27205 && detail.RuntimeMinutes == 148, "详情基础字段");
+    Expect(detail.Genres.Count == 2 && detail.Genres[1] == "科幻", "类型提取");
+    Expect(detail.Directors.Count == 1 && detail.Directors[0] == "诺兰", "导演按 job 过滤");
+    Expect(detail.TrailerUrl == "https://youtu.be/trailerXYZ", "优先取正式预告片");
+    Expect(detail.BackdropUrl.StartsWith("https://image.tmdb.org/t/p/w1280"), "背景图用 w1280");
+
+    // 真实链路:设置了 TMDB_API_KEY 才联网验证。
+    var apiKey = Environment.GetEnvironmentVariable("TMDB_API_KEY");
+    if (string.IsNullOrWhiteSpace(apiKey))
+    {
+        Console.WriteLine("  (未设置 TMDB_API_KEY,跳过真实刮削链路)");
+        return;
+    }
+
+    var client = new TmdbClient(apiKey);
+    var results = client.SearchMovieAsync("Inception", 2010).GetAwaiter().GetResult();
+    Expect(results.Count > 0 && results.Any(r => r.Id == 27205), "真实搜索命中盗梦空间");
 }
 
 void RunTierChecks()
