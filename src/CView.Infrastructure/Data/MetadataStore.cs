@@ -31,6 +31,14 @@ public sealed class MetadataStore
                 deleted_at   REAL
             );
             """);
+        Execute(connection,
+            """
+            CREATE TABLE IF NOT EXISTS asset_analysis (
+                asset_id    TEXT PRIMARY KEY NOT NULL,
+                tags_json   TEXT NOT NULL,
+                analyzed_at REAL NOT NULL
+            );
+            """);
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_captured ON assets(captured_at);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_deleted ON assets(deleted_at);");
     }
@@ -195,6 +203,59 @@ public sealed class MetadataStore
             reader.GetInt64(6),
             Enum.Parse<AssetKind>(reader.GetString(7)),
             deletedAt is not null);
+    }
+
+    /// <summary>记录一条资产的分析结果:命中的标签 ID 与得分(JSON)。</summary>
+    public void SaveAnalysis(string assetId, IReadOnlyList<(string TagId, double Score)> tags)
+    {
+        var payload = System.Text.Json.JsonSerializer.Serialize(tags.Select(t => new
+        {
+            id = t.TagId,
+            score = Math.Round(t.Score, 4),
+        }));
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO asset_analysis (asset_id, tags_json, analyzed_at)
+            VALUES ($id, $tags, $at)
+            ON CONFLICT(asset_id) DO UPDATE SET
+                tags_json = $tags,
+                analyzed_at = $at
+            """;
+        command.Parameters.AddWithValue("$id", assetId);
+        command.Parameters.AddWithValue("$tags", payload);
+        command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>读回某资产的分析标签;未分析过返回空表。</summary>
+    public IReadOnlyList<(string TagId, double Score)> GetAnalysis(string assetId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT tags_json FROM asset_analysis WHERE asset_id = $id";
+        command.Parameters.AddWithValue("$id", assetId);
+        var json = command.ExecuteScalar() as string;
+        if (json is null)
+        {
+            return [];
+        }
+
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        return document.RootElement.EnumerateArray()
+            .Select(e => (e.GetProperty("id").GetString() ?? string.Empty, e.GetProperty("score").GetDouble()))
+            .ToList();
+    }
+
+    /// <summary>已分析资产数;体检页展示覆盖进度用。</summary>
+    public int CountAnalyzedAssets()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM asset_analysis";
+        return Convert.ToInt32(command.ExecuteScalar());
     }
 
     private SqliteConnection Open()
