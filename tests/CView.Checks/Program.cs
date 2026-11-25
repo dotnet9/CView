@@ -1,6 +1,7 @@
 using CView.Core.Imaging;
 using CView.Core.Layout;
 using CView.Core.Media;
+using CView.Core.Matching;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Platform;
@@ -61,6 +62,7 @@ RunSettingsChecks();
 await RunPlaybackChecks();
 await RunVlcChecks();
 RunSubtitleChecks();
+RunTagIndexChecks();
 
 if (failures.Count == 0)
 {
@@ -371,6 +373,56 @@ void RunSubtitleChecks()
     {
         // 临时目录清理失败不作为检查失败。
     }
+}
+
+void RunTagIndexChecks()
+{
+    // 合成标签库:3 个 4 维标签,Float16 二进制走真实加载路径。
+    var tagsJson = """
+    {
+      "version": 1,
+      "embeddingDim": 4,
+      "defaultThreshold": 0.5,
+      "tags": [
+        { "id": "mountain", "title": "山", "group": "scene", "prompts": ["a photo of a mountain"], "aliases": ["山", "山峰"] },
+        { "id": "sea", "title": "海", "group": "scene", "prompts": ["a photo of the sea"], "aliases": ["大海"], "threshold": 0.99 },
+        { "id": "city", "title": "城市", "group": "scene", "prompts": ["a city skyline"], "aliases": ["都市"] }
+      ]
+    }
+    """;
+
+    // 山=[1,0,0,0]、海=[0,1,0,0]、城市=[0.9,0.1,0,0] → Float16 小端。
+    float[][] raw =
+    [
+        [1f, 0f, 0f, 0f],
+        [0f, 1f, 0f, 0f],
+        [0.9f, 0.1f, 0f, 0f],
+    ];
+    var bin = new byte[raw.Length * 4 * 2];
+    for (var i = 0; i < raw.Length; i++)
+    {
+        for (var d = 0; d < 4; d++)
+        {
+            var bits = BitConverter.HalfToUInt16Bits((Half)raw[i][d]);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
+                bin.AsSpan((i * 4 + d) * 2, 2), bits);
+        }
+    }
+
+    var index = TagIndex.Load(new MemoryStream(Encoding.UTF8.GetBytes(tagsJson)), new MemoryStream(bin));
+    Expect(index.Tags.Count == 3, "标签表加载完整");
+
+    // 查询向量贴近「山」,但城市也有 0.9 成分:排名 山 > 城市,海因阈值 0.99 被排除。
+    var matches = index.Rank([1f, 0f, 0f, 0f], max: 5);
+    Expect(matches.Count == 2, "海被自身 0.99 阈值排除");
+    Expect(matches[0].Tag.Id == "mountain" && matches[0].Similarity > 0.99, "最贴近的标签排第一");
+    Expect(matches[1].Tag.Id == "city", "次贴近的标签排第二");
+    Expect(matches[1].Similarity > 0.9 && matches[1].Similarity < 1.0, "城市相似度约 0.99 以内");
+
+    // 余弦:正交为 0、同向为 1、零向量安全为 0。
+    Expect(TagIndex.CosineSimilarity([1f, 0f], [0f, 1f]) == 0, "正交向量相似度为 0");
+    Expect(Math.Abs(TagIndex.CosineSimilarity([2f, 0f], [0.5f, 0f]) - 1.0) < 1e-9, "同向相似度为 1");
+    Expect(TagIndex.CosineSimilarity([0f, 0f], [1f, 1f]) == 0, "零向量相似度安全为 0");
 }
 
 void RunTierChecks()
