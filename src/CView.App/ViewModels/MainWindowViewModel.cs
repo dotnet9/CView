@@ -29,7 +29,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings = settings;
     }
 
-    public ObservableCollection<PhotoCellViewModel> Cells { get; } = new();
+    public ObservableCollection<PhotoRowViewModel> Rows { get; } = new();
 
     [ObservableProperty]
     public partial string Title { get; set; } = "CView";
@@ -144,21 +144,35 @@ public partial class MainWindowViewModel : ObservableObject
         foreach (var asset in page)
         {
             var cell = new PhotoCellViewModel(asset);
-            cell.LoadThumbnail(session.Thumbnails);
-            Cells.Add(cell);
+            AppendCell(cell);
         }
 
         _offset += page.Count;
     }
 
-    private void ResetWindow()
+    private void AppendCell(PhotoCellViewModel cell)
     {
-        foreach (var cell in Cells)
+        if (Rows.Count == 0 || Rows[^1].IsFull)
         {
-            cell.Unload();
+            Rows.Add(new PhotoRowViewModel());
         }
 
-        Cells.Clear();
+        var row = Rows[^1];
+        row.Append(cell);
+        cell.LoadThumbnail(_session!.Thumbnails);
+    }
+
+    private void ResetWindow()
+    {
+        foreach (var row in Rows)
+        {
+            foreach (var cell in row.Cells)
+            {
+                cell?.Unload();
+            }
+        }
+
+        Rows.Clear();
         _offset = 0;
         _totalVisible = 0;
     }

@@ -29,15 +29,26 @@
                  IsVisible="{Binding !HasLibrary}" />
 
       <ScrollViewer x:Name="GridScroller" Padding="12">
-        <ItemsControl ItemsSource="{Binding Cells}">
+        <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <WrapPanel />
+              <VirtualizingStackPanel />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PhotoCellViewModel">
-              <views:PhotoCell Width="150" Height="150" Margin="0,0,8,8" />
+            <DataTemplate x:DataType="vm:PhotoRowViewModel">
+              <ItemsControl ItemsSource="{Binding Cells}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PhotoCellViewModel">
+                    <views:PhotoCell Width="150" Height="150" Margin="0,0,8,8" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
