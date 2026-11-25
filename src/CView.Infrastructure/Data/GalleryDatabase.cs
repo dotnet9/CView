@@ -23,6 +23,9 @@ public sealed class GalleryDatabase
     /// <summary>派生缓存库:缩略图记录、识别结果,可随时删除重建。</summary>
     public string DerivedCachePath => Path.Combine(RootPath, "DerivedCache.db");
 
+    /// <summary>电视直播库:播放列表、频道与节目单;换图库自动换库。</summary>
+    public string TelevisionPath => Path.Combine(RootPath, "Television.db");
+
     /// <summary>打开主库连接并启用 WAL;生命周期归调用方。</summary>
     public SqliteConnection OpenMetadata()
     {

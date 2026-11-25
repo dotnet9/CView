@@ -49,6 +49,32 @@ public static partial class M3UPlaylist
     [GeneratedRegex(@"\s*\((HD|SD)\)$", RegexOptions.IgnoreCase)]
     private static partial Regex SuffixHdPattern();
 
+    /// <summary>头部声明的 EPG 地址:APTV 常用 url-tvg 或 x-tvg-url。</summary>
+    public static string? ExtractEpgUrl(string text)
+    {
+        foreach (var line in text.Split('\n').Take(8))
+        {
+            if (!line.StartsWith(HeaderMark, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            var values = new Dictionary<string, string>();
+            ScanAttributes(line[HeaderMark.Length..], values);
+            if (values.TryGetValue("url-tvg", out var epg) && epg.Length > 0)
+            {
+                return epg;
+            }
+
+            if (values.TryGetValue("x-tvg-url", out epg) && epg.Length > 0)
+            {
+                return epg;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>解析整份播放列表。</summary>
     public static IReadOnlyList<M3UEntry> Parse(string text)
     {

@@ -44,6 +44,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>播放会话就绪;视频资产走这里。</summary>
     public event EventHandler<PlayerViewModel>? PlayerReady;
 
+    /// <summary>当前图库的电视库;没开图库为 null。</summary>
+    public CView.Infrastructure.TV.TVDatabase? TV => _session?.TV;
+
     [ObservableProperty]
     public partial string Title { get; set; } = "CView";
 

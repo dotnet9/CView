@@ -69,6 +69,7 @@ RunTokenizerChecks();
 await RunEmbedderChecks();
 RunIptvChecks();
 RunEpgChecks();
+RunTVChecks();
 
 if (failures.Count == 0)
 {
@@ -668,6 +669,62 @@ void RunEpgChecks()
     Expect(XmltvParser.ParseXmltvDate("2026-11-25T12:00:00Z") is not null, "ISO8601 兜底可解析");
     Expect(XmltvParser.ParseXmltvDate("") is null && XmltvParser.ParseXmltvDate(null) is null,
         "空值返回 null");
+}
+
+void RunTVChecks()
+{
+    // 电视库:导入 → 频道存取 → EPG 挂接 → 现在/接下来 → 级联删除。
+    var work = Path.Combine(Path.GetTempPath(), "cview-tv-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var db = new CView.Infrastructure.TV.TVDatabase(Path.Combine(work, "Television.db"));
+
+    var m3u = """
+        #EXTM3U url-tvg="https://epg.example.com/xml"
+        #EXTINF:-1 tvg-id="CCTV1.cn" tvg-logo="https://logo/cctv1.png" group-title="央视" http-user-agent="CV/1.0",CCTV-1 综合 (1080p)
+        https://live.example.com/cctv1.m3u8
+        """;
+    var playlistId = db.ImportPlaylist("测试列表", "local.m3u", m3u);
+
+    var playlists = db.GetPlaylists();
+    Expect(playlists.Count == 1 && playlists[0].EpgUrl == "https://epg.example.com/xml",
+        "播放列表入库并记录 EPG 地址");
+    var channels = db.GetChannels(playlistId);
+    Expect(channels.Count == 1, "择线后落库 1 个频道");
+    Expect(channels[0].Name == "CCTV-1 综合" && channels[0].Headers.ContainsKey("User-Agent") && channels[0].IsHls,
+        "频道字段与请求头完整");
+
+    var xml = """
+        <tv>
+          <channel id="CCTV1.cn"><display-name>CCTV-1 综合</display-name></channel>
+          <programme start="20261125120000 +0800" stop="20261125130000 +0800" channel="CCTV1.cn">
+            <title>新闻联播</title>
+          </programme>
+          <programme start="20261125130000 +0800" stop="20261125140000 +0800" channel="CCTV1.cn">
+            <title>天气预报</title>
+          </programme>
+        </tv>
+        """;
+    var matched = db.ImportEpg(new MemoryStream(Encoding.UTF8.GetBytes(xml)), channels);
+    Expect(matched == 1, "tvg-id 命中挂上节目");
+
+    // 取 12:30(+0800 → UTC 04:30)作为「现在」:现在=新闻联播,接下来=天气预报。
+    var nowMs = XmltvParser.ParseXmltvDate("20261125123000 +0800")!.Value;
+    var around = db.GetAround(channels[0].Id, nowMs);
+    Expect(around.Count == 2 && around[0].Title == "新闻联播" && around[1].Title == "天气预报",
+        "现在/接下来查询正确");
+
+    db.DeletePlaylist(playlistId);
+    Expect(db.GetPlaylists().Count == 0 && db.GetChannels(playlistId).Count == 0,
+        "删除列表级联清掉频道与节目");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
 }
 
 void RunTierChecks()

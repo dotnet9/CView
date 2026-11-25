@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using CView.App.ViewModels;
 
 namespace CView.App.Views;
@@ -69,4 +70,19 @@ public partial class MainWindow : Window
     }
 
     private async void OnRescanClicked(object? sender, RoutedEventArgs e) => await Vm.RescanAsync();
+
+    private void OnOpenTVClicked(object? sender, RoutedEventArgs e)
+    {
+        var tv = Vm.TV;
+        if (tv is null)
+        {
+            Vm.StatusLine = "先选择一个图库,电视列表跟随图库存放。";
+            return;
+        }
+
+        var sessionFactory = ((App)Avalonia.Application.Current!).AppHost
+            .Services.GetRequiredService<Func<CView.Playback.Engine.VideoPlayerSession>>();
+        var window = new TVWindow(new TVViewModel(tv, sessionFactory));
+        window.Show(this);
+    }
 }
