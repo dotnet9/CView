@@ -20,6 +20,11 @@
     <!-- 基础设施:数据与图像 -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageVersion Include="SkiaSharp" Version="4.157.0" />
+
+    <!-- 播放:libvlc 家族 -->
+    <PackageVersion Include="LibVLCSharp" Version="3.10.2" />
+    <PackageVersion Include="LibVLCSharp.Avalonia" Version="3.10.2" />
+    <PackageVersion Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
   </ItemGroup>
 
 </Project>

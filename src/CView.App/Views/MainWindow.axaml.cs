@@ -49,6 +49,7 @@ public partial class MainWindow : Window
             if (DataContext is MainWindowViewModel viewModel)
             {
                 viewModel.ViewerReady += (_, viewer) => _ = new ViewerWindow(viewer).ShowDialog(this);
+                viewModel.PlayerReady += (_, player) => _ = new PlayerWindow(player).ShowDialog(this);
             }
         };
     }

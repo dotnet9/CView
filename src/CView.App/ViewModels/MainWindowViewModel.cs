@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using CView.Core.Media;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
+using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CView.App.ViewModels;
@@ -15,6 +17,7 @@ public partial class MainWindowViewModel : ObservableObject
     private const int PageSize = 300;
 
     private readonly ILibrarySessionFactory _sessionFactory;
+    private readonly Func<VideoPlayerSession> _playerFactory;
     private readonly SettingsStore _settings;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
 
@@ -23,9 +26,13 @@ public partial class MainWindowViewModel : ObservableObject
     private long _totalVisible;
     private bool _reachedEnd;
 
-    public MainWindowViewModel(ILibrarySessionFactory sessionFactory, SettingsStore settings)
+    public MainWindowViewModel(
+        ILibrarySessionFactory sessionFactory,
+        Func<VideoPlayerSession> playerFactory,
+        SettingsStore settings)
     {
         _sessionFactory = sessionFactory;
+        _playerFactory = playerFactory;
         _settings = settings;
     }
 
@@ -33,6 +40,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>查看会话就绪;视图据此弹出查看器窗口。</summary>
     public event EventHandler<ViewerViewModel>? ViewerReady;
+
+    /// <summary>播放会话就绪;视频资产走这里。</summary>
+    public event EventHandler<PlayerViewModel>? PlayerReady;
 
     [ObservableProperty]
     public partial string Title { get; set; } = "CView";
@@ -220,12 +230,20 @@ public partial class MainWindowViewModel : ObservableObject
         cell.OpenRequested += (_, _) => _ = OpenViewerAsync(cell);
     }
 
-    /// <summary>双击单元格 → 定位可见序号 → 通知视图弹查看器。</summary>
+    /// <summary>双击单元格:视频进播放窗口,照片进查看器。</summary>
     public async Task OpenViewerAsync(PhotoCellViewModel cell)
     {
         var session = _session;
         if (session is null)
         {
+            return;
+        }
+
+        if (cell.Asset.Kind == AssetKind.Video)
+        {
+            var source = new Uri(Path.Combine(session.PhotoRoot, cell.Asset.Id));
+            PlayerReady?.Invoke(this,
+                new PlayerViewModel(_playerFactory(), cell.Asset.FileName, source));
             return;
         }
 

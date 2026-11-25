@@ -8,6 +8,7 @@ using CView.Infrastructure.Scanning;
 using CView.Playback;
 using CView.Playback.Ffmpeg;
 using CView.Playback.Probe;
+using LibVLCSharp.Shared;
 using SkiaSharp;
 
 // 无 UI 断言自测(命令行工具链不引测试框架,先用可执行 target 做检查)。
@@ -56,6 +57,7 @@ await RunGalleryChecks();
 RunThumbnailChecks();
 RunSettingsChecks();
 await RunPlaybackChecks();
+await RunVlcChecks();
 
 if (failures.Count == 0)
 {
@@ -228,6 +230,58 @@ async Task RunPlaybackChecks()
     var info = await MediaProbe.ProbeAsync(paths, clip);
     Expect(info is not null && info.Container.Contains("mp4") && info.VideoCodec == "h264",
         "真实探针回读 mp4/h264");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+async Task RunVlcChecks()
+{
+    // 真实播放链路:生成测试片 → libvlc 无界面起播 → 数秒内进入 Playing 且时间在走。
+    var paths = FfmpegPaths.Resolve();
+    if (paths is null)
+    {
+        Console.WriteLine("  (未找到 ffmpeg,跳过 libvlc 播放链路)");
+        return;
+    }
+
+    var work = Path.Combine(Path.GetTempPath(), "cview-vlc-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var clip = Path.Combine(work, "tone.mp3");
+    var generated = await FfmpegRunner.RunAsync(paths,
+        $"-f lavfi -i sine=frequency=440:duration=2 -c:a libmp3lame -y \"{clip}\"");
+    if (!generated.Success)
+    {
+        Expect(false, "libvlc 链路前置:生成测试音频");
+        return;
+    }
+
+    LibVLCSharp.Shared.Core.Initialize();
+    using var libVlc = new LibVLC();
+    using var player = new MediaPlayer(libVlc);
+
+    var playingSeen = false;
+    var endedSeen = false;
+    player.Playing += (_, _) => playingSeen = true;
+    player.EndReached += (_, _) => endedSeen = true;
+
+    player.Play(new Media(libVlc, new Uri(clip)));
+
+    for (var waited = 0; waited < 10000 && !endedSeen; waited += 100)
+    {
+        await Task.Delay(100);
+    }
+
+    Expect(playingSeen, "libvlc 起播进入 Playing");
+    Expect(endedSeen, "libvlc 播放走完到结尾(时钟推进)");
+
+    player.Stop();
 
     try
     {

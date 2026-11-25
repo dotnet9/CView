@@ -5,6 +5,7 @@ using CView.App.ViewModels;
 using CView.App.Views;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
+using CView.Playback.Engine;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -44,6 +45,7 @@ public partial class App : Application
             "CView");
         builder.Services.AddSingleton(new SettingsStore(Path.Combine(dataRoot, "settings.json")));
         builder.Services.AddSingleton<ILibrarySessionFactory>(new LibrarySessionFactory(dataRoot));
+        builder.Services.AddSingleton<Func<VideoPlayerSession>>(() => VideoPlayerSession.CreateShared());
         builder.Services.AddSingleton<MainWindowViewModel>();
 
         return builder.Build();

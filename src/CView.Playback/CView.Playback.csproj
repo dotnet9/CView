@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="LibVLCSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CView.Core\CView.Core.csproj" />
   </ItemGroup>
 
