@@ -31,4 +31,4 @@ dotnet run --project tests/CView.Checks     # 逻辑自检
 - [x] M2 播放内核:libvlc 引擎、ffmpeg 探针与直连判定、外挂字幕(srt/vtt/ass/ssa)
 - [x] M3 端侧智能:SigLIP2 ONNX 视觉编码 + Gemma 分词器 + 208 中文零样本标签 + dHash 相似(OCR 待后续)
 - [x] M4 IPTV:M3U 择线、XMLTV 节目单、频道窗与现在/接下来(回看录制待后续)
-- [ ] M5 影院与网盘聚合
+- [x] M5 影院:本地影片扫描、文件名解析、TMDB 刮削、海报详情与播放(网盘聚合待后续)

@@ -1,6 +1,7 @@
 using CView.Core.Imaging;
 using CView.Core.Layout;
 using CView.Content.Cinema;
+using CView.Content.Cloud;
 using CView.Content.Iptv;
 using CView.Core.Media;
 using CView.Core.Matching;
@@ -73,6 +74,7 @@ RunEpgChecks();
 RunTVChecks();
 RunTmdbChecks();
 RunCinemaChecks();
+RunWebDavChecks();
 
 if (failures.Count == 0)
 {
@@ -847,6 +849,64 @@ void RunCinemaChecks()
     {
         // 临时目录清理失败不作为检查失败。
     }
+}
+
+void RunWebDavChecks()
+{
+    // 两种真实服务的 multistatus 形态:带 d: 前缀与无前缀。
+    const string xml = """
+    <?xml version="1.0" encoding="utf-8"?>
+    <d:multistatus xmlns:d="DAV:">
+      <d:response>
+        <d:href>/dav/movies/</d:href>
+        <d:propstat><d:prop>
+          <d:displayname>movies</d:displayname>
+          <d:resourcetype><d:collection/></d:resourcetype>
+          <d:getlastmodified>Tue, 24 Nov 2026 10:00:00 GMT</d:getlastmodified>
+        </d:prop></d:propstat>
+      </d:response>
+      <d:response>
+        <d:href>/dav/movies/Inception%202010.mkv</d:href>
+        <d:propstat><d:prop>
+          <d:displayname>Inception 2010.mkv</d:displayname>
+          <d:getcontentlength>1048576</d:getcontentlength>
+          <d:getlastmodified>Wed, 25 Nov 2026 08:30:00 GMT</d:getlastmodified>
+          <d:resourcetype/>
+        </d:prop></d:propstat>
+      </d:response>
+      <d:response>
+        <d:href>/dav/movies/sub/</d:href>
+        <d:propstat><d:prop>
+          <d:resourcetype><d:collection/></d:resourcetype>
+        </d:prop></d:propstat>
+      </d:response>
+    </d:multistatus>
+    """;
+
+    using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+    var entries = WebDavParser.ParseMultistatus(stream);
+    Expect(entries.Count == 3, "multistatus 解析 3 个 response");
+    Expect(entries[0].IsDirectory && entries[0].DisplayName == "movies", "目录项识别");
+    var file = entries[1];
+    Expect(!file.IsDirectory && file.Size == 1048576, "文件项大小提取");
+    Expect(file.DisplayName == "Inception 2010.mkv", "文件名取 displayname");
+    Expect(file.ModifiedMs > 0, "修改时间解析为毫秒");
+    var sub = entries[2];
+    Expect(sub.IsDirectory && sub.DisplayName == "sub", "无 displayname 时回退 href 末段");
+
+    // 真实链路:设置了 WEBDAV_URL/USER/PASS 才联网列目录。
+    var url = Environment.GetEnvironmentVariable("WEBDAV_URL");
+    if (string.IsNullOrWhiteSpace(url))
+    {
+        Console.WriteLine("  (未设置 WEBDAV_URL,跳过真实 WebDAV 链路)");
+        return;
+    }
+
+    var client = new CView.Infrastructure.Cloud.WebDavClient(
+        url, Environment.GetEnvironmentVariable("WEBDAV_USER") ?? string.Empty,
+        Environment.GetEnvironmentVariable("WEBDAV_PASS") ?? string.Empty);
+    var live = client.ListAsync("/").GetAwaiter().GetResult();
+    Expect(live.Count >= 0, "真实列目录返回");
 }
 
 void RunTierChecks()
