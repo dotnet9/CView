@@ -83,6 +83,23 @@
             <arc:Button Content="加入选中" Command="{Binding AddSelectedToAlbumCommand}" />
             <arc:Button Content="移出选中" Command="{Binding RemoveSelectedFromAlbumCommand}" />
             <arc:Button Content="删除相簿" Command="{Binding DeleteSelectedAlbumCommand}" />
+            <TextBlock Text="智能" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <TextBox Width="130" Watermark="存当前筛选" Text="{Binding NewSmartAlbumName}" />
+            <arc:Button Content="存为智能" Command="{Binding SaveSmartAlbumCommand}" />
+            <ItemsControl ItemsSource="{Binding SmartAlbums}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SmartAlbumItemViewModel">
+                  <arc:Button Content="{Binding Name}" Variant="Ghost"
+                              Command="{Binding ApplyCommand}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
 

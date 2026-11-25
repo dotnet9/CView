@@ -122,6 +122,15 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>相簿芯片。</summary>
     public ObservableCollection<AlbumItemViewModel> Albums { get; } = new();
 
+    /// <summary>智能相簿芯片。</summary>
+    public ObservableCollection<SmartAlbumItemViewModel> SmartAlbums { get; } = new();
+
+    [ObservableProperty]
+    public partial string SmartAlbumName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NewSmartAlbumName { get; set; } = string.Empty;
+
 
     [ObservableProperty]
     public partial string? SelectedAlbumId { get; set; }
@@ -381,6 +390,65 @@ public partial class MainWindowViewModel : ObservableObject
     private IEnumerable<string> GetSelectedIds() =>
         _pendingSelectionIds ?? VisibleCells().Where(cell => cell.IsSelected).Select(cell => cell.Asset.Id);
 
+    /// <summary>刷新智能相簿芯片。</summary>
+    private void RefreshSmartAlbums()
+    {
+        SmartAlbums.Clear();
+        foreach (var rule in _session?.Store.GetSmartAlbums() ?? [])
+        {
+            Console.WriteLine($"  [sm-ctor] rule null? {rule is null} name={rule.Name}");
+            SmartAlbums.Add(new SmartAlbumItemViewModel(rule,
+                a => _ = ApplySmartAlbumAsync(a),
+                a => DeleteSmartAlbumById(a.Rule.Id)));
+        }
+    }
+
+    /// <summary>把当前筛选/排序状态存为智能相簿。</summary>
+    [RelayCommand]
+    private async Task SaveSmartAlbumAsync()
+    {
+        var name = NewSmartAlbumName.Trim();
+        if (name.Length == 0 || _session is null)
+        {
+            return;
+        }
+
+        var id = _session.Store.CreateSmartAlbum(
+            name, _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword),
+            NullIfEmpty(_activeMonth), _sort);
+        NewSmartAlbumName = string.Empty;
+        RefreshSmartAlbums();
+        StatusLine = $"已存为智能相簿「{name}」";
+        await Task.CompletedTask;
+    }
+
+    /// <summary>应用智能相簿规则(芯片点击)。</summary>
+    public async Task ApplySmartAlbumAsync(SmartAlbumItemViewModel? item)
+    {
+        var rule = item?.Rule;
+        if (item is null || rule is null)
+        {
+            StatusLine = "智能相簿规则已失效,跳过应用。";
+            return;
+        }
+
+        _kindFilter = rule.Kind;
+        _favoriteFilter = rule.Favorite;
+        _activeKeyword = rule.Keyword ?? string.Empty;
+        Keyword = _activeKeyword;
+        _activeMonth = rule.Month;
+        _sort = rule.Sort;
+        SelectedAlbumId = null;
+        AlbumLabel = $"相簿:{rule.Name}(智能)";
+        await ReloadAsync();
+    }
+
+    private void DeleteSmartAlbumById(string id)
+    {
+        _session?.Store.DeleteSmartAlbum(id);
+        RefreshSmartAlbums();
+    }
+
     private void SwitchLibrary(string photoRoot)
     {
         _pendingSelectionIds = null;
@@ -399,6 +467,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(Cinema));
         OnPropertyChanged(nameof(TV));
         RefreshAlbums();
+        RefreshSmartAlbums();
         _activeAlbumId = null;
         SelectedAlbumId = null;
         AlbumLabel = "相簿:全部";

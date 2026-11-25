@@ -3,6 +3,17 @@ using Microsoft.Data.Sqlite;
 
 namespace CView.Infrastructure.Data;
 
+/// <summary>一条智能相簿规则:可整体还原为查询条件。</summary>
+public sealed record SmartAlbum(
+    string Id,
+    string Name,
+    AssetKind? Kind,
+    bool? Favorite,
+    string? Keyword,
+    string? Month,
+    PhotoSort Sort);
+
+
 /// <summary>排序方式:六种覆盖名称/时间/尺寸。</summary>
 public enum PhotoSort
 {
@@ -455,16 +466,6 @@ public sealed class MetadataStore
         command.Parameters.AddWithValue("$id", albumId);
         command.ExecuteNonQuery();
     }
-
-    /// <summary>一条智能相簿规则:可整体还原为查询条件。</summary>
-    public sealed record SmartAlbum(
-        string Id,
-        string Name,
-        AssetKind? Kind,
-        bool? Favorite,
-        string? Keyword,
-        string? Month,
-        PhotoSort Sort);
 
     /// <summary>创建智能相簿规则;返回 ID。</summary>
     public string CreateSmartAlbum(string name, AssetKind? kind, bool? favorite,
