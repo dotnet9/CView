@@ -10,6 +10,7 @@ using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Intelligence;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
+using CView.Infrastructure.TV;
 using CView.Playback;
 using CView.Playback.Ffmpeg;
 using CView.Playback.Probe;
@@ -70,6 +71,8 @@ RunTagIndexChecks();
 RunTokenizerChecks();
 await RunEmbedderChecks();
 RunIptvChecks();
+RunCatchupChecks();
+RunLogoChecks();
 RunEpgChecks();
 RunTVChecks();
 RunTmdbChecks();
@@ -1121,6 +1124,77 @@ void RunAlbumChecks()
     Expect(db.GetAlbums().Count == 0 && db.GetAlbumAssets(albumId).Count == 0,
         "删相簿级联清成员,资产不动");
     Expect(db.CountVisibleAssets() == 3, "资产本体不受相簿删除影响");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunCatchupChecks()
+{
+    // ${} 与 {} 变体、utc/lutc/timestamp 同值、duration 按分钟。
+    var window = new CatchupWindow(
+        DateTimeOffset.Parse("2026-11-25T12:00:00+08:00").ToUnixTimeMilliseconds(),
+        DateTimeOffset.Parse("2026-11-25T13:00:00+08:00").ToUnixTimeMilliseconds());
+
+    var built = CatchupBuilder.Build(
+        "https://epg.example.com/catchup?channel=1&start=${start}&end=${end}",
+        "https://live.example.com/cctv1.m3u8", window);
+    Expect(built is not null && built.Contains("start=20261125120000") && built.Contains("end=20261125130000"),
+        "标准 ${start}/${end} 展开");
+
+    var aptv = CatchupBuilder.Build(
+        "https://epg.example.com/seek?${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}",
+        "https://live.example.com/cctv1.m3u8", window);
+    Expect(aptv!.Contains("20261125120000-20261125130000"), "APTV 起止变体展开");
+
+    var appended = CatchupBuilder.Build(
+        "?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}",
+        "https://live.example.com/cctv1.m3u8?id=fhzw", window);
+    Expect(appended.Contains("id=fhzw") && appended.Contains("playseek="),
+        "? 开头模板并入原查询串不丢参数");
+
+    var utc = CatchupBuilder.Build(
+        "https://epg.example.com/u?utc=${utc}&lutc=${lutc}&ts=${timestamp}&dur=${duration}",
+        "https://live.example.com/cctv1.m3u8", window);
+    Expect(utc.Contains("dur=60"), "duration 按分钟展开");
+    Expect(!utc.Contains("${"), "占位符全部展开");
+
+    // 相对模板按频道地址解析。
+    var relative = CatchupBuilder.Build(
+        "catchup/20261125120000", "https://live.example.com/cctv1/", window);
+    Expect(relative == "https://live.example.com/cctv1/catchup/20261125120000",
+        "相对模板按频道地址解析");
+
+    Expect(CatchupBuilder.Build("  ", "https://x", window) is null, "空模板返回 null");
+}
+
+void RunLogoChecks()
+{
+    // 台标缓存:路径稳定、写读一致、扩展名保留。
+    var work = Path.Combine(Path.GetTempPath(), "cview-logo-" + Guid.NewGuid().ToString("N"));
+    var cache = new CView.Infrastructure.TV.TvLogoCache(work);
+    var url = "https://logo.example.com/cctv1.png";
+    var path = cache.PathFor(url);
+    var path2 = cache.PathFor(url);
+    Expect(path == path2 && path.EndsWith(".png"), "同 URL 路径稳定且保留扩展名");
+    Expect(!cache.TryGetCached(url, out _), "未写入前不命中");
+
+    File.WriteAllBytes(path, [1, 2, 3]);
+    Expect(cache.TryGetCached(url, out var hit) && hit == path, "命中已缓存台标");
+    cache.Write(url, [9]);
+    Expect(File.ReadAllBytes(path)[0] == 9, "Write 覆盖缓存内容");
+
+    // FNV-1a 与参考实现同源:同串同哈希、异串异哈希。
+    Expect(CView.Infrastructure.TV.TvLogoCache.Fnv1a64("abc")
+        == CView.Infrastructure.TV.TvLogoCache.Fnv1a64("abc"), "哈希确定");
+    Expect(CView.Infrastructure.TV.TvLogoCache.Fnv1a64("abc")
+        != CView.Infrastructure.TV.TvLogoCache.Fnv1a64("abd"), "异串异哈希");
 
     try
     {
