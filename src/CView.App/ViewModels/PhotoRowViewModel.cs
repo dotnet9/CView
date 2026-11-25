@@ -4,16 +4,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace CView.App.ViewModels;
 
 /// <summary>
-/// 网格行:固定列数的单元格横排;外层纵向虚拟化只实例化视口内的行。
-/// 行内不再虚拟化——一行几张,代价可忽略。
+/// 网格行:按模式给定的列数横排;外层纵向虚拟化只实例化视口内的行。
 /// </summary>
 public partial class PhotoRowViewModel : ObservableObject
 {
-    private const int Columns = 6;
-
-    public PhotoRowViewModel()
+    public PhotoRowViewModel(int columns)
     {
-        for (var i = 0; i < Columns; i++)
+        for (var i = 0; i < columns; i++)
         {
             Cells.Add(null);
         }

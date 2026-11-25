@@ -78,6 +78,8 @@ public partial class MainWindow : ArcWindow
 
     private async void OnCycleMonthClicked(object? sender, RoutedEventArgs e) => await Vm.CycleMonthAsync();
 
+    private async void OnCycleGridModeClicked(object? sender, RoutedEventArgs e) => await Vm.CycleGridModeAsync();
+
     private async void OnNavGalleryClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("gallery");
 

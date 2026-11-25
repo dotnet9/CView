@@ -8,6 +8,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CView.App.ViewModels;
 
+/// <summary>网格形态:方形 / 完整宽高比 / 列表行。</summary>
+public enum GridMode
+{
+    Square,
+    Aspect,
+    List,
+}
+
 /// <summary>网格单元格状态:懒加载缩略图,切库时统一释放位图。</summary>
 public partial class PhotoCellViewModel : ObservableObject
 {
@@ -17,11 +25,44 @@ public partial class PhotoCellViewModel : ObservableObject
 
     public AssetRecord Asset { get; }
 
+    /// <summary>网格形态:由主状态树随模式切换批量下发。</summary>
+    public GridMode Mode { get; private set; } = GridMode.Square;
+
     /// <summary>双击打开查看器;由主状态树订阅转译为查看会话。</summary>
     public event EventHandler? OpenRequested;
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    /// <summary>模式驱动的单元格尺寸;列表态加宽、比例态按像素比算高。</summary>
+    [ObservableProperty]
+    public partial double CellWidth { get; set; } = 150;
+
+    [ObservableProperty]
+    public partial double CellHeight { get; set; } = 150;
+
+    public void ApplyMode(GridMode mode)
+    {
+        Mode = mode;
+        switch (mode)
+        {
+            case GridMode.Aspect:
+                var h = Asset.PixelWidth > 0
+                    ? (int)(260 * Asset.PixelHeight / Asset.PixelWidth)
+                    : 180;
+                CellWidth = 260;
+                CellHeight = Math.Clamp(h, 120, 400);
+                break;
+            case GridMode.List:
+                CellWidth = 560;
+                CellHeight = 88;
+                break;
+            default:
+                CellWidth = 150;
+                CellHeight = 150;
+                break;
+        }
+    }
 
     public void NotifyOpen() => OpenRequested?.Invoke(this, EventArgs.Empty);
 

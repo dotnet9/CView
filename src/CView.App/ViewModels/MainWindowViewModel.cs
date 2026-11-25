@@ -98,6 +98,18 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial string MonthLabel { get; set; } = "时间:全部";
 
+    [ObservableProperty]
+    public partial string GridModeLabel { get; set; } = "网格:方形";
+
+    private GridMode _gridMode = GridMode.Square;
+
+    private static int ColumnsFor(GridMode mode) => mode switch
+    {
+        GridMode.Aspect => 4,
+        GridMode.List => 1,
+        _ => 6,
+    };
+
     /// <summary>时间轴月份(yyyy-MM → 张数),倒序;空 = 还没扫过。</summary>
     public ObservableCollection<(string Month, int Count)> Months { get; } = new();
 
@@ -323,6 +335,24 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task ApplyFiltersAsync() => await ReloadAsync();
 
+    /// <summary>网格形态循环:方形 → 比例 → 列表;重载后按新模式重排。</summary>
+    public async Task CycleGridModeAsync()
+    {
+        _gridMode = _gridMode switch
+        {
+            GridMode.Square => GridMode.Aspect,
+            GridMode.Aspect => GridMode.List,
+            _ => GridMode.Square,
+        };
+        GridModeLabel = _gridMode switch
+        {
+            GridMode.Aspect => "网格:比例",
+            GridMode.List => "网格:列表",
+            _ => "网格:方形",
+        };
+        await ReloadAsync();
+    }
+
     private IEnumerable<PhotoCellViewModel> VisibleCells() =>
         Rows.SelectMany(row => row.Cells).Where(cell => cell is not null).Select(cell => cell!);
 
@@ -388,10 +418,11 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (Rows.Count == 0 || Rows[^1].IsFull)
         {
-            Rows.Add(new PhotoRowViewModel());
+            Rows.Add(new PhotoRowViewModel(ColumnsFor(_gridMode)));
         }
 
         Rows[^1].Append(cell);
+        cell.ApplyMode(_gridMode);
         cell.LoadThumbnail(_session!.Thumbnails);
         cell.OpenRequested += (_, _) => _ = OpenViewerAsync(cell);
     }
