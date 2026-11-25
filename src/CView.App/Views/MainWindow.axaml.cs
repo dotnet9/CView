@@ -83,6 +83,9 @@ public partial class MainWindow : ArcWindow
     private async void OnNavGalleryClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("gallery");
 
+    private async void OnOpenAllAlbumsClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.OpenAlbumAsync(null);
+
     private async void OnNavTVClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("tv");
 

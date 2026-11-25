@@ -34,6 +34,8 @@ public partial class MainWindowViewModel : ObservableObject
     private bool? _favoriteFilter;
     private string _activeKeyword = string.Empty;
     private string? _activeMonth;
+    private string? _activeAlbumId;
+    private List<string>? _pendingSelectionIds;
 
     public MainWindowViewModel(
         ILibrarySessionFactory sessionFactory,
@@ -114,6 +116,19 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<(string Month, int Count)> Months { get; } = new();
 
     private int _monthCursor = -1; // -1 = 全部;0 = 最新月
+
+    /// <summary>相簿芯片。</summary>
+    public ObservableCollection<AlbumItemViewModel> Albums { get; } = new();
+
+
+    [ObservableProperty]
+    public partial string? SelectedAlbumId { get; set; }
+
+    [ObservableProperty]
+    public partial string NewAlbumName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string AlbumLabel { get; set; } = "相簿:全部";
 
     public bool ShowGallery => CurrentModule == "gallery";
     public bool ShowTV => CurrentModule == "tv";
@@ -218,9 +233,10 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>全选可见窗口里的资产(⌘/Ctrl+A)。</summary>
+    /// <summary>全选可见窗口里的资产(⌘/Ctrl+A);快照留档供跨重载的「加入相簿」。</summary>
     public void SelectAll()
     {
+        _pendingSelectionIds = VisibleCells().Select(c => c.Asset.Id).ToList();
         foreach (var cell in VisibleCells())
         {
             cell.IsSelected = true;
@@ -229,6 +245,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void ClearSelection()
     {
+        _pendingSelectionIds = null;
         foreach (var cell in VisibleCells())
         {
             cell.IsSelected = false;
@@ -239,7 +256,7 @@ public partial class MainWindowViewModel : ObservableObject
     public async Task DeleteSelectedAsync()
     {
         var session = _session;
-        var ids = SelectedIds().ToList();
+        var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0)
         {
             return;
@@ -356,11 +373,13 @@ public partial class MainWindowViewModel : ObservableObject
     private IEnumerable<PhotoCellViewModel> VisibleCells() =>
         Rows.SelectMany(row => row.Cells).Where(cell => cell is not null).Select(cell => cell!);
 
-    private IEnumerable<string> SelectedIds() =>
-        VisibleCells().Where(cell => cell.IsSelected).Select(cell => cell.Asset.Id);
+    /// <summary>选中快照:优先取留档(跨相簿切换/重载),否则取当前勾选。</summary>
+    private IEnumerable<string> GetSelectedIds() =>
+        _pendingSelectionIds ?? VisibleCells().Where(cell => cell.IsSelected).Select(cell => cell.Asset.Id);
 
     private void SwitchLibrary(string photoRoot)
     {
+        _pendingSelectionIds = null;
         ResetWindow();
         _session = _sessionFactory.Create(photoRoot);
         HasLibrary = true;
@@ -375,6 +394,10 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(Playback));
         OnPropertyChanged(nameof(Cinema));
         OnPropertyChanged(nameof(TV));
+        RefreshAlbums();
+        _activeAlbumId = null;
+        SelectedAlbumId = null;
+        AlbumLabel = "相簿:全部";
     }
 
     private async Task ScanAsync()
@@ -398,7 +421,8 @@ public partial class MainWindowViewModel : ObservableObject
 
         var page = await Task.Run(() => session.Store.QueryPage(new AssetQuery(
             _offset, PageSize, _kindFilter, _favoriteFilter,
-            NullIfEmpty(_activeKeyword), _sort, _activeMonth)));
+            NullIfEmpty(_activeKeyword), _sort, NullIfEmpty(_activeMonth),
+            NullIfEmpty(_activeAlbumId))));
         if (page.Count == 0)
         {
             _reachedEnd = true;
@@ -445,7 +469,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         var index = await Task.Run(() => session.Store.GetVisibleIndex(
             cell.Asset.Id, _sort, _kindFilter, _favoriteFilter,
-            NullIfEmpty(_activeKeyword), _activeMonth));
+            NullIfEmpty(_activeKeyword), _activeMonth, NullIfEmpty(_activeAlbumId)));
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
     }
 
@@ -462,6 +486,111 @@ public partial class MainWindowViewModel : ObservableObject
         PlayerReady?.Invoke(this, new PlayerViewModel(
             _playerFactory(), title, new Uri(filePath), resume,
             (position, duration) => session.Playback.Save(filePath, position, duration)));
+    }
+
+    /// <summary>打开相簿(null = 全部)。</summary>
+    public async Task OpenAlbumAsync(string? albumId)
+    {
+        _activeAlbumId = albumId;
+        SelectedAlbumId = albumId;
+        var name = albumId is null
+            ? "全部"
+            : Albums.FirstOrDefault(a => a.Id == albumId)?.Name ?? "相簿";
+        AlbumLabel = $"相簿:{name}";
+        await ReloadAsync();
+    }
+
+    /// <summary>刷新相簿芯片(保留当前选中高亮依据 ID)。</summary>
+    private void RefreshAlbums()
+    {
+        var selected = SelectedAlbumId;
+        Albums.Clear();
+        foreach (var (id, name, count, _) in _session?.Store.GetAlbums() ?? [])
+        {
+            var item = new AlbumItemViewModel(id, name, count,
+                a => _ = OpenAlbumAsync(a.Id),
+                a => DeleteAlbumById(a.Id));
+            Albums.Add(item);
+        }
+
+        SelectedAlbumId = selected;
+    }
+
+    [RelayCommand]
+    public async Task CreateAlbumAsync()
+    {
+        var name = NewAlbumName.Trim();
+        if (name.Length == 0 || _session is null)
+        {
+            return;
+        }
+
+        var id = _session.Store.CreateAlbum(name);
+        NewAlbumName = string.Empty;
+        RefreshAlbums();
+        // 不切视图:保留当前网格与勾选,用户可直接「加入选中」。
+        _activeAlbumId = id;
+        SelectedAlbumId = id;
+        AlbumLabel = $"相簿:{name}";
+        StatusLine = $"已创建相簿「{name}」,勾选资产后点「加入选中」。";
+    }
+
+    [RelayCommand]
+    private void DeleteSelectedAlbum()
+    {
+        var albumId = SelectedAlbumId;
+        if (albumId is null || _session is null)
+        {
+            return;
+        }
+
+        DeleteAlbumById(albumId);
+        StatusLine = "已删除相簿(资产不受影响)。";
+    }
+
+    private void DeleteAlbumById(string albumId)
+    {
+        _session?.Store.DeleteAlbum(albumId);
+        RefreshAlbums();
+        if (_activeAlbumId == albumId)
+        {
+            _ = OpenAlbumAsync(null);
+        }
+    }
+
+    /// <summary>把选中资产加入当前相簿。</summary>
+    [RelayCommand]
+    public async Task AddSelectedToAlbumAsync()
+    {
+        var albumId = SelectedAlbumId;
+        var ids = GetSelectedIds().ToList();
+        if (albumId is null || ids.Count == 0)
+        {
+            StatusLine = ids.Count == 0 ? "先勾选要加入的资产。" : "先点击一个相簿芯片。";
+            return;
+        }
+
+        _session!.Store.AddToAlbum(albumId, ids);
+        RefreshAlbums();
+        StatusLine = $"已加入 {ids.Count} 张到相簿。";
+        await Task.CompletedTask;
+    }
+
+    /// <summary>从当前相簿移除选中资产。</summary>
+    [RelayCommand]
+    public async Task RemoveSelectedFromAlbumAsync()
+    {
+        var albumId = SelectedAlbumId;
+        var ids = GetSelectedIds().ToList();
+        if (albumId is null || ids.Count == 0)
+        {
+            return;
+        }
+
+        _session!.Store.RemoveFromAlbum(albumId, ids);
+        RefreshAlbums();
+        StatusLine = $"已从相簿移除 {ids.Count} 张。";
+        await ReloadAsync();
     }
 
     private async Task ReloadAsync()
@@ -501,8 +630,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private static string? NullIfEmpty(string value) =>
-        value.Length == 0 ? null : value;
+    private static string? NullIfEmpty(string? value) =>
+        string.IsNullOrEmpty(value) ? null : value;
 
     private void ResetWindow()
     {

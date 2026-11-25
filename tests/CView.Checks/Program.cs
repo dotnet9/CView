@@ -77,6 +77,7 @@ RunCinemaChecks();
 RunWebDavChecks();
 RunQueryChecks();
 RunTimelineChecks();
+RunAlbumChecks();
 RunProgressChecks();
 
 if (failures.Count == 0)
@@ -1064,6 +1065,62 @@ void RunTimelineChecks()
     Expect(octPage.Count == 2 && octPage[0].FileName == "a.png", "月内排序生效");
 
     Expect(db.GetVisibleIndex("c.png", month: "2026-11") == 0, "月内序号定位");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunAlbumChecks()
+{
+    // 相簿:建/重命名/加片去重/封面/成员序/按相簿筛选/级联删除。
+    var work = Path.Combine(Path.GetTempPath(), "cview-album-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var db = new CView.Infrastructure.Data.MetadataStore(new GalleryDatabase(work));
+    db.Initialize();
+
+    db.UpsertAssets(
+    [
+        new("a.png", "a.png", 100, 100, 1, 1, 1, AssetKind.Image, false),
+        new("b.png", "b.png", 200, 200, 1, 1, 1, AssetKind.Image, false),
+        new("c.png", "c.png", 300, 300, 1, 1, 1, AssetKind.Image, false),
+    ]);
+
+    var albumId = db.CreateAlbum("旅行");
+    db.AddToAlbum(albumId, ["a.png", "b.png"]);
+    db.AddToAlbum(albumId, ["b.png"]); // 去重
+    var albums = db.GetAlbums();
+    Expect(albums.Count == 1 && albums[0].Name == "旅行" && albums[0].Count == 2,
+        "建相簿与去重加片");
+
+    db.RenameAlbum(albumId, "旅行 2026");
+    db.SetAlbumCover(albumId, "b.png");
+    albums = db.GetAlbums();
+    Expect(albums[0].Name == "旅行 2026" && albums[0].CoverAssetId == "b.png",
+        "重命名与封面指定");
+
+    var members = db.GetAlbumAssets(albumId);
+    Expect(members.Count == 2 && members[0].FileName == "a.png", "成员按加入顺序返回");
+
+    var inAlbum = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10, AlbumId: albumId));
+    Expect(inAlbum.Count == 2, "按相簿筛选分页");
+
+    var outAlbum = db.QueryPage(new CView.Infrastructure.Data.AssetQuery(0, 10,
+        AlbumId: albumId, Keyword: "c"));
+    Expect(outAlbum.Count == 0, "相簿与关键词条件可组合");
+
+    db.RemoveFromAlbum(albumId, ["a.png"]);
+    Expect(db.GetAlbumAssets(albumId).Count == 1, "移除成员");
+
+    db.DeleteAlbum(albumId);
+    Expect(db.GetAlbums().Count == 0 && db.GetAlbumAssets(albumId).Count == 0,
+        "删相簿级联清成员,资产不动");
+    Expect(db.CountVisibleAssets() == 3, "资产本体不受相簿删除影响");
 
     try
     {

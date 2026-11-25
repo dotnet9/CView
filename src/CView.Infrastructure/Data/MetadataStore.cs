@@ -14,7 +14,7 @@ public enum PhotoSort
     SizeAsc,
 }
 
-/// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序 + 月份(yyyy-MM)。</summary>
+/// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序 + 月份(yyyy-MM)+ 相簿。</summary>
 public sealed record AssetQuery(
     int Offset,
     int Limit,
@@ -22,7 +22,8 @@ public sealed record AssetQuery(
     bool? Favorite = null,
     string? Keyword = null,
     PhotoSort Sort = PhotoSort.CapturedDesc,
-    string? Month = null);
+    string? Month = null,
+    string? AlbumId = null);
 
 /// <summary>
 /// 图库主元数据库访问:assets 表的建表、批量对账、分页查询。
@@ -70,6 +71,26 @@ public sealed class MetadataStore
         {
             Execute(connection, "ALTER TABLE assets ADD COLUMN keywords TEXT NOT NULL DEFAULT '';");
         }
+
+        Execute(connection,
+            """
+            CREATE TABLE IF NOT EXISTS albums (
+                id              TEXT PRIMARY KEY NOT NULL,
+                name            TEXT NOT NULL,
+                cover_asset_id  TEXT,
+                added_at        INTEGER NOT NULL
+            );
+            """);
+        Execute(connection,
+            """
+            CREATE TABLE IF NOT EXISTS album_assets (
+                album_id TEXT NOT NULL,
+                asset_id TEXT NOT NULL,
+                added_at INTEGER NOT NULL,
+                PRIMARY KEY (album_id, asset_id)
+            );
+            """);
+        Execute(connection, "CREATE INDEX IF NOT EXISTS idx_album_assets_album ON album_assets(album_id);");
 
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_captured ON assets(captured_at);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_deleted ON assets(deleted_at);");
@@ -179,6 +200,11 @@ public sealed class MetadataStore
             where += " AND strftime('%Y-%m', captured_at, 'unixepoch') = $month";
         }
 
+        if (query.AlbumId is { Length: > 0 } album)
+        {
+            where += " AND id IN (SELECT asset_id FROM album_assets WHERE album_id = $album)";
+        }
+
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
@@ -198,6 +224,11 @@ public sealed class MetadataStore
         if (query.Month is { Length: > 0 } m)
         {
             command.Parameters.AddWithValue("$month", m);
+        }
+
+        if (query.AlbumId is { Length: > 0 } a)
+        {
+            command.Parameters.AddWithValue("$album", a);
         }
         command.Parameters.AddWithValue("$limit", query.Limit);
         command.Parameters.AddWithValue("$offset", query.Offset);
@@ -288,6 +319,144 @@ public sealed class MetadataStore
         return list;
     }
 
+    /// <summary>建相簿;返回相簿 ID。</summary>
+    public string CreateAlbum(string name)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "INSERT INTO albums (id, name, cover_asset_id, added_at) VALUES ($id, $name, NULL, $at)";
+        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        command.ExecuteNonQuery();
+        return id;
+    }
+
+    /// <summary>重命名相簿。</summary>
+    public void RenameAlbum(string albumId, string name)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE albums SET name = $name WHERE id = $id";
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$id", albumId);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>删除相簿(级联删成员关系;资产本身不动)。</summary>
+    public void DeleteAlbum(string albumId)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        ExecuteTx(connection, transaction,
+            "DELETE FROM album_assets WHERE album_id = $id", ("$id", albumId));
+        ExecuteTx(connection, transaction, "DELETE FROM albums WHERE id = $id", ("$id", albumId));
+        transaction.Commit();
+    }
+
+    /// <summary>全部相簿,按创建顺序;Count 为成员数,Cover 为封面(未指定时首个成员)。</summary>
+    public IReadOnlyList<(string Id, string Name, int Count, string? CoverAssetId)> GetAlbums()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT a.id, a.name, a.cover_asset_id,
+                   (SELECT COUNT(*) FROM album_assets m WHERE m.album_id = a.id) AS n
+            FROM albums a ORDER BY a.added_at
+            """;
+        using var reader = command.ExecuteReader();
+        var list = new List<(string, string, int, string?)>();
+        while (reader.Read())
+        {
+            list.Add((reader.GetString(0), reader.GetString(1), reader.GetInt32(3),
+                reader.IsDBNull(2) ? null : reader.GetString(2)));
+        }
+
+        return list;
+    }
+
+    /// <summary>加入相簿(已存在则忽略)。</summary>
+    public void AddToAlbum(string albumId, IEnumerable<string> assetIds)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var assetId in assetIds)
+        {
+            ExecuteTx(connection, transaction,
+                "INSERT OR IGNORE INTO album_assets (album_id, asset_id, added_at) VALUES ($a, $s, $at)",
+                ("$a", albumId), ("$s", assetId), ("$at", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()));
+        }
+
+        transaction.Commit();
+    }
+
+    /// <summary>从相簿移除。</summary>
+    public void RemoveFromAlbum(string albumId, IEnumerable<string> assetIds)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var assetId in assetIds)
+        {
+            ExecuteTx(connection, transaction,
+                "DELETE FROM album_assets WHERE album_id = $a AND asset_id = $s",
+                ("$a", albumId), ("$s", assetId));
+        }
+
+        transaction.Commit();
+    }
+
+    /// <summary>相簿成员(按加入顺序)。</summary>
+    public IReadOnlyList<AssetRecord> GetAlbumAssets(string albumId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT a.id, a.filename, a.captured_at, a.added_at, a.pixel_width, a.pixel_height,
+                   a.file_size, a.kind, a.deleted_at
+            FROM album_assets m JOIN assets a ON a.id = m.asset_id
+            WHERE m.album_id = $id
+            ORDER BY m.added_at
+            """;
+        command.Parameters.AddWithValue("$id", albumId);
+        using var reader = command.ExecuteReader();
+        var list = new List<AssetRecord>();
+        while (reader.Read())
+        {
+            list.Add(ReadAsset(reader));
+        }
+
+        return list;
+    }
+
+    /// <summary>指定封面。</summary>
+    public void SetAlbumCover(string albumId, string assetId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE albums SET cover_asset_id = $c WHERE id = $id";
+        command.Parameters.AddWithValue("$c", assetId);
+        command.Parameters.AddWithValue("$id", albumId);
+        command.ExecuteNonQuery();
+    }
+
+    private static void ExecuteTx(SqliteConnection connection, SqliteTransaction transaction,
+        string text, params (string Name, object? Value)[] parameters)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = text;
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        }
+
+        command.ExecuteNonQuery();
+    }
+
     private static bool ColumnExists(SqliteConnection connection, string table, string column)
     {
         using var command = connection.CreateCommand();
@@ -326,7 +495,7 @@ public sealed class MetadataStore
     /// </summary>
     public int GetVisibleIndex(string id, PhotoSort sort = PhotoSort.CapturedDesc,
         AssetKind? kind = null, bool? favorite = null, string? keyword = null,
-        string? month = null)
+        string? month = null, string? albumId = null)
     {
         var where = "deleted_at IS NULL";
         if (kind is { } k)
@@ -343,6 +512,11 @@ public sealed class MetadataStore
         {
             var escaped = kw.Replace("'", "''");
             where += $" AND (filename LIKE '%{escaped}%' OR keywords LIKE '%{escaped}%')";
+        }
+
+        if (albumId is { Length: > 0 } album)
+        {
+            where += $" AND id IN (SELECT asset_id FROM album_assets WHERE album_id = '{album}')";
         }
 
         if (month is { Length: > 0 } m)
@@ -367,7 +541,8 @@ public sealed class MetadataStore
     }
 
     /// <summary>可见资产计数;与查询同条件,供分页与状态行。</summary>
-    public int CountVisibleAssets(AssetKind? kind = null, bool? favorite = null, string? keyword = null)
+    public int CountVisibleAssets(AssetKind? kind = null, bool? favorite = null,
+        string? keyword = null, string? albumId = null)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
@@ -386,6 +561,11 @@ public sealed class MetadataStore
         {
             var escaped = kw.Replace("'", "''");
             where += $" AND (filename LIKE '%{escaped}%' OR keywords LIKE '%{escaped}%')";
+        }
+
+        if (albumId is { Length: > 0 } a)
+        {
+            where += $" AND id IN (SELECT asset_id FROM album_assets WHERE album_id = '{a}')";
         }
 
         command.CommandText = $"SELECT COUNT(*) FROM assets WHERE {where}";

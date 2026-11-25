@@ -41,7 +41,7 @@
     <!-- 右侧:三个模块面板,按导航切换。 -->
     <Grid Grid.Column="1">
 
-      <Grid IsVisible="{Binding ShowGallery}" RowDefinitions="Auto,*" RowSpacing="0">
+      <Grid IsVisible="{Binding ShowGallery}" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="0">
         <Border Grid.Row="0" Height="44" Padding="12,0"
                 BorderThickness="0,0,0,1"
                 BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
@@ -57,7 +57,36 @@
           </StackPanel>
         </Border>
 
-        <Panel Grid.Row="1">
+        <!-- 相簿条:芯片点击进入,右侧管理与加片/移片。 -->
+        <Border Grid.Row="1" Height="40" Padding="12,0"
+                BorderThickness="0,0,0,1"
+                BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="相簿" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <arc:Button Content="全部" Variant="Ghost" Click="OnOpenAllAlbumsClicked" />
+            <ItemsControl ItemsSource="{Binding Albums}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AlbumItemViewModel">
+                  <arc:Button Content="{Binding Name}" Variant="Ghost"
+                              Command="{Binding SelectCommand}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBox Width="130" Watermark="新相簿名" Text="{Binding NewAlbumName}" />
+            <arc:Button Content="新建" Command="{Binding CreateAlbumCommand}" />
+            <arc:Button Content="加入选中" Command="{Binding AddSelectedToAlbumCommand}" />
+            <arc:Button Content="移出选中" Command="{Binding RemoveSelectedFromAlbumCommand}" />
+            <arc:Button Content="删除相簿" Command="{Binding DeleteSelectedAlbumCommand}" />
+          </StackPanel>
+        </Border>
+
+        <Panel Grid.Row="2">
           <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
                      Text="图库是空的:重新扫描,或往文件夹里放照片。"
                      FontSize="{arc:ArcDesignTokenResource TypeLG}"
