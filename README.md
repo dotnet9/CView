@@ -29,6 +29,6 @@ dotnet run --project tests/CView.Checks     # 逻辑自检
 - [x] M0 骨架:分层 / Semi+Ursa 主题 / DI 宿主
 - [x] M1 文件夹图库:扫描、缩略图、虚拟化网格、查看器、选择与回收站
 - [x] M2 播放内核:libvlc 引擎、ffmpeg 探针与直连判定、外挂字幕(srt/vtt/ass/ssa)
-- [ ] M3 端侧智能:ONNX 场景 / OCR / 相似度
+- [x] M3 端侧智能:SigLIP2 ONNX 视觉编码 + Gemma 分词器 + 208 中文零样本标签 + dHash 相似(OCR 待后续)
 - [ ] M4 IPTV:M3U / EPG / 回看
 - [ ] M5 影院与网盘聚合

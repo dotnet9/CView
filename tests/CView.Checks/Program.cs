@@ -1,5 +1,6 @@
 using CView.Core.Imaging;
 using CView.Core.Layout;
+using CView.Content.Iptv;
 using CView.Core.Media;
 using CView.Core.Matching;
 using CView.Infrastructure.Data;
@@ -66,6 +67,7 @@ RunSubtitleChecks();
 RunTagIndexChecks();
 RunTokenizerChecks();
 await RunEmbedderChecks();
+RunIptvChecks();
 
 if (failures.Count == 0)
 {
@@ -563,6 +565,54 @@ async Task RunEmbedderChecks()
     {
         Console.WriteLine("  (无 Resources/Models/SigLIP2/sample.jpg,跳过语义诊断)");
     }
+}
+
+void RunIptvChecks()
+{
+    var playlist = """
+        #EXTM3U url-tvg="https://epg.example.com/xml" catchup-source="?playseek=${begin}-${end}" catchup-days="4"
+        #EXTINF:-1 tvg-id="CCTV1.cn" tvg-name="CCTV-1" tvg-logo="https://logo/cctv1.png" group-title="央视" http-user-agent="IPTV/1.0",CCTV-1 综合 (1080p)
+        https://live.example.com/cctv1.m3u8
+        #EXTINF:-1 tvg-id="CCTV1.cn@HD" group-title="央视",CCTV-1 综合
+        http://mirror.example.com/cctv1.ts
+        #EXTINF:-1 tvg-id="CCTV1.cn" group-title="央视",CCTV-1 [Geo-blocked]
+        #EXTGRP:地方
+        #EXTVLCOPT:http-referrer=https://tv.example.com
+        http://gz.example.com/cctv1.m3u8
+        #EXTINF:-1,本地频道 (无属性)
+        ftp://not-playable.local/stream
+        """;
+
+    var entries = M3UPlaylist.Parse(playlist);
+    Expect(entries.Count == 4, "解析出 4 个频道(ftp 条目也解析,择线时再过滤)");
+    var first = entries[0];
+    Expect(first.Name == "CCTV-1 综合" && first.RawName.EndsWith("(1080p)"), "展示名清洗掉画质后缀但保留原文");
+    Expect(first.TvgId == "CCTV1.cn" && first.LogoUrl == "https://logo/cctv1.png" && first.GroupTitle == "央视",
+        "EXTINF 属性提取完整");
+    Expect(first.Headers.TryGetValue("User-Agent", out var ua) && ua == "IPTV/1.0", "EXTINF 里的 UA 进请求头");
+    Expect(first.IsHls, "m3u8 识别为 HLS");
+    Expect(first.CatchUpDays == 4 && first.CatchUpSource == "?playseek=${begin}-${end}",
+        "头部 catchup 默认值落到条目");
+
+    var second = entries[1];
+    Expect(second.TvgId == "CCTV1.cn@HD", "tvg-id 原样保留(择线时才去掉画质后缀)");
+
+    var third = entries[2];
+    Expect(third.GroupTitle == "地方", "EXTGRP 覆盖 EXTINF 分组");
+    Expect(third.Headers.TryGetValue("Referer", out var referer) && referer == "https://tv.example.com",
+        "EXTVLCOPT 的 referrer 进请求头");
+    Expect(third.Name == "CCTV-1", "Geo-blocked 标记从展示名清洗掉");
+
+    // 择线:ftp 不可播被滤掉;1080p+https+HLS 为主线路,两条备用按分排序。
+    var best = M3UPlaylist.BestChannels(entries);
+    Expect(best.Count == 1, "同频道(tvg-id 去画质后缀)归并为一档");
+    Expect(best[0].Quality == 1080 && best[0].QualityLabel == "1080p", "主线路画质评分 1080");
+    Expect(best[0].LineCount == 3 && best[0].AlternateEntries.Count == 2, "两条备用线路随主线路");
+    Expect(best[0].AlternateEntries[0].Url == "http://gz.example.com/cctv1.m3u8",
+        "备选按分数排序:带 HLS 的镜像在前");
+
+    // 清洗与画质工具函数。
+    Expect(M3UPlaylist.CleanName("新闻 (4K) [Not 24/7]") == "新闻", "4K 后缀与状态标记一并清洗");
 }
 
 void RunTierChecks()
