@@ -2,6 +2,7 @@ using CView.Core.Imaging;
 using CView.Core.Layout;
 using CView.Core.Media;
 using CView.Infrastructure.Data;
+using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Scanning;
 using SkiaSharp;
 
@@ -11,6 +12,7 @@ var failures = new List<string>();
 RunHashChecks();
 RunTierChecks();
 await RunGalleryChecks();
+RunThumbnailChecks();
 
 if (failures.Count == 0)
 {
@@ -49,6 +51,59 @@ void RunHashChecks()
     Expect(backward == ulong.MaxValue, "递减渐变 → 全 1 位");
     Expect(PerceptualHash.HammingDistance(forward, backward) == 64, "完全相反的图距离为 64");
     Expect(PerceptualHash.HammingDistance(0x0F, 0xF0) == 8, "汉明距离计数正确");
+}
+
+void RunThumbnailChecks()
+{
+    // 缩略图缓存:首渲染落盘 → 二次命中不重写 → 源变化触发重渲染 → 逐资产可清理。
+    var root = Path.Combine(Path.GetTempPath(), "cview-thumbs-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+
+    var sourcePath = Path.Combine(root, "photo.png");
+    File.WriteAllBytes(sourcePath, EncodePng(400, 300));
+    var asset = new AssetRecord("photo.png", "photo.png", 0, 0, 400, 300, 100, AssetKind.Image, IsDeleted: false);
+
+    var service = new ThumbnailService(new GalleryDatabase(root));
+    var cached = service.GetOrRender(asset, ThumbnailTier.Small);
+    Expect(File.Exists(cached), "首渲染落盘");
+    using (var decoded = SKBitmap.Decode(cached))
+    {
+        Expect(decoded is not null, "缓存文件可解码");
+        Expect(Math.Max(decoded!.Width, decoded.Height) <= (int)ThumbnailTier.Small,
+            "Small 档最长边不超过 256");
+    }
+
+    // 命中判定:把缓存文件时间拨回 2000 年,若二次调用重写则时间会变成现在。
+    File.SetLastWriteTimeUtc(cached, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+    var again = service.GetOrRender(asset, ThumbnailTier.Small);
+    Expect(again == cached && File.GetLastWriteTimeUtc(again).Year == 2000, "同源同档命中缓存,不重渲染");
+
+    // 源文件修改时间推进 → 缓存失效 → 重渲染。
+    File.SetLastWriteTimeUtc(sourcePath, DateTime.UtcNow.AddMinutes(1));
+    var refreshed = service.GetOrRender(asset, ThumbnailTier.Small);
+    Expect(refreshed == cached && File.GetLastWriteTimeUtc(refreshed).Year > 2000, "源变化后重渲染");
+
+    // 逐资产清理。
+    service.Evict(asset.Id);
+    Expect(!File.Exists(cached), "Evict 后缓存文件删除");
+
+    try
+    {
+        Directory.Delete(root, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    static byte[] EncodePng(int width, int height)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(new SKColor(220, 120, 90));
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
 }
 
 void RunTierChecks()
