@@ -1,24 +1,29 @@
+using CView.Playback.Subtitles;
 using LibVLCSharp.Shared;
+using LibVLCSharp.Shared.Structures;
 
 namespace CView.Playback.Engine;
 
 /// <summary>
 /// libvlc 播放会话:一个 LibVLC 核心全应用共享,每个播放窗口持有一个 MediaPlayer。
 /// 界面只负责把 MediaPlayer 绑到视频宿主,真正的解码由 libvlc 完成——
-/// ffmpeg 管道引擎留给 libvlc 不认的特殊源,由直连判定选路。
+/// MKV/HLS/多音轨等系统内核覆盖不了的源由路由层落到本会话。
+/// 字幕走 media slave 由 libvlc 在画面内渲染,不触发 SubtitleCueChanged。
 /// </summary>
-public sealed class VideoPlayerSession : IDisposable
+public sealed class VideoPlayerSession : IDisposable, IPlaybackSession
 {
     public static VideoPlayerSession? Shared { get; private set; }
 
     private readonly LibVLC _libVlc;
     private readonly bool _ownsCore;
+    private TrackDescription[]? _audioTracks;
 
     private VideoPlayerSession(LibVLC libVlc, bool ownsCore)
     {
         _libVlc = libVlc;
         _ownsCore = ownsCore;
         Player = new MediaPlayer(_libVlc) { EnableHardwareDecoding = true };
+        Player.EndReached += (_, _) => Ended?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>进程级单例;libvlc 核心只应初始化一次。</summary>
@@ -44,25 +49,118 @@ public sealed class VideoPlayerSession : IDisposable
         return new VideoPlayerSession(Shared!._libVlc, ownsCore: false);
     }
 
-    /// <summary>绑定到界面视频宿主后使用。</summary>
+    /// <summary>绑定到界面视频宿主后使用(LibVLCSharp VideoView)。</summary>
     public MediaPlayer Player { get; }
 
-    /// <summary>播放本地文件或网络地址;可选挂载外挂字幕(slave)。</summary>
-    public void Play(Uri source, IReadOnlyList<Uri>? subtitleSlaves = null)
+    public string EngineName => "vlc";
+
+    public bool IsPlaying => Player.IsPlaying;
+
+    public long TimeMs
+    {
+        get => Player.Time;
+        set => Player.Time = value;
+    }
+
+    public long LengthMs => Player.Length;
+
+    public (int Width, int Height) NaturalSize => (0, 0);
+
+    /// <summary>播放本地文件或网络地址;本地文件自动挂外挂字幕(slave)。</summary>
+    public void Play(Uri source)
     {
         var media = new Media(_libVlc, source);
-        if (subtitleSlaves is not null)
+        if (source.IsFile)
         {
-            foreach (var slave in subtitleSlaves)
+            foreach (var path in SubtitleLoader.FindSidecarFiles(source.LocalPath))
             {
-                media.AddSlave(MediaSlaveType.Subtitle, 0, slave.ToString());
+                media.AddSlave(MediaSlaveType.Subtitle, 0, new Uri(path).ToString());
             }
         }
 
         Player.Play(media);
     }
 
+    /// <summary>播放并显式挂载字幕 slave(多画面等不走路由的场景用)。</summary>
+    public void Play(Uri source, IReadOnlyList<Uri>? subtitleSlaves)
+    {
+        if (subtitleSlaves is null)
+        {
+            Play(source);
+            return;
+        }
+
+        var media = new Media(_libVlc, source);
+        foreach (var slave in subtitleSlaves)
+        {
+            media.AddSlave(MediaSlaveType.Subtitle, 0, slave.ToString());
+        }
+
+        Player.Play(media);
+    }
+
+    public void Pause() => Player.Pause();
+
+    /// <summary>无参 Play:恢复暂停或重播已结束媒体。</summary>
+    public void Resume() => Player.Play();
+
+    public void SetRate(double rate) => Player.SetRate((float)rate);
+
+    public void SetAspect(string? ratio)
+    {
+        try
+        {
+            Player.AspectRatio = ratio;
+        }
+        catch (Exception)
+        {
+            // 直播流等无视频输出场景比例不生效。
+        }
+    }
+
     public void Stop() => Player.Stop();
+
+    public IReadOnlyList<string> AudioTrackNames
+    {
+        get
+        {
+            try
+            {
+                _audioTracks = Player.AudioTrackDescription;
+                return _audioTracks?.Select(t => t.Name).ToArray() ?? [];
+            }
+            catch (Exception)
+            {
+                // 直播流等无音频输出场景,libvlc 抛异常按无轨处理。
+                return [];
+            }
+        }
+    }
+
+    public string? SelectAudioTrack(int index)
+    {
+        if (_audioTracks is null || index < 0 || index >= _audioTracks.Length)
+        {
+            return null;
+        }
+
+        return Player.SetAudioTrack(_audioTracks[index].Id) ? _audioTracks[index].Name : null;
+    }
+
+    public event EventHandler? Ended;
+
+    // vlc 会话不上报失败事件(libvlc 自身的错误以状态呈现,回退只针对 Arc 早失败),显式空实现。
+    public event EventHandler<string>? Failed
+    {
+        add { }
+        remove { }
+    }
+
+    public event EventHandler<string?>? SubtitleCueChanged
+    {
+        add { }
+        remove { }
+    }
 
     public void Dispose()
     {
