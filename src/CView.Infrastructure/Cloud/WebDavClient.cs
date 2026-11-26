@@ -9,7 +9,7 @@ namespace CView.Infrastructure.Cloud;
 /// WebDAV 客户端:Basic 鉴权、PROPFIND 列目录、GET 下载落盘。
 /// 适配坚果云/Alist/群晖等标准实现;目录浏览与网盘影院共用。
 /// </summary>
-public sealed class WebDavClient : IDisposable
+public sealed class WebDavClient : ICloudFileClient
 {
     private static readonly HttpMethod PropFindMethod = new("PROPFIND");
 

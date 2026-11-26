@@ -30,7 +30,7 @@
 
       <StackPanel Grid.Row="2" Spacing="6">
         <arc:Input PlaceholderText="名称" Text="{Binding NewName}" />
-        <arc:Input PlaceholderText="https://dav.example.com/dav/" Text="{Binding NewUrl}" />
+        <arc:Input PlaceholderText="https://dav… 或 smb://192.168.1.10/media" Text="{Binding NewUrl}" />
         <arc:Input PlaceholderText="用户名" Text="{Binding NewUser}" />
         <arc:Input PlaceholderText="密码(编辑时留空不改)" Text="{Binding NewPass}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -71,7 +71,7 @@
         </ItemsControl>
       </StackPanel>
 
-      <TextBlock Grid.Row="1" Text="账号列表为空:左侧添加 WebDAV 账号并保存。"
+      <TextBlock Grid.Row="1" Text="账号列表为空:左侧添加 WebDAV 或 SMB 账号并保存。"
                  IsVisible="{Binding !SelectedAccount, FallbackValue=False}"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
 
@@ -95,7 +95,7 @@
       </ListBox>
 
       <TextBlock Grid.Row="3" FontSize="11" Opacity="0.55"
-                 Text="双击进入文件夹;双击视频文件先缓存到图库再播放。「扫描网盘影片」入库后到影院页「网盘」分类看海报墙。"
+                 Text="双击进入文件夹;双击视频文件先缓存到图库再播放。「扫描网盘影片」入库后到影院页「网盘」分类看海报墙。SMB 地址:smb://主机/共享名。"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Grid>

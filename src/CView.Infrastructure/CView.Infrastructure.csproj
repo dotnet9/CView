@@ -9,6 +9,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SMBLibrary" />
   </ItemGroup>
 
   <ItemGroup>

@@ -26,7 +26,7 @@ public partial class CloudViewModel : ObservableObject
     private readonly CinemaDatabase _cinema;
     private readonly SettingsStore _settings;
     private readonly string _cacheDir;
-    private WebDavClient? _client;
+    private ICloudFileClient? _client;
     private readonly HttpClient _imageHttp = new();
 
     public CloudViewModel(CloudDatabase database, string cacheDir,
@@ -68,7 +68,7 @@ public partial class CloudViewModel : ObservableObject
     public partial string CurrentPath { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "添加 WebDAV 账号开始(坚果云/Alist/群晖等)。";
+    public partial string StatusLine { get; set; } = "添加 WebDAV 或 SMB 账号开始(坚果云/Alist/群晖/家庭 NAS)。";
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -87,7 +87,8 @@ public partial class CloudViewModel : ObservableObject
             return;
         }
 
-        _client = new WebDavClient(value.BaseUrl, value.UserName, value.Password);
+        _client = CView.Infrastructure.Cloud.CloudEndpoint.CreateClient(
+            value.BaseUrl, value.UserName, value.Password);
         CurrentPath = string.Empty;
         Breadcrumbs.Add(new CloudCrumb(value.Name, string.Empty));
         _ = OpenPathAsync(string.Empty);
@@ -99,7 +100,7 @@ public partial class CloudViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(NewUrl))
         {
-            StatusLine = "先填服务器地址(https://dav.example.com/dav/)。";
+            StatusLine = "先填服务器地址(https://dav… 或 smb://主机/共享名)。";
             return;
         }
 
@@ -107,7 +108,7 @@ public partial class CloudViewModel : ObservableObject
         StatusLine = "测试连接中…";
         try
         {
-            using var probe = new WebDavClient(NewUrl, NewUser, NewPass);
+            using var probe = CView.Infrastructure.Cloud.CloudEndpoint.CreateClient(NewUrl, NewUser, NewPass);
             await probe.ListAsync(string.Empty);
             StatusLine = "连接成功,可以保存。";
         }
@@ -249,8 +250,9 @@ public partial class CloudViewModel : ObservableObject
             {
                 var parsed = MovieNameParser.Parse(name);
                 var path = NormalizePath(href);
+                var scheme = CView.Infrastructure.Cloud.CloudEndpoint.KindOf(account.BaseUrl);
                 movies.Add(new CinemaMovie(
-                    CloudMovieKey.Build(account.Id, path),
+                    CloudMovieKey.Build(scheme, account.Id, path),
                     parsed.Title,
                     parsed.Year,
                     size,
@@ -263,7 +265,7 @@ public partial class CloudViewModel : ObservableObject
                     parsed.IsSeries ? parsed.Title : null,
                     parsed.Season,
                     parsed.Episode,
-                    Source: $"webdav:{account.Id}"));
+                    Source: $"{scheme}:{account.Id}"));
             }
 
             var inserted = await Task.Run(() => _cinema.UpsertCloudMovies(movies));

@@ -1,0 +1,85 @@
+namespace CView.Infrastructure.Cloud;
+
+/// <summary>解析后的网盘地址:协议类型 + 连接参数。</summary>
+public sealed record CloudEndpointInfo(
+    string Kind,
+    string Host,
+    int Port,
+    string Share,
+    string RawUrl);
+
+/// <summary>
+/// 网盘地址归类:smb://host/share、\\host\share、host/share(SMB)与 http(s) URL(WebDAV)。
+/// 决定建哪种客户端、云端键的 scheme、账号表单的提示语。
+/// </summary>
+public static class CloudEndpoint
+{
+    public const string WebDav = "webdav";
+    public const string Smb = "smb";
+
+    public const int SmbDefaultPort = 445;
+
+    /// <summary>按地址推断协议类型;不认识的形态一律回 WebDAV(旧行为兜底)。</summary>
+    public static string KindOf(string url)
+    {
+        var trimmed = url.Trim();
+        if (trimmed.StartsWith("smb://", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("\\\\", StringComparison.Ordinal))
+        {
+            return Smb;
+        }
+
+        return WebDav;
+    }
+
+    /// <summary>解析 SMB 地址为连接参数;smb:// 前缀可省,UNC 反斜杠当斜杠。</summary>
+    public static CloudEndpointInfo ParseSmb(string url)
+    {
+        var text = url.Trim().TrimStart('\\').Replace('\\', '/');
+        if (text.StartsWith("smb://", StringComparison.OrdinalIgnoreCase))
+        {
+            text = text["smb://".Length..];
+        }
+
+        text = text.TrimEnd('/');
+
+        var hostPart = text;
+        var rest = string.Empty;
+        var slash = text.IndexOf('/');
+        if (slash >= 0)
+        {
+            hostPart = text[..slash];
+            rest = text[(slash + 1)..];
+        }
+
+        var host = hostPart;
+        var port = SmbDefaultPort;
+        var colon = hostPart.LastIndexOf(':');
+        if (colon > 0 && int.TryParse(hostPart[(colon + 1)..], out var parsedPort))
+        {
+            host = hostPart[..colon];
+            port = parsedPort;
+        }
+
+        var share = rest.Split('/')[0];
+        return new CloudEndpointInfo(Smb, host, port, share, url.Trim());
+    }
+
+    /// <summary>建对应协议的客户端;WebDAV 与 SMB 共用列表/下载两个动作。</summary>
+    public static ICloudFileClient CreateClient(string url, string userName, string password)
+    {
+        if (KindOf(url) == Smb)
+        {
+            return new SmbClient(ParseSmb(url), userName, password);
+        }
+
+        return new WebDavClient(url, userName, password);
+    }
+
+    /// <summary>云路径 → SMBLibrary 反斜杠路径;根目录传空串。</summary>
+    public static string ToSmbPath(string path)
+    {
+        var trimmed = path.Trim('/', '\\');
+        return trimmed.Length == 0 ? string.Empty : trimmed.Replace('/', '\\');
+    }
+}

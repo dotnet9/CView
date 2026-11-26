@@ -1468,10 +1468,11 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // 网盘行:FilePath 是「webdav://{账号Id}/{路径}」键,下载缓存后起播,进度记在键上。
-        if (CView.Infrastructure.Cloud.CloudMovieKey.TryParse(filePath, out var accountId, out var cloudPath))
+        // 网盘行:FilePath 是「{协议}://{账号Id}/{路径}」键,下载缓存后起播,进度记在键上。
+        if (CView.Infrastructure.Cloud.CloudMovieKey.TryParse(
+                filePath, out var scheme, out var accountId, out var cloudPath))
         {
-            _ = PlayCloudAsync(title, filePath, accountId, cloudPath);
+            _ = PlayCloudAsync(title, filePath, scheme, accountId, cloudPath);
             return;
         }
 
@@ -1481,8 +1482,8 @@ public partial class MainWindowViewModel : ObservableObject
             (position, duration) => session.Playback.Save(filePath, position, duration)));
     }
 
-    /// <summary>网盘播放:按账号取凭据,整文件下载到 CloudCache(同名缓存命中即播),进度记云端键。</summary>
-    private async Task PlayCloudAsync(string title, string cloudKey, string accountId, string cloudPath)
+    /// <summary>网盘播放:按账号取凭据,整文件下载到 CloudCache(同名缓存命中即播),进度记云端键。WebDAV 与 SMB 共管线。</summary>
+    private async Task PlayCloudAsync(string title, string cloudKey, string scheme, string accountId, string cloudPath)
     {
         var session = _session!;
         var account = session.Cloud.GetAccounts().FirstOrDefault(a => a.Id == accountId);
@@ -1505,7 +1506,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (!File.Exists(target))
             {
                 StatusLine = $"网盘缓存中:{title}…";
-                using var client = new CView.Infrastructure.Cloud.WebDavClient(
+                using var client = CView.Infrastructure.Cloud.CloudEndpoint.CreateClient(
                     account.BaseUrl, account.UserName, account.Password);
                 await client.DownloadAsync(cloudPath, target);
             }

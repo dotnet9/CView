@@ -97,6 +97,7 @@ await RunHealthChecks();
 await RunWatcherChecks();
 RunNfoChecks();
 RunCloudCinemaChecks();
+RunSmbChecks();
 
 if (failures.Count == 0)
 {
@@ -2247,13 +2248,13 @@ void RunNfoChecks()
 
 void RunCloudCinemaChecks()
 {
-    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _), "本地路径不误判为云端键");
-    var key = CloudMovieKey.Build("acc1", "/电影/沙丘 2.mkv");
+    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _, out _), "本地路径不误判为云端键");
+    var key = CloudMovieKey.Build(CloudMovieKey.WebDavScheme, "acc1", "/电影/沙丘 2.mkv");
     Expect(key == "webdav://acc1/电影/沙丘 2.mkv", "云端键构造正确");
-    Expect(CloudMovieKey.TryParse(key, out var accountId, out var cloudPath)
-        && accountId == "acc1" && cloudPath == "电影/沙丘 2.mkv", "云端键解析回环");
-    Expect(!CloudMovieKey.TryParse("webdav://acc1", out _, out _), "缺路径的键拒绝");
-    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _), "本地路径不误判为云端键");
+    Expect(CloudMovieKey.TryParse(key, out var scheme, out var accountId, out var cloudPath)
+        && accountId == "acc1" && cloudPath == "电影/沙丘 2.mkv" && scheme == "webdav", "云端键解析回环");
+    Expect(!CloudMovieKey.TryParse("webdav://acc1", out _, out _, out _), "缺路径的键拒绝");
+    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _, out _), "本地路径不误判为云端键");
 
     // —— 旧库升级:无 source 列的库打开自动补列 ——
     var dir = Path.Combine(Path.GetTempPath(), "cview-cloudcin-" + Guid.NewGuid().ToString("N"));
@@ -2280,12 +2281,12 @@ void RunCloudCinemaChecks()
     Expect(!legacyRow.IsCloud, "旧库行默认 local 来源");
 
     // —— 网盘行 upsert:插入、未匹配行重扫更新、已匹配行不覆盖 ——
-    var cloudKey1 = CloudMovieKey.Build("acc1", "电影/沙丘 2.mkv");
+    var cloudKey1 = CloudMovieKey.Build(CloudMovieKey.WebDavScheme, "acc1", "电影/沙丘 2.mkv");
     var inserted = db.UpsertCloudMovies(
     [
         new CinemaMovie(cloudKey1, "沙丘 2", 2024, 1_000_000, null, null, null, null, null,
             Source: "webdav:acc1"),
-        new CinemaMovie(CloudMovieKey.Build("acc1", "剧/权游/S01E01.mkv"), "权游", null, 2_000_000,
+        new CinemaMovie(CloudMovieKey.Build(CloudMovieKey.WebDavScheme, "acc1", "剧/权游/S01E01.mkv"), "权游", null, 2_000_000,
             null, null, null, null, null, "series", "权游", 1, 1, Source: "webdav:acc1"),
     ]);
     Expect(inserted == 2, "两条网盘行首次入库");
@@ -2327,6 +2328,70 @@ void RunCloudCinemaChecks()
     Expect(db.DeleteBySource("webdav:acc2") == 0, "其他来源无行可删");
     Expect(db.DeleteBySource("webdav:acc1") == 2, "按来源删除网盘行");
     Expect(db.GetAll().Single(m => m.FilePath == "old.mkv").IsCloud == false, "本地行不受清场影响");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunSmbChecks()
+{
+    // —— 地址归类:smb:// 与 UNC 是 SMB,http(s) 是 WebDAV,其他兜底 WebDAV ——
+    Expect(CloudEndpoint.KindOf("smb://192.168.1.10/media") == CloudEndpoint.Smb, "smb:// 识别为 SMB");
+    Expect(CloudEndpoint.KindOf("\\\\NAS\\media") == CloudEndpoint.Smb, "UNC 路径识别为 SMB");
+    Expect(CloudEndpoint.KindOf("https://dav.jianguoyun.com/dav/") == CloudEndpoint.WebDav, "https 识别为 WebDAV");
+    Expect(CloudEndpoint.KindOf("host/share") == CloudEndpoint.WebDav, "无协议地址兜底 WebDAV");
+
+    // —— SMB 地址解析:主机/端口/共享名,前缀可省 ——
+    var simple = CloudEndpoint.ParseSmb("smb://nas.local/media");
+    Expect(simple.Host == "nas.local" && simple.Port == CloudEndpoint.SmbDefaultPort
+        && simple.Share == "media", "SMB 地址解析出主机与共享");
+    var ported = CloudEndpoint.ParseSmb("smb://192.168.1.10:4450/影片库");
+    Expect(ported.Host == "192.168.1.10" && ported.Port == 4450 && ported.Share == "影片库",
+        "带端口的 SMB 地址可解析");
+    var unc = CloudEndpoint.ParseSmb("\\\\nas\\share\\sub");
+    Expect(unc.Host == "nas" && unc.Share == "share", "UNC 写法反斜杠当斜杠");
+
+    // —— 路径转换:正斜杠 → 反斜杠,根为空串 ——
+    Expect(CloudEndpoint.ToSmbPath("电影/沙丘 2.mkv") == "电影\\沙丘 2.mkv", "云路径转 SMB 反斜杠");
+    Expect(CloudEndpoint.ToSmbPath("/a/b/") == "a\\b", "首尾斜杠剥掉");
+    Expect(CloudEndpoint.ToSmbPath("") == string.Empty, "根路径为空串");
+
+    // —— 账号 kind 列:smb:// 自动归类,http 默认 webdav,旧库升级后读得回 ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-smb-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var db = new CloudDatabase(Path.Combine(dir, "Cloud.db"));
+    var smbId = db.AddAccount("NAS", "smb://nas.local/media", "guest", "");
+    var davId = db.AddAccount("坚果云", "https://dav.jianguoyun.com/dav/", "u", "p");
+    var accounts = db.GetAccounts();
+    Expect(accounts.First(a => a.Id == smbId).Kind == CloudEndpoint.Smb, "smb:// 账号自动记 SMB");
+    Expect(accounts.First(a => a.Id == davId).Kind == CloudEndpoint.WebDav, "http 账号默认 WebDAV");
+    // 旧库升级:手工建无 kind 列的库,打开自动补列且默认 webdav。
+    var legacyPath = Path.Combine(dir, "Legacy.db");
+    using (var raw = new SqliteConnection($"Data Source={legacyPath}"))
+    {
+        raw.Open();
+        var create = raw.CreateCommand();
+        create.CommandText =
+            """
+            CREATE TABLE accounts (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, base_url TEXT NOT NULL,
+                username TEXT NOT NULL, password TEXT NOT NULL, added_at INTEGER NOT NULL);
+            INSERT INTO accounts VALUES ('x', '旧', 'https://dav.old/dav/', 'u', 'p', 1);
+            """;
+        create.ExecuteNonQuery();
+    }
+
+    var legacyAccounts = new CloudDatabase(legacyPath).GetAccounts();
+    Expect(legacyAccounts.Single().Kind == CloudEndpoint.WebDav, "旧账号库升级后 kind 默认 webdav");
+
+    // 客户端工厂按地址出对应实现。
+    Expect(CloudEndpoint.CreateClient("https://dav.x/dav/", "u", "p") is WebDavClient, "工厂出 WebDAV 客户端");
+    Expect(CloudEndpoint.CreateClient("smb://nas/media", "u", "p") is SmbClient, "工厂出 SMB 客户端");
 
     try
     {

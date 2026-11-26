@@ -1,27 +1,36 @@
 namespace CView.Infrastructure.Cloud;
 
 /// <summary>
-/// 网盘影片键:「webdav://{账号Id}/{远端路径}」。作为 Cinema.db 的 file_path 主键与播放进度键,
-/// 播放时按账号取凭据走云缓存管线;键稳定,断点续播与刮削都认它。
+/// 网盘影片键:「{协议}://{账号Id}/{远端路径}」(协议 = webdav / smb)。
+/// 作为 Cinema.db 的 file_path 主键与播放进度键,播放时按账号取凭据走云缓存管线;
+/// 键稳定,断点续播与刮削都认它。
 /// </summary>
 public static class CloudMovieKey
 {
-    public const string Scheme = "webdav";
+    public const string WebDavScheme = "webdav";
+    public const string SmbScheme = "smb";
 
-    public static string Build(string accountId, string path) =>
-        $"{Scheme}://{accountId}/{path.TrimStart('/')}";
+    public static string Build(string scheme, string accountId, string path) =>
+        $"{scheme}://{accountId}/{path.TrimStart('/')}";
 
-    public static bool TryParse(string key, out string accountId, out string path)
+    public static bool TryParse(string key, out string scheme, out string accountId, out string path)
     {
+        scheme = string.Empty;
         accountId = string.Empty;
         path = string.Empty;
-        var prefix = $"{Scheme}://";
-        if (!key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        var colon = key.IndexOf("://", StringComparison.Ordinal);
+        if (colon <= 0)
         {
             return false;
         }
 
-        var rest = key[prefix.Length..];
+        scheme = key[..colon];
+        if (scheme is not (WebDavScheme or SmbScheme))
+        {
+            return false;
+        }
+
+        var rest = key[(colon + 3)..];
         var slash = rest.IndexOf('/');
         if (slash <= 0)
         {

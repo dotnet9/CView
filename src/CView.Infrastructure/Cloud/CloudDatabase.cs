@@ -2,14 +2,15 @@ using Microsoft.Data.Sqlite;
 
 namespace CView.Infrastructure.Cloud;
 
-/// <summary>一个网盘账号(WebDAV);密码明文存图库旁挂库,本地优先应用的已知取舍。</summary>
+/// <summary>一个网盘账号(WebDAV / SMB);密码明文存图库旁挂库,本地优先应用的已知取舍。</summary>
 public sealed record CloudAccount(
     string Id,
     string Name,
     string BaseUrl,
     string UserName,
     string Password,
-    long AddedAt);
+    long AddedAt,
+    string Kind = CloudEndpoint.WebDav);
 
 /// <summary>
 /// 网络存储库(每图库一套 Cloud.db):账号增删改查;目录浏览不走库,直连远端。
@@ -36,27 +37,28 @@ public sealed class CloudDatabase
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
-            "SELECT id, name, base_url, username, password, added_at FROM accounts ORDER BY added_at DESC";
+            "SELECT id, name, base_url, username, password, added_at, kind FROM accounts ORDER BY added_at DESC";
         using var reader = command.ExecuteReader();
         var list = new List<CloudAccount>();
         while (reader.Read())
         {
             list.Add(new CloudAccount(
                 reader.GetString(0), reader.GetString(1), reader.GetString(2),
-                reader.GetString(3), reader.GetString(4), reader.GetInt64(5)));
+                reader.GetString(3), reader.GetString(4), reader.GetInt64(5),
+                reader.FieldCount > 6 && !reader.IsDBNull(6) ? reader.GetString(6) : CloudEndpoint.WebDav));
         }
 
         return list;
     }
 
-    public string AddAccount(string name, string baseUrl, string userName, string password)
+    public string AddAccount(string name, string baseUrl, string userName, string password, string? kind = null)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            INSERT INTO accounts (id, name, base_url, username, password, added_at)
-            VALUES ($id, $name, $url, $user, $pass, $at)
+            INSERT INTO accounts (id, name, base_url, username, password, added_at, kind)
+            VALUES ($id, $name, $url, $user, $pass, $at, $kind)
             """;
         var id = Guid.NewGuid().ToString("N");
         command.Parameters.AddWithValue("$id", id);
@@ -65,6 +67,7 @@ public sealed class CloudDatabase
         command.Parameters.AddWithValue("$user", userName);
         command.Parameters.AddWithValue("$pass", password);
         command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$kind", kind ?? CloudEndpoint.KindOf(baseUrl));
         command.ExecuteNonQuery();
         return id;
     }
@@ -122,5 +125,17 @@ public sealed class CloudDatabase
             );
             """;
         command.ExecuteNonQuery();
+
+        // 旧库升级:smb 账号引入后的 kind 列。
+        using (var probe = connection.CreateCommand())
+        {
+            probe.CommandText = "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'kind'";
+            var exists = Convert.ToInt32(probe.ExecuteScalar()) > 0;
+            if (!exists)
+            {
+                command.CommandText = "ALTER TABLE accounts ADD COLUMN kind TEXT NOT NULL DEFAULT 'webdav'";
+                command.ExecuteNonQuery();
+            }
+        }
     }
 }
