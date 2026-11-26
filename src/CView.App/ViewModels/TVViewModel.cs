@@ -60,6 +60,10 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial string ImportUrl { get; set; } = string.Empty;
 
+    /// <summary>手动 EPG(XMLTV)地址;留空用列表自带的。</summary>
+    [ObservableProperty]
+    public partial string EpgOverride { get; set; } = string.Empty;
+
     [ObservableProperty]
     public partial string NowLine { get; set; } = string.Empty;
 
@@ -440,9 +444,21 @@ public partial class TVViewModel : ObservableObject
     private async Task RefreshEpgAsync()
     {
         var playlist = SelectedPlaylist;
-        if (playlist?.EpgUrl is not { Length: > 0 } epgUrl)
+        if (playlist is null)
         {
-            StatusLine = "该播放列表没有声明 EPG 地址。";
+            return;
+        }
+
+        // 手动 EPG 地址优先(iptv-org 这类列表不带 url-tvg 声明)。
+        var epgUrl = EpgOverride.Trim();
+        if (epgUrl.Length == 0)
+        {
+            epgUrl = playlist.EpgUrl ?? string.Empty;
+        }
+
+        if (epgUrl.Length == 0)
+        {
+            StatusLine = "该列表没带 EPG 地址;可在左侧填一个 XMLTV 地址(如 epg.pw)。";
             return;
         }
 

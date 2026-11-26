@@ -42,9 +42,31 @@ public sealed class CmsClient(string apiBase, HttpClient? httpClient = null)
 {
     private readonly HttpClient _http = httpClient ?? new HttpClient();
 
-    private string Base => apiBase.Contains('?')
-        ? apiBase
-        : apiBase.TrimEnd('/') + "/api.php/provide/vod/";
+    /// <summary>
+    /// 接口基准地址:已是完整接口(含 api.php 或以 vod 结尾)按原样归一,否则补标准路径,
+    /// 让「整条接口地址」和「站点首页」两种粘贴形态都能用。
+    /// </summary>
+    private string Base
+    {
+        get
+        {
+            var trimmed = apiBase.Trim();
+            if (trimmed.Contains('?'))
+            {
+                return trimmed;
+            }
+
+            trimmed = trimmed.TrimEnd('/');
+            if (trimmed.EndsWith("api.php/provide/vod", StringComparison.OrdinalIgnoreCase)
+                || trimmed.EndsWith("provide/vod", StringComparison.OrdinalIgnoreCase)
+                || trimmed.EndsWith("api.php/provide/vod/at/xml", StringComparison.OrdinalIgnoreCase))
+            {
+                return trimmed + "/";
+            }
+
+            return trimmed + "/api.php/provide/vod/";
+        }
+    }
 
     public async Task<IReadOnlyList<CmsCategory>> GetCategoriesAsync(
         CancellationToken cancellationToken = default)

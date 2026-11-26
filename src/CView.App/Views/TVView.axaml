@@ -34,6 +34,7 @@
       <StackPanel Grid.Row="3" Spacing="6">
         <arc:Button Content="导入在线地址" Command="{Binding ImportFromUrlCommand}" HorizontalAlignment="Stretch" />
         <arc:Button Content="导入 M3U 文件" Variant="Secondary" Click="OnImportFileClicked" HorizontalAlignment="Stretch" />
+        <arc:Input PlaceholderText="EPG 地址(可选,epg.pw 等)" Text="{Binding EpgOverride}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
           <arc:Button Content="刷新节目单" Variant="Ghost" Command="{Binding RefreshEpgCommand}" HorizontalAlignment="Stretch" />
           <arc:Button Content="删除列表" Variant="Ghost" Command="{Binding DeletePlaylistCommand}" HorizontalAlignment="Stretch" />
