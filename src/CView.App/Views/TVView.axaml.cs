@@ -102,8 +102,14 @@ public partial class TVView : UserControl
         }
 
         vm.TouchRecent(channel);
-        var session = vm.PlayerFactory();
-        var player = new PlayerViewModel(session, channel.Name, new Uri(channel.Url), isLive: true);
+        // 直播固定 libvlc(MF 不接 HLS;时移/多画面都在 libvlc 上)。
+        _ = OpenPlayerAsync(vm, channel, window);
+    }
+
+    private async Task OpenPlayerAsync(TVViewModel vm, TVChannel channel, Window window)
+    {
+        var player = await PlayerViewModel.CreateAsync(
+            vm.PlayerFactory, channel.Name, new Uri(channel.Url), isLive: true);
         _ = new PlayerWindow(player).ShowDialog(window);
     }
 

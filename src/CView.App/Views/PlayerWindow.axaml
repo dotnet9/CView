@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CView.App.ViewModels"
         xmlns:vlc="using:LibVLCSharp.Avalonia"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
         x:Class="CView.App.Views.PlayerWindow"
         x:DataType="vm:PlayerViewModel"
         Title="{Binding Title}"
@@ -10,7 +11,17 @@
 
   <Panel>
 
+    <!-- 双宿主:libvlc 原生窗口宿主 / Arc 系统内核合成器画面,由会话类型切换可见性 -->
     <vlc:VideoView x:Name="VideoHost" />
+    <arc:VideoSurface x:Name="ArcHost" IsVisible="False" />
+
+    <!-- 字幕 overlay:Arc 会话外挂字幕由界面渲染(vlc 的 slave 字幕在画面内) -->
+    <TextBlock Text="{Binding SubtitleText}"
+               IsVisible="{Binding HasSubtitle}"
+               HorizontalAlignment="Center" VerticalAlignment="Bottom"
+               Margin="0,0,0,120" MaxWidth="1000"
+               TextWrapping="Wrap" TextAlignment="Center"
+               Foreground="White" FontSize="18" FontWeight="Medium" />
 
     <!-- 顶部:标题与进度;直播源带时移状态 -->
     <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"

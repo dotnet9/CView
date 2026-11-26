@@ -33,7 +33,10 @@ public partial class ResourceView : UserControl
         Vm.PlayEpisode(episode);
     }
 
-    /// <summary>分集播放:走共享播放器链路(m3u8/直链都交给 libvlc)。</summary>
+    /// <summary>
+    /// 分集播放:走共享播放器链路;m3u8 与不可直读的直链由路由落 libvlc,
+    /// mp4/mov 等直链在本机 Media Foundation 可解时走 Arc 直读。
+    /// </summary>
     private void OnPlayRequested(object? sender, (string Title, Uri Url) request)
     {
         if (TopLevel.GetTopLevel(this) is not Window window || Vm is null)
@@ -41,7 +44,12 @@ public partial class ResourceView : UserControl
             return;
         }
 
-        var player = new PlayerViewModel(Vm.PlayerFactory(), request.Title, request.Url);
+        _ = OpenPlayerAsync(request.Title, request.Url, window);
+    }
+
+    private async Task OpenPlayerAsync(string title, Uri source, Window window)
+    {
+        var player = await PlayerViewModel.CreateAsync(Vm!.PlayerFactory, title, source);
         _ = new PlayerWindow(player).ShowDialog(window);
     }
 }

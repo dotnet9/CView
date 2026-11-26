@@ -37,7 +37,7 @@ public partial class CloudView : UserControl
         }
     }
 
-    /// <summary>视频缓存完成后进播放窗口(与影院同一条链路)。</summary>
+    /// <summary>视频缓存完成后进播放窗口(与影院同一条链路,内核由路由选型)。</summary>
     private void OnPlayRequested(object? sender, (string Title, string LocalFile) request)
     {
         if (TopLevel.GetTopLevel(this) is not Window window || Vm is null)
@@ -45,7 +45,12 @@ public partial class CloudView : UserControl
             return;
         }
 
-        var player = new PlayerViewModel(Vm.PlayerFactory(), request.Title, new Uri(request.LocalFile));
+        _ = OpenPlayerAsync(request.Title, new Uri(request.LocalFile), window);
+    }
+
+    private async Task OpenPlayerAsync(string title, Uri source, Window window)
+    {
+        var player = await PlayerViewModel.CreateAsync(Vm!.PlayerFactory, title, source);
         _ = new PlayerWindow(player).ShowDialog(window);
     }
 }

@@ -2266,8 +2266,13 @@ public partial class MainWindowViewModel : ObservableObject
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
     }
 
-    /// <summary>统一视频播放入口:图库视频、电视频道、影院影片都汇到这;网盘键走云缓存管线。</summary>
-    private void PlayFile(string title, string filePath)
+    /// <summary>
+    /// 统一视频播放入口:图库视频、电视频道、影院影片都汇到这;网盘键走云缓存管线。
+    /// 内核由 PlaybackRouter 选型(Arc 系统直读优先,libvlc 兜底);forceVlc 用于失败重开。
+    /// </summary>
+    private void PlayFile(string title, string filePath) => PlayFile(title, filePath, forceVlc: false);
+
+    private void PlayFile(string title, string filePath, bool forceVlc)
     {
         var session = _session;
         if (session is null)
@@ -2279,23 +2284,44 @@ public partial class MainWindowViewModel : ObservableObject
         if (CView.Infrastructure.Cloud.CloudMovieKey.TryParse(
                 filePath, out var scheme, out var accountId, out var cloudPath))
         {
-            _ = PlayCloudAsync(title, filePath, scheme, accountId, cloudPath);
+            _ = PlayCloudAsync(title, filePath, scheme, accountId, cloudPath, forceVlc);
             return;
         }
 
         var resume = session.Playback.GetResumable(filePath)?.PositionMs ?? 0;
-        PlayerReady?.Invoke(this, new PlayerViewModel(
-            _playerFactory(), title, new Uri(filePath), resume,
-            (position, duration) => session.Playback.Save(filePath, position, duration)));
+        _ = OpenLocalAsync(title, new Uri(filePath), resume,
+            (position, duration) => _session?.Playback.Save(filePath, position, duration), forceVlc);
     }
 
-    /// <summary>直播电视起播:时移版播放器(暂停缓冲/回退 30 秒/回到直播),不落播放进度。</summary>
-    private void PlayLiveTv(string title, string url) =>
-        PlayerReady?.Invoke(this, new PlayerViewModel(
-            _playerFactory(), title, new Uri(url), isLive: true));
+    /// <summary>起播收尾:路由选内核后发 PlayerReady(await 后回到 UI 上下文)。</summary>
+    private async Task OpenLocalAsync(string title, Uri source, long resume,
+        Action<long, long>? persist, bool forceVlc = false)
+    {
+        var player = await PlayerViewModel.CreateAsync(
+            _playerFactory, title, source, resume, persist, forceVlc: forceVlc);
+        PlayerReady?.Invoke(this, player);
+    }
+
+    /// <summary>直播电视起播:固定 libvlc(MF 不接 HLS),时移版播放器,不落播放进度。</summary>
+    private void PlayLiveTv(string title, string url)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _ = OpenLiveTvAsync(title, url);
+    }
+
+    private async Task OpenLiveTvAsync(string title, string url)
+    {
+        var player = await PlayerViewModel.CreateAsync(_playerFactory, title, new Uri(url), isLive: true);
+        PlayerReady?.Invoke(this, player);
+    }
 
     /// <summary>网盘播放:按账号取凭据,整文件下载到 CloudCache(同名缓存命中即播),进度记云端键。WebDAV 与 SMB 共管线。</summary>
-    private async Task PlayCloudAsync(string title, string cloudKey, string scheme, string accountId, string cloudPath)
+    private async Task PlayCloudAsync(string title, string cloudKey, string scheme, string accountId,
+        string cloudPath, bool forceVlc = false)
     {
         var session = _session!;
         var account = session.Cloud.GetAccounts().FirstOrDefault(a => a.Id == accountId);
@@ -2325,9 +2351,8 @@ public partial class MainWindowViewModel : ObservableObject
             }
 
             var resume = session.Playback.GetResumable(cloudKey)?.PositionMs ?? 0;
-            PlayerReady?.Invoke(this, new PlayerViewModel(
-                _playerFactory(), title, new Uri(target), resume,
-                (position, duration) => session.Playback.Save(cloudKey, position, duration)));
+            _ = OpenLocalAsync(title, new Uri(target), resume,
+                (position, duration) => _session?.Playback.Save(cloudKey, position, duration), forceVlc);
             StatusLine = $"起播网盘影片:{title}";
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException

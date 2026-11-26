@@ -1,15 +1,14 @@
+using CView.Playback;
 using CView.Playback.Engine;
-using CView.Playback.Subtitles;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using LibVLCSharp.Shared;
-using LibVLCSharp.Shared.Structures;
 
 namespace CView.App.ViewModels;
 
 /// <summary>
 /// 播放窗口状态:进度条拖跳、±10 秒步进、倍速循环、音轨切换与画面比例;
 /// 进度由窗口的节拍器回填,拖动中的滑条不被节拍器覆盖。
+/// 会话由 PlaybackRouter 按片源选型(Arc 系统直读 / libvlc),本类只面向 IPlaybackSession 门面。
 /// </summary>
 public partial class PlayerViewModel : ObservableObject
 {
@@ -17,16 +16,18 @@ public partial class PlayerViewModel : ObservableObject
     private static readonly (string? Ratio, string Label)[] Aspects =
         [(null, "适应"), ("16:9", "16:9"), ("4:3", "4:3"), ("2.35:1", "2.35:1"), ("1:1", "1:1")];
 
-    private readonly VideoPlayerSession _session;
+    private IPlaybackSession _session;
+    private readonly Func<VideoPlayerSession>? _vlcFactory;
     private int _rateIndex;
     private int _aspectIndex;
     private int _audioTrackIndex = -1;
-    private TrackDescription[]? _audioTracks;
 
-    public PlayerViewModel(VideoPlayerSession session, string title, Uri source,
-        long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false)
+    public PlayerViewModel(IPlaybackSession session, string title, Uri source,
+        long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
+        Func<VideoPlayerSession>? vlcFactory = null)
     {
         _session = session;
+        _vlcFactory = vlcFactory;
         Title = title;
         Source = source;
         ResumeMs = resumeMs;
@@ -34,7 +35,39 @@ public partial class PlayerViewModel : ObservableObject
         IsLive = isLive;
     }
 
-    public VideoPlayerSession Session => _session;
+    /// <summary>静态工厂:按片源路由内核。直播与 forceVlc 固定 libvlc,其余走 PlaybackRouter。</summary>
+    public static async Task<PlayerViewModel> CreateAsync(Func<VideoPlayerSession> vlcFactory, string title,
+        Uri source, long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
+        bool forceVlc = false)
+    {
+        var session = forceVlc || isLive
+            ? vlcFactory()
+            : await PlaybackRouter.OpenAsync(source, isLive, vlcFactory);
+        return new PlayerViewModel(session, title, source, resumeMs, persist, isLive, vlcFactory);
+    }
+
+    public IPlaybackSession Session => _session;
+
+    /// <summary>Arc 会话起播早期失败(进度&lt;2 秒)时换 libvlc 重开;直播与无工厂路径不回退。</summary>
+    public bool CanFallbackToVlc => _vlcFactory is not null && !IsLive && Source.IsFile;
+
+    /// <summary>换 libvlc 会话重开(Arc 早失败回退);窗口订阅 SessionReplaced 重绑宿主。</summary>
+    public void ReplaceSessionWithVlc()
+    {
+        if (_vlcFactory is null)
+        {
+            return;
+        }
+
+        var old = _session;
+        old.Stop();
+        old.Dispose();
+        _session = _vlcFactory();
+        SessionReplaced?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>会话被替换(回退)事件;窗口重绑视频宿主并恢复播放位置。</summary>
+    public event EventHandler? SessionReplaced;
 
     /// <summary>播放目标;窗口绑定视频宿主后再启动播放。</summary>
     public Uri Source { get; }
@@ -78,32 +111,28 @@ public partial class PlayerViewModel : ObservableObject
     [ObservableProperty]
     public partial string AudioTrackLabel { get; set; } = "音轨:默认";
 
+    /// <summary>当前字幕 cue 文本;仅 Arc 等界面外渲染字幕的引擎会更新(vlc slave 内渲染)。</summary>
+    [ObservableProperty]
+    public partial string SubtitleText { get; set; } = string.Empty;
+
+    public bool HasSubtitle => SubtitleText.Length > 0;
+
+    partial void OnSubtitleTextChanged(string value) => OnPropertyChanged(nameof(HasSubtitle));
+
     public event EventHandler? RequestClose;
 
-    public void Open(Uri source)
-    {
-        // 本地文件顺手找外挂字幕;网络源不管。
-        IReadOnlyList<Uri>? slaves = null;
-        if (source.IsFile)
-        {
-            slaves = SubtitleLoader.FindSidecarFiles(source.LocalPath)
-                .Select(file => new Uri(file))
-                .ToList();
-        }
-
-        _session.Play(source, slaves);
-    }
+    public void Open(Uri source) => _session.Play(source);
 
     [RelayCommand]
     private void Toggle()
     {
-        if (_session.Player.IsPlaying)
+        if (_session.IsPlaying)
         {
-            _session.Player.Pause();
+            _session.Pause();
         }
         else
         {
-            _session.Player.Play();
+            _session.Resume();
         }
     }
 
@@ -122,16 +151,16 @@ public partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void SeekBy(int seconds)
     {
-        var player = _session.Player;
-        if (player.Length <= 0)
+        var length = _session.LengthMs;
+        if (length <= 0)
         {
             return;
         }
 
-        var target = Math.Clamp(player.Time + seconds * 1000L, 0, player.Length);
-        player.Time = target;
-        SeekValue = target * 1000.0 / player.Length;
-        PositionLabel = $"{Format(target)} / {Format(player.Length)}";
+        var target = Math.Clamp(_session.TimeMs + seconds * 1000L, 0, length);
+        _session.TimeMs = target;
+        SeekValue = target * 1000.0 / length;
+        PositionLabel = $"{Format(target)} / {Format(length)}";
     }
 
     /// <summary>拖动开始:节拍器停写滑条。</summary>
@@ -143,15 +172,15 @@ public partial class PlayerViewModel : ObservableObject
     private void EndSeek()
     {
         IsSeeking = false;
-        var player = _session.Player;
-        if (player.Length <= 0)
+        var length = _session.LengthMs;
+        if (length <= 0)
         {
             return;
         }
 
-        var target = (long)(SeekValue / 1000.0 * player.Length);
-        player.Time = target;
-        PositionLabel = $"{Format(target)} / {Format(player.Length)}";
+        var target = (long)(SeekValue / 1000.0 * length);
+        _session.TimeMs = target;
+        PositionLabel = $"{Format(target)} / {Format(length)}";
     }
 
     /// <summary>倍速循环 1.0 → 1.25 → 1.5 → 2.0 → 0.5 → 1.0。</summary>
@@ -160,69 +189,55 @@ public partial class PlayerViewModel : ObservableObject
     {
         _rateIndex = (_rateIndex + 1) % Rates.Length;
         var rate = Rates[_rateIndex];
-        _session.Player.SetRate(rate);
+        _session.SetRate(rate);
         SpeedLabel = $"{rate:0.##}x";
     }
 
-    /// <summary>画面比例循环:适应 → 16:9 → 4:3 → 2.35:1 → 1:1。</summary>
+    /// <summary>画面比例循环:适应 → 16:9 → 4:3 → 2.35:1 → 1:1(数字比例 = 变形撑满)。</summary>
     [RelayCommand]
     private void CycleAspect()
     {
         _aspectIndex = (_aspectIndex + 1) % Aspects.Length;
         var (ratio, label) = Aspects[_aspectIndex];
-        try
-        {
-            _session.Player.AspectRatio = ratio;
-            AspectLabel = $"画面:{label}";
-        }
-        catch (Exception)
-        {
-            // 直播流等无视频输出场景比例不生效,保留标签原值。
-        }
+        _session.SetAspect(ratio);
+        AspectLabel = $"画面:{label}";
     }
 
-    /// <summary>音轨循环:默认 → 逐轨;直播/无声源上保持默认。</summary>
+    /// <summary>音轨循环:默认 → 逐轨;单轨或引擎不支持(如 Arc)时保持默认。</summary>
     [RelayCommand]
     private void CycleAudioTrack()
     {
-        var player = _session.Player;
-        try
+        var names = _session.AudioTrackNames;
+        if (names.Count <= 1)
         {
-            var tracks = player.AudioTrackDescription;
-            if (tracks is null || tracks.Length <= 1)
-            {
-                AudioTrackLabel = "音轨:默认";
-                return;
-            }
-
-            _audioTracks = tracks;
-            _audioTrackIndex = (_audioTrackIndex + 1) % tracks.Length;
-            player.SetAudioTrack(tracks[_audioTrackIndex].Id);
-            AudioTrackLabel = $"音轨:{tracks[_audioTrackIndex].Name}";
-        }
-        catch (Exception)
-        {
+            _audioTrackIndex = -1;
             AudioTrackLabel = "音轨:默认";
+            return;
         }
+
+        _audioTrackIndex = (_audioTrackIndex + 1) % names.Count;
+        var name = _session.SelectAudioTrack(_audioTrackIndex);
+        AudioTrackLabel = name is null ? "音轨:默认" : $"音轨:{name}";
     }
 
     /// <summary>由窗口节拍器周期调用,回填进度与播放态。</summary>
     public void RefreshFromPlayer()
     {
-        var player = _session.Player;
-        IsPlaying = player.IsPlaying;
-        PositionLabel = $"{Format(player.Time)} / {Format(player.Length)}";
-        if (!IsSeeking && player.Length > 0)
+        IsPlaying = _session.IsPlaying;
+        var time = _session.TimeMs;
+        var length = _session.LengthMs;
+        PositionLabel = $"{Format(time)} / {Format(length)}";
+        if (!IsSeeking && length > 0)
         {
-            SeekValue = Math.Clamp(player.Time * 1000.0 / player.Length, 0, 1000);
+            SeekValue = Math.Clamp(time * 1000.0 / length, 0, 1000);
         }
 
         if (IsLive)
         {
             // HLS 直播:窗口在涨,贴边算直播,落后算时移。
-            LiveLabel = player.Length <= 0 || player.Length - player.Time < 15_000
+            LiveLabel = length <= 0 || length - time < 15_000
                 ? "● 直播"
-                : $"时移 −{Format(player.Length - player.Time)}";
+                : $"时移 −{Format(length - time)}";
         }
     }
 
@@ -232,13 +247,12 @@ public partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void ShiftBack(int seconds)
     {
-        var player = _session.Player;
-        if (player.Time <= 0)
+        if (_session.TimeMs <= 0)
         {
             return;
         }
 
-        player.Time = Math.Max(0, player.Time - seconds * 1000L);
+        _session.TimeMs = Math.Max(0, _session.TimeMs - seconds * 1000L);
         StatusHint = $"已回退 {seconds} 秒(缓冲窗口内)。";
     }
 
@@ -246,10 +260,9 @@ public partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void ShiftToLive()
     {
-        var player = _session.Player;
-        if (player.Length > 0)
+        if (_session.LengthMs > 0)
         {
-            player.Time = Math.Max(0, player.Length - 1_000);
+            _session.TimeMs = Math.Max(0, _session.LengthMs - 1_000);
             StatusHint = "已回到直播边缘。";
             return;
         }
