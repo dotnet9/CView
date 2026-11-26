@@ -30,6 +30,7 @@
         <Button Content="‹" Width="36" Command="{Binding PreviousCommand}" />
         <Button Content="›" Width="36" Command="{Binding NextCommand}" />
         <Button Content="{Binding SlideshowLabel}" Width="84" Command="{Binding ToggleSlideshowCommand}" />
+        <Button Content="✎ 编辑" Width="72" Click="OnEditClicked" />
         <Button Content="关闭" Command="{Binding CloseCommand}" />
       </StackPanel>
     </Border>

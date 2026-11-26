@@ -111,6 +111,7 @@ RunFailoverChecks();
 RunVaultChecks();
 RunGalleryGroupingChecks();
 RunBarcodeChecks();
+RunEditorChecks();
 
 if (failures.Count == 0)
 {
@@ -2967,6 +2968,61 @@ void RunBarcodeChecks()
     }
 
     Console.WriteLine("  二维码/条码:QR 往返/整图/空图/坏图/码库 断言全过");
+}
+
+void RunEditorChecks()
+{
+    // 曲线 LUT:端点锁定、单调、中点插值。
+    var lut = new CurvePoints([(64f, 96f), (192f, 224f)]).ToLut();
+    Expect(lut[0] == 0 && lut[255] == 255, "曲线端点锁定 0/255");
+    var monotone = true;
+    for (var i = 1; i < 256; i++)
+    {
+        if (lut[i] < lut[i - 1])
+        {
+            monotone = false;
+        }
+    }
+
+    Expect(monotone, "LUT 全程单调不回折");
+    Expect(lut[64] >= 90 && lut[64] <= 102, $"64 → 控制点 96(实际 {lut[64]})");
+    Expect(lut[128] >= 150 && lut[128] <= 170, $"中段插值落在两控制点之间(实际 {lut[128]})");
+    Expect(new CurvePoints([]).ToLut()[137] == 137, "空曲线走恒等");
+    Expect(new CurvePoints([(300f, -50f)]).ToLut()[255] == 0, "越界点钳到 (255,0) 后端点生效");
+
+    // 基调矩阵:默认恒等,亮度平移。
+    Expect(new Adjustments().ToColorMatrix()[18] == 1f, "默认基调 alpha 行恒等");
+    var bright = new Adjustments(Brightness: 0.5f).ToColorMatrix();
+    Expect(bright[4] > 0 && bright[9] > 0 && bright[14] > 0, "亮度正移三通道平移");
+    var warm = new Adjustments(Temperature: 0.5f).ToColorMatrix();
+    Expect(warm[0] > 1f && warm[12] < 1f, "暖色温 R 升 B 降");
+
+    // 渲染管线:暖化+提亮后像素确实变化;恒等参数逐像素一致。
+    using var source = new SKBitmap(24, 18);
+    source.Erase(new SKColor(128, 128, 128));
+    using var identity = PhotoEditor.Apply(source, new Adjustments());
+    Expect(identity.GetPixel(5, 5).Red == 128, "恒等参数不动像素");
+    using var warmed = PhotoEditor.Apply(source,
+        new Adjustments(Brightness: 0.4f, Temperature: 0.8f));
+    Expect(warmed.GetPixel(5, 5).Red > 128 && warmed.GetPixel(5, 5).Blue < 128,
+        "暖化提亮后 R 高于基线、B 低于基线");
+
+    // 曲线管线:压暗曲线让中灰变暗。
+    using var darkened = PhotoEditor.Apply(source, new Adjustments(), CurvePoints.Lift(-0.6f));
+    Expect(darkened.GetPixel(5, 5).Red < 128, "压暗曲线拉低中灰");
+
+    // PNG 应用出口:输出非空且可再解码。
+    using (var sourceBig = new SKBitmap(64, 48))
+    {
+        sourceBig.Erase(new SKColor(90, 140, 190));
+        using var data = sourceBig.Encode(SKEncodedImageFormat.Png, 100);
+        var outBytes = PhotoEditor.ApplyToPng(data.ToArray(),
+            new Adjustments(Contrast: 0.3f));
+        using var round = SKBitmap.Decode(outBytes);
+        Expect(outBytes.Length > 0 && round is not null && round.Width == 64, "PNG 应用出口可再解码");
+    }
+
+    Console.WriteLine("  照片编辑器:曲线/矩阵/管线/PNG 出口 断言全过");
 }
 
 void RunFaceChecks()

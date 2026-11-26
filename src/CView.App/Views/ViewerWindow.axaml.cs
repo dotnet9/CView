@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using CView.App.ViewModels;
 
@@ -109,6 +110,24 @@ public partial class ViewerWindow : Window
     {
         _vm.ResetView();
         ResetPan();
+    }
+
+    /// <summary>编辑当前照片:基调与曲线,另存副本不写回原图。</summary>
+    private void OnEditClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vm.CurrentFilePath is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            new EditorWindow(new EditorViewModel(path)).Show(this);
+        }
+        catch (InvalidDataException)
+        {
+            // 解不开的图不开编辑器。
+        }
     }
 
     private void ResetPan()

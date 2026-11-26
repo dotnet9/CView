@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CView.Core.Media;
 using CView.Infrastructure.Library;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -44,6 +45,12 @@ public partial class ViewerViewModel : ObservableObject
     public event EventHandler? RequestClose;
 
     public string PositionLabel => Total == 0 ? string.Empty : $"{Index + 1} / {Total}";
+
+    /// <summary>当前图完整路径(编辑器入口用);视频或空给 null。</summary>
+    public string? CurrentFilePath =>
+        Current is { Kind: AssetKind.Image } image
+            ? Path.Combine(_session.PhotoRoot, image.Id)
+            : null;
 
     [RelayCommand]
     private async Task NextAsync()
