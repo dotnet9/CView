@@ -5,6 +5,7 @@ using CView.Infrastructure.Cloud;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Playback;
+using CView.Infrastructure.Resources;
 using CView.Infrastructure.Scanning;
 using CView.Infrastructure.TV;
 
@@ -30,6 +31,9 @@ public interface ILibrarySession
 
     /// <summary>网络存储账号库(WebDAV 等)。</summary>
     CloudDatabase Cloud { get; }
+
+    /// <summary>网络资源库(站点源与稍后看)。</summary>
+    ResourceDatabase Resources { get; }
 }
 
 public sealed class LibrarySession : ILibrarySession
@@ -45,6 +49,7 @@ public sealed class LibrarySession : ILibrarySession
         Cinema = new CinemaDatabase(gallery.CinemaPath);
         Playback = new PlaybackProgressStore(gallery.PlaybackPath);
         Cloud = new CloudDatabase(gallery.CloudPath);
+        Resources = new ResourceDatabase(gallery.ResourcesPath);
         Store.Initialize();
     }
 
@@ -63,6 +68,8 @@ public sealed class LibrarySession : ILibrarySession
     public PlaybackProgressStore Playback { get; }
 
     public CloudDatabase Cloud { get; }
+
+    public ResourceDatabase Resources { get; }
 }
 
 /// <summary>会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。</summary>

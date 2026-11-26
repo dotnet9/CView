@@ -1,0 +1,401 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using CView.Content.Resources;
+using CView.Infrastructure.Resources;
+using CView.Playback.Engine;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CView.App.ViewModels;
+
+/// <summary>海报墙卡片:站点条目摘要 + 海报懒加载。</summary>
+public partial class ResourceCardViewModel : ObservableObject
+{
+    private readonly SemaphoreSlim _gate;
+    private readonly HttpClient _http;
+    private bool _posterRequested;
+
+    public ResourceCardViewModel(CmsVodSummary summary, SemaphoreSlim gate, HttpClient http,
+        Action<ResourceCardViewModel> openDetail)
+    {
+        Summary = summary;
+        _gate = gate;
+        _http = http;
+        OpenDetail = openDetail;
+    }
+
+    public CmsVodSummary Summary { get; }
+
+    public Action<ResourceCardViewModel> OpenDetail { get; }
+
+    public int Id => Summary.Id;
+    public string Name => Summary.Name;
+    public string Remarks => Summary.Remarks ?? string.Empty;
+    public bool HasRemarks => !string.IsNullOrEmpty(Summary.Remarks);
+    public string MetaLine => string.Join(" · ",
+        new[] { Summary.CategoryName, Summary.Year }.Where(s => !string.IsNullOrEmpty(s)));
+
+    [ObservableProperty]
+    public partial Bitmap? Poster { get; set; }
+
+    /// <summary>由卡片控件在挂到视觉树时调用。</summary>
+    public void RequestPoster()
+    {
+        if (_posterRequested || string.IsNullOrEmpty(Summary.Pic))
+        {
+            return;
+        }
+
+        _posterRequested = true;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _gate.WaitAsync();
+                try
+                {
+                    var bytes = await _http.GetByteArrayAsync(Summary.Pic);
+                    return bytes.Length == 0 ? null : new Bitmap(new MemoryStream(bytes));
+                }
+                finally
+                {
+                    _gate.Release();
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }).ContinueWith(t =>
+        {
+            if (t.Result is not null)
+            {
+                Dispatcher.UIThread.Post(() => Poster = t.Result);
+            }
+        });
+    }
+}
+
+/// <summary>详情页一集。</summary>
+public sealed record ResourceEpisode(string Title, string Url);
+
+/// <summary>详情页一条线路。</summary>
+public sealed record ResourcePlayGroup(string Name, IReadOnlyList<ResourceEpisode> Episodes);
+
+/// <summary>
+/// 网络资源面板:用户添加苹果 CMS 站点 → 分类筛选海报墙 → 搜索 → 详情分集播放;
+/// 站点数据不内置,接口实时拉取。
+/// </summary>
+public partial class ResourceViewModel : ObservableObject
+{
+    private readonly ResourceDatabase _db;
+    private readonly HttpClient _http = new();
+    private readonly SemaphoreSlim _posterGate = new(4, 4);
+
+    public ResourceViewModel(ResourceDatabase database, Func<VideoPlayerSession> playerFactory)
+    {
+        _db = database;
+        PlayerFactory = playerFactory;
+        ReloadSources();
+    }
+
+    public Func<VideoPlayerSession> PlayerFactory { get; }
+
+    public ObservableCollection<ResourceSource> Sources { get; } = new();
+
+    public ObservableCollection<ResourceCardViewModel> Cards { get; } = new();
+
+    public ObservableCollection<CmsCategory> Categories { get; } = new();
+
+    public ObservableCollection<ResourcePlayGroup> PlayGroups { get; } = new();
+
+    public ObservableCollection<ResourceCardViewModel> Bookmarks { get; } = new();
+
+    [ObservableProperty]
+    public partial ResourceSource? SelectedSource { get; set; }
+
+    [ObservableProperty]
+    public partial string NewName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NewUrl { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string StatusLine { get; set; } = "添加一个苹果 CMS 接口站点开始。";
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial int PageIndex { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial int PageCount { get; set; } = 1;
+
+    /// <summary>详情侧栏的当前条目(null = 收起)。</summary>
+    [ObservableProperty]
+    public partial ResourceCardViewModel? SelectedCard { get; set; }
+
+    /// <summary>详情文本(线路/简介在下面板绑定)。</summary>
+    [ObservableProperty]
+    public partial string DetailLine { get; set; } = string.Empty;
+
+    /// <summary>分类 0 = 全部。</summary>
+    private int _categoryId;
+
+    private int _page;
+
+    partial void OnSelectedSourceChanged(ResourceSource? value)
+    {
+        Categories.Clear();
+        Cards.Clear();
+        SelectedCard = null;
+        if (value is null)
+        {
+            return;
+        }
+
+        _ = LoadHomeAsync();
+    }
+
+    private async Task LoadHomeAsync()
+    {
+        if (SelectedSource is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var client = new CmsClient(SelectedSource.ApiUrl, _http);
+            var categories = await client.GetCategoriesAsync();
+            Categories.Clear();
+            Categories.Add(new CmsCategory(0, "全部"));
+            foreach (var category in categories)
+            {
+                Categories.Add(category);
+            }
+
+            _categoryId = 0;
+            _page = 1;
+            await LoadCardsAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"站点接口失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>按分类/页码拉海报墙;搜索模式走 wd。</summary>
+    private async Task LoadCardsAsync()
+    {
+        if (SelectedSource is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var client = new CmsClient(SelectedSource.ApiUrl, _http);
+            var query = SearchText.Trim();
+            var page = string.IsNullOrEmpty(query)
+                ? await client.GetVodListAsync(Math.Max(1, _page), _categoryId > 0 ? _categoryId : null)
+                : await client.SearchAsync(query, Math.Max(1, _page));
+            PageIndex = page.Page;
+            PageCount = Math.Max(1, page.PageCount);
+            Cards.Clear();
+            foreach (var item in page.Items)
+            {
+                Cards.Add(new ResourceCardViewModel(item, _posterGate, _http, OpenDetail));
+            }
+
+            StatusLine = $"第 {PageIndex}/{PageCount} 页 · {page.Total} 条";
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"拉取失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectCategory(object? parameter)
+    {
+        if (parameter is CmsCategory category && SelectedSource is not null)
+        {
+            _categoryId = category.Id;
+            SearchText = string.Empty;
+            _page = 1;
+            _ = LoadCardsAsync();
+        }
+    }
+
+    [RelayCommand]
+    private Task SearchAsync()
+    {
+        _page = 1;
+        return LoadCardsAsync();
+    }
+
+    [RelayCommand]
+    private Task NextPageAsync()
+    {
+        if (_page < PageCount)
+        {
+            _page++;
+            return LoadCardsAsync();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task PrevPageAsync()
+    {
+        if (_page > 1)
+        {
+            _page--;
+            return LoadCardsAsync();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>进入详情:拉全量字段与分集。</summary>
+    private async void OpenDetail(ResourceCardViewModel card)
+    {
+        if (SelectedSource is null)
+        {
+            return;
+        }
+
+        SelectedCard = card;
+        IsBusy = true;
+        try
+        {
+            var client = new CmsClient(SelectedSource.ApiUrl, _http);
+            var details = await client.GetDetailAsync([card.Id]);
+            var detail = details.FirstOrDefault();
+            PlayGroups.Clear();
+            if (detail is null)
+            {
+                DetailLine = "详情拉取为空。";
+                return;
+            }
+
+            foreach (var group in detail.PlayGroups.Select(g =>
+                         new ResourcePlayGroup(g.Group,
+                             g.Item2.Select(e => new ResourceEpisode(e.Title, e.Url)).ToList())))
+            {
+                PlayGroups.Add(group);
+            }
+
+            DetailLine = string.Join(" · ", new[]
+            {
+                detail.CategoryName, detail.Year, detail.Area,
+                detail.Rating > 0 ? $"★{detail.Rating:0.0}" : null, detail.Remarks,
+            }.Where(s => !string.IsNullOrEmpty(s)));
+
+            _db.AddBookmark(SelectedSource.Id, SelectedSource.Name,
+                detail.Id, detail.Name, detail.Pic, detail.Remarks);
+            RefreshBookmarks();
+        }
+        catch (Exception ex)
+        {
+            DetailLine = $"详情失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseDetail() => SelectedCard = null;
+
+    /// <summary>播放一集;由视图转成播放会话。</summary>
+    public event EventHandler<(string Title, Uri Url)>? PlayRequested;
+
+    public void PlayEpisode(ResourceEpisode episode)
+    {
+        var title = SelectedCard is { } card ? $"{card.Name} {episode.Title}" : episode.Title;
+        PlayRequested?.Invoke(this, (title, new Uri(episode.Url)));
+    }
+
+    [RelayCommand]
+    private void SaveSource()
+    {
+        if (string.IsNullOrWhiteSpace(NewName) || string.IsNullOrWhiteSpace(NewUrl))
+        {
+            StatusLine = "名称与接口地址必填。";
+            return;
+        }
+
+        _db.AddSource(NewName.Trim(), NewUrl.Trim());
+        ReloadSources();
+        StatusLine = $"已添加站点「{NewName}」";
+    }
+
+    [RelayCommand]
+    private void DeleteSource()
+    {
+        if (SelectedSource is null)
+        {
+            return;
+        }
+
+        _db.DeleteSource(SelectedSource.Id);
+        ReloadSources();
+        StatusLine = "已删除站点。";
+    }
+
+    [RelayCommand]
+    private void ShowBookmarks()
+    {
+        Cards.Clear();
+        foreach (var bookmark in _db.GetBookmarks())
+        {
+            Cards.Add(new ResourceCardViewModel(
+                new CmsVodSummary(bookmark.VodId, bookmark.Name, bookmark.Pic, bookmark.Remarks, 0, bookmark.SourceName, null),
+                _posterGate, _http, OpenDetail));
+        }
+
+        StatusLine = $"稍后看 {Cards.Count} 条";
+    }
+
+    private void RefreshBookmarks()
+    {
+        Bookmarks.Clear();
+        foreach (var bookmark in _db.GetBookmarks(40))
+        {
+            Bookmarks.Add(new ResourceCardViewModel(
+                new CmsVodSummary(bookmark.VodId, bookmark.Name, bookmark.Pic, bookmark.Remarks, 0, bookmark.SourceName, null),
+                _posterGate, _http, OpenDetail));
+        }
+    }
+
+    private void ReloadSources()
+    {
+        Sources.Clear();
+        foreach (var source in _db.GetSources())
+        {
+            Sources.Add(source);
+        }
+
+        SelectedSource = Sources.FirstOrDefault();
+        RefreshBookmarks();
+    }
+}

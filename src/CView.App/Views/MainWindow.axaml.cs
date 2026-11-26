@@ -298,6 +298,9 @@ public partial class MainWindow : ArcWindow
     private async void OnNavCloudClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("cloud");
 
+    private async void OnNavResourceClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.NavigateToAsync("resources");
+
     private async void OnNavCinemaClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("cinema");
 

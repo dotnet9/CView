@@ -2,6 +2,7 @@ using CView.Core.Imaging;
 using CView.Core.Layout;
 using CView.Content.Cinema;
 using CView.Content.Cloud;
+using CView.Content.Resources;
 using CView.Content.Iptv;
 using CView.Core.Media;
 using CView.Core.Matching;
@@ -80,6 +81,7 @@ RunTVChecks();
 RunTmdbChecks();
 RunCinemaChecks();
 RunWebDavChecks();
+RunResourceChecks();
 RunQueryChecks();
 RunGalleryLoopChecks();
 RunAiLoopChecks();
@@ -1129,6 +1131,93 @@ void RunWebDavChecks()
         Environment.GetEnvironmentVariable("WEBDAV_PASS") ?? string.Empty);
     var live = client.ListAsync("/").GetAwaiter().GetResult();
     Expect(live.Count >= 0, "真实列目录返回");
+}
+
+void RunResourceChecks()
+{
+    // CMS 解析:分类、分页、详情与多线路播放地址。
+    const string classJson = """
+    { "class": [
+        { "type_id": 1, "type_name": "电视剧" },
+        { "type_id": 2, "type_name": "电影" },
+        { "type_id": 6, "type_name": "" }
+    ] }
+    """;
+    var categories = CmsClient.ParseCategories(classJson);
+    Expect(categories.Count == 3 && categories[0].Id == 1 && categories[0].Name == "电视剧",
+        "CMS 分类解析");
+
+    const string pageJson = """
+    {
+      "page": 2, "pagecount": 15, "total": 300,
+      "list": [
+        { "vod_id": 9, "vod_name": "漫长的季节", "vod_pic": "/pic/1.jpg",
+          "vod_remarks": "全12集", "type_id": 1, "type_name": "电视剧", "vod_year": "2023" },
+        { "vod_id": 12, "vod_name": "隐秘的角落" }
+      ]
+    }
+    """;
+    var page = CmsClient.ParsePage(pageJson);
+    Expect(page.Page == 2 && page.PageCount == 15 && page.Total == 300 && page.Items.Count == 2,
+        "CMS 分页字段解析");
+    Expect(page.Items[0].Name == "漫长的季节" && page.Items[0].Remarks == "全12集"
+        && page.Items[0].Year == "2023", "条目摘要字段解析");
+    Expect(page.Items[1].Remarks is null && page.Items[1].Year is null, "缺字段条目安全降级");
+
+    const string detailJson = """
+    {
+      "list": [
+        {
+          "vod_id": 9, "vod_name": "漫长的季节", "vod_score": "9.0",
+          "vod_area": "中国大陆", "vod_director": "辛爽", "vod_actor": "范伟,秦昊",
+          "vod_content": "出租车司机王响……", "vod_year": "2023", "type_name": "电视剧",
+          "vod_play_from": "qiyi$$$youku",
+          "vod_play_url": "第1集$https://v/1.m3u8#第2集$https://v/2.m3u8$$$第1集$https://y/1.mp4"
+        }
+      ]
+    }
+    """;
+    var details = CmsClient.ParseDetails(detailJson);
+    var detail = details.Single();
+    Expect(detail.Name == "漫长的季节" && detail.Rating == 9.0 && detail.Director == "辛爽",
+        "详情字段解析");
+    Expect(detail.PlayGroups.Count == 2 && detail.PlayGroups[0].Group == "qiyi"
+        && detail.PlayGroups[1].Group == "youku", "线路按 vod_play_from 命名");
+    Expect(detail.PlayGroups[0].Item2.Count == 2
+        && detail.PlayGroups[0].Item2[1].Url == "https://v/2.m3u8", "分集标题与链接解析");
+
+    // 站点源与稍后看:去重、时间倒序、上限裁剪。
+    var work = Path.Combine(Path.GetTempPath(), "cview-res-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var db = new CView.Infrastructure.Resources.ResourceDatabase(Path.Combine(work, "Resources.db"));
+    var sourceId = db.AddSource("测试站", "https://example.com/api.php/provide/vod/");
+    db.AddSource("另一个站", "https://other.example.com/vod/");
+    Expect(db.GetSources().Count == 2, "站点源入库");
+
+    db.AddBookmark(sourceId, "测试站", 9, "漫长的季节", "/pic/1.jpg", "全12集");
+    db.AddBookmark(sourceId, "测试站", 9, "漫长的季节", "/pic/1.jpg", "全12集");
+    db.AddBookmark(sourceId, "测试站", 12, "隐秘的角落", null, "12集");
+    Expect(db.GetBookmarks().Count == 2, "同站点同条目去重");
+    Expect(db.IsBookmarked(sourceId, 9) && !db.IsBookmarked(sourceId, 99), "稍后看命中查询");
+
+    for (var i = 100; i < 320; i++)
+    {
+        db.AddBookmark(sourceId, "测试站", i, $"条目{i}", null, null);
+    }
+
+    Expect(db.GetBookmarks(500).Count <= 200, "稍后看保留上限 200 条");
+
+    db.DeleteSource(sourceId);
+    Expect(db.GetSources().Count == 1, "删除站点源");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
 }
 
 void RunQueryChecks()

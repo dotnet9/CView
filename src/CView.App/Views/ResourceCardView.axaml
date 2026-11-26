@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.App.ViewModels"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.App.Views.ResourceCardView"
+             x:DataType="vm:ResourceCardViewModel">
+
+  <!-- 一张站点海报卡:挂树即拉海报,单击进详情。 -->
+  <Border Width="140" Margin="6" CornerRadius="8" ClipToBounds="True"
+          BorderThickness="1"
+          BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+          Background="#14808080" Cursor="Hand"
+          Tapped="OnTapped">
+    <StackPanel>
+      <Border Height="190" Background="#22909090">
+        <Panel>
+          <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="14"
+                     TextAlignment="Center" VerticalAlignment="Center"
+                     HorizontalAlignment="Center" Margin="8,0" Opacity="0.6" MaxLines="2"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <Image x:Name="Poster" Source="{Binding Poster}" Stretch="UniformToFill" />
+          <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6"
+                  CornerRadius="4" Background="#CC101418" Padding="5,1"
+                  IsVisible="{Binding HasRemarks}">
+            <TextBlock Text="{Binding Remarks}" FontSize="10" Foreground="#F5F5F5" />
+          </Border>
+        </Panel>
+      </Border>
+      <StackPanel Margin="8,6" Spacing="2">
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock Text="{Binding MetaLine}" FontSize="10" Opacity="0.65"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

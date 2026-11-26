@@ -39,6 +39,7 @@
           <CheckBox Content="☁ 网络存储(规划中)" IsChecked="{Binding EnableCloud}" />
           <CheckBox Content="📺 网络电视" IsChecked="{Binding EnableTv}" />
           <CheckBox Content="🎬 网络影院" IsChecked="{Binding EnableCinema}" />
+          <CheckBox Content="🌐 网络资源(站点聚合)" IsChecked="{Binding EnableResource}" />
         </StackPanel>
       </Border>
 

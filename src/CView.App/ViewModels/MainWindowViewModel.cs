@@ -72,6 +72,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>当前图库的网络存储库;没开图库为 null。</summary>
     public CView.Infrastructure.Cloud.CloudDatabase? Cloud => _session?.Cloud;
 
+    /// <summary>当前图库的网络资源库;没开图库为 null。</summary>
+    public CView.Infrastructure.Resources.ResourceDatabase? Resources => _session?.Resources;
+
     /// <summary>当前图库的播放进度库;没开图库为 null。</summary>
     public CView.Infrastructure.Playback.PlaybackProgressStore? Playback => _session?.Playback;
 
@@ -86,6 +89,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>网络存储模块(开库后创建)。</summary>
     public CloudViewModel? CloudModule { get; private set; }
+
+    /// <summary>网络资源模块(开库后创建)。</summary>
+    public ResourceViewModel? ResourceModule { get; private set; }
 
     [ObservableProperty]
     public partial string CurrentModule { get; set; } = "gallery";
@@ -248,6 +254,9 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool EnableCinema { get; set; } = true;
 
+    [ObservableProperty]
+    public partial bool EnableResource { get; set; } = true;
+
     /// <summary>缩略图档位:0 省空间 / 1 均衡 / 2 大空间(随建库记录,后续单元接线渲染)。</summary>
     [ObservableProperty]
     public partial int ThumbProfileIndex { get; set; } = 1;
@@ -271,6 +280,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowTV));
         OnPropertyChanged(nameof(ShowCinema));
         OnPropertyChanged(nameof(ShowCloud));
+        OnPropertyChanged(nameof(ShowResource));
         OnPropertyChanged(nameof(ShowSettings));
     }
 
@@ -280,6 +290,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool ShowTV => CurrentModule == "tv" && IsModuleEnabled("tv");
     public bool ShowCinema => CurrentModule == "cinema" && IsModuleEnabled("cinema");
     public bool ShowCloud => CurrentModule == "cloud" && IsModuleEnabled("cloud");
+    public bool ShowResource => CurrentModule == "resources" && IsModuleEnabled("resources");
 
     /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
     public void SaveAppSettings()
@@ -298,6 +309,11 @@ public partial class MainWindowViewModel : ObservableObject
         if (EnableCinema)
         {
             modules.Add("cinema");
+        }
+
+        if (EnableResource)
+        {
+            modules.Add("resources");
         }
 
         _enabledModules = modules;
@@ -332,6 +348,7 @@ public partial class MainWindowViewModel : ObservableObject
         EnableTv = _enabledModules.Contains("tv");
         EnableCloud = _enabledModules.Contains("cloud");
         EnableCinema = _enabledModules.Contains("cinema");
+        EnableResource = _enabledModules.Contains("resources");
         ThumbProfileIndex = app.ThumbProfile switch
         {
             "space" => 0,
@@ -448,13 +465,13 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>切模块;电视/影院依赖图库,没开库提示;模块开关在设置里控制。</summary>
     public async Task NavigateToAsync(string module)
     {
-        if (module != "gallery" && module != "settings" && _session is null)
+        if (module is not ("gallery" or "settings") && _session is null)
         {
             StatusLine = "先选择一个图库,模块数据跟随图库存放。";
             return;
         }
 
-        if (module != "gallery" && module != "settings" && !IsModuleEnabled(module))
+        if (module is not ("gallery" or "settings") && !IsModuleEnabled(module))
         {
             StatusLine = "该模块已在设置里放下,可回设置页重新拾起。";
             return;
@@ -1067,12 +1084,15 @@ public partial class MainWindowViewModel : ObservableObject
             _session.Cinema, _settings, _playerFactory, _session.Playback, PlayFile);
         CloudModule = new CloudViewModel(
             _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory);
+        ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
         OnPropertyChanged(nameof(CloudModule));
+        OnPropertyChanged(nameof(ResourceModule));
         OnPropertyChanged(nameof(Playback));
         OnPropertyChanged(nameof(Cinema));
         OnPropertyChanged(nameof(Cloud));
+        OnPropertyChanged(nameof(Resources));
         OnPropertyChanged(nameof(TV));
         RefreshAlbums();
         RefreshSmartAlbums();

@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.App.ViewModels"
+             xmlns:content="using:CView.Content.Resources"
+             xmlns:infra="using:CView.Infrastructure.Resources"
+             xmlns:views="using:CView.App.Views"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.App.Views.ResourceView"
+             x:DataType="vm:ResourceViewModel">
+
+  <Grid ColumnDefinitions="280,*" Margin="12" ColumnSpacing="12">
+
+    <!-- 左:站点管理 -->
+    <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+      <TextBlock Grid.Row="0" Text="资源站点" FontSize="16" FontWeight="SemiBold"
+                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+      <ListBox Grid.Row="1" ItemsSource="{Binding Sources}"
+               SelectedItem="{Binding SelectedSource}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="infra:ResourceSource">
+            <StackPanel Margin="4">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
+              <TextBlock Text="{Binding ApiUrl}" Opacity="0.6" FontSize="11"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel Grid.Row="2" Spacing="6">
+        <arc:Input PlaceholderText="站点名称" Text="{Binding NewName}" />
+        <arc:Input PlaceholderText="https://site/api.php/provide/vod/" Text="{Binding NewUrl}" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <arc:Button Content="保存站点" Command="{Binding SaveSourceCommand}" />
+          <arc:Button Content="删除" Variant="Ghost" Command="{Binding DeleteSourceCommand}" />
+          <arc:Button Content="⏱ 稍后看" Variant="Secondary" Command="{Binding ShowBookmarksCommand}" />
+        </StackPanel>
+      </StackPanel>
+      <TextBlock Grid.Row="3" Text="{Binding StatusLine}" TextWrapping="Wrap" FontSize="11"
+                 Opacity="0.7"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Grid>
+
+    <!-- 右:分类 + 海报墙 + 详情 -->
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+
+      <DockPanel Grid.Row="0" LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+          <arc:Input Width="220" PlaceholderText="站内搜索" Text="{Binding SearchText}" />
+          <arc:Button Content="搜索" Command="{Binding SearchCommand}" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <arc:Button Content="‹ 上一页" Variant="Ghost" Command="{Binding PrevPageCommand}" />
+          <TextBlock Text="{Binding PageIndex, StringFormat='{}{0}'}" VerticalAlignment="Center"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <arc:Button Content="下一页 ›" Variant="Ghost" Command="{Binding NextPageCommand}" />
+        </StackPanel>
+      </DockPanel>
+
+      <ItemsControl Grid.Row="1" ItemsSource="{Binding Categories}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="content:CmsCategory">
+            <arc:Button Margin="0,0,6,6" Content="{Binding Name}" Variant="Secondary"
+                        Command="{Binding $parent[UserControl].DataContext.SelectCategoryCommand}"
+                        CommandParameter="{Binding}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Grid Grid.Row="2" ColumnDefinitions="*,380" ColumnSpacing="12">
+        <ScrollViewer Grid.Column="0">
+          <ItemsControl ItemsSource="{Binding Cards}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ResourceCardViewModel">
+                <views:ResourceCardView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <!-- 详情侧栏 -->
+        <Border Grid.Column="1" CornerRadius="10" Padding="14" BorderThickness="1"
+                BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}" Background="#16808080"
+                IsVisible="{Binding SelectedCard}">
+          <DockPanel>
+            <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"
+                        HorizontalAlignment="Right" Command="{Binding CloseDetailCommand}" />
+            <ScrollViewer Margin="0,8,0,0">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{Binding SelectedCard.Name}" FontSize="19" FontWeight="Bold"
+                           TextWrapping="Wrap"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <TextBlock Text="{Binding DetailLine}" TextWrapping="Wrap"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                <ItemsControl ItemsSource="{Binding PlayGroups}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ResourcePlayGroup">
+                      <StackPanel Spacing="6" Margin="0,4">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"
+                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                        <ItemsControl ItemsSource="{Binding Episodes}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ResourceEpisode">
+                              <arc:Button Margin="0,0,6,6" Content="{Binding Title}"
+                                          Variant="Secondary"
+                                          Click="OnEpisodeClicked" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
+
+      <TextBlock Grid.Row="3" FontSize="11" Opacity="0.55"
+                 Text="站点由你自己添加;海报与播放链接直连站点接口,不在本机落库。"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Grid>
+  </Grid>
+</UserControl>

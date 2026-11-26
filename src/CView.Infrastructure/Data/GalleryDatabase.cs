@@ -38,6 +38,9 @@ public sealed class GalleryDatabase
     /// <summary>网盘下载缓存目录(播放前落盘),可随时清空。</summary>
     public string CloudCacheDir => Path.Combine(RootPath, "CloudCache");
 
+    /// <summary>网络资源库:CMS 站点源与稍后看;换图库自动换库。</summary>
+    public string ResourcesPath => Path.Combine(RootPath, "Resources.db");
+
     /// <summary>台标缓存目录(电视库同级 Logos/)。</summary>
     public string LogoDir => Path.Combine(RootPath, "Logos");
 
