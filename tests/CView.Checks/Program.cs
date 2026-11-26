@@ -103,6 +103,7 @@ RunCloudCinemaChecks();
 RunSmbChecks();
 RunOcrChecks();
 await RunAiChecks();
+RunFaceChecks();
 
 if (failures.Count == 0)
 {
@@ -2561,6 +2562,182 @@ void RunOcrChecks()
         Expect(lines.Count >= 1 && text.Replace(" ", "").Contains("123"),
             "渲染图里识别出数字 123");
     }
+}
+
+void RunFaceChecks()
+{
+    // —— YuNet 新式 12 输出解码:手造张量,锚点直出已知框(320×320,stride 8) ——
+    var cls8 = new float[40 * 40];
+    var obj8 = new float[40 * 40];
+    var bbox8 = new float[40 * 40 * 4];
+    var kps8 = new float[40 * 40 * 10];
+    var idx = 5 * 40 + 3; // r=5, c=3
+    cls8[idx] = 1f;
+    obj8[idx] = 0.81f;    // 分 = √(1×0.81) = 0.9
+    bbox8[idx * 4 + 0] = 0.5f;
+    bbox8[idx * 4 + 1] = 0.5f;              // cx=(3.5)×8=28, cy=(5.5)×8=44
+    bbox8[idx * 4 + 2] = MathF.Log(10f / 8f);
+    bbox8[idx * 4 + 3] = MathF.Log(10f / 8f); // w=h=10
+    float[] kpsOffsets = [0.25f, 0.25f, 0.75f, 0.25f, 0.5f, 0.5f, 0.25f, 0.75f, 0.75f, 0.75f];
+    for (var n = 0; n < 10; n++)
+    {
+        kps8[idx * 10 + n] = kpsOffsets[n];
+    }
+
+    var outputs = new Dictionary<string, float[]>
+    {
+        ["cls_8"] = cls8, ["obj_8"] = obj8, ["bbox_8"] = bbox8, ["kps_8"] = kps8,
+    };
+    var faces = FaceDecode.Decode(outputs, 320, 320, 0.6f);
+    Expect(faces.Count == 1, $"新式解码出 1 张脸(实际 {faces.Count})");
+    var face = faces[0];
+    Expect(MathF.Abs(face.X - 23f) < 0.01 && MathF.Abs(face.Y - 39f) < 0.01
+        && MathF.Abs(face.W - 10f) < 0.01 && MathF.Abs(face.H - 10f) < 0.01,
+        "框按 (列+dx)×stride 还原正确");
+    Expect(MathF.Abs(face.Score - 0.9f) < 0.001, "分 = √(cls×obj)");
+    Expect(MathF.Abs(face.Landmarks[0].X - 26f) < 0.01
+        && MathF.Abs(face.Landmarks[4].Y - 46f) < 0.01, "五点相对格心还原正确");
+
+    // 低分锚点被阈值滤掉:同格邻近再放一张 0.1 分的脸。
+    var idx2 = 6 * 40 + 3;
+    cls8[idx2] = 1f;
+    obj8[idx2] = 0.01f;
+    var filtered = FaceDecode.Decode(outputs, 320, 320, 0.6f);
+    Expect(filtered.Count == 1, "低于阈值不进结果");
+
+    // —— NMS:两个重叠框只留高分 ——
+    var overlap = new List<FaceBox>
+    {
+        new(0, 0, 10, 10, 0.9f, []),
+        new(1, 1, 10, 10, 0.8f, []),
+        new(100, 100, 10, 10, 0.7f, []),
+    };
+    Expect(FaceDecode.Nms(overlap, 0.5f).Count == 2, "NMS 压掉重叠留独立");
+
+    // —— 旧式 3 输出(loc/conf/iou)距离式解码(160×160) ——
+    var loc = new float[825 * 4];
+    var conf = new float[825 * 2];
+    var kpsLegacy = new float[825 * 10];
+    var anchor = 2 * 20 + 4; // mi=0(min 10), r=2, c=4
+    conf[anchor * 2 + 1] = 1f;
+    for (var i = 0; i < 4; i++)
+    {
+        loc[anchor * 4 + i] = 8f; // 8×0.1×10 = 8px 半边 → 16px 方框 @ (36,24)
+    }
+
+    var legacy = FaceDecode.DecodeLegacy(loc, conf, kpsLegacy, 160, 160, 0.6f);
+    Expect(legacy.Count == 1, $"旧式解码出 1 张脸(实际 {legacy.Count})");
+    Expect(MathF.Abs(legacy[0].X - 28f) < 0.01 && MathF.Abs(legacy[0].Y - 12f) < 0.01
+        && MathF.Abs(legacy[0].W - 16f) < 0.01, "旧式距离式解码正确(方差 0.1)");
+
+    // —— 余弦与贪心聚类 ——
+    Expect(Math.Abs(FaceDecode.Cosine([1, 0], [1, 0]) - 1.0) < 1e-9
+        && Math.Abs(FaceDecode.Cosine([1, 0], [0, 1])) < 1e-9, "余弦相似度基准");
+    var labels = FaceDecode.GreedyCluster(
+        [[1, 0], [0.9f, 0.1f], [0, 1], [0.95f, 0.05f]], 0.9);
+    Expect(labels.SequenceEqual([0, 0, 1, 0]), $"贪心聚类按代表归簇(实际 {string.Join(',', labels)})");
+
+    // —— 五点对齐:合成变换可恢复,退化安全 ——
+    float sa = 1.2f, sb = 0.3f, stx = 10f, sty = -4f;
+    var detected = FaceAlign.Reference
+        .Select(p => ((p.X * sa - p.Y * sb + stx), (p.X * sb + p.Y * sa + sty)))
+        .ToList();
+    var recovered = FaceAlign.SimilarityTransform(detected, FaceAlign.Reference);
+    // src→dst 解出的是逆变换:A′ = a/(a²+b²),B′ = −b/(a²+b²)。
+    var s2 = sa * sa + sb * sb;
+    Expect(recovered is not null
+        && MathF.Abs(recovered.Value.A - sa / s2) < 1e-3 && MathF.Abs(recovered.Value.B + sb / s2) < 1e-3,
+        "Umeyama 相似变换可恢复(逆系数)");
+    var applied = FaceAlign.Apply(recovered!.Value, detected[0]);
+    Expect(MathF.Abs(applied.X - FaceAlign.Reference[0].X) < 1e-2
+        && MathF.Abs(applied.Y - FaceAlign.Reference[0].Y) < 1e-2, "对齐后落回模板点");
+    Expect(FaceAlign.TransformFor([(5f, 5f), (5f, 5f)]) is null, "退化点不给变换");
+
+    // —— 模型库:两 ONNX 按大小分拣(小=检测,大=识别) ——
+    var faceDir = Path.Combine(Path.GetTempPath(), "cview-face-" + Guid.NewGuid().ToString("N"));
+    var modelHome = Path.Combine(faceDir, "home");
+    var store = new FaceModelStore(modelHome);
+    var source = Path.Combine(faceDir, "src");
+    Directory.CreateDirectory(source);
+    File.WriteAllBytes(Path.Combine(source, "yunet.onnx"), [1, 2, 3]);
+    File.WriteAllBytes(Path.Combine(source, "sface.onnx"), [1, 2, 3, 4, 5, 6, 7, 8]);
+    Expect(!store.IsInstalled, "模型初始未安装");
+    Expect(store.ImportFromDirectory(source) is null, "双 ONNX 导入成功");
+    Expect(new FileInfo(store.DetModelPath).Length == 3
+        && new FileInfo(store.RecModelPath).Length == 8, "小者进检测、大者进识别");
+    Expect(store.IsInstalled, "导入后已安装");
+    Directory.CreateDirectory(Path.Combine(faceDir, "one"));
+    File.WriteAllBytes(Path.Combine(faceDir, "one", "a.onnx"), [1]);
+    Expect(store.ImportFromDirectory(Path.Combine(faceDir, "one")) is not null, "单 ONNX 给失败原因");
+    store.Uninstall();
+    Expect(!store.IsInstalled, "卸载清掉两个模型");
+
+    // —— 人脸库:入库/清理/聚类/命名/合并/忽略/回填 全闭环 ——
+    var faceStore = new FaceStore(Path.Combine(faceDir, "DerivedCache.db"));
+    faceStore.SaveFaces("a.png",
+    [
+        new DetectedFace(0, 0, 10, 10, 0.95f, [1, 0, 0], "a1.png"),
+        new DetectedFace(50, 0, 10, 10, 0.9f, [0, 1, 0], "a2.png"),
+    ]);
+    faceStore.SaveFaces("b.png",
+    [
+        new DetectedFace(0, 0, 10, 10, 0.85f, [0.95f, 0.05f, 0], "b1.png"),
+    ]);
+    Expect(faceStore.DoneIds().SetEquals(["a.png", "b.png"]) && faceStore.CountAll() == 3,
+        "人脸入库与完成标记");
+
+    faceStore.DeleteByAssets(["b.png"]);
+    Expect(faceStore.CountAll() == 2, "不可见资产的人脸被清理");
+    faceStore.SaveFaces("b.png",
+    [
+        new DetectedFace(0, 0, 10, 10, 0.85f, [0.95f, 0.05f, 0], "b1.png"),
+    ]);
+
+    var embeddings = faceStore.GetAllEmbeddings();
+    Expect(embeddings.Count == 3, "嵌入向量读回");
+    var clusterLabels = FaceDecode.GreedyCluster(
+        embeddings.Select(e => e.Embedding).ToList(), 0.9);
+    faceStore.SetClusters(embeddings.Zip(clusterLabels).Select(p => (p.First.Id, (int)p.Second)).ToList());
+    var unnamed = faceStore.GetUnnamedClusters();
+    Expect(unnamed.Count == 1 && unnamed[0].Count == 2 && unnamed[0].Cover.Score > 0.9f,
+        "未命名簇:≥2 张成组,代表脸取最高分");
+
+    var personId = faceStore.NameCluster(unnamed[0].Cluster, "小张");
+    var people = faceStore.GetPeople();
+    Expect(people.Count == 1 && people[0].Name == "小张" && people[0].FaceCount == 2
+        && people[0].Cover is not null, "命名簇建人物并带封面");
+    Expect(faceStore.GetFacesByPerson(personId).Count == 2, "按人物取脸");
+
+    faceStore.RenamePerson(personId, "张大");
+    Expect(faceStore.GetPeople()[0].Name == "张大", "人物改名");
+
+    var second = faceStore.NameCluster(1, "小李");
+    faceStore.MergePersons(second, personId);
+    Expect(faceStore.GetPeople().Count == 1 && faceStore.GetPeople()[0].FaceCount == 3,
+        "合并人物:脸全部并入");
+
+    faceStore.DeletePerson(personId);
+    Expect(faceStore.GetPeople().Count == 0 && faceStore.CountAll() == 3
+        && faceStore.GetAllEmbeddings().Count == 3, "移除人物:脸留库回未命名池");
+
+    // 重聚类后命名回填:命过名的脸构成簇内多数,重扫进同簇的未命名脸沿用人物。
+    faceStore.NameCluster(0, "小张");
+    faceStore.SetClusters(faceStore.GetAllEmbeddings().Select(e => (e.Id, 9)).ToList());
+    faceStore.RelinkPersons();
+    Expect(faceStore.GetUnnamedClusters().Count == 0
+        && faceStore.GetPeople().Single(p => p.Name == "小张").FaceCount == 3,
+        "重扫重聚类后按簇内多数派回填命名");
+
+    try
+    {
+        Directory.Delete(faceDir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    Console.WriteLine("  人脸管线:解码/对齐/聚类/闭环 断言全过(模型端到端待自备 ONNX 导入)");
 }
 
 async Task RunAiChecks()

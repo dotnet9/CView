@@ -292,6 +292,21 @@ public partial class MainWindow : ArcWindow
 
     private async void OnExitHealthClicked(object? sender, RoutedEventArgs e) => await Vm.OpenHealthGroupAsync(null);
 
+    /// <summary>打开人物覆盖层(或刷新分组)。</summary>
+    private async void OnPeopleClicked(object? sender, RoutedEventArgs e) => await Vm.OpenPeopleCommand.ExecuteAsync(null);
+
+    private void OnExitPeopleClicked(object? sender, RoutedEventArgs e) => Vm.ExitPeople();
+
+    /// <summary>点脸小图:进对应照片的查看器。</summary>
+    private void OnFaceClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button button
+            && button.DataContext is CView.App.ViewModels.FaceCropItemViewModel face)
+        {
+            face.Open();
+        }
+    }
+
     private async void OnNavGalleryClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("gallery");
 

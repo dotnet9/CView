@@ -37,6 +37,9 @@ public interface ILibrarySession
 
     /// <summary>OCR 文本库(派生缓存,可随时重建)。</summary>
     Intelligence.OcrTextStore OcrTexts { get; }
+
+    /// <summary>人脸库(派生缓存,可随时重建)。</summary>
+    Intelligence.FaceStore Faces { get; }
 }
 
 public sealed class LibrarySession : ILibrarySession
@@ -54,6 +57,7 @@ public sealed class LibrarySession : ILibrarySession
         Cloud = new CloudDatabase(gallery.CloudPath);
         Resources = new ResourceDatabase(gallery.ResourcesPath);
         OcrTexts = new Intelligence.OcrTextStore(gallery.DerivedCachePath);
+        Faces = new Intelligence.FaceStore(gallery.DerivedCachePath);
         Store.Initialize();
     }
 
@@ -76,6 +80,8 @@ public sealed class LibrarySession : ILibrarySession
     public ResourceDatabase Resources { get; }
 
     public Intelligence.OcrTextStore OcrTexts { get; }
+
+    public Intelligence.FaceStore Faces { get; }
 }
 
 /// <summary>会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。</summary>

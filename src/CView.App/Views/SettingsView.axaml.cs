@@ -120,6 +120,52 @@ public partial class SettingsView : UserControl
         RefreshOcrModelStatus();
     }
 
+    private async void OnImportFaceModelClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "选择包含 YuNet(小)与 SFace(大)两个 ONNX 的目录",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0)
+        {
+            return;
+        }
+
+        var error = Vm.ImportFaceModelFromFolder(folders[0].Path.LocalPath);
+        RefreshFaceModelStatus();
+        if (error is not null)
+        {
+            Vm.StatusLine = $"人脸模型导入失败:{error}";
+        }
+    }
+
+    private void OnFaceClicked(object? sender, RoutedEventArgs e) => _ = Vm?.FaceAssetsCommand.ExecuteAsync(null);
+
+    private void OnUninstallFaceModelClicked(object? sender, RoutedEventArgs e)
+    {
+        Vm?.UninstallFaceModel();
+        RefreshFaceModelStatus();
+    }
+
+    /// <summary>人脸模型状态行。</summary>
+    private void RefreshFaceModelStatus()
+    {
+        if (Vm is null)
+        {
+            return;
+        }
+
+        FaceModelStatus.Text = Vm.FaceModelInstalled
+            ? $"人脸模型已安装:{Vm.FaceModelPath}"
+            : "人脸模型未安装:准备 face_detection_yunet 与 face_recognition_sface 两个 ONNX(OpenCV Zoo 发布包)后导入。";
+    }
+
     /// <summary>OCR 模型状态行。</summary>
     private void RefreshOcrModelStatus()
     {
@@ -203,6 +249,7 @@ public partial class SettingsView : UserControl
         base.OnAttachedToVisualTree(e);
         RefreshModelStatus();
         RefreshOcrModelStatus();
+        RefreshFaceModelStatus();
         UpdateAiChips();
     }
 

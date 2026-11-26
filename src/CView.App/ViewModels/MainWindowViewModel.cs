@@ -620,6 +620,327 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    // —— 人脸聚类:YuNet 检测 + SFace 嵌入,贪心余弦聚类,命名/合并/忽略在人物面板 ——
+
+    private readonly CView.Infrastructure.Intelligence.FaceModelStore _faceModels = new();
+
+    /// <summary>人脸页激活(覆盖层显示人物分组)。</summary>
+    [ObservableProperty]
+    public partial bool InPeopleMode { get; set; }
+
+    /// <summary>合并流程:点「合并」记住来源,再点另一组完成合并;null = 没有进行中。</summary>
+    [ObservableProperty]
+    public partial CView.App.ViewModels.PersonGroupViewModel? PendingMerge { get; set; }
+
+    partial void OnPendingMergeChanged(CView.App.ViewModels.PersonGroupViewModel? value)
+        => RefreshMergeLabels();
+
+    public ObservableCollection<CView.App.ViewModels.PersonGroupViewModel> PeopleGroups { get; } = new();
+
+    public bool FaceModelInstalled => _faceModels.IsInstalled;
+
+    /// <summary>人脸模型落位目录(设置页展示)。</summary>
+    public string FaceModelPath => _faceModels.DetModelPath;
+
+    /// <summary>从目录导入人脸双 ONNX(小者检测、大者识别);返回失败原因,null = 成功。</summary>
+    public string? ImportFaceModelFromFolder(string folder)
+    {
+        var error = _faceModels.ImportFromDirectory(folder);
+        OnPropertyChanged(nameof(FaceModelInstalled));
+        return error;
+    }
+
+    public void UninstallFaceModel()
+    {
+        _faceModels.Uninstall();
+        OnPropertyChanged(nameof(FaceModelInstalled));
+    }
+
+    /// <summary>扫描图片人脸并对全部嵌入重新聚类(含命名回填);人物页开着就刷新分组。</summary>
+    [RelayCommand]
+    public async Task FaceAssetsAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库再识别人脸。";
+            return;
+        }
+
+        if (!_faceModels.IsInstalled)
+        {
+            StatusLine = "先在设置里导入人脸模型(YuNet 检测 + SFace 识别两个 ONNX)。";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var engine = CView.Infrastructure.Intelligence.FaceEngine.TryCreate(
+                _faceModels.DetModelPath, _faceModels.RecModelPath);
+            if (engine is null)
+            {
+                StatusLine = "人脸模型加载失败:确认两个 ONNX 是 OpenCV Zoo 的 YuNet/SFace。";
+                return;
+            }
+
+            using (engine)
+            {
+                var faces = session.Faces;
+                var visible = session.Store.GetVisibleAssets()
+                    .Where(a => a.Kind == AssetKind.Image)
+                    .Select(a => a.Id)
+                    .ToHashSet();
+                faces.DeleteByAssets(faces.DoneIds().Where(id => !visible.Contains(id)).ToList());
+
+                var done = faces.DoneIds();
+                var images = session.Store.GetVisibleAssets()
+                    .Where(a => a.Kind == AssetKind.Image && !done.Contains(a.Id))
+                    .Take(150)
+                    .ToList();
+                var cropDir = Path.Combine(session.PhotoRoot, "CloudCache", "Faces");
+                var processed = 0;
+                foreach (var asset in images)
+                {
+                    var file = Path.Combine(session.PhotoRoot, asset.Id);
+                    if (!File.Exists(file))
+                    {
+                        continue;
+                    }
+
+                    IReadOnlyList<CView.Infrastructure.Intelligence.DetectedFace> found;
+                    try
+                    {
+                        found = await Task.Run(() =>
+                        {
+                            using var bitmap = SkiaSharp.SKBitmap.Decode(File.ReadAllBytes(file));
+                            return bitmap is null
+                                ? []
+                                : engine.Process(bitmap, cropDir);
+                        });
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException
+                        or InvalidOperationException or Microsoft.ML.OnnxRuntime.OnnxRuntimeException)
+                    {
+                        continue; // 单张解码失败跳过,不炸整批。
+                    }
+
+                    faces.SaveFaces(asset.Id, found);
+                    processed++;
+                    if (processed % 5 == 0 || processed == images.Count)
+                    {
+                        StatusLine = $"人脸识别中:{processed}/{images.Count}…";
+                    }
+                }
+
+                // 全量重新聚类(增量图省事且簇号稳定问题一并解决),再按簇内多数派回填命名。
+                var embeddings = faces.GetAllEmbeddings();
+                var labels = CView.Core.Imaging.FaceDecode.GreedyCluster(
+                    embeddings.Select(e => e.Embedding).ToList(),
+                    CView.Infrastructure.Intelligence.FaceEngine.ClusterThreshold);
+                faces.SetClusters(embeddings.Zip(labels).Select(p => (p.First.Id, (int)p.Second)).ToList());
+                faces.RelinkPersons();
+                var named = faces.GetPeople().Count;
+                StatusLine = $"人脸就绪:本次 {processed} 张,库内 {embeddings.Count} 张脸,{named} 位命名人物;"
+                    + (images.Count == 0 ? "全部已扫。" : "还有更多,再点一次继续。");
+            }
+
+            if (InPeopleMode)
+            {
+                await OpenPeopleAsync();
+            }
+        }
+        catch (Exception ex) when (ex is IOException
+            or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or InvalidOperationException)
+        {
+            StatusLine = $"人脸识别失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>人物页打开/刷新:命名人物 + 未命名簇(≥2 张)。</summary>
+    [RelayCommand]
+    public async Task OpenPeopleAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库。";
+            return;
+        }
+
+        if (session.Faces.CountAll() == 0)
+        {
+            InPeopleMode = true;
+            PeopleGroups.Clear();
+            OnPropertyChanged(nameof(HasPeopleGroups));
+            StatusLine = "还没有人脸数据:先在设置页导入模型,点「扫描并聚类」。";
+            return;
+        }
+
+        InPeopleMode = true;
+        PendingMerge = null;
+        PeopleGroups.Clear();
+        foreach (var person in session.Faces.GetPeople())
+        {
+            var group = new CView.App.ViewModels.PersonGroupViewModel(
+                person.Id, -1, person.Name, person.FaceCount,
+                g => _ = RenamePersonAsync(g), g => MergeStep(g), g => _ = RemovePersonAsync(g));
+            FillFaces(group, session.Faces.GetFacesByPerson(person.Id));
+            PeopleGroups.Add(group);
+        }
+
+        foreach (var (cluster, count, cover) in session.Faces.GetUnnamedClusters())
+        {
+            var group = new CView.App.ViewModels.PersonGroupViewModel(
+                null, cluster, $"未命名 #{cluster}", count,
+                g => _ = RenamePersonAsync(g), g => MergeStep(g), g => _ = RemovePersonAsync(g));
+            FillFaces(group, session.Faces.GetFacesByCluster(cluster));
+            PeopleGroups.Add(group);
+        }
+
+        OnPropertyChanged(nameof(HasPeopleGroups));
+        StatusLine = PeopleGroups.Count == 0
+            ? "人脸都扫过了;还没聚出 ≥2 张的组,阈值内单张不立组。"
+            : $"{PeopleGroups.Count} 个分组;未命名组填名字回车命名,合并 = 先点 A 的「合并」再点 B 的。";
+    }
+
+    public bool HasPeopleGroups => PeopleGroups.Count > 0;
+
+    public void ExitPeople()
+    {
+        InPeopleMode = false;
+        PendingMerge = null;
+    }
+
+    /// <summary>命名:未命名簇建人物;命名人物改名字。</summary>
+    public async Task RenamePersonAsync(CView.App.ViewModels.PersonGroupViewModel group)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var name = group.IsNamed ? group.NameInput.Trim() : (group.NameInput.Trim().Length > 0
+            ? group.NameInput.Trim()
+            : group.Name.Trim());
+        if (name.Length == 0)
+        {
+            StatusLine = "先在输入框填名字。";
+            return;
+        }
+
+        if (group.IsNamed)
+        {
+            session.Faces.RenamePerson(group.PersonId!.Value, name);
+        }
+        else
+        {
+            session.Faces.NameCluster(group.ClusterId, name);
+        }
+
+        await OpenPeopleAsync();
+        StatusLine = $"已命名「{name}」。";
+    }
+
+    /// <summary>合并两步:第一次记住来源,第二次落到目标。</summary>
+    public void MergeStep(CView.App.ViewModels.PersonGroupViewModel group)
+    {
+        if (!group.IsNamed)
+        {
+            StatusLine = "未命名组先命名,再参与合并。";
+            return;
+        }
+
+        if (PendingMerge is null)
+        {
+            PendingMerge = group;
+            StatusLine = $"合并:已选「{group.Name}」,再点另一组的「合并」完成。";
+            return;
+        }
+
+        if (PendingMerge.PersonId == group.PersonId)
+        {
+            PendingMerge = null;
+            StatusLine = "合并取消(同一组)。";
+            return;
+        }
+
+        _session?.Faces.MergePersons(PendingMerge.PersonId!.Value, group.PersonId!.Value);
+        PendingMerge = null;
+        StatusLine = "已合并;同名不同簇的脸并进了一组。";
+        _ = OpenPeopleAsync();
+    }
+
+    public async Task RemovePersonAsync(CView.App.ViewModels.PersonGroupViewModel group)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        if (group.IsNamed)
+        {
+            session.Faces.DeletePerson(group.PersonId!.Value);
+        }
+        else
+        {
+            // 忽略未命名簇:全部脸打负簇号,不再成组。
+            session.Faces.SetClusters(session.Faces.GetFacesByCluster(group.ClusterId)
+                .Select(f => (f.Id, -1)).ToList());
+        }
+
+        await OpenPeopleAsync();
+        StatusLine = group.IsNamed ? $"已移除人物「{group.Name}」;脸回到未命名池。" : "已忽略该簇。";
+    }
+
+    private void FillFaces(
+        CView.App.ViewModels.PersonGroupViewModel group,
+        IReadOnlyList<CView.Infrastructure.Intelligence.FaceRecord> faces)
+    {
+        foreach (var face in faces.Take(12))
+        {
+            group.Faces.Add(new CView.App.ViewModels.FaceCropItemViewModel(
+                face.Crop, face.AssetId, id => _ = OpenFaceAssetAsync(id)));
+        }
+    }
+
+    /// <summary>点人脸小图:原图进查看器(默认全库序,不受当前筛选影响)。</summary>
+    private async Task OpenFaceAssetAsync(string assetId)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var asset = session.Store.GetAssetsByIds([assetId]).FirstOrDefault();
+        if (asset is null)
+        {
+            return;
+        }
+
+        var index = await Task.Run(() => session.Store.GetVisibleIndex(asset.Id));
+        ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
+    }
+
+    /// <summary>合并进行中的提示行(面板顶部)。</summary>
+    [ObservableProperty]
+    public partial string MergeHint { get; set; } = string.Empty;
+
+    private void RefreshMergeLabels() =>
+        MergeHint = PendingMerge is null ? string.Empty : $"合并来源「{PendingMerge.Name}」:再点另一组的「合并」完成,重点同组取消。";
+
     /// <summary>标签资源定位:优先应用输出,开发期 dotnet run 回退向上找仓库 Resources。</summary>
     private static string FindTagAssetsDir()
     {
