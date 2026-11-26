@@ -2011,7 +2011,8 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 StatusLine = $"网盘缓存中:{title}…";
                 using var client = CView.Infrastructure.Cloud.CloudEndpoint.CreateClient(
-                    account.BaseUrl, account.UserName, account.Password);
+                    account.BaseUrl, account.UserName, account.Password,
+                    token => session.Cloud.UpdatePassword(account.Id, token));
                 await client.DownloadAsync(cloudPath, target);
             }
 

@@ -30,9 +30,9 @@
 
       <StackPanel Grid.Row="2" Spacing="6">
         <arc:Input PlaceholderText="名称" Text="{Binding NewName}" />
-        <arc:Input PlaceholderText="https://dav… 或 smb://192.168.1.10/media" Text="{Binding NewUrl}" />
-        <arc:Input PlaceholderText="用户名" Text="{Binding NewUser}" />
-        <arc:Input PlaceholderText="密码(编辑时留空不改)" Text="{Binding NewPass}" />
+        <arc:Input PlaceholderText="https://dav… · smb://192.168.1.10/media · aliyundrive://阿里云盘" Text="{Binding NewUrl}" />
+        <arc:Input PlaceholderText="用户名(阿里云盘不用)" Text="{Binding NewUser}" />
+        <arc:Input PlaceholderText="密码 / 阿里云盘填刷新令牌(留空不改)" Text="{Binding NewPass}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
           <arc:Button Content="测试" Variant="Ghost" Command="{Binding TestConnectCommand}" />
           <arc:Button Content="保存" Command="{Binding SaveAccountCommand}" />

@@ -105,6 +105,7 @@ RunOcrChecks();
 await RunAiChecks();
 RunFaceChecks();
 RunTvDeepChecks();
+RunAliyunDriveChecks();
 
 if (failures.Count == 0)
 {
@@ -2624,6 +2625,86 @@ void RunTvDeepChecks()
     }
 
     Console.WriteLine("  电视深水区:多画面规则/提醒闭环 断言全过");
+}
+
+void RunAliyunDriveChecks()
+{
+    // —— 协议归类与客户端分派(构造不碰网络) ——
+    Expect(CloudEndpoint.KindOf("aliyundrive://openapi") == CloudEndpoint.Aliyun
+        && CloudEndpoint.KindOf("ALIYUN://x") == CloudEndpoint.Aliyun, "aliyundrive:// 归类阿里云盘");
+    Expect(CloudEndpoint.KindOf("smb://h/s") == CloudEndpoint.Smb
+        && CloudEndpoint.KindOf("https://dav") == CloudEndpoint.WebDav, "其他协议归类不变");
+    using var client = CloudEndpoint.CreateClient("aliyundrive://openapi", "u", "refresh-token-1");
+    Expect(client is AliyunDriveClient, "建出阿里云盘客户端");
+    var rotated = string.Empty;
+    using var withHook = CloudEndpoint.CreateClient("aliyundrive://x", "", "rt",
+        token => rotated = token);
+    Expect(withHook is AliyunDriveClient && rotated.Length == 0, "轮换回调可挂(未触网不触发)");
+
+    // —— 云端键:aliyun scheme 进出一致 ——
+    var key = CloudMovieKey.Build(CloudMovieKey.AliyunScheme, "acc1", "/电影/云上.mkv");
+    Expect(CloudMovieKey.TryParse(key, out var scheme, out var accountId, out var path)
+        && scheme == "aliyun" && accountId == "acc1" && path == "电影/云上.mkv", "aliyun 云端键可解析");
+
+    // —— 请求构造 —--
+    var tokenReq = AliyunDriveParser.BuildTokenRequest("rt-abc");
+    Expect(tokenReq.Contains("\"grant_type\":\"refresh_token\"") && tokenReq.Contains("rt-abc"),
+        "刷新令牌请求字段齐全");
+    var listReq = AliyunDriveParser.BuildListRequest("drv1", "root", "m42");
+    Expect(listReq.Contains("\"drive_id\":\"drv1\"") && listReq.Contains("\"parent_file_id\":\"root\"")
+        && listReq.Contains("\"marker\":\"m42\""), "列目录请求字段齐全");
+    var dlReq = AliyunDriveParser.BuildDownloadRequest("drv1", "fid9");
+    Expect(dlReq.Contains("\"file_id\":\"fid9\"") && dlReq.Contains("expire_sec"),
+        "直链请求字段齐全");
+
+    // —— 响应解析 —--
+    var token = AliyunDriveParser.ParseTokenResponse(
+        """{"access_token":"at1","refresh_token":"rt2","expires_in":7200}""");
+    Expect(token.AccessToken == "at1" && token.RefreshToken == "rt2" && token.ExpiresIn == 7200,
+        "令牌响应解析(轮换令牌带回)");
+    Expect(AliyunDriveParser.ParseDriveId(
+            """{"id":"u1","name":"我","default_drive_id":"drv7"}""") == "drv7",
+        "users/me 取 default_drive_id");
+    var page = AliyunDriveParser.ParseFileList(
+        """
+        {"items":[
+          {"file_id":"f1","name":"电影","type":"folder","size":0,"updated_at":"2026-01-02T03:04:05.281Z"},
+          {"file_id":"f2","name":"云上.mkv","type":"file","size":123456,"updated_at":"2026-02-03T04:05:06.000Z"}
+        ],"next_marker":""}
+        """);
+    Expect(page.Items.Count == 2 && page.Items[0].Type == "folder"
+        && page.Items[1].Size == 123456 && page.Items[1].UpdatedMs > 0, "file/list 解析(ISO 时间转毫秒)");
+    var folderEntry = AliyunDriveParser.ToEntry(page.Items[0], "");
+    var fileEntry = AliyunDriveParser.ToEntry(page.Items[1], "电影");
+    Expect(folderEntry.Href == "电影/" && folderEntry.IsDirectory
+        && fileEntry.Href == "电影/云上.mkv" && !fileEntry.IsDirectory && fileEntry.Size == 123456,
+        "目录项映射通用语义(父路径 + 尾斜杠)");
+    Expect(AliyunDriveParser.ParseDownloadUrl(
+            """{"url":"https://cc.aliyundrive.com/x?sig=1","expiration":"2026"}""")
+        == "https://cc.aliyundrive.com/x?sig=1", "直链解析");
+    Expect(AliyunDriveParser.ParseFileList("{\"items\":[]}").Items.Count == 0
+        && AliyunDriveParser.ParseFileList("{\"items\":[]}").NextMarker.Length == 0,
+        "空目录干净返回");
+
+    // —— 令牌轮换回存(库层) ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-ali-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var cloud = new CloudDatabase(Path.Combine(dir, "Cloud.db"));
+    var accId = cloud.AddAccount("阿里", "aliyundrive://openapi", "", "rt-old", "aliyun");
+    cloud.UpdatePassword(accId, "rt-new");
+    Expect(cloud.GetAccounts().Single(a => a.Id == accId).Password == "rt-new",
+        "UpdatePassword 只动凭据字段");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    Console.WriteLine("  阿里云盘:归类/分派/解析/轮换回存 断言全过(真实令牌链路待用户自备)");
 }
 
 void RunFaceChecks()

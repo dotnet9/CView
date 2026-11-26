@@ -99,6 +99,17 @@ public sealed class CloudDatabase
         command.ExecuteNonQuery();
     }
 
+    /// <summary>只更新凭据字段(阿里云盘 refresh token 轮换回存;WebDAV/SMB 换密码)。</summary>
+    public void UpdatePassword(string id, string password)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE accounts SET password = $p WHERE id = $id";
+        command.Parameters.AddWithValue("$p", password);
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection($"Data Source={_dbPath}");

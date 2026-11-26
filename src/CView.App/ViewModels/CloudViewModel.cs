@@ -88,11 +88,20 @@ public partial class CloudViewModel : ObservableObject
         }
 
         _client = CView.Infrastructure.Cloud.CloudEndpoint.CreateClient(
-            value.BaseUrl, value.UserName, value.Password);
+            value.BaseUrl, value.UserName, value.Password,
+            token => PersistRotatedToken(value.Id, token));
         CurrentPath = string.Empty;
         Breadcrumbs.Add(new CloudCrumb(value.Name, string.Empty));
         _ = OpenPathAsync(string.Empty);
     }
+
+    /// <summary>阿里云盘 refresh token 轮换后回存(线程安全:回调来自后台线程)。</summary>
+    private void PersistRotatedToken(string accountId, string token) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _db.UpdatePassword(accountId, token);
+            StatusLine = "阿里云盘令牌已自动轮换并回存。";
+        });
 
     /// <summary>测试连接:对根路径做一次 PROPFIND(连接失败给出可读原因)。</summary>
     [RelayCommand]

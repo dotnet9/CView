@@ -16,10 +16,11 @@ public static class CloudEndpoint
 {
     public const string WebDav = "webdav";
     public const string Smb = "smb";
+    public const string Aliyun = "aliyun";
 
     public const int SmbDefaultPort = 445;
 
-    /// <summary>按地址推断协议类型;不认识的形态一律回 WebDAV(旧行为兜底)。</summary>
+    /// <summary>按地址推断协议类型;smb:// 或 UNC → SMB,aliyundrive:// 或 aliyun:// → 阿里云盘,其余回 WebDAV。</summary>
     public static string KindOf(string url)
     {
         var trimmed = url.Trim();
@@ -27,6 +28,12 @@ public static class CloudEndpoint
             || trimmed.StartsWith("\\\\", StringComparison.Ordinal))
         {
             return Smb;
+        }
+
+        if (trimmed.StartsWith("aliyundrive://", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("aliyun://", StringComparison.OrdinalIgnoreCase))
+        {
+            return Aliyun;
         }
 
         return WebDav;
@@ -65,12 +72,19 @@ public static class CloudEndpoint
         return new CloudEndpointInfo(Smb, host, port, share, url.Trim());
     }
 
-    /// <summary>建对应协议的客户端;WebDAV 与 SMB 共用列表/下载两个动作。</summary>
-    public static ICloudFileClient CreateClient(string url, string userName, string password)
+    /// <summary>建对应协议的客户端;WebDAV/SMB/阿里云盘共用列表/下载两个动作。
+    /// 阿里云盘:password 字段存刷新令牌,onTokenRotated 回存轮换后的新令牌。</summary>
+    public static ICloudFileClient CreateClient(string url, string userName, string password,
+        Action<string>? onTokenRotated = null)
     {
         if (KindOf(url) == Smb)
         {
             return new SmbClient(ParseSmb(url), userName, password);
+        }
+
+        if (KindOf(url) == Aliyun)
+        {
+            return new AliyunDriveClient(password, onTokenRotated);
         }
 
         return new WebDavClient(url, userName, password);
