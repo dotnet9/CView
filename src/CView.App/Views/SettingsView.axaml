@@ -111,6 +111,7 @@
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <arc:Button Content="识别二维码/条码(免模型)" Click="OnBarcodeClicked" />
+            <arc:Button Content="识别图片物体(YOLO,自备模型)" Click="OnYoloClicked" />
           </StackPanel>
           <TextBlock Text="RapidOCR/PP-OCR 发布包:det + rec 两个 ONNX 与 ppocr_keys_v1.txt 放同一目录导入;识别文字并入关键词,截图即可搜索。全程本机完成。"
                      Opacity="0.6" FontSize="11"

@@ -112,6 +112,7 @@ RunVaultChecks();
 RunGalleryGroupingChecks();
 RunBarcodeChecks();
 RunEditorChecks();
+RunYoloChecks();
 
 if (failures.Count == 0)
 {
@@ -3023,6 +3024,71 @@ void RunEditorChecks()
     }
 
     Console.WriteLine("  照片编辑器:曲线/矩阵/管线/PNG 出口 断言全过");
+}
+
+void RunYoloChecks()
+{
+    // COCO 80 类齐全,官方类别序:0=person。
+    Expect(YoloDecode.Coco80.Length == 80, $"COCO 80 类(实际 {YoloDecode.Coco80.Length})");
+    Expect(YoloDecode.Coco80[0] == "person" && YoloDecode.Coco80[16] == "dog"
+        && YoloDecode.Coco80[^1] == "toothbrush", "类别序正确(person/dog/toothbrush)");
+
+    // letterbox:16:9 图进 640,左右补边、目标对齐 32 倍数。
+    var (scale, padX, padY, targetW, targetH) = YoloDecode.Letterbox(1920, 1080);
+    Expect(MathF.Abs(scale - 640f / 1920f) < 1e-6 && padX == 0 && targetW == 640
+        && targetH == 384, $"横图 letterbox(scale={scale},padX={padX},{targetW}×{targetH})");
+    var (scale2, padX2, _, targetW2, _) = YoloDecode.Letterbox(1080, 1080);
+    Expect(MathF.Abs(scale2 - 640f / 1080f) < 1e-6 && targetW2 == 640, "方图铺满宽");
+
+    // 解码:手造 [1, 84, N] 输出,一个高分 anchor 还原到原图坐标。
+    const int anchors = 8400;
+    var output = new float[84 * anchors];
+    var a = 100;
+    float cx = 100f, cy = 200f, w = 50f, h = 80f;
+    output[0 * anchors + a] = cx;
+    output[1 * anchors + a] = cy;
+    output[2 * anchors + a] = w;
+    output[3 * anchors + a] = h;
+    output[(4 + 16) * anchors + a] = 0.9f; // dog
+    output[(4 + 15) * anchors + a] = 0.3f; // cat,低于阈值不抢
+    // letterbox:scale 0.5,padX 100 → 原图 x=(100-25-100)/0.5=-50 …用干净数:padX=0。
+    var detections = YoloDecode.Decode(output, 84, anchors, 0.5f, 0, 0, 0.35f);
+    Expect(detections.Count == 1 && detections[0].Class == "dog" && detections[0].Score > 0.89f,
+        "解码出最高分类别");
+    Expect(MathF.Abs(detections[0].X - (cx - w / 2) / 0.5f) < 0.01
+        && MathF.Abs(detections[0].H - h / 0.5f) < 0.01, "框按 letterbox 逆变换还原");
+
+    // NMS:同位重叠压成 1。
+    var dupes = new List<YoloDetection>
+    {
+        new(10, 10, 40, 40, 16, "dog", 0.9f),
+        new(12, 12, 40, 40, 16, "dog", 0.8f),
+        new(200, 200, 30, 30, 14, "bird", 0.7f),
+    };
+    Expect(YoloDecode.Nms(dupes).Count == 2, "NMS 压重叠留独立");
+
+    // 模型库:单 ONNX 导入/卸载。
+    var dir = Path.Combine(Path.GetTempPath(), "cview-yolo-" + Guid.NewGuid().ToString("N"));
+    var source = Path.Combine(dir, "src");
+    Directory.CreateDirectory(source);
+    File.WriteAllBytes(Path.Combine(source, "yolo11n.onnx"), [1, 2, 3, 4]);
+    var store = new YoloModelStore(Path.Combine(dir, "home"));
+    Expect(!store.IsInstalled, "YOLO 模型初始未安装");
+    Expect(store.ImportFromDirectory(source) is null && store.IsInstalled, "单 ONNX 导入成功");
+    Expect(new FileInfo(store.ModelPath).Length == 4, "模型落位 model.onnx");
+    store.Uninstall();
+    Expect(!store.IsInstalled, "卸载清掉模型");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    Console.WriteLine("  YOLO 物体检测:COCO/letterbox/解码/NMS/模型库 断言全过(真模型端到端待自备)");
 }
 
 void RunFaceChecks()

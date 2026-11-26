@@ -116,6 +116,36 @@ public partial class SettingsView : UserControl
 
     private void OnBarcodeClicked(object? sender, RoutedEventArgs e) => _ = Vm?.ScanBarcodesCommand.ExecuteAsync(null);
 
+    private async void OnYoloClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        if (!Vm.YoloModelInstalled)
+        {
+            var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "选择包含 YOLO 检测模型(yolov8n / yolo11n ONNX)的目录",
+                AllowMultiple = false,
+            });
+            if (folders.Count == 0)
+            {
+                return;
+            }
+
+            var error = Vm.ImportYoloModelFromFolder(folders[0].Path.LocalPath);
+            if (error is not null)
+            {
+                Vm.StatusLine = $"YOLO 模型导入失败:{error}";
+                return;
+            }
+        }
+
+        _ = Vm.ScanObjectsCommand.ExecuteAsync(null);
+    }
+
     private void OnUninstallOcrModelClicked(object? sender, RoutedEventArgs e)
     {
         Vm?.UninstallOcrModel();

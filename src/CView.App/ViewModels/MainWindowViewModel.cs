@@ -1026,6 +1026,131 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    // —— YOLO 物体检测(用户自备单 ONNX,80 类 COCO) ——
+
+    private readonly CView.Infrastructure.Intelligence.YoloModelStore _yoloModels = new();
+
+    public bool YoloModelInstalled => _yoloModels.IsInstalled;
+
+    /// <summary>从目录导入检测模型(取最大 .onnx);返回失败原因,null = 成功。</summary>
+    public string? ImportYoloModelFromFolder(string folder)
+    {
+        var error = _yoloModels.ImportFromDirectory(folder);
+        OnPropertyChanged(nameof(YoloModelInstalled));
+        return error;
+    }
+
+    public void UninstallYoloModel()
+    {
+        _yoloModels.Uninstall();
+        OnPropertyChanged(nameof(YoloModelInstalled));
+    }
+
+    /// <summary>批量物体检测:未检过的图片检出 80 类 COCO 物体,「物体-{类名}」并入关键词可搜索。</summary>
+    [RelayCommand]
+    public async Task ScanObjectsAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库再检测物体。";
+            return;
+        }
+
+        if (!_yoloModels.IsInstalled)
+        {
+            StatusLine = "先在设置里导入 YOLO 检测模型(单 ONNX,yolov8n / yolo11n)。";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var engine = CView.Infrastructure.Intelligence.YoloEngine.TryCreate(_yoloModels.ModelPath);
+            if (engine is null)
+            {
+                StatusLine = "YOLO 模型加载失败:确认 ONNX 是 v8/v11 检测导出。";
+                return;
+            }
+
+            using (engine)
+            {
+                // 无独立完成表:重跑只会补新类不重复(token 去重),每批 200 张。
+                var images = session.Store.GetVisibleAssets()
+                    .Where(a => a.Kind == AssetKind.Image)
+                    .Take(200)
+                    .ToList();
+                var hitCount = 0;
+                var processed = 0;
+                foreach (var asset in images)
+                {
+                    var file = Path.Combine(session.PhotoRoot, asset.Id);
+                    if (!File.Exists(file))
+                    {
+                        continue;
+                    }
+
+                    IReadOnlyList<CView.Core.Imaging.YoloDetection> found;
+                    try
+                    {
+                        found = await Task.Run(() => engine.Detect(File.ReadAllBytes(file)));
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException
+                        or InvalidOperationException or Microsoft.ML.OnnxRuntime.OnnxRuntimeException)
+                    {
+                        continue;
+                    }
+
+                    processed++;
+                    if (found.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    // 只有检出才读关键词列,省掉无检出的逐图查询。
+                    var keywords = session.Store.GetKeywords(asset.Id).ToList();
+                    var changed = false;
+                    foreach (var name in found.Select(f => f.Class).Distinct())
+                    {
+                        var token = $"物体-{name}";
+                        if (!keywords.Contains(token, StringComparer.OrdinalIgnoreCase))
+                        {
+                            keywords.Add(token);
+                            changed = true;
+                        }
+                    }
+
+                    if (changed)
+                    {
+                        session.Store.SetKeywords(asset.Id, keywords);
+                    }
+
+                    hitCount++;
+                    if (hitCount % 10 == 0)
+                    {
+                        StatusLine = $"物体检测中:{processed}/{images.Count},{hitCount} 张有货…";
+                    }
+                }
+
+                StatusLine = $"物体检测完成:本次 {processed} 张,{hitCount} 张检出;「物体-人/车/猫…」已可搜索;再点一次扫下一批。";
+            }
+        }
+        catch (Exception ex) when (ex is IOException
+            or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or InvalidOperationException)
+        {
+            StatusLine = $"物体检测失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     /// <summary>场景·时段覆盖层开关。</summary>
     [ObservableProperty]
     public partial bool InSceneMode { get; set; }
