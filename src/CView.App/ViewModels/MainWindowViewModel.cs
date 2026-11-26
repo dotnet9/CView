@@ -7,6 +7,7 @@ using CView.Infrastructure.Scanning;
 using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Data.Sqlite;
 
 namespace CView.App.ViewModels;
 
@@ -27,6 +28,10 @@ public partial class MainWindowViewModel : ObservableObject
     private int _offset;
     private long _totalVisible;
     private bool _reachedEnd;
+
+    // 文件监听:图库根目录变动自动增量重扫(去抖在适配器内)。
+    private CView.Infrastructure.Platform.IFileWatcher? _watcher;
+    private int _autoRescanning;
 
     // 排序/筛选:生效值在每次重载时从待切换值提交。
     private PhotoSort _sort = PhotoSort.CapturedDesc;
@@ -188,7 +193,7 @@ public partial class MainWindowViewModel : ObservableObject
         StatusLine = $"已重做:{entry.Description}";
     }
 
-    /// <summary>增删改后的窗口重载(月份条也随可见集刷新)。</summary>
+    /// <summary>增删改后的窗口重载(月份条也随可见集刷新);体检浏览时刷新体检窗口。</summary>
     private async Task ReloadAfterMutationAsync()
     {
         if (_session is null)
@@ -196,9 +201,15 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        RefreshMonths();
+        if (_activeHealthIds is not null)
+        {
+            await LoadHealthWindowAsync();
+            return;
+        }
+
         ResetWindow();
         _reachedEnd = false;
-        RefreshMonths();
         await LoadNextPageAsync();
         _totalVisible = _trashMode
             ? _session.Store.CountDeleted()
@@ -773,6 +784,9 @@ public partial class MainWindowViewModel : ObservableObject
             }
 
             await ScanAsync();
+            _activeHealthIds = null;
+            _activeHealthKind = null;
+            HealthLabel = "体检";
             ResetWindow();
             _reachedEnd = false;
             await LoadNextPageAsync();
@@ -837,10 +851,17 @@ public partial class MainWindowViewModel : ObservableObject
 
             var removed = ids.Count;
             ClearSelection();
-            ResetWindow();
             _totalVisible = session.Store.CountVisibleAssets();
             StatusLine = $"已删除 {removed} 张进回收站,可见 {_totalVisible} 张";
-            await LoadNextPageAsync();
+            if (_activeHealthIds is not null)
+            {
+                await LoadHealthWindowAsync();
+            }
+            else
+            {
+                ResetWindow();
+                await LoadNextPageAsync();
+            }
         }
         finally
         {
@@ -884,7 +905,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>排序循环:拍摄↓ → 拍摄↑ → 名称 A-Z → 名称 Z-A → 大→小 → 小→大。</summary>
+    /// <summary>排序循环:拍摄↓ → 拍摄↑ → 名称 A-Z → 名称 Z-A → 大→小 → 小→大 → 类型 → 拍摄↓。</summary>
     public async Task CycleSortAsync()
     {
         _sort = _sort switch
@@ -894,6 +915,7 @@ public partial class MainWindowViewModel : ObservableObject
             PhotoSort.TitleAsc => PhotoSort.TitleDesc,
             PhotoSort.TitleDesc => PhotoSort.SizeDesc,
             PhotoSort.SizeDesc => PhotoSort.SizeAsc,
+            PhotoSort.SizeAsc => PhotoSort.KindAsc,
             _ => PhotoSort.CapturedDesc,
         };
         SortLabel = _sort switch
@@ -903,7 +925,8 @@ public partial class MainWindowViewModel : ObservableObject
             PhotoSort.TitleAsc => "排序:名称 A-Z",
             PhotoSort.TitleDesc => "排序:名称 Z-A",
             PhotoSort.SizeDesc => "排序:体积 大→小",
-            _ => "排序:体积 小→大",
+            PhotoSort.SizeAsc => "排序:体积 小→大",
+            _ => "排序:类型(图片在前)",
         };
         await ReloadAsync();
     }
@@ -1011,7 +1034,6 @@ public partial class MainWindowViewModel : ObservableObject
         SmartAlbums.Clear();
         foreach (var rule in _session?.Store.GetSmartAlbums() ?? [])
         {
-            Console.WriteLine($"  [sm-ctor] rule null? {rule is null} name={rule.Name}");
             SmartAlbums.Add(new SmartAlbumItemViewModel(rule,
                 a => _ = ApplySmartAlbumAsync(a),
                 a => DeleteSmartAlbumById(a.Rule.Id)));
@@ -1074,9 +1096,16 @@ public partial class MainWindowViewModel : ObservableObject
         _trashMode = false;
         IsTrashMode = false;
         ResetWindow();
+        StopWatching();
         _session = _sessionFactory.Create(photoRoot);
         HasLibrary = true;
         _reachedEnd = false;
+        _activeHealthIds = null;
+        _activeHealthKind = null;
+        HealthGroups.Clear();
+        HealthLabel = "体检";
+        OnPropertyChanged(nameof(HasHealthGroups));
+        StartWatching(photoRoot);
 
         // 模块随图库重建:电视/影院/网盘数据都在图库旁挂目录里。
         TvModule = new TVViewModel(_session.TV, _playerFactory, PlayFile);
@@ -1099,6 +1128,225 @@ public partial class MainWindowViewModel : ObservableObject
         _activeAlbumId = null;
         SelectedAlbumId = null;
         AlbumLabel = "相簿:全部";
+    }
+
+    // —— 文件监听:图库根目录有动静自动重扫 ——
+    //
+    // 适配器已把连环事件去抖成一次触发;这里再挡住「忙时积压、闲时补一刀」:
+    // 扫描只读照片目录(元数据在旁挂数据区),不会自反馈成事件风暴。
+
+    private void StartWatching(string photoRoot)
+    {
+        try
+        {
+            var watcher = new CView.Infrastructure.Platform.FileSystemWatcherAdapter(
+                excludedTopDirectories: ["CloudCache"]);
+            watcher.Changed += OnLibraryFileChanged;
+            watcher.Watch(photoRoot, recursive: true);
+            _watcher = watcher;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException
+            or System.ComponentModel.Win32Exception)
+        {
+            // 监听是锦上添花:路径不可监听(网络盘等)就退回手动重扫。
+            _watcher = null;
+            StatusLine = "该目录不支持实时监听,改动后请手动「重新扫描」。";
+        }
+    }
+
+    private void StopWatching()
+    {
+        if (_watcher is not { } watcher)
+        {
+            return;
+        }
+
+        watcher.Changed -= OnLibraryFileChanged;
+        watcher.Dispose();
+        _watcher = null;
+    }
+
+    private void OnLibraryFileChanged(object? sender, string path) =>
+        _ = AutoRescanAsync();
+
+    /// <summary>监听触发的静默重扫:忙中跳过(手动操作结束时自然再触发),闲时才动。</summary>
+    private async Task AutoRescanAsync()
+    {
+        if (_session is null || IsBusy || Interlocked.Exchange(ref _autoRescanning, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(200);
+            var session = _session;
+            if (session is null || IsBusy)
+            {
+                return;
+            }
+
+            // 对账是全量 upsert,Upserted 不代表有变化;用前后计数判断要不要出声。
+            var beforeVisible = session.Store.CountVisibleAssets();
+            var beforeDeleted = session.Store.CountDeleted();
+            var report = await session.Scanner.ScanAsync(session.PhotoRoot, session.Store);
+            _totalVisible = session.Store.CountVisibleAssets();
+            var afterDeleted = session.Store.CountDeleted();
+            RefreshMonths();
+            ResetWindow();
+            await LoadNextPageAsync();
+            if (beforeVisible != _totalVisible || beforeDeleted != afterDeleted)
+            {
+                StatusLine = $"自动同步:入库 {report.Upserted},回收站 +{afterDeleted - beforeDeleted},现 {_totalVisible} 张";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            StatusLine = $"自动同步失败({ex.Message}),稍后再改一次文件即可重试。";
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _autoRescanning, 0);
+        }
+    }
+
+    // —— 体检:模糊 / 超大视频 / 相似 / 重复 / 损坏 ——
+
+    /// <summary>体检结论芯片行。</summary>
+    public ObservableCollection<HealthGroupViewModel> HealthGroups { get; } = new();
+
+    public bool HasHealthGroups => HealthGroups.Count > 0;
+
+    [ObservableProperty]
+    public partial string HealthLabel { get; set; } = "体检";
+
+    partial void OnHealthLabelChanged(string value) => OnPropertyChanged(nameof(InHealthMode));
+
+    /// <summary>是否正浏览某个体检分组(芯片行显示「退出浏览」)。</summary>
+    public bool InHealthMode => _activeHealthIds is not null;
+
+    /// <summary>当前浏览的体检分组(null = 正常浏览);体检组里删除会实时刷新张数。</summary>
+    private IReadOnlyList<string>? _activeHealthIds;
+    private string? _activeHealthKind;
+
+    /// <summary>跑一遍体检;结果落在芯片行,不自动切走当前视图。</summary>
+    [RelayCommand]
+    public async Task RunHealthScanAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库再体检。";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var scanner = new CView.Infrastructure.Scanning.HealthScanner(session.Store, session.PhotoRoot);
+            var progress = new Progress<CView.Infrastructure.Scanning.HealthProgress>(p =>
+                StatusLine = $"体检中:{p.Phase} {p.Scanned}/{p.Total}");
+            var report = await Task.Run(
+                () => scanner.Run(progress: progress),
+                CancellationToken.None);
+
+            HealthGroups.Clear();
+            foreach (var group in report.Groups)
+            {
+                var item = new HealthGroupViewModel(group.Kind, group.Title, group.AssetIds,
+                    g => _ = OpenHealthGroupAsync(g));
+                item.UpdateLive(session.Store.GetAssetsByIds(group.AssetIds).Count);
+                HealthGroups.Add(item);
+            }
+
+            OnPropertyChanged(nameof(HasHealthGroups));
+
+            StatusLine = report.Groups.Sum(g => g.AssetIds.Count) == 0
+                ? $"体检完成:{report.Scanned} 张图片全干净,补指纹 {report.FingerprintsAdded} 条"
+                : $"体检完成:发现 {report.Groups.Sum(g => g.AssetIds.Count)} 项待处理,补指纹 {report.FingerprintsAdded} 条;点芯片浏览。";
+            if (_activeHealthIds is not null)
+            {
+                await OpenHealthGroupAsync(HealthGroups.FirstOrDefault(g => g.Kind == _activeHealthKind));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            StatusLine = $"体检失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>进入某体检分组的浏览模式(null = 退出回常规视图)。</summary>
+    public async Task OpenHealthGroupAsync(HealthGroupViewModel? group)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        if (group is null)
+        {
+            _activeHealthIds = null;
+            _activeHealthKind = null;
+            HealthLabel = "体检";
+            await ReloadAsync();
+            return;
+        }
+
+        _activeHealthIds = group.AssetIds;
+        _activeHealthKind = group.Kind;
+        await LoadHealthWindowAsync();
+    }
+
+    /// <summary>把体检分组的资产装进窗口(按体检顺序,不分月份头)。</summary>
+    private async Task LoadHealthWindowAsync()
+    {
+        var session = _session!;
+        var item = HealthGroups.FirstOrDefault(g => g.Kind == _activeHealthKind);
+        if (item is null || _activeHealthIds is null)
+        {
+            await OpenHealthGroupAsync(null);
+            return;
+        }
+
+        var records = await Task.Run(() => session.Store.GetAssetsByIds(_activeHealthIds.ToList()));
+        if (records.Count == 0)
+        {
+            // 整组都被清掉了:退出体检浏览。
+            _activeHealthIds = null;
+            _activeHealthKind = null;
+            HealthLabel = "体检";
+            await ReloadAfterMutationAsync();
+            return;
+        }
+
+        item.UpdateLive(records.Count);
+        ResetWindow();
+        _reachedEnd = true; // 分组是快照全集,无续页。
+        foreach (var asset in records)
+        {
+            AppendCell(new PhotoCellViewModel(asset));
+        }
+
+        _totalVisible = records.Count;
+        HealthLabel = $"体检:{item.Kind switch
+        {
+            "blur" => "模糊",
+            "bigvideo" => "超大视频",
+            "similar" => "相似",
+            "duplicate" => "重复",
+            _ => "损坏",
+        }} {records.Count} 张";
+        StatusLine = $"体检浏览:{records.Count} 张;右键删除后芯片张数会跟新。";
+        await Task.CompletedTask;
     }
 
     private async Task ScanAsync()
@@ -1338,6 +1586,10 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // 常规视图操作一律退出体检浏览;回体检用芯片重进。
+        _activeHealthIds = null;
+        _activeHealthKind = null;
+        HealthLabel = "体检";
         _activeKeyword = Keyword.Trim();
         ResetWindow();
         _reachedEnd = false;

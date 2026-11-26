@@ -286,6 +286,10 @@ public partial class MainWindow : ArcWindow
 
     private async void OnCycleGridModeClicked(object? sender, RoutedEventArgs e) => await Vm.CycleGridModeAsync();
 
+    private async void OnHealthScanClicked(object? sender, RoutedEventArgs e) => await Vm.RunHealthScanCommand.ExecuteAsync(null);
+
+    private async void OnExitHealthClicked(object? sender, RoutedEventArgs e) => await Vm.OpenHealthGroupAsync(null);
+
     private async void OnNavGalleryClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("gallery");
 

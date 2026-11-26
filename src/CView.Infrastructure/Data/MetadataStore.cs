@@ -14,7 +14,7 @@ public sealed record SmartAlbum(
     PhotoSort Sort);
 
 
-/// <summary>排序方式:六种覆盖名称/时间/尺寸。</summary>
+/// <summary>排序方式:七种覆盖名称/时间/尺寸/类型。</summary>
 public enum PhotoSort
 {
     CapturedDesc,
@@ -23,6 +23,7 @@ public enum PhotoSort
     TitleDesc,
     SizeDesc,
     SizeAsc,
+    KindAsc,
 }
 
 /// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序 + 月份(yyyy-MM)+ 相簿。</summary>
@@ -367,6 +368,7 @@ public sealed class MetadataStore
         PhotoSort.TitleDesc => "filename COLLATE NOCASE DESC",
         PhotoSort.SizeDesc => "file_size DESC",
         PhotoSort.SizeAsc => "file_size ASC",
+        PhotoSort.KindAsc => "kind ASC, captured_at DESC",
         _ => "captured_at DESC, id DESC",
     };
 
@@ -781,6 +783,58 @@ public sealed class MetadataStore
         }
 
         return list;
+    }
+
+    /// <summary>全部可见资产(不限分页):体检、全库统计用;记录很小,万级无压力。</summary>
+    public IReadOnlyList<AssetRecord> GetVisibleAssets()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256
+            FROM assets WHERE deleted_at IS NULL
+            """;
+        using var reader = command.ExecuteReader();
+        var list = new List<AssetRecord>();
+        while (reader.Read())
+        {
+            list.Add(ReadAsset(reader));
+        }
+
+        return list;
+    }
+
+    /// <summary>按 ID 集合取资产,保持调用方顺序(体检分组浏览按结论排序);已删除的跳过。</summary>
+    public IReadOnlyList<AssetRecord> GetAssetsByIds(IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        var names = string.Join(',', ids.Select((_, i) => $"$id{i}"));
+        command.CommandText =
+            $"""
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256
+            FROM assets WHERE deleted_at IS NULL AND id IN ({names})
+            """;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            command.Parameters.AddWithValue($"$id{i}", ids[i]);
+        }
+
+        using var reader = command.ExecuteReader();
+        var byId = new Dictionary<string, AssetRecord>();
+        while (reader.Read())
+        {
+            var asset = ReadAsset(reader);
+            byId[asset.Id] = asset;
+        }
+
+        return ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
     }
 
     /// <summary>指纹查重:同指纹的未删除资产 ID;没有指纹列命中的返回 null。</summary>

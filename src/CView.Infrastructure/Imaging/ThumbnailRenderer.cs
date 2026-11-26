@@ -7,10 +7,20 @@ public static class ThumbnailRenderer
 {
     private const int JpegQuality = 85;
 
-    /// <summary>把源图字节渲染为指定最长边的 JPEG;失败抛 <see cref="InvalidDataException" />。</summary>
+    /// <summary>把源图字节渲染为指定最长边的 JPEG;失败(不支持格式/损坏文件)抛 <see cref="InvalidDataException" />。</summary>
     public static byte[] Render(byte[] sourceBytes, int longestEdge)
     {
-        using var source = SKBitmap.Decode(sourceBytes);
+        // 这个 SkiaSharp 版本解码失败抛 ArgumentNullException 而非返回 null,归一成 InvalidDataException。
+        SKBitmap? source;
+        try
+        {
+            source = SKBitmap.Decode(sourceBytes);
+        }
+        catch (ArgumentNullException ex)
+        {
+            throw new InvalidDataException("无法解码图像,可能是不支持的格式或损坏文件。", ex);
+        }
+
         if (source is null)
         {
             throw new InvalidDataException("无法解码图像,可能是不支持的格式或损坏文件。");

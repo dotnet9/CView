@@ -90,6 +90,9 @@ RunTimelineChecks();
 RunSmartAlbumChecks();
 RunAlbumChecks();
 RunProgressChecks();
+RunExifChecks();
+await RunHealthChecks();
+await RunWatcherChecks();
 
 if (failures.Count == 0)
 {
@@ -1798,5 +1801,311 @@ async Task RunGalleryChecks()
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
+    }
+}
+
+void RunExifChecks()
+{
+    // 合成小端 JPEG:APP1「Exif\0\0」+ TIFF(IFD0 → ExifIFD)。
+    var little = BuildExifJpeg(littleEndian: true, "2024:01:02 03:04:05", "+08:00");
+    var time = ExifReader.ReadCaptureTime(little);
+    Expect(time is not null, "合成 EXIF 可解析出拍摄时间");
+    Expect(time!.Value.DateTime == new DateTime(2024, 1, 2, 3, 4, 5), "DateTimeOriginal 时钟时间正确");
+    Expect(time.Value.Offset == TimeSpan.FromHours(8), "OffsetTimeOriginal 时区 +08:00 生效");
+
+    // 大端(MM)且无时区标签:按 0 偏移解释,时钟时间不变。
+    var big = BuildExifJpeg(littleEndian: false, "1999:12:31 23:59:59", null);
+    var bigTime = ExifReader.ReadCaptureTime(big);
+    Expect(bigTime is not null && bigTime.Value.DateTime == new DateTime(1999, 12, 31, 23, 59, 59),
+        "大端 TIFF 同样可读");
+    Expect(bigTime!.Value.Offset == TimeSpan.Zero, "缺时区标签按 0 偏移");
+
+    // 非 EXIF 输入一律 null:裸 JPEG、垃圾字节、空字节。
+    Expect(ExifReader.ReadCaptureTime([0xFF, 0xD8, 0xFF, 0xD9]) is null, "无 APP1 的 JPEG 返回 null");
+    Expect(ExifReader.ReadCaptureTime("nope"u8.ToArray()) is null, "垃圾字节返回 null");
+    Expect(ExifReader.ReadCaptureTime([]) is null, "空字节返回 null");
+
+    // 扫描接线:带 EXIF 的 jpg 入库后 captured_at 取拍摄时间而非文件时间。
+    var root = Path.Combine(Path.GetTempPath(), "cview-exif-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    var jpgPath = Path.Combine(root, "shot.jpg");
+    File.WriteAllBytes(jpgPath, little);
+    File.SetLastWriteTimeUtc(jpgPath, new DateTime(2020, 6, 1, 0, 0, 0, DateTimeKind.Utc));
+    var gallery = new GalleryDatabase(root);
+    var store = new MetadataStore(gallery);
+    store.Initialize();
+    var report = new LibraryScanner().ScanAsync(root, store).GetAwaiter().GetResult();
+    var asset = store.QueryPage(0, 10).Single();
+    Expect(report.Upserted == 1 && asset.CapturedAt ==
+        new DateTimeOffset(2024, 1, 2, 3, 4, 5, TimeSpan.FromHours(8)).ToUnixTimeSeconds(),
+        "扫描入库时间取 EXIF 拍摄时间(而非 mtime)");
+    // 重扫回填:改文件时间不影响已提取的拍摄时间。
+    File.SetLastWriteTimeUtc(jpgPath, new DateTime(2021, 8, 1, 0, 0, 0, DateTimeKind.Utc));
+    new LibraryScanner().ScanAsync(root, store).GetAwaiter().GetResult();
+    Expect(store.QueryPage(0, 10).Single().CapturedAt == asset.CapturedAt, "重扫后拍摄时间稳定");
+
+    try
+    {
+        Directory.Delete(root, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    /// <summary>最小合法 JPEG:用 Skia 编码 1×1 真帧,把 EXIF APP1 插在 SOI 后(相机同款排布)。</summary>
+    static byte[] BuildExifJpeg(bool littleEndian, string dateTimeOriginal, string? offset)
+    {
+        var dto = System.Text.Encoding.ASCII.GetBytes(dateTimeOriginal + "\0");
+        var off = offset is null ? null : System.Text.Encoding.ASCII.GetBytes(offset + "\0");
+
+        // TIFF 头(8B) + IFD0(2+12+4=18B) + ExifIFD(2+n*12+4) + 数据区。
+        var entryCount = offset is null ? 1 : 2;
+        var exifIfdOffset = 8 + 18;
+        var dataOffset = exifIfdOffset + 2 + entryCount * 12 + 4;
+        var dtoValueOffset = (uint)dataOffset;
+        var offValueOffset = (uint)(dataOffset + dto.Length);
+
+        var tiff = new List<byte>();
+        void U16(int value)
+        {
+            var bytes = BitConverter.GetBytes((ushort)value);
+            if (!littleEndian)
+            {
+                Array.Reverse(bytes);
+            }
+
+            tiff.AddRange(bytes);
+        }
+
+        void U32(uint value)
+        {
+            var bytes = BitConverter.GetBytes(value);
+            if (!littleEndian)
+            {
+                Array.Reverse(bytes);
+            }
+
+            tiff.AddRange(bytes);
+        }
+
+        tiff.AddRange(littleEndian ? "II"u8 : "MM"u8);
+        U16(42);
+        U32(8);
+        // IFD0:只放 ExifIFDPointer。
+        U16(1);
+        U16(0x8769);
+        U16(4);
+        U32(1);
+        U32((uint)exifIfdOffset);
+        U32(0);
+        // ExifIFD:DateTimeOriginal(+可选 OffsetTimeOriginal)。
+        U16(entryCount);
+        U16(0x9003);
+        U16(2);
+        U32((uint)dto.Length);
+        U32(dtoValueOffset);
+        if (off is not null)
+        {
+            U16(0x9011);
+            U16(2);
+            U32((uint)off.Length);
+            U32(offValueOffset);
+        }
+
+        U32(0);
+        tiff.AddRange(dto);
+        if (off is not null)
+        {
+            tiff.AddRange(off);
+        }
+
+        // 包进 APP1:长度字段含自身 2 字节。
+        var app1 = new List<byte> { 0xFF, 0xE1 };
+        var length = 2 + 6 + tiff.Count;
+        app1.AddRange([(byte)(length >> 8), (byte)(length & 0xFF)]);
+        app1.AddRange("Exif\0\0"u8);
+        app1.AddRange(tiff);
+
+        // 真帧:Skia 编码 1×1 JPEG;APP1 插在 SOI 之后。
+        using var bitmap = new SKBitmap(1, 1);
+        bitmap.Erase(new SKColor(200, 60, 40));
+        using var image = SKImage.FromBitmap(bitmap);
+        using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+        var real = encoded.ToArray();
+        if (real.Length < 4 || real[0] != 0xFF || real[1] != 0xD8)
+        {
+            throw new InvalidOperationException("Skia 编码的基准 JPEG 不含 SOI。");
+        }
+
+        var jpeg = new List<byte> { 0xFF, 0xD8 };
+        jpeg.AddRange(app1);
+        jpeg.AddRange(real.Skip(2));
+        return [.. jpeg];
+    }
+}
+
+async Task RunHealthChecks()
+{
+    var root = Path.Combine(Path.GetTempPath(), "cview-health-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+
+    // 高频噪声(清晰)、平缓渐变(模糊)、同字节复制(重复)、亮度微移(相似)、假 PNG(损坏)、小视频(超大)。
+    File.WriteAllBytes(Path.Combine(root, "sharp.png"), NoisePng(120, 120, seed: 1));
+    File.WriteAllBytes(Path.Combine(root, "smooth.png"), GradientPng(120, 120));
+    var dupBytes = NoisePng(64, 64, seed: 7);
+    File.WriteAllBytes(Path.Combine(root, "dupA.png"), dupBytes);
+    File.WriteAllBytes(Path.Combine(root, "dupB.png"), dupBytes);
+    File.WriteAllBytes(Path.Combine(root, "sim1.png"), NoisePng(96, 96, seed: 3));
+    File.WriteAllBytes(Path.Combine(root, "sim2.png"), BrightenedPng(96, 96, seed: 3, delta: 2));
+    File.WriteAllBytes(Path.Combine(root, "broken.png"), "not a png at all"u8);
+    File.WriteAllBytes(Path.Combine(root, "big.mp4"), new byte[200]);
+
+    var gallery = new GalleryDatabase(root);
+    var store = new MetadataStore(gallery);
+    store.Initialize();
+    var scan = await new LibraryScanner().ScanAsync(root, store);
+    Expect(scan.Upserted == 8, "体检图库扫描入库 8 个文件");
+
+    var scanner = new HealthScanner(store, root);
+    var report = await Task.Run(() => scanner.Run(new HealthOptions(BigVideoBytes: 100)));
+    Console.WriteLine($"  体检报告: {string.Join(" | ", report.Groups.Select(g => g.Title))}");
+
+    IReadOnlyList<string> IdsOf(string kind) =>
+        report.Groups.FirstOrDefault(g => g.Kind == kind)?.AssetIds ?? [];
+
+    var dup = IdsOf("duplicate");
+    Expect(dup.Count == 2 && dup.Contains("dupA.png") && dup.Contains("dupB.png"), "同字节复制进入重复组");
+    var similar = IdsOf("similar");
+    Expect(similar.Contains("sim1.png") && similar.Contains("sim2.png"),
+        "亮度微移的图进入相似组(dHash 距离 0;重复对天然也在相似组)");
+    var blur = IdsOf("blur");
+    Expect(blur.Count == 1 && blur[0] == "smooth.png", "平缓渐变判模糊,噪声图不误报");
+    var corrupt = IdsOf("corrupt");
+    Expect(corrupt.Count == 1 && corrupt[0] == "broken.png", "假 PNG 进损坏组");
+    var big = IdsOf("bigvideo");
+    Expect(big.Count == 1 && big[0] == "big.mp4", "超阈值视频进超大组");
+    // 扫描入库时 7 个新文件全部带指纹,体检无需补算。
+    Expect(report.FingerprintsAdded == 0, "新库指纹扫描时已带,体检不重复补算");
+
+    // 按集合浏览:保持调用方顺序,跳过已删。
+    store.MarkDeleted(["dupA.png"]);
+    var records = store.GetAssetsByIds(["dupB.png", "dupA.png", "sharp.png"]);
+    Expect(records.Count == 2 && records[0].Id == "dupB.png" && records[1].Id == "sharp.png",
+        "GetAssetsByIds 保序并跳过已删除");
+    Expect(store.GetVisibleAssets().Count == 7, "GetVisibleAssets 只给可见集");
+
+    try
+    {
+        Directory.Delete(root, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    static SKBitmap NoiseBitmap(int width, int height, int seed)
+    {
+        var random = new Random(seed);
+        var bitmap = new SKBitmap(width, height);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var v = random.Next(256);
+                bitmap.SetPixel(x, y, new SKColor((byte)v, (byte)v, (byte)v));
+            }
+        }
+
+        return bitmap;
+    }
+
+    static byte[] ToPng(SKBitmap bitmap)
+    {
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    static byte[] NoisePng(int width, int height, int seed)
+    {
+        using var bitmap = NoiseBitmap(width, height, seed);
+        return ToPng(bitmap);
+    }
+
+    static byte[] GradientPng(int width, int height)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var v = (byte)(96 + x); // 每像素 +1 的线性渐变:拉普拉斯处处为 0。
+                bitmap.SetPixel(x, y, new SKColor(v, v, v));
+            }
+        }
+
+        return ToPng(bitmap);
+    }
+
+    static byte[] BrightenedPng(int width, int height, int seed, int delta)
+    {
+        using var bitmap = NoiseBitmap(width, height, seed);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var pixel = bitmap.GetPixel(x, y);
+                var v = (byte)Math.Min(255, pixel.Red + delta); // 整体加常数:相邻序不变,dHash 不动。
+                bitmap.SetPixel(x, y, new SKColor(v, v, v));
+            }
+        }
+
+        return ToPng(bitmap);
+    }
+}
+
+async Task RunWatcherChecks()
+{
+    var root = Path.Combine(Path.GetTempPath(), "cview-watch-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+
+    var fired = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var adapter = new FileSystemWatcherAdapter(excludedTopDirectories: ["cache"]);
+    adapter.Changed += (_, path) => fired.TrySetResult(path);
+    adapter.Watch(root, recursive: true);
+
+    // 连写三个文件:去抖窗口内合并成一次触发。
+    File.WriteAllText(Path.Combine(root, "a.txt"), "1");
+    File.WriteAllText(Path.Combine(root, "b.txt"), "2");
+    File.WriteAllText(Path.Combine(root, "c.txt"), "3");
+    var winner = await Task.WhenAny(fired.Task, Task.Delay(5000));
+    Expect(winner == fired.Task, "文件变更在去抖窗口后触发一次");
+
+    // 排除目录(网盘缓存这类):深层写入不触发。
+    var quiet = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    adapter.Changed += (_, _) => quiet.TrySetResult(false);
+    Directory.CreateDirectory(Path.Combine(root, "cache"));
+    File.WriteAllText(Path.Combine(root, "cache", "blob.bin"), "x");
+    await Task.Delay(2500); // 覆盖 1.5s 去抖窗口 + 余量。
+    Expect(!quiet.Task.IsCompleted, "排除目录内的变更不触发");
+
+    // Unwatch 后再启用保持可用(接口约定:可复用)。
+    adapter.Unwatch();
+    adapter.Watch(root, recursive: true);
+    var again = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    adapter.Changed += (_, _) => again.TrySetResult(true);
+    File.WriteAllText(Path.Combine(root, "d.txt"), "4");
+    var second = await Task.WhenAny(again.Task, Task.Delay(5000));
+    Expect(second == again.Task, "Unwatch 后重新 Watch 仍可监听");
+    adapter.Dispose();
+
+    try
+    {
+        Directory.Delete(root, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
     }
 }

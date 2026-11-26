@@ -8,8 +8,8 @@ namespace CView.Infrastructure.Scanning;
 public sealed record ScanReport(int Upserted, int Removed, int Total);
 
 /// <summary>
-/// 文件夹图库扫描:递归枚举媒体文件 → 读尺寸 → 与元数据对账(新增/刷新/软删除)。
-/// 尺寸只解码文件头(SKCodec),不整图解压;EXIF 时间提纯是独立单元,当前以文件时间兜底。
+/// 文件夹图库扫描:递归枚举媒体文件 → 读尺寸与拍摄时间 → 与元数据对账(新增/刷新/软删除)。
+/// 尺寸只解码文件头(SKCodec),不整图解压;拍摄时间取 JPEG EXIF DateTimeOriginal,文件时间兜底。
 /// </summary>
 public sealed class LibraryScanner
 {
@@ -113,7 +113,7 @@ public sealed class LibraryScanner
         return new AssetRecord(
             relativeId,
             info.Name,
-            captured,
+            kind == AssetKind.Image ? ReadCaptureTime(filePath) ?? captured : captured,
             captured,
             width,
             height,
@@ -121,6 +121,12 @@ public sealed class LibraryScanner
             kind.Value,
             IsDeleted: false);
     }
+
+    /// <summary>EXIF 拍摄时间;没写 EXIF / 解析失败回落文件修改时间。</summary>
+    private static long? ReadCaptureTime(string filePath) =>
+        CView.Core.Media.ExifReader.ReadCaptureTime(filePath) is { } time
+            ? time.ToUnixTimeSeconds()
+            : null;
 
     private static (int Width, int Height) ReadImageSize(string filePath)
     {
