@@ -26,7 +26,11 @@
                       Variant="Ghost" Click="OnNavTVClicked" />
           <arc:Button Content="影院" HorizontalAlignment="Stretch"
                       Variant="Ghost" Click="OnNavCinemaClicked" />
+          <arc:Button Content="设置" HorizontalAlignment="Stretch"
+                      Variant="Ghost" Click="OnNavSettingsClicked" />
           <Separator Margin="0,8" />
+          <arc:Button Content="欢迎页" HorizontalAlignment="Stretch"
+                      Variant="Secondary" Command="{Binding OpenWelcomeCommand}" />
           <arc:Button Content="选择图库文件夹" HorizontalAlignment="Stretch"
                       Variant="Secondary" Click="OnChooseLibraryClicked" />
           <arc:Button Content="重新扫描" HorizontalAlignment="Stretch"
@@ -181,6 +185,10 @@
 
       <Panel Grid.Column="1" IsVisible="{Binding ShowCinema}">
         <views:CinemaView DataContext="{Binding CinemaModule}" />
+      </Panel>
+
+      <Panel Grid.Column="1" IsVisible="{Binding ShowSettings}">
+        <views:SettingsView />
       </Panel>
 
     </Grid>

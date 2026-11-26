@@ -231,23 +231,126 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial string AlbumLabel { get; set; } = "相簿:全部";
 
-    public bool ShowGallery => CurrentModule == "gallery";
-    public bool ShowTV => CurrentModule == "tv";
-    public bool ShowCinema => CurrentModule == "cinema";
+    // —— 壳层设置(欢迎页/设置页共用) ——
+
+    [ObservableProperty]
+    public partial bool EnableCloud { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool EnableTv { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool EnableCinema { get; set; } = true;
+
+    /// <summary>缩略图档位:0 省空间 / 1 均衡 / 2 大空间(随建库记录,后续单元接线渲染)。</summary>
+    [ObservableProperty]
+    public partial int ThumbProfileIndex { get; set; } = 1;
+
+    public bool ShowSettings => CurrentModule == "settings";
+
+    /// <summary>当前图库根目录(设置页展示)。</summary>
+    public string? LibraryPath => _session?.PhotoRoot;
+
+    /// <summary>外壳弹出欢迎窗(首次启动 / 手动打开)。</summary>
+    public event EventHandler? RequestWelcome;
+
+    /// <summary>图库就绪(欢迎窗据此关闭)。</summary>
+    public event EventHandler? LibraryOpened;
+
+    private IReadOnlyList<string> _enabledModules = AppSettings.AllModules;
 
     partial void OnCurrentModuleChanged(string value)
     {
         OnPropertyChanged(nameof(ShowGallery));
         OnPropertyChanged(nameof(ShowTV));
         OnPropertyChanged(nameof(ShowCinema));
+        OnPropertyChanged(nameof(ShowSettings));
     }
 
-    /// <summary>切模块;电视/影院依赖图库,没开库提示。</summary>
+    public bool IsModuleEnabled(string module) => _enabledModules.Contains(module);
+
+    public bool ShowGallery => CurrentModule == "gallery" && IsModuleEnabled("gallery");
+    public bool ShowTV => CurrentModule == "tv" && IsModuleEnabled("tv");
+    public bool ShowCinema => CurrentModule == "cinema" && IsModuleEnabled("cinema");
+
+    /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
+    public void SaveAppSettings()
+    {
+        var modules = new List<string> { "gallery" };
+        if (EnableCloud)
+        {
+            modules.Add("cloud");
+        }
+
+        if (EnableTv)
+        {
+            modules.Add("tv");
+        }
+
+        if (EnableCinema)
+        {
+            modules.Add("cinema");
+        }
+
+        _enabledModules = modules;
+        var profile = ThumbProfileIndex switch
+        {
+            0 => "space",
+            2 => "big",
+            _ => "balanced",
+        };
+        _settings.Save(new AppSettings(LibraryPath, TmdbApiKeyForSettings(), modules, profile));
+        if (CurrentModule is "tv" or "cinema" && !IsModuleEnabled(CurrentModule))
+        {
+            CurrentModule = "gallery";
+        }
+        else
+        {
+            OnPropertyChanged(nameof(ShowTV));
+            OnPropertyChanged(nameof(ShowCinema));
+        }
+    }
+
+    private string? TmdbApiKeyForSettings() =>
+        CinemaModule is not null && CinemaModule.TmdbApiKey.Length > 0
+            ? CinemaModule.TmdbApiKey
+            : _settings.Load().TmdbApiKey;
+
+    /// <summary>从设置文件载入模块开关与档位(启动时调用一次)。</summary>
+    public void LoadAppSettings()
+    {
+        var app = _settings.Load();
+        _enabledModules = app.Modules;
+        EnableTv = _enabledModules.Contains("tv");
+        EnableCloud = _enabledModules.Contains("cloud");
+        EnableCinema = _enabledModules.Contains("cinema");
+        ThumbProfileIndex = app.ThumbProfile switch
+        {
+            "space" => 0,
+            "big" => 2,
+            _ => 1,
+        };
+    }
+
+    /// <summary>打开欢迎窗。</summary>
+    [RelayCommand]
+    private void OpenWelcome() => RequestWelcome?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>打开图库完成后通知(欢迎窗关闭)。</summary>
+    private void NotifyLibraryOpened() => LibraryOpened?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>切模块;电视/影院依赖图库,没开库提示;模块开关在设置里控制。</summary>
     public async Task NavigateToAsync(string module)
     {
-        if (module != "gallery" && _session is null)
+        if (module != "gallery" && module != "settings" && _session is null)
         {
             StatusLine = "先选择一个图库,模块数据跟随图库存放。";
+            return;
+        }
+
+        if (module != "gallery" && module != "settings" && !IsModuleEnabled(module))
+        {
+            StatusLine = "该模块已在设置里放下,可回设置页重新拾起。";
             return;
         }
 
@@ -277,7 +380,10 @@ public partial class MainWindowViewModel : ObservableObject
             SwitchLibrary(photoRoot);
             await ScanAsync();
             await LoadNextPageAsync();
-            _settings.Save(new AppSettings(photoRoot));
+            _settings.Save(new AppSettings(photoRoot, TmdbApiKeyForSettings(), _enabledModules,
+                ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" }));
+            LoadAppSettings();
+            NotifyLibraryOpened();
         }
         finally
         {

@@ -33,7 +33,15 @@ public partial class MainWindow : ArcWindow
             }
         };
 
-        Opened += async (_, _) => await Vm.OpenLastLibraryAsync();
+        Opened += async (_, _) =>
+        {
+            Vm.LoadAppSettings();
+            await Vm.OpenLastLibraryAsync();
+            if (!Vm.HasLibrary)
+            {
+                ShowWelcome();
+            }
+        };
 
         KeyDown += (_, e) =>
         {
@@ -93,8 +101,27 @@ public partial class MainWindow : ArcWindow
             {
                 viewModel.ViewerReady += (_, viewer) => _ = new ViewerWindow(viewer).ShowDialog(this);
                 viewModel.PlayerReady += (_, player) => _ = new PlayerWindow(player).ShowDialog(this);
+                viewModel.RequestWelcome += (_, _) => ShowWelcome();
             }
         };
+    }
+
+    /// <summary>欢迎窗:模态;图库就绪(VM.LibraryOpened)后自动关闭。</summary>
+    private async void ShowWelcome()
+    {
+        var welcome = new WelcomeWindow { DataContext = Vm };
+        void ReadyHandler(object? s, EventArgs e)
+        {
+            if (s is MainWindowViewModel vm)
+            {
+                vm.LibraryOpened -= ReadyHandler;
+            }
+
+            welcome.Close();
+        }
+
+        Vm.LibraryOpened += ReadyHandler;
+        await welcome.ShowDialog(this);
     }
 
     // —— 框选 ——
@@ -270,4 +297,7 @@ public partial class MainWindow : ArcWindow
 
     private async void OnNavCinemaClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("cinema");
+
+    private async void OnNavSettingsClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.NavigateToAsync("settings");
 }
