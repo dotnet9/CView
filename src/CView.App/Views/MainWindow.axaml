@@ -151,6 +151,14 @@
                   <arc:MenuEntry Header="视频" CommandParameter="video" />
                   <arc:MenuEntry Header="收藏" CommandParameter="favorite" />
                   <arc:MenuEntry Header="回收站" CommandParameter="trash" />
+                  <arc:MenuEntrySeparator />
+                  <arc:MenuEntry Header="评分 ★3 以上" CommandParameter="rating3" />
+                  <arc:MenuEntry Header="评分 ★4 以上" CommandParameter="rating4" />
+                  <arc:MenuEntry Header="带旗标" CommandParameter="flag" />
+                  <arc:MenuEntry Header="色标 · 红" CommandParameter="label-red" />
+                  <arc:MenuEntry Header="色标 · 橙" CommandParameter="label-orange" />
+                  <arc:MenuEntry Header="色标 · 绿" CommandParameter="label-green" />
+                  <arc:MenuEntry Header="色标 · 蓝" CommandParameter="label-blue" />
                 </arc:DropdownMenu>
                 <arc:Button Content="{Binding MonthLabel}" Variant="Secondary" Size="Small"
                             Click="OnCycleMonthClicked" />
@@ -161,6 +169,8 @@
                   <arc:MenuEntry Header="瀑布流" CommandParameter="{x:Static vm:GridMode.Waterfall}" />
                   <arc:MenuEntry Header="列表" CommandParameter="{x:Static vm:GridMode.List}" />
                 </arc:DropdownMenu>
+                <arc:Button Content="{Binding DensityLabel}" Variant="Secondary" Size="Small"
+                            Command="{Binding CycleDensityCommand}" />
                 <Rectangle Width="1" Height="16" Fill="{arc:ArcDesignTokenResource BorderSubtle}" Margin="2,0" />
                 <arc:Button Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
                             Click="OnHealthScanClicked" />
@@ -294,6 +304,21 @@
               <arc:MenuEntry Header="★ 收藏 / 取消收藏" Command="{Binding FavoriteSelectedMenuCommand}" />
               <arc:MenuEntry Header="为选中加上方关键词" Command="{Binding KeywordSelectedMenuCommand}" />
               <arc:MenuEntry Header="加入当前相簿" Command="{Binding AddSelectedToAlbumCommand}" />
+              <arc:MenuEntrySeparator />
+              <arc:MenuEntry Header="评分 ★1" Command="{Binding Rate1SelectedMenuCommand}" />
+              <arc:MenuEntry Header="评分 ★2" Command="{Binding Rate2SelectedMenuCommand}" />
+              <arc:MenuEntry Header="评分 ★3" Command="{Binding Rate3SelectedMenuCommand}" />
+              <arc:MenuEntry Header="评分 ★4" Command="{Binding Rate4SelectedMenuCommand}" />
+              <arc:MenuEntry Header="评分 ★5" Command="{Binding Rate5SelectedMenuCommand}" />
+              <arc:MenuEntry Header="清除评分" Command="{Binding Rate0SelectedMenuCommand}" />
+              <arc:MenuEntrySeparator />
+              <arc:MenuEntry Header="🚩 打旗标 / 清旗标" Command="{Binding FlagSelectedMenuCommand}" />
+              <arc:MenuEntry Header="色标 · 红" Command="{Binding LabelRedSelectedMenuCommand}" />
+              <arc:MenuEntry Header="色标 · 橙" Command="{Binding LabelOrangeSelectedMenuCommand}" />
+              <arc:MenuEntry Header="色标 · 绿" Command="{Binding LabelGreenSelectedMenuCommand}" />
+              <arc:MenuEntry Header="色标 · 蓝" Command="{Binding LabelBlueSelectedMenuCommand}" />
+              <arc:MenuEntry Header="清除色标" Command="{Binding LabelClearSelectedMenuCommand}" />
+              <arc:MenuEntrySeparator />
               <arc:MenuEntry Header="♻ 从回收站恢复" Command="{Binding RestoreSelectedMenuCommand}"
                             IsVisible="{Binding IsTrashMode}" />
               <arc:MenuEntry Header="🗑 删除选中" Command="{Binding DeleteSelectedMenuCommand}"

@@ -11,7 +11,10 @@ public sealed record SmartAlbum(
     bool? Favorite,
     string? Keyword,
     string? Month,
-    PhotoSort Sort);
+    PhotoSort Sort,
+    int? RatingMin = null,
+    int? Flag = null,
+    string? Label = null);
 
 
 /// <summary>排序方式:七种覆盖名称/时间/尺寸/类型。</summary>
@@ -26,7 +29,7 @@ public enum PhotoSort
     KindAsc,
 }
 
-/// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序 + 月份(yyyy-MM)+ 相簿。</summary>
+/// <summary>分页查询条件:类型/收藏/关键词筛选 + 排序 + 月份(yyyy-MM)+ 相簿 + 评分/旗标/色标。</summary>
 public sealed record AssetQuery(
     int Offset,
     int Limit,
@@ -35,7 +38,10 @@ public sealed record AssetQuery(
     string? Keyword = null,
     PhotoSort Sort = PhotoSort.CapturedDesc,
     string? Month = null,
-    string? AlbumId = null);
+    string? AlbumId = null,
+    int? RatingMin = null,
+    int? Flag = null,
+    string? Label = null);
 
 /// <summary>
 /// 图库主元数据库访问:assets 表的建表、批量对账、分页查询。
@@ -89,6 +95,22 @@ public sealed class MetadataStore
             Execute(connection, "ALTER TABLE assets ADD COLUMN sha256 TEXT;");
         }
 
+        // M28:评分(0-5)/旗标(0=无 1=标红)/色标(色名)。
+        if (!ColumnExists(connection, "assets", "rating"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN rating INTEGER NOT NULL DEFAULT 0;");
+        }
+
+        if (!ColumnExists(connection, "assets", "flag"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN flag INTEGER NOT NULL DEFAULT 0;");
+        }
+
+        if (!ColumnExists(connection, "assets", "label"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN label TEXT NOT NULL DEFAULT '';");
+        }
+
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_sha ON assets(sha256);");
 
         Execute(connection,
@@ -126,6 +148,22 @@ public sealed class MetadataStore
 
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_captured ON assets(captured_at);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_deleted ON assets(deleted_at);");
+
+        // 智能相簿规则同步支持 M28 条件(可空 = 不限);必须在建表之后升列。
+        if (!ColumnExists(connection, "smart_albums", "rating_min"))
+        {
+            Execute(connection, "ALTER TABLE smart_albums ADD COLUMN rating_min INTEGER;");
+        }
+
+        if (!ColumnExists(connection, "smart_albums", "flag"))
+        {
+            Execute(connection, "ALTER TABLE smart_albums ADD COLUMN flag INTEGER;");
+        }
+
+        if (!ColumnExists(connection, "smart_albums", "label"))
+        {
+            Execute(connection, "ALTER TABLE smart_albums ADD COLUMN label TEXT;");
+        }
     }
 
     /// <summary>批量对账写入:新资产插入(含可选指纹)、已有资产刷新大小与时间戳。</summary>
@@ -240,11 +278,26 @@ public sealed class MetadataStore
             where += " AND id IN (SELECT asset_id FROM album_assets WHERE album_id = $album)";
         }
 
+        if (query.RatingMin is { } ratingMin)
+        {
+            where += $" AND rating >= {ratingMin}";
+        }
+
+        if (query.Flag is { } flag)
+        {
+            where += $" AND flag = {flag}";
+        }
+
+        if (query.Label is { Length: > 0 } label)
+        {
+            where += $" AND label = '{label.Replace('\'', '_')}'";
+        }
+
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
             $"""
-            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256, rating, flag, label
             FROM assets
             {where}
             ORDER BY {SortClause(query.Sort)}
@@ -287,6 +340,106 @@ public sealed class MetadataStore
         command.Parameters.AddWithValue("$f", favorite ? 1 : 0);
         command.Parameters.AddWithValue("$id", id);
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>批量设评分(0-5);返回各 id 原值(撤销还原用)。</summary>
+    public IReadOnlyDictionary<string, int> SetRatings(IReadOnlyList<string> ids, int rating)
+    {
+        var before = GetIntStates(ids, "rating");
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var id in ids)
+        {
+            ExecuteTx(connection, transaction,
+                "UPDATE assets SET rating = $v WHERE id = $id", ("$v", rating), ("$id", id));
+        }
+
+        transaction.Commit();
+        return before;
+    }
+
+    /// <summary>批量设旗标(0=无 1=标红);返回原值。</summary>
+    public IReadOnlyDictionary<string, int> SetFlags(IReadOnlyList<string> ids, int flag)
+    {
+        var before = GetIntStates(ids, "flag");
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var id in ids)
+        {
+            ExecuteTx(connection, transaction,
+                "UPDATE assets SET flag = $v WHERE id = $id", ("$v", flag), ("$id", id));
+        }
+
+        transaction.Commit();
+        return before;
+    }
+
+    /// <summary>批量设色标(空串 = 清除);返回原值。</summary>
+    public IReadOnlyDictionary<string, string> SetLabels(IReadOnlyList<string> ids, string label)
+    {
+        var before = GetStringStates(ids, "label");
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var id in ids)
+        {
+            ExecuteTx(connection, transaction,
+                "UPDATE assets SET label = $v WHERE id = $id", ("$v", label), ("$id", id));
+        }
+
+        transaction.Commit();
+        return before;
+    }
+
+    /// <summary>读一批资产的整数列原值(撤销还原用)。</summary>
+    private IReadOnlyDictionary<string, int> GetIntStates(IReadOnlyList<string> ids, string column)
+    {
+        var map = new Dictionary<string, int>();
+        if (ids.Count == 0)
+        {
+            return map;
+        }
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT id, {column} FROM assets WHERE id IN ({string.Join(',', ids.Select((_, i) => $"$p{i}"))})";
+        for (var i = 0; i < ids.Count; i++)
+        {
+            command.Parameters.AddWithValue($"$p{i}", ids[i]);
+        }
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            map[reader.GetString(0)] = (int)reader.GetInt64(1);
+        }
+
+        return map;
+    }
+
+    /// <summary>读一批资产的文本列原值(撤销还原用)。</summary>
+    private IReadOnlyDictionary<string, string> GetStringStates(IReadOnlyList<string> ids, string column)
+    {
+        var map = new Dictionary<string, string>();
+        if (ids.Count == 0)
+        {
+            return map;
+        }
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT id, {column} FROM assets WHERE id IN ({string.Join(',', ids.Select((_, i) => $"$p{i}"))})";
+        for (var i = 0; i < ids.Count; i++)
+        {
+            command.Parameters.AddWithValue($"$p{i}", ids[i]);
+        }
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            map[reader.GetString(0)] = reader.GetString(1);
+        }
+
+        return map;
     }
 
     /// <summary>读一批资产的收藏态(撤销时还原用)。</summary>
@@ -571,15 +724,16 @@ public sealed class MetadataStore
 
     /// <summary>创建智能相簿规则;返回 ID。</summary>
     public string CreateSmartAlbum(string name, AssetKind? kind, bool? favorite,
-        string? keyword, string? month, PhotoSort sort)
+        string? keyword, string? month, PhotoSort sort,
+        int? ratingMin = null, int? flag = null, string? label = null)
     {
         var id = Guid.NewGuid().ToString("N");
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            INSERT INTO smart_albums (id, name, kind, favorite, keyword, month, sort, added_at)
-            VALUES ($id, $name, $kind, $fav, $kw, $month, $sort, $at)
+            INSERT INTO smart_albums (id, name, kind, favorite, keyword, month, sort, rating_min, flag, label, added_at)
+            VALUES ($id, $name, $kind, $fav, $kw, $month, $sort, $rmin, $flag, $label, $at)
             """;
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$name", name);
@@ -587,6 +741,9 @@ public sealed class MetadataStore
         command.Parameters.AddWithValue("$fav", favorite is null ? DBNull.Value : (favorite.Value ? 1 : 0));
         command.Parameters.AddWithValue("$kw", keyword ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("$month", month ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("$rmin", ratingMin ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("$flag", flag ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("$label", label ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("$sort", sort.ToString());
         command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         command.ExecuteNonQuery();
@@ -599,7 +756,7 @@ public sealed class MetadataStore
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
-            "SELECT id, name, kind, favorite, keyword, month, sort FROM smart_albums ORDER BY added_at";
+            "SELECT id, name, kind, favorite, keyword, month, sort, rating_min, flag, label FROM smart_albums ORDER BY added_at";
         using var reader = command.ExecuteReader();
         var list = new List<SmartAlbum>();
         while (reader.Read())
@@ -611,7 +768,10 @@ public sealed class MetadataStore
                 reader.IsDBNull(3) ? null : reader.GetInt64(3) != 0,
                 reader.IsDBNull(4) ? null : reader.GetString(4),
                 reader.IsDBNull(5) ? null : reader.GetString(5),
-                Enum.TryParse<PhotoSort>(reader.GetString(6), out var s) ? s : PhotoSort.CapturedDesc));
+                Enum.TryParse<PhotoSort>(reader.GetString(6), out var s) ? s : PhotoSort.CapturedDesc,
+                reader.IsDBNull(7) ? null : (int)reader.GetInt64(7),
+                reader.IsDBNull(8) ? null : (int)reader.GetInt64(8),
+                reader.IsDBNull(9) ? null : reader.GetString(9)));
         }
 
         return list;
@@ -630,7 +790,9 @@ public sealed class MetadataStore
     /// <summary>智能相簿规则 → 查询条件(与图库分页同构)。</summary>
     public static AssetQuery ToQuery(SmartAlbum album, int offset, int limit) => new(
         offset, limit, album.Kind, album.Favorite, album.Keyword, album.Sort,
-        string.IsNullOrEmpty(album.Month) ? null : album.Month, AlbumId: null);
+        string.IsNullOrEmpty(album.Month) ? null : album.Month, AlbumId: null,
+        album.RatingMin, album.Flag,
+        string.IsNullOrEmpty(album.Label) ? null : album.Label);
 
     private static void ExecuteTx(SqliteConnection connection, SqliteTransaction transaction,
         string text, params (string Name, object? Value)[] parameters)
@@ -766,6 +928,9 @@ public sealed class MetadataStore
         var deletedAt = reader.IsDBNull(8) ? null : (double?)reader.GetDouble(8);
         var favorite = reader.FieldCount > 9 && !reader.IsDBNull(9) && reader.GetInt64(9) != 0;
         var sha = reader.FieldCount > 10 && !reader.IsDBNull(10) ? reader.GetString(10) : null;
+        var rating = reader.FieldCount > 11 && !reader.IsDBNull(11) ? (int)reader.GetInt64(11) : 0;
+        var flag = reader.FieldCount > 12 && !reader.IsDBNull(12) ? (int)reader.GetInt64(12) : 0;
+        var label = reader.FieldCount > 13 && !reader.IsDBNull(13) ? reader.GetString(13) : string.Empty;
         return new AssetRecord(
             reader.GetString(0),
             reader.GetString(1),
@@ -777,7 +942,10 @@ public sealed class MetadataStore
             Enum.Parse<AssetKind>(reader.GetString(7)),
             deletedAt is not null,
             favorite,
-            sha);
+            sha,
+            rating,
+            flag,
+            label);
     }
 
     /// <summary>恢复回收站里的资产(撤销删除)。</summary>

@@ -102,6 +102,34 @@ public partial class MainWindow : ArcWindow
                     _ = Vm.OpenSelectedAsync();
                     e.Handled = true;
                     break;
+                case Key.D0 or Key.NumPad0 when !inTextBox:
+                    Vm.SetRatingSelected(0);
+                    e.Handled = true;
+                    break;
+                case Key.D1 or Key.NumPad1 when !inTextBox:
+                    Vm.SetRatingSelected(1);
+                    e.Handled = true;
+                    break;
+                case Key.D2 or Key.NumPad2 when !inTextBox:
+                    Vm.SetRatingSelected(2);
+                    e.Handled = true;
+                    break;
+                case Key.D3 or Key.NumPad3 when !inTextBox:
+                    Vm.SetRatingSelected(3);
+                    e.Handled = true;
+                    break;
+                case Key.D4 or Key.NumPad4 when !inTextBox:
+                    Vm.SetRatingSelected(4);
+                    e.Handled = true;
+                    break;
+                case Key.D5 or Key.NumPad5 when !inTextBox:
+                    Vm.SetRatingSelected(5);
+                    e.Handled = true;
+                    break;
+                case Key.F when !inTextBox && !e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                    Vm.ToggleFlagSelected();
+                    e.Handled = true;
+                    break;
             }
         };
 
@@ -298,7 +326,7 @@ public partial class MainWindow : ArcWindow
         }
     }
 
-    /// <summary>筛选菜单:CommandParameter = all/image/video/favorite/trash。</summary>
+    /// <summary>筛选菜单:CommandParameter = all/image/video/favorite/trash + 评分/旗标/色标。</summary>
     private void OnFilterMenuClicked(object? sender, MenuEntryClickedEventArgs e)
     {
         _ = e.Entry.CommandParameter switch
@@ -307,6 +335,13 @@ public partial class MainWindow : ArcWindow
             "video" => Vm.SetFilterAsync(CView.Core.Media.AssetKind.Video, null, trash: false),
             "favorite" => Vm.SetFilterAsync(null, true, trash: false),
             "trash" => Vm.SetFilterAsync(null, null, trash: true),
+            "rating3" => Vm.SetFilterAsync(null, null, trash: false, ratingMin: 3),
+            "rating4" => Vm.SetFilterAsync(null, null, trash: false, ratingMin: 4),
+            "flag" => Vm.SetFilterAsync(null, null, trash: false, flag: 1),
+            "label-red" => Vm.SetFilterAsync(null, null, trash: false, label: "red"),
+            "label-orange" => Vm.SetFilterAsync(null, null, trash: false, label: "orange"),
+            "label-green" => Vm.SetFilterAsync(null, null, trash: false, label: "green"),
+            "label-blue" => Vm.SetFilterAsync(null, null, trash: false, label: "blue"),
             _ => Vm.SetFilterAsync(null, null, trash: false),
         };
     }

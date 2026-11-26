@@ -16,7 +16,10 @@ public sealed record AssetRecord(
     AssetKind Kind,
     bool IsDeleted,
     bool Favorite = false,
-    string? Sha256 = null)
+    string? Sha256 = null,
+    int Rating = 0,
+    int Flag = 0,
+    string Label = "")
 {
     /// <summary>未删除资产才参与浏览;回收站由 deleted_at 承载。</summary>
     public bool IsVisible => !IsDeleted;

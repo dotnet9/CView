@@ -40,6 +40,9 @@ public partial class MainWindowViewModel : ObservableObject
     private string _activeKeyword = string.Empty;
     private string? _activeMonth;
     private string? _activeAlbumId;
+    private int? _ratingMin;
+    private int? _flagFilter;
+    private string? _labelFilter;
     private List<string>? _pendingSelectionIds;
     private string? _lastHeaderMonth;
     private bool _trashMode;
@@ -225,13 +228,19 @@ public partial class MainWindowViewModel : ObservableObject
 
     private GridMode _gridMode = GridMode.Square;
 
-    private static int ColumnsFor(GridMode mode) => mode switch
-    {
-        GridMode.Aspect => 4,
-        GridMode.Waterfall => 4,
-        GridMode.List => 1,
-        _ => 6,
-    };
+    // 密度偏移:紧凑 -2 / 标准 0 / 宽松 +2,叠加在各网格形态的基础列数上。
+    private int _densityOffset;
+
+    private static int ColumnsFor(GridMode mode, int densityOffset) => Math.Max(1,
+        (mode switch
+        {
+            GridMode.Aspect => 4,
+            GridMode.Waterfall => 4,
+            GridMode.List => 1,
+            _ => 6,
+        }) + (mode == GridMode.List ? 0 : densityOffset));
+
+    private static int ColumnsFor(GridMode mode) => ColumnsFor(mode, 0);
 
     /// <summary>时间轴月份(yyyy-MM → 张数),倒序;空 = 还没扫过。</summary>
     public ObservableCollection<(string Month, int Count)> Months { get; } = new();
@@ -1415,7 +1424,7 @@ public partial class MainWindowViewModel : ObservableObject
             index = 0;
         }
 
-        var columns = Math.Max(1, ColumnsFor(_gridMode));
+        var columns = Math.Max(1, ColumnsFor(_gridMode, _densityOffset));
         var next = Math.Clamp(index + dx + dy * columns, 0, cells.Count - 1);
         var target = cells[next];
         _anchor = target;
@@ -1479,6 +1488,144 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         StatusLine = makeFavorite ? $"已收藏 {ids.Count} 张" : $"已取消收藏 {ids.Count} 张";
+    }
+
+    /// <summary>批量设评分(0-5);可撤销,网格角标就地刷新。</summary>
+    public void SetRatingSelected(int rating)
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0)
+        {
+            StatusLine = "先勾选资产,再打分(键盘 0-5)。";
+            return;
+        }
+
+        var before = session.Store.SetRatings(ids, rating);
+        PushUndo(new UndoEntry(
+            $"评分 ★{rating} × {ids.Count}",
+            () =>
+            {
+                foreach (var (id, state) in before)
+                {
+                    session.Store.SetRatings([id], state);
+                }
+            },
+            () => session.Store.SetRatings(ids, rating)));
+
+        foreach (var cell in VisibleCells())
+        {
+            if (ids.Contains(cell.Asset.Id))
+            {
+                cell.SetRating(rating);
+            }
+        }
+
+        StatusLine = rating == 0 ? $"已清除 {ids.Count} 张评分" : $"已评 ★{rating} × {ids.Count} 张";
+    }
+
+    /// <summary>旗标批量切换:全有标则清,否则标红;可撤销。</summary>
+    public void ToggleFlagSelected()
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0)
+        {
+            StatusLine = "先勾选资产,再打旗标(键盘 F)。";
+            return;
+        }
+
+        var before = session.Store.SetFlags(ids, 1);
+        var setFlag = ids.Any(id => before.GetValueOrDefault(id) == 0);
+        var value = setFlag ? 1 : 0;
+        session.Store.SetFlags(ids, value);
+        PushUndo(new UndoEntry(
+            value == 1 ? $"旗标 {ids.Count} 张" : $"清除旗标 {ids.Count} 张",
+            () => session.Store.SetFlags(ids, value),
+            () =>
+            {
+                foreach (var (id, state) in before)
+                {
+                    session.Store.SetFlags([id], state);
+                }
+            }));
+
+        foreach (var cell in VisibleCells())
+        {
+            if (ids.Contains(cell.Asset.Id))
+            {
+                cell.SetFlag(value);
+            }
+        }
+
+        StatusLine = value == 1 ? $"已标旗 {ids.Count} 张" : $"已清旗 {ids.Count} 张";
+    }
+
+    /// <summary>批量设色标(空串清除);可撤销。色名:red/orange/green/blue/purple/gray。</summary>
+    public void SetLabelSelected(string label)
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0)
+        {
+            StatusLine = "先勾选资产,再打色标。";
+            return;
+        }
+
+        var before = session.Store.SetLabels(ids, label);
+        PushUndo(new UndoEntry(
+            string.IsNullOrEmpty(label) ? $"清除色标 × {ids.Count}" : $"色标 {label} × {ids.Count}",
+            () =>
+            {
+                foreach (var (id, state) in before)
+                {
+                    session.Store.SetLabels([id], state);
+                }
+            },
+            () => session.Store.SetLabels(ids, label)));
+
+        foreach (var cell in VisibleCells())
+        {
+            if (ids.Contains(cell.Asset.Id))
+            {
+                cell.SetLabel(label);
+            }
+        }
+
+        StatusLine = string.IsNullOrEmpty(label) ? $"已清除 {ids.Count} 张色标" : $"已设色标 {label} × {ids.Count} 张";
+    }
+
+    /// <summary>密度循环:标准 → 紧凑 → 宽松 → 标准(列数 ±2)。</summary>
+    [RelayCommand]
+    public async Task CycleDensityAsync()
+    {
+        _densityOffset = _densityOffset switch
+        {
+            0 => -2,
+            -2 => 2,
+            _ => 0,
+        };
+        DensityLabel = _densityOffset switch
+        {
+            -2 => "密度:紧凑",
+            2 => "密度:宽松",
+            _ => "密度:标准",
+        };
+        await ReloadAsync();
+    }
+
+    [ObservableProperty]
+    public partial string DensityLabel { get; set; } = "密度:标准";
+
+    /// <summary>卡片文字浮层开关(文件名)。</summary>
+    [ObservableProperty]
+    public partial bool ShowCardText { get; set; } = true;
+
+    [RelayCommand]
+    private void ToggleCardText()
+    {
+        ShowCardText = !ShowCardText;
+        StatusLine = ShowCardText ? "卡片文字浮层:开" : "卡片文字浮层:关";
     }
 
     /// <summary>把关键词加到/移出选中资产(按多数态反向);可撤销。</summary>
@@ -1748,23 +1895,50 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>直达筛选(顶栏菜单用):状态 = 类型 + 收藏 + 回收站。</summary>
-    public async Task SetFilterAsync(AssetKind? kind, bool? favorite, bool trash)
+    public async Task SetFilterAsync(AssetKind? kind, bool? favorite, bool trash,
+        int? ratingMin = null, int? flag = null, string? label = null)
     {
         _kindFilter = kind;
         _favoriteFilter = favorite;
         _trashMode = trash;
+        _ratingMin = ratingMin;
+        _flagFilter = flag;
+        _labelFilter = label;
         IsTrashMode = trash;
-        FilterLabel = trash
+        FilterLabel = ComposeFilterLabel();
+        await ReloadAsync();
+    }
+
+    /// <summary>筛选标签 = 基础状态 + 评分/旗标/色标附加条件。</summary>
+    private string ComposeFilterLabel()
+    {
+        var basic = _trashMode
             ? "筛选:回收站"
-            : favorite == true
+            : _favoriteFilter == true
                 ? "筛选:收藏"
-                : kind switch
+                : _kindFilter switch
                 {
                     AssetKind.Image => "筛选:照片",
                     AssetKind.Video => "筛选:视频",
                     _ => "筛选:全部",
                 };
-        await ReloadAsync();
+        var extras = new List<string>();
+        if (_ratingMin is { } rating)
+        {
+            extras.Add($"★≥{rating}");
+        }
+
+        if (_flagFilter is { } flag)
+        {
+            extras.Add(flag == 1 ? "旗标" : "无旗标");
+        }
+
+        if (_labelFilter is { Length: > 0 } label)
+        {
+            extras.Add($"色:{label}");
+        }
+
+        return extras.Count == 0 ? basic : $"{basic}+{string.Join("+", extras)}";
     }
 
     /// <summary>直达时间(顶栏菜单用);-1 = 全部时间,否则 Months 下标。</summary>
@@ -1805,6 +1979,10 @@ public partial class MainWindowViewModel : ObservableObject
     public async Task CycleFilterAsync()
     {
         // 状态推进:全部(null,null,非回收站) → 照片 → 视频 → 收藏 → 回收站 → 回到全部。
+        // 评分/旗标/色标附加条件随循环一起清掉(它们由筛选菜单单独设置)。
+        _ratingMin = null;
+        _flagFilter = null;
+        _labelFilter = null;
         if (_trashMode)
         {
             _trashMode = false;
@@ -1831,16 +2009,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         IsTrashMode = _trashMode;
-        FilterLabel = _trashMode
-            ? "筛选:回收站"
-            : _favoriteFilter == true
-                ? "筛选:收藏"
-                : _kindFilter switch
-                {
-                    AssetKind.Image => "筛选:照片",
-                    AssetKind.Video => "筛选:视频",
-                    _ => "筛选:全部",
-                };
+        FilterLabel = ComposeFilterLabel();
         await ReloadAsync();
     }
 
@@ -1936,7 +2105,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         var id = _session.Store.CreateSmartAlbum(
             name, _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword),
-            NullIfEmpty(_activeMonth), _sort);
+            NullIfEmpty(_activeMonth), _sort, _ratingMin, _flagFilter, _labelFilter);
         NewSmartAlbumName = string.Empty;
         RefreshSmartAlbums();
         StatusLine = $"已存为智能相簿「{name}」";
@@ -1988,6 +2157,51 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task DeleteSelectedMenu() => DeleteSelectedAsync();
 
+    // —— 评分 / 旗标 / 色标 菜单直达 —— /
+
+    [RelayCommand]
+    private void RateSelectedMenu(string rating) =>
+        SetRatingSelected(int.TryParse(rating, out var value) ? value : 0);
+
+    [RelayCommand]
+    private void Rate0SelectedMenu() => SetRatingSelected(0);
+
+    [RelayCommand]
+    private void Rate1SelectedMenu() => SetRatingSelected(1);
+
+    [RelayCommand]
+    private void Rate2SelectedMenu() => SetRatingSelected(2);
+
+    [RelayCommand]
+    private void Rate3SelectedMenu() => SetRatingSelected(3);
+
+    [RelayCommand]
+    private void Rate4SelectedMenu() => SetRatingSelected(4);
+
+    [RelayCommand]
+    private void Rate5SelectedMenu() => SetRatingSelected(5);
+
+    [RelayCommand]
+    private void FlagSelectedMenu() => ToggleFlagSelected();
+
+    [RelayCommand]
+    private void LabelRedSelectedMenu() => SetLabelSelected("red");
+
+    [RelayCommand]
+    private void LabelOrangeSelectedMenu() => SetLabelSelected("orange");
+
+    [RelayCommand]
+    private void LabelGreenSelectedMenu() => SetLabelSelected("green");
+
+    [RelayCommand]
+    private void LabelBlueSelectedMenu() => SetLabelSelected("blue");
+
+    [RelayCommand]
+    private void LabelClearSelectedMenu() => SetLabelSelected(string.Empty);
+
+    [RelayCommand]
+    private void LabelSelectedMenu(string label) => SetLabelSelected(label);
+
     /// <summary>应用智能相簿规则(芯片点击)。</summary>
     public async Task ApplySmartAlbumAsync(SmartAlbumItemViewModel? item)
     {
@@ -2004,6 +2218,10 @@ public partial class MainWindowViewModel : ObservableObject
         Keyword = _activeKeyword;
         _activeMonth = rule.Month;
         _sort = rule.Sort;
+        _ratingMin = rule.RatingMin;
+        _flagFilter = rule.Flag;
+        _labelFilter = rule.Label;
+        FilterLabel = ComposeFilterLabel();
         SelectedAlbumId = null;
         AlbumLabel = $"相簿:{rule.Name}(智能)";
         MarkCurrentAlbum(null, rule.Id);
@@ -2316,7 +2534,7 @@ public partial class MainWindowViewModel : ObservableObject
             page = await Task.Run(() => session.Store.QueryPage(new AssetQuery(
                 _offset, PageSize, _kindFilter, _favoriteFilter,
                 NullIfEmpty(_activeKeyword), _sort, NullIfEmpty(_activeMonth),
-                NullIfEmpty(_activeAlbumId))));
+                NullIfEmpty(_activeAlbumId), _ratingMin, _flagFilter, _labelFilter)));
         }
 
         if (page.Count == 0)
@@ -2356,7 +2574,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (Rows.Count == 0 || Rows[^1].IsFull)
         {
-            Rows.Add(new PhotoRowViewModel(ColumnsFor(_gridMode)));
+            Rows.Add(new PhotoRowViewModel(ColumnsFor(_gridMode, _densityOffset)));
         }
 
         Rows[^1].Append(cell);
