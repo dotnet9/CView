@@ -51,6 +51,7 @@
       <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
         <arc:Button Content="⬆ 上级" Variant="Secondary" Command="{Binding GoUpCommand}" />
         <arc:Button Content="↻ 刷新" Variant="Ghost" Command="{Binding RefreshCommand}" />
+        <arc:Button Content="扫描网盘影片" Command="{Binding ScanMoviesCommand}" />
         <ItemsControl ItemsSource="{Binding Breadcrumbs}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -94,7 +95,7 @@
       </ListBox>
 
       <TextBlock Grid.Row="3" FontSize="11" Opacity="0.55"
-                 Text="双击进入文件夹;双击视频文件先缓存到图库再播放。"
+                 Text="双击进入文件夹;双击视频文件先缓存到图库再播放。「扫描网盘影片」入库后到影院页「网盘」分类看海报墙。"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Grid>

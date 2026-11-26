@@ -49,6 +49,9 @@ public partial class CinemaCardViewModel : ObservableObject
     public CinemaMovie Head { get; }
     public string Kind { get; }
     public bool IsSeries => Kind == "series";
+
+    /// <summary>网盘行:播放走云缓存管线,不导出 NFO。</summary>
+    public bool IsCloud => Head.IsCloud;
     public string Title { get; }
     public int? Year { get; }
     public double? Rating { get; }

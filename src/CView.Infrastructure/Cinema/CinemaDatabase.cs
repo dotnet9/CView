@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace CView.Infrastructure.Cinema;
 
-/// <summary>影院里的一部影片(剧集时一行=一集):来自本地视频文件,刮削信息可后补。</summary>
+/// <summary>影院里的一部影片(剧集时一行=一集):来自本地视频文件或网盘,刮削信息可后补。</summary>
 public sealed record CinemaMovie(
     string FilePath,
     string Title,
@@ -23,9 +23,13 @@ public sealed record CinemaMovie(
     string? Genres = null,
     string? CastJson = null,
     long AddedAt = 0,
-    bool Favorite = false)
+    bool Favorite = false,
+    string Source = "local")
 {
     public bool IsSeries => Kind == "series";
+
+    /// <summary>网盘行:FilePath 是「webdav://{账号Id}/{路径}」键,播放走云缓存管线。</summary>
+    public bool IsCloud => !string.Equals(Source, "local", StringComparison.Ordinal);
 
     /// <summary>演员表(JSON 数组 [{n,c}]),刮削后才有。</summary>
     public IReadOnlyList<TmdbCastMember> Cast =>
@@ -254,7 +258,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source
             FROM movies
             WHERE tmdb_id IS NOT NULL AND (poster_path IS NULL OR poster_path = '')
             ORDER BY added_at
@@ -290,7 +294,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source
             FROM movies
             WHERE tmdb_id IS NULL
             ORDER BY CASE WHEN series_title IS NOT NULL THEN 1 ELSE 0 END, title, season, episode
@@ -325,7 +329,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source
             FROM movies
             ORDER BY COALESCE(series_title, title), season, episode, title
             """;
@@ -399,6 +403,95 @@ public sealed class CinemaDatabase
         command.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// 网盘影片行入库(按 cloud key upsert):新行全量插入;已匹配行只刷体积,
+    /// 未匹配行允许文件名解析结果更新(重命名/重新归组)。返回新插入行数。
+    /// </summary>
+    public int UpsertCloudMovies(IReadOnlyList<CinemaMovie> movies)
+    {
+        if (movies.Count == 0)
+        {
+            return 0;
+        }
+
+        var inserted = 0;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText =
+            """
+            INSERT INTO movies (file_path, title, year, file_size, kind, series_title, season, episode, added_at, source)
+            VALUES ($p, $t, $y, $s, $k, $st, $se, $ep, $at, $src)
+            ON CONFLICT(file_path) DO UPDATE SET
+                file_size    = $s,
+                title        = CASE WHEN tmdb_id IS NULL THEN $t ELSE title END,
+                year         = CASE WHEN tmdb_id IS NULL THEN $y ELSE year END,
+                series_title = CASE WHEN tmdb_id IS NULL THEN $st ELSE series_title END,
+                season       = CASE WHEN tmdb_id IS NULL THEN $se ELSE season END,
+                episode      = CASE WHEN tmdb_id IS NULL THEN $ep ELSE episode END
+            """;
+        var p = command.Parameters.Add("$p", SqliteType.Text);
+        var t = command.Parameters.Add("$t", SqliteType.Text);
+        var y = command.Parameters.Add("$y", SqliteType.Text);
+        var s = command.Parameters.Add("$s", SqliteType.Text);
+        var k = command.Parameters.Add("$k", SqliteType.Text);
+        var st = command.Parameters.Add("$st", SqliteType.Text);
+        var se = command.Parameters.Add("$se", SqliteType.Text);
+        var ep = command.Parameters.Add("$ep", SqliteType.Text);
+        var at = command.Parameters.Add("$at", SqliteType.Text);
+        var src = command.Parameters.Add("$src", SqliteType.Text);
+
+        foreach (var movie in movies)
+        {
+            p.Value = movie.FilePath;
+            t.Value = movie.Title;
+            y.Value = (object?)movie.Year?.ToString() ?? DBNull.Value;
+            s.Value = movie.FileSize.ToString();
+            k.Value = movie.Kind;
+            st.Value = (object?)movie.SeriesTitle ?? DBNull.Value;
+            se.Value = (object?)movie.Season?.ToString() ?? DBNull.Value;
+            ep.Value = (object?)movie.Episode?.ToString() ?? DBNull.Value;
+            at.Value = now.ToString();
+            src.Value = movie.Source;
+            var before = Count(connection, transaction,
+                "SELECT COUNT(*) FROM movies WHERE file_path = $p", ("$p", movie.FilePath));
+            command.ExecuteNonQuery();
+            if (before == 0)
+            {
+                inserted++;
+            }
+        }
+
+        transaction.Commit();
+        return inserted;
+    }
+
+    /// <summary>把海报/背景换成本地文件路径(网盘刮削后图片落盘,离线也能亮海报)。剧集行按系列全刷。</summary>
+    public int SetPosterLocal(string key, string? posterLocal, string? backdropLocal, bool bySeries)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = bySeries
+            ? "UPDATE movies SET poster_path = $po, backdrop_path = $bd WHERE series_title = $k"
+            : "UPDATE movies SET poster_path = $po, backdrop_path = $bd WHERE file_path = $k";
+        command.Parameters.AddWithValue("$po", (object?)posterLocal ?? DBNull.Value);
+        command.Parameters.AddWithValue("$bd", (object?)backdropLocal ?? DBNull.Value);
+        command.Parameters.AddWithValue("$k", key);
+        return command.ExecuteNonQuery();
+    }
+
+    /// <summary>删除某来源的全部网盘行(账号删除时清场);返回受影响行数。</summary>
+    public int DeleteBySource(string source)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM movies WHERE source = $src";
+        command.Parameters.AddWithValue("$src", source);
+        return command.ExecuteNonQuery();
+    }
+
     /// <summary>清除整个系列的刮削信息(重新刮削前用);返回受影响行数。</summary>
     public int ClearSeriesMatch(string seriesTitle)
     {
@@ -416,6 +509,7 @@ public sealed class CinemaDatabase
         var runtime = reader.IsDBNull(8) ? null : (int?)reader.GetInt32(8);
         var rating = reader.IsDBNull(7) ? null : (double?)reader.GetDouble(7);
         var addedAt = reader.IsDBNull(16) ? 0L : reader.GetInt64(16);
+        var source = reader.FieldCount > 18 && !reader.IsDBNull(18) ? reader.GetString(18) : "local";
         return new CinemaMovie(
             reader.GetString(0), reader.GetString(1),
             reader.IsDBNull(2) ? null : (int?)reader.GetInt32(2),
@@ -432,7 +526,8 @@ public sealed class CinemaDatabase
             reader.IsDBNull(14) ? null : reader.GetString(14),
             reader.IsDBNull(15) ? null : reader.GetString(15),
             addedAt,
-            reader.IsDBNull(17) ? false : reader.GetString(17) == "1");
+            reader.IsDBNull(17) ? false : reader.GetString(17) == "1",
+            source);
     }
 
     private static long Count(SqliteConnection connection, SqliteTransaction transaction,
@@ -524,6 +619,7 @@ public sealed class CinemaDatabase
                      ("cast_json", "ALTER TABLE movies ADD COLUMN cast_json TEXT"),
                      ("added_at", "ALTER TABLE movies ADD COLUMN added_at INTEGER"),
                      ("favorite", "ALTER TABLE movies ADD COLUMN favorite TEXT NOT NULL DEFAULT '0'"),
+                     ("source", "ALTER TABLE movies ADD COLUMN source TEXT NOT NULL DEFAULT 'local'"),
                  })
         {
             if (!existing.Contains(column))

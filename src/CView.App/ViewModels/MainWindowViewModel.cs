@@ -1112,7 +1112,8 @@ public partial class MainWindowViewModel : ObservableObject
         CinemaModule = new CinemaViewModel(
             _session.Cinema, _settings, _playerFactory, _session.Playback, PlayFile);
         CloudModule = new CloudViewModel(
-            _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory);
+            _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory,
+            _session.Cinema, _settings);
         ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
@@ -1458,7 +1459,7 @@ public partial class MainWindowViewModel : ObservableObject
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
     }
 
-    /// <summary>统一视频播放入口:图库视频、电视频道、影院影片都汇到这。</summary>
+    /// <summary>统一视频播放入口:图库视频、电视频道、影院影片都汇到这;网盘键走云缓存管线。</summary>
     private void PlayFile(string title, string filePath)
     {
         var session = _session;
@@ -1467,10 +1468,64 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // 网盘行:FilePath 是「webdav://{账号Id}/{路径}」键,下载缓存后起播,进度记在键上。
+        if (CView.Infrastructure.Cloud.CloudMovieKey.TryParse(filePath, out var accountId, out var cloudPath))
+        {
+            _ = PlayCloudAsync(title, filePath, accountId, cloudPath);
+            return;
+        }
+
         var resume = session.Playback.GetResumable(filePath)?.PositionMs ?? 0;
         PlayerReady?.Invoke(this, new PlayerViewModel(
             _playerFactory(), title, new Uri(filePath), resume,
             (position, duration) => session.Playback.Save(filePath, position, duration)));
+    }
+
+    /// <summary>网盘播放:按账号取凭据,整文件下载到 CloudCache(同名缓存命中即播),进度记云端键。</summary>
+    private async Task PlayCloudAsync(string title, string cloudKey, string accountId, string cloudPath)
+    {
+        var session = _session!;
+        var account = session.Cloud.GetAccounts().FirstOrDefault(a => a.Id == accountId);
+        if (account is null)
+        {
+            StatusLine = "网盘账号已删除,无法播放;重新添加账号并扫描即可。";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var cacheDir = Path.Combine(session.PhotoRoot, "CloudCache");
+            Directory.CreateDirectory(cacheDir);
+            var cacheName = Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(cloudKey)))[..16] + Path.GetExtension(cloudPath);
+            var target = Path.Combine(cacheDir, cacheName);
+
+            if (!File.Exists(target))
+            {
+                StatusLine = $"网盘缓存中:{title}…";
+                using var client = new CView.Infrastructure.Cloud.WebDavClient(
+                    account.BaseUrl, account.UserName, account.Password);
+                await client.DownloadAsync(cloudPath, target);
+            }
+
+            var resume = session.Playback.GetResumable(cloudKey)?.PositionMs ?? 0;
+            PlayerReady?.Invoke(this, new PlayerViewModel(
+                _playerFactory(), title, new Uri(target), resume,
+                (position, duration) => session.Playback.Save(cloudKey, position, duration)));
+            StatusLine = $"起播网盘影片:{title}";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or InvalidOperationException or UnauthorizedAccessException
+            or System.Net.Sockets.SocketException or TaskCanceledException)
+        {
+            StatusLine = $"网盘播放失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     /// <summary>打开相簿(null = 全部)。</summary>

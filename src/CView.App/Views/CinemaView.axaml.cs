@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CView.App.ViewModels;
-using CView.Infrastructure.Cinema;
 
 namespace CView.App.Views;
 
@@ -36,7 +35,7 @@ public partial class CinemaView : UserControl
                     ShowDetail(vm.Selected);
                 }
             };
-            vm.PlayRequested += (_, episode) => Play(episode);
+            // 播放统一走外壳管线(MainWindowViewModel.PlayFile):本地直放,网盘行走云缓存。
         }
 
         ShowDetail(vm.Selected);
@@ -62,26 +61,6 @@ public partial class CinemaView : UserControl
         DetailBackdrop.Source = null;
         _vm.LoadImageAsync(card.PosterPath, bitmap => DetailPoster.Source = bitmap);
         _vm.LoadImageAsync(card.BackdropPath, bitmap => DetailBackdrop.Source = bitmap);
-    }
-
-    /// <summary>播放并按原有链路落进度;窗口关闭后刷新卡片观看状态。</summary>
-    private void Play(CinemaMovie episode)
-    {
-        if (TopLevel.GetTopLevel(this) is not Window window || _vm is null)
-        {
-            return;
-        }
-
-        var title = episode.IsSeries
-            ? $"{episode.SeriesTitle ?? episode.Title} S{episode.Season ?? 1:E2}E{episode.Episode:00}"
-            : episode.Title;
-        var resume = _vm.Playback.GetResumable(episode.FilePath)?.PositionMs ?? 0;
-        var session = _vm.PlayerFactory();
-        var player = new PlayerViewModel(session, title, new Uri(episode.FilePath),
-            resume, (position, duration) => _vm.Playback.Save(episode.FilePath, position, duration));
-        var dialog = new PlayerWindow(player);
-        _ = dialog.ShowDialog(window).ContinueWith(
-            _ => Avalonia.Threading.Dispatcher.UIThread.Post(() => _vm?.RefreshProgress()));
     }
 
     private async void OnScanClicked(object? sender, RoutedEventArgs e)

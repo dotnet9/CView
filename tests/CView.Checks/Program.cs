@@ -2,6 +2,7 @@ using CView.Core.Imaging;
 using CView.Core.Layout;
 using CView.Content.Cinema;
 using CView.Content.Cloud;
+using CView.Infrastructure.Cloud;
 using CView.Content.Resources;
 using CView.Content.Iptv;
 using CView.Core.Media;
@@ -95,6 +96,7 @@ RunExifChecks();
 await RunHealthChecks();
 await RunWatcherChecks();
 RunNfoChecks();
+RunCloudCinemaChecks();
 
 if (failures.Count == 0)
 {
@@ -2232,6 +2234,99 @@ void RunNfoChecks()
     var needsArt = store.GetIdsWithoutArt();
     Expect(needsArt.Count == 1 && needsArt[0].FilePath == bare,
         "补详情队列只收有 ID 无海报的行");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunCloudCinemaChecks()
+{
+    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _), "本地路径不误判为云端键");
+    var key = CloudMovieKey.Build("acc1", "/电影/沙丘 2.mkv");
+    Expect(key == "webdav://acc1/电影/沙丘 2.mkv", "云端键构造正确");
+    Expect(CloudMovieKey.TryParse(key, out var accountId, out var cloudPath)
+        && accountId == "acc1" && cloudPath == "电影/沙丘 2.mkv", "云端键解析回环");
+    Expect(!CloudMovieKey.TryParse("webdav://acc1", out _, out _), "缺路径的键拒绝");
+    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _), "本地路径不误判为云端键");
+
+    // —— 旧库升级:无 source 列的库打开自动补列 ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-cloudcin-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var dbPath = Path.Combine(dir, "Cinema.db");
+    using (var raw = new SqliteConnection($"Data Source={dbPath}"))
+    {
+        raw.Open();
+        var legacy = raw.CreateCommand();
+        legacy.CommandText =
+            """
+            CREATE TABLE movies (
+                file_path TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, year INTEGER,
+                file_size INTEGER NOT NULL, tmdb_id INTEGER, poster_path TEXT, overview TEXT,
+                rating REAL, runtime INTEGER
+            );
+            INSERT INTO movies (file_path, title, file_size) VALUES ('old.mkv', '旧库片', 10);
+            """;
+        legacy.ExecuteNonQuery();
+    }
+
+    var db = new CinemaDatabase(dbPath);
+    var legacyRow = db.GetAll().Single();
+    Expect(!legacyRow.IsCloud, "旧库行默认 local 来源");
+
+    // —— 网盘行 upsert:插入、未匹配行重扫更新、已匹配行不覆盖 ——
+    var cloudKey1 = CloudMovieKey.Build("acc1", "电影/沙丘 2.mkv");
+    var inserted = db.UpsertCloudMovies(
+    [
+        new CinemaMovie(cloudKey1, "沙丘 2", 2024, 1_000_000, null, null, null, null, null,
+            Source: "webdav:acc1"),
+        new CinemaMovie(CloudMovieKey.Build("acc1", "剧/权游/S01E01.mkv"), "权游", null, 2_000_000,
+            null, null, null, null, null, "series", "权游", 1, 1, Source: "webdav:acc1"),
+    ]);
+    Expect(inserted == 2, "两条网盘行首次入库");
+    var cloudRow = db.GetAll().Single(m => m.FilePath == cloudKey1);
+    Expect(cloudRow.IsCloud && cloudRow.Source == "webdav:acc1", "网盘行来源入库");
+    Expect(db.GetUnmatched().Any(m => m.IsCloud), "网盘行进待刮削队列");
+
+    db.UpsertCloudMovies(
+    [
+        new CinemaMovie(cloudKey1, "沙丘 2(改名)", 2025, 9_000_000, null, null, null, null, null,
+            Source: "webdav:acc1"),
+    ]);
+    var renamed = db.GetAll().Single(m => m.FilePath == cloudKey1);
+    Expect(renamed.Title == "沙丘 2(改名)" && renamed.Year == 2025 && renamed.FileSize == 9_000_000,
+        "未匹配网盘行重扫时更新解析结果");
+
+    db.SaveMatch(cloudKey1, new TmdbMovieDetail(43947, "沙丘 2", "Dune: Part Two", "梗概",
+        "/p.jpg", "/b.jpg", "2024-02-27", 8.2, ["科幻"], 166, [], [], null), 43947);
+    db.UpsertCloudMovies(
+    [
+        new CinemaMovie(cloudKey1, "刮削后改名尝试", null, 5, null, null, null, null, null,
+            Source: "webdav:acc1"),
+    ]);
+    var protectedRow = db.GetAll().Single(m => m.FilePath == cloudKey1);
+    Expect(protectedRow.Title == "沙丘 2" && protectedRow.TmdbId == 43947 && protectedRow.FileSize == 5,
+        "已匹配行重扫只刷体积,刮削字段不动");
+
+    // —— 海报本地化:单片按路径、剧集按系列 ——
+    var posterFile = Path.Combine(dir, "poster-43947.jpg");
+    File.WriteAllBytes(posterFile, [1, 2, 3]);
+    db.SetPosterLocal(cloudKey1, posterFile, null, bySeries: false);
+    Expect(db.GetAll().Single(m => m.FilePath == cloudKey1).PosterPath == posterFile,
+        "单片海报换本地路径");
+    db.SetPosterLocal("权游", "/local/tv.jpg", "/local/tv-fanart.jpg", bySeries: true);
+    Expect(db.GetAll().Count(m => m.IsSeries && m.PosterPath == "/local/tv.jpg") == 1,
+        "系列海报刷到全部分集行");
+
+    // —— 按来源清场 ——
+    Expect(db.DeleteBySource("webdav:acc2") == 0, "其他来源无行可删");
+    Expect(db.DeleteBySource("webdav:acc1") == 2, "按来源删除网盘行");
+    Expect(db.GetAll().Single(m => m.FilePath == "old.mkv").IsCloud == false, "本地行不受清场影响");
 
     try
     {

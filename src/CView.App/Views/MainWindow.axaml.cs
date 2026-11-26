@@ -100,7 +100,9 @@ public partial class MainWindow : ArcWindow
             if (DataContext is MainWindowViewModel viewModel)
             {
                 viewModel.ViewerReady += (_, viewer) => _ = new ViewerWindow(viewer).ShowDialog(this);
-                viewModel.PlayerReady += (_, player) => _ = new PlayerWindow(player).ShowDialog(this);
+                viewModel.PlayerReady += (_, player) => _ = new PlayerWindow(player).ShowDialog(this)
+                    .ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(
+                        () => viewModel.CinemaModule?.RefreshProgress()));
                 viewModel.RequestWelcome += (_, _) => ShowWelcome();
             }
         };

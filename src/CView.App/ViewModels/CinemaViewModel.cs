@@ -33,7 +33,7 @@ public partial class CinemaViewModel : ObservableObject
         _playback = playback;
         PlayerFactory = playerFactory;
         _playFile = playFile;
-        foreach (var name in new[] { "全部", "电影", "电视剧", "未匹配" })
+        foreach (var name in new[] { "全部", "电影", "电视剧", "未匹配", "网盘" })
         {
             CategoryChips.Add(new CinemaChipViewModel(name, name == "全部",
                 chip => SetCategory(chip.Name)));
@@ -103,9 +103,6 @@ public partial class CinemaViewModel : ObservableObject
     public IReadOnlyList<string> SortLabels => ["最近添加", "标题", "年份", "评分", "片长"];
     public IReadOnlyList<string> FilterLabels => ["全部状态", "未看", "在看", "已看", "收藏"];
     public IReadOnlyList<string> ViewModeLabels => ["书架", "海报墙", "卡片", "列表"];
-
-    /// <summary>请求播放某分集;由窗口转成播放会话。</summary>
-    public event EventHandler<CinemaMovie>? PlayRequested;
 
     /// <summary>详情变化(收藏/进度)通知外壳刷新。</summary>
     public event EventHandler? LibraryChanged;
@@ -349,7 +346,7 @@ public partial class CinemaViewModel : ObservableObject
         }
     }
 
-    /// <summary>导出 Kodi 系 NFO:电影写同名 .nfo;剧集写 tvshow.nfo + 每集同名 .nfo。</summary>
+    /// <summary>导出 Kodi 系 NFO:电影写同名 .nfo;剧集写 tvshow.nfo + 每集同名 .nfo。网盘行不支持。</summary>
     [RelayCommand]
     private async Task ExportNfoAsync()
     {
@@ -357,6 +354,12 @@ public partial class CinemaViewModel : ObservableObject
         if (card is null)
         {
             StatusLine = "先点选一张卡片再导出。";
+            return;
+        }
+
+        if (card.IsCloud)
+        {
+            StatusLine = "网盘影片不在本地,不导出 NFO;要收藏到 Kodi 可在网盘上放 NFO 再扫描。";
             return;
         }
 
@@ -431,7 +434,7 @@ public partial class CinemaViewModel : ObservableObject
         card.Cast,
         null);
 
-    /// <summary>请求播放:详情页按钮 / 海报卡双击。</summary>
+    /// <summary>请求播放:详情页按钮 / 海报卡双击;统一走外壳播放管线(本地直放,网盘走云缓存)。</summary>
     [RelayCommand]
     private void Play()
     {
@@ -443,7 +446,6 @@ public partial class CinemaViewModel : ObservableObject
 
     public void PlayEpisode(CinemaMovie episode)
     {
-        PlayRequested?.Invoke(this, episode);
         var title = episode.IsSeries
             ? $"{episode.SeriesTitle ?? episode.Title} S{episode.Season ?? 1:E2}E{episode.Episode:00}"
             : episode.Title;
@@ -669,6 +671,15 @@ public partial class CinemaViewModel : ObservableObject
         else if (Category == "未匹配")
         {
             cards = cards.Where(c => !c.Matched);
+        }
+        else if (Category == "网盘")
+        {
+            cards = cards.Where(c => c.IsCloud);
+        }
+        else if (Category == "全部" && SearchText.Trim().Length == 0)
+        {
+            // 全部分类默认不夹带网盘行,网盘在专属分类里看;搜索时放行全库。
+            cards = cards.Where(c => !c.IsCloud);
         }
 
         if (SelectedGenre is { } genre)
