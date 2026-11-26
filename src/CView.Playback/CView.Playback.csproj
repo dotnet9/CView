@@ -1,12 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- 播放内核:平台直连与 ffmpeg 管道引擎、字幕解析。只依赖 BCL,不引入 Avalonia。 -->
+  <!-- 播放内核:直连判定、双后端会话(Vlc/Arc)、字幕解析。
+       IPlaybackSession 纯 BCL;Arc 会话用 TKCode.Arc.Video 的非可视 API(IVideoPlayer),
+       该包传递依赖 Avalonia 但不引入任何可视控件。 -->
   <PropertyGroup>
     <Description>播放内核:引擎抽象、ffmpeg 管道、字幕解析;不依赖 UI。</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="LibVLCSharp" />
+    <PackageReference Include="TKCode.Arc.Video" />
   </ItemGroup>
 
   <ItemGroup>
