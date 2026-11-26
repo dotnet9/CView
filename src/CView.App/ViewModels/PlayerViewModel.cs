@@ -2,13 +2,26 @@ using CView.Playback.Engine;
 using CView.Playback.Subtitles;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LibVLCSharp.Shared;
+using LibVLCSharp.Shared.Structures;
 
 namespace CView.App.ViewModels;
 
-/// <summary>播放窗口状态:播放/暂停/停止与进度文本;进度由窗口的节拍器回填。</summary>
+/// <summary>
+/// 播放窗口状态:进度条拖跳、±10 秒步进、倍速循环、音轨切换与画面比例;
+/// 进度由窗口的节拍器回填,拖动中的滑条不被节拍器覆盖。
+/// </summary>
 public partial class PlayerViewModel : ObservableObject
 {
+    private static readonly float[] Rates = [1f, 1.25f, 1.5f, 2f, 0.5f];
+    private static readonly (string? Ratio, string Label)[] Aspects =
+        [(null, "适应"), ("16:9", "16:9"), ("4:3", "4:3"), ("2.35:1", "2.35:1"), ("1:1", "1:1")];
+
     private readonly VideoPlayerSession _session;
+    private int _rateIndex;
+    private int _aspectIndex;
+    private int _audioTrackIndex = -1;
+    private TrackDescription[]? _audioTracks;
 
     public PlayerViewModel(VideoPlayerSession session, string title, Uri source,
         long resumeMs = 0, Action<long, long>? persist = null)
@@ -39,6 +52,22 @@ public partial class PlayerViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsPlaying { get; set; }
+
+    /// <summary>进度条位置 0~1000(滑条档位);拖动中不被节拍器回写。</summary>
+    [ObservableProperty]
+    public partial double SeekValue { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSeeking { get; set; }
+
+    [ObservableProperty]
+    public partial string SpeedLabel { get; set; } = "1.0x";
+
+    [ObservableProperty]
+    public partial string AspectLabel { get; set; } = "画面:适应";
+
+    [ObservableProperty]
+    public partial string AudioTrackLabel { get; set; } = "音轨:默认";
 
     public event EventHandler? RequestClose;
 
@@ -74,10 +103,99 @@ public partial class PlayerViewModel : ObservableObject
     {
         _session.Stop();
         PositionLabel = "00:00 / 00:00";
+        SeekValue = 0;
     }
 
     [RelayCommand]
     private void Close() => RequestClose?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>±N 秒步进(键盘 ←→ 与按钮共用)。</summary>
+    [RelayCommand]
+    private void SeekBy(int seconds)
+    {
+        var player = _session.Player;
+        if (player.Length <= 0)
+        {
+            return;
+        }
+
+        var target = Math.Clamp(player.Time + seconds * 1000L, 0, player.Length);
+        player.Time = target;
+        SeekValue = target * 1000.0 / player.Length;
+        PositionLabel = $"{Format(target)} / {Format(player.Length)}";
+    }
+
+    /// <summary>拖动开始:节拍器停写滑条。</summary>
+    [RelayCommand]
+    private void BeginSeek() => IsSeeking = true;
+
+    /// <summary>拖动结束:按档位落点跳转。</summary>
+    [RelayCommand]
+    private void EndSeek()
+    {
+        IsSeeking = false;
+        var player = _session.Player;
+        if (player.Length <= 0)
+        {
+            return;
+        }
+
+        var target = (long)(SeekValue / 1000.0 * player.Length);
+        player.Time = target;
+        PositionLabel = $"{Format(target)} / {Format(player.Length)}";
+    }
+
+    /// <summary>倍速循环 1.0 → 1.25 → 1.5 → 2.0 → 0.5 → 1.0。</summary>
+    [RelayCommand]
+    private void CycleSpeed()
+    {
+        _rateIndex = (_rateIndex + 1) % Rates.Length;
+        var rate = Rates[_rateIndex];
+        _session.Player.SetRate(rate);
+        SpeedLabel = $"{rate:0.##}x";
+    }
+
+    /// <summary>画面比例循环:适应 → 16:9 → 4:3 → 2.35:1 → 1:1。</summary>
+    [RelayCommand]
+    private void CycleAspect()
+    {
+        _aspectIndex = (_aspectIndex + 1) % Aspects.Length;
+        var (ratio, label) = Aspects[_aspectIndex];
+        try
+        {
+            _session.Player.AspectRatio = ratio;
+            AspectLabel = $"画面:{label}";
+        }
+        catch (Exception)
+        {
+            // 直播流等无视频输出场景比例不生效,保留标签原值。
+        }
+    }
+
+    /// <summary>音轨循环:默认 → 逐轨;直播/无声源上保持默认。</summary>
+    [RelayCommand]
+    private void CycleAudioTrack()
+    {
+        var player = _session.Player;
+        try
+        {
+            var tracks = player.AudioTrackDescription;
+            if (tracks is null || tracks.Length <= 1)
+            {
+                AudioTrackLabel = "音轨:默认";
+                return;
+            }
+
+            _audioTracks = tracks;
+            _audioTrackIndex = (_audioTrackIndex + 1) % tracks.Length;
+            player.SetAudioTrack(tracks[_audioTrackIndex].Id);
+            AudioTrackLabel = $"音轨:{tracks[_audioTrackIndex].Name}";
+        }
+        catch (Exception)
+        {
+            AudioTrackLabel = "音轨:默认";
+        }
+    }
 
     /// <summary>由窗口节拍器周期调用,回填进度与播放态。</summary>
     public void RefreshFromPlayer()
@@ -85,6 +203,10 @@ public partial class PlayerViewModel : ObservableObject
         var player = _session.Player;
         IsPlaying = player.IsPlaying;
         PositionLabel = $"{Format(player.Time)} / {Format(player.Length)}";
+        if (!IsSeeking && player.Length > 0)
+        {
+            SeekValue = Math.Clamp(player.Time * 1000.0 / player.Length, 0, 1000);
+        }
     }
 
     private static string Format(long milliseconds)

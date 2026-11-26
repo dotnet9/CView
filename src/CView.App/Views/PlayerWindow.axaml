@@ -22,13 +22,29 @@
       </StackPanel>
     </Border>
 
-    <!-- 底部操作条 -->
+    <!-- 底部操作条:进度条 + 播放控制 + 倍速/音轨/画面 -->
     <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
-            Padding="12,6" CornerRadius="20" Background="#AA222222">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="⏯" Width="40" Command="{Binding ToggleCommand}" />
-        <Button Content="⏹" Width="40" Command="{Binding StopCommand}" />
-        <Button Content="关闭" Command="{Binding CloseCommand}" />
+            Padding="14,8" CornerRadius="20" Background="#AA222222">
+      <StackPanel Spacing="6">
+        <Slider x:Name="SeekSlider" Width="560" Minimum="0" Maximum="1000"
+                Value="{Binding SeekValue}"
+                PointerPressed="OnSeekPointerPressed"
+                PointerReleased="OnSeekPointerReleased" />
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+          <Button Content="⏪10s" Width="64" Command="{Binding SeekByCommand}"
+                  CommandParameter="-10" />
+          <Button Content="⏯" Width="40" Command="{Binding ToggleCommand}" />
+          <Button Content="⏩10s" Width="64" Command="{Binding SeekByCommand}"
+                  CommandParameter="10" />
+          <Button Content="⏹" Width="36" Command="{Binding StopCommand}" />
+          <Button Content="{Binding SpeedLabel}" Width="64"
+                  Command="{Binding CycleSpeedCommand}" />
+          <Button Content="{Binding AudioTrackLabel}" Width="120"
+                  Command="{Binding CycleAudioTrackCommand}" />
+          <Button Content="{Binding AspectLabel}" Width="90"
+                  Command="{Binding CycleAspectCommand}" />
+          <Button Content="关闭" Command="{Binding CloseCommand}" />
+        </StackPanel>
       </StackPanel>
     </Border>
 

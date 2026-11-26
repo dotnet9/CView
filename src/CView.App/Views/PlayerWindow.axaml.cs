@@ -66,10 +66,37 @@ public partial class PlayerWindow : Window
                     _vm.ToggleCommand.Execute(null);
                     e.Handled = true;
                     break;
+                case Key.Left:
+                    _vm.SeekByCommand.Execute(-10);
+                    e.Handled = true;
+                    break;
+                case Key.Right:
+                    _vm.SeekByCommand.Execute(10);
+                    e.Handled = true;
+                    break;
+                case Key.Up:
+                    _vm.SeekByCommand.Execute(30);
+                    e.Handled = true;
+                    break;
+                case Key.Down:
+                    _vm.SeekByCommand.Execute(-30);
+                    e.Handled = true;
+                    break;
                 case Key.Escape:
                     Close();
                     break;
             }
         };
+    }
+
+    // 进度条拖跳:按下停写、松手落点跳转(滑条本身由 VM 的 SeekValue 驱动)。
+    private void OnSeekPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _vm.BeginSeekCommand.Execute(null);
+    }
+
+    private void OnSeekPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _vm.EndSeekCommand.Execute(null);
     }
 }
