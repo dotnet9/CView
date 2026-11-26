@@ -173,6 +173,8 @@
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <arc:Button x:Name="PlayButton" Click="OnPlayClicked" />
                     <arc:Button x:Name="FavButton" Variant="Secondary" Click="OnFavClicked" />
+                    <arc:Button Content="↺ 重新匹配" Variant="Ghost" Click="OnRematchClicked" />
+                    <arc:Button Content="导出 NFO" Variant="Ghost" Click="OnExportNfoClicked" />
                   </StackPanel>
                 </StackPanel>
               </Grid>
@@ -260,6 +262,36 @@
                                        Minimum="0" Maximum="100" Value="{Binding Percent}"
                                        IsVisible="{Binding HasFraction}"
                                        Foreground="#FF4C8BF5" Background="#44808080" />
+                        </StackPanel>
+                      </arc:Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- 手动重配:搜索候选,点选写回 -->
+              <StackPanel Spacing="6" IsVisible="{Binding IsRematchOpen}">
+                <TextBlock Text="重新匹配" FontWeight="SemiBold" FontSize="13"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <arc:Input Width="190" PlaceholderText="标题关键词" Text="{Binding RematchQuery}" />
+                  <arc:Button Content="搜索" Command="{Binding SearchRematchCommand}" />
+                  <arc:Button Content="收起" Variant="Ghost" Command="{Binding CloseRematchCommand}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding RematchCandidates}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="content:TmdbSearchItem">
+                      <arc:Button Margin="0,0,0,6" HorizontalContentAlignment="Stretch"
+                                  HorizontalAlignment="Stretch"
+                                  Command="{Binding $parent[UserControl].DataContext.ApplyRematchCommand}"
+                                  CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                          <TextBlock Text="{Binding ReleaseDate}" Opacity="0.7"
+                                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                          <TextBlock Text="{Binding Rating}" Opacity="0.7"
+                                     Foreground="#FF4C8BF5" />
                         </StackPanel>
                       </arc:Button>
                     </DataTemplate>

@@ -135,9 +135,44 @@ public partial class CinemaViewModel : ObservableObject
 
         _settings.Save(_settings.Load() with { TmdbApiKey = key });
         var client = new TmdbClient(key);
-        var pending = _db.GetUnmatched();
-        StatusLine = $"刮削中:待补 {pending.Count} 项…";
         var hit = 0;
+
+        // 第一段:NFO 带 TMDB ID 入库的行有 id 无海报,按 id 直拉详情,不走搜索。
+        var withIds = _db.GetIdsWithoutArt();
+        foreach (var item in withIds)
+        {
+            StatusLine = item.IsSeries
+                ? $"补详情:{item.SeriesTitle ?? item.Title}(剧集)"
+                : $"补详情:{item.Title}";
+            try
+            {
+                if (item.IsSeries)
+                {
+                    var seriesTitle = item.SeriesTitle ?? item.Title;
+                    var detail = await client.GetTvAsync(item.TmdbId!.Value);
+                    if (detail is not null && _db.SaveTvMatch(seriesTitle, detail, item.TmdbId.Value) > 0)
+                    {
+                        hit++;
+                    }
+                }
+                else
+                {
+                    var detail = await client.GetMovieAsync(item.TmdbId!.Value);
+                    if (detail is not null)
+                    {
+                        _db.SaveMatch(item.FilePath, detail, item.TmdbId.Value);
+                        hit++;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // 单项失败不中断整轮;状态行最后统一汇报。
+            }
+        }
+
+        // 第二段:完全没有 id 的,标题搜索取最佳。
+        var pending = _db.GetUnmatched();
         foreach (var item in pending)
         {
             StatusLine = item.IsSeries
@@ -186,9 +221,215 @@ public partial class CinemaViewModel : ObservableObject
         }
 
         Reload();
-        StatusLine = $"刮削完成:命中 {hit} / {pending.Count} 项";
+        StatusLine = $"刮削完成:命中 {hit} / {withIds.Count + pending.Count} 项";
         LibraryChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    // —— 手动重配:搜索候选 → 选择写回 ——
+
+    /// <summary>重新匹配的候选列表(搜索结果)。</summary>
+    public ObservableCollection<TmdbSearchItem> RematchCandidates { get; } = new();
+
+    [ObservableProperty]
+    public partial string RematchQuery { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsRematchOpen { get; set; }
+
+    private TmdbClient CreateClient()
+    {
+        var key = TmdbApiKey.Trim();
+        if (key.Length == 0)
+        {
+            throw new InvalidOperationException("先填 TMDB API Key。");
+        }
+
+        return new TmdbClient(key);
+    }
+
+    /// <summary>展开重配面板,查询预填当前标题。</summary>
+    [RelayCommand]
+    private void OpenRematch()
+    {
+        if (Selected is null)
+        {
+            StatusLine = "先点选一张卡片再重新匹配。";
+            return;
+        }
+
+        RematchQuery = Selected.Title;
+        RematchCandidates.Clear();
+        IsRematchOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseRematch() => IsRematchOpen = false;
+
+    [RelayCommand]
+    public async Task SearchRematchAsync()
+    {
+        var card = Selected;
+        var query = RematchQuery.Trim();
+        if (card is null || query.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var client = CreateClient();
+            var results = card.IsSeries
+                ? await client.SearchTvAsync(query)
+                : await client.SearchMovieAsync(query, card.Year);
+            RematchCandidates.Clear();
+            foreach (var item in results.Take(12))
+            {
+                RematchCandidates.Add(item);
+            }
+
+            StatusLine = RematchCandidates.Count > 0
+                ? $"「{query}」找到 {RematchCandidates.Count} 个候选,点选写回。"
+                : $"「{query}」没有候选;试试只填关键词或换个译名。";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
+            or System.Net.Sockets.SocketException or TaskCanceledException)
+        {
+            StatusLine = $"搜索失败:{ex.Message}";
+        }
+    }
+
+    /// <summary>把候选写回:电影更新单片,剧集先清旧系列再整系列覆盖。</summary>
+    [RelayCommand]
+    public async Task ApplyRematchAsync(TmdbSearchItem? candidate)
+    {
+        var card = Selected;
+        if (candidate is null || card is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var client = CreateClient();
+            if (card.IsSeries)
+            {
+                var detail = await client.GetTvAsync(candidate.Id);
+                if (detail is null)
+                {
+                    StatusLine = "详情拉取失败,未写回。";
+                    return;
+                }
+
+                _db.ClearSeriesMatch(card.Title);
+                _db.SaveTvMatch(card.Title, detail, candidate.Id);
+            }
+            else
+            {
+                var detail = await client.GetMovieAsync(candidate.Id);
+                if (detail is null)
+                {
+                    StatusLine = "详情拉取失败,未写回。";
+                    return;
+                }
+
+                _db.SaveMatch(card.Head.FilePath, detail, candidate.Id);
+            }
+
+            IsRematchOpen = false;
+            RematchCandidates.Clear();
+            Reload();
+            Selected = Cards.FirstOrDefault(c => c.Head.FilePath == card.Head.FilePath);
+            StatusLine = $"已重配为「{candidate.Title}」";
+            LibraryChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
+            or System.Net.Sockets.SocketException or TaskCanceledException)
+        {
+            StatusLine = $"重配失败:{ex.Message}";
+        }
+    }
+
+    /// <summary>导出 Kodi 系 NFO:电影写同名 .nfo;剧集写 tvshow.nfo + 每集同名 .nfo。</summary>
+    [RelayCommand]
+    private async Task ExportNfoAsync()
+    {
+        var card = Selected;
+        if (card is null)
+        {
+            StatusLine = "先点选一张卡片再导出。";
+            return;
+        }
+
+        try
+        {
+            var written = await Task.Run(() =>
+            {
+                var count = 0;
+                if (card.IsSeries)
+                {
+                    var show = card.Episodes[0];
+                    File.WriteAllText(
+                        Path.Combine(Path.GetDirectoryName(show.FilePath) ?? ".", "tvshow.nfo"),
+                        NfoFile.WriteTvShow(TmdbTvDetailFrom(card), card.Head.TmdbId ?? 0));
+                    count++;
+                    foreach (var episode in card.Episodes)
+                    {
+                        File.WriteAllText(
+                            Path.ChangeExtension(episode.FilePath, ".nfo"),
+                            NfoFile.WriteEpisode(card.Title, episode.Title,
+                                episode.Season, episode.Episode,
+                                episode.Overview, episode.Rating, episode.TmdbId));
+                        count++;
+                    }
+                }
+                else
+                {
+                    File.WriteAllText(
+                        Path.ChangeExtension(card.Head.FilePath, ".nfo"),
+                        NfoFile.WriteMovie(TmdbDetailFrom(card), card.Head.TmdbId ?? 0));
+                    count++;
+                }
+
+                return count;
+            });
+            StatusLine = $"已导出 {written} 个 NFO 到影片旁。";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or System.Text.Json.JsonException)
+        {
+            StatusLine = $"导出失败:{ex.Message}";
+        }
+    }
+
+    /// <summary>库内数据 → 详情记录(导出 NFO 不再回访网络,缓存里有什么写什么)。</summary>
+    private static TmdbMovieDetail TmdbDetailFrom(CinemaCardViewModel card) => new(
+        card.Head.TmdbId ?? 0,
+        card.Title,
+        null,
+        card.Overview,
+        card.PosterPath ?? string.Empty,
+        card.BackdropPath ?? string.Empty,
+        card.Year is { } year ? $"{year}-01-01" : null,
+        card.Rating ?? 0,
+        (card.GenresText ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+        card.RuntimeMinutes ?? 0,
+        [],
+        card.Cast,
+        null);
+
+    private static TmdbTvDetail TmdbTvDetailFrom(CinemaCardViewModel card) => new(
+        card.Head.TmdbId ?? 0,
+        card.Title,
+        null,
+        card.Overview,
+        card.PosterPath ?? string.Empty,
+        card.BackdropPath ?? string.Empty,
+        card.Year is { } year ? $"{year}-01-01" : null,
+        card.Rating ?? 0,
+        (card.GenresText ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+        card.SeasonCount,
+        card.Cast,
+        null);
 
     /// <summary>请求播放:详情页按钮 / 海报卡双击。</summary>
     [RelayCommand]
@@ -289,7 +530,10 @@ public partial class CinemaViewModel : ObservableObject
         }
     }
 
-    /// <summary>海报/背景懒加载:内存缓存 → 网络 → 位图回 UI 线程。</summary>
+    /// <summary>
+    /// 海报/背景懒加载:内存缓存 → 本地文件(NFO 库约定)→ 网络 → 位图回 UI 线程。
+    /// URL 不含 :// 即按本地路径处理。
+    /// </summary>
     public void LoadImageAsync(string? url, Action<Bitmap?> done)
     {
         if (string.IsNullOrEmpty(url))
@@ -301,6 +545,21 @@ public partial class CinemaViewModel : ObservableObject
         if (_imageCache.TryGetValue(url, out var cached))
         {
             done(cached);
+            return;
+        }
+
+        if (!url.Contains("://"))
+        {
+            _ = Task.Run(() => File.Exists(url) ? new Bitmap(url) : null)
+                .ContinueWith(t =>
+                {
+                    var bitmap = t.Result;
+                    _imageCache[url] = bitmap;
+                    if (bitmap is not null)
+                    {
+                        Dispatcher.UIThread.Post(() => done(bitmap));
+                    }
+                });
             return;
         }
 

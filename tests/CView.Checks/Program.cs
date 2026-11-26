@@ -6,6 +6,7 @@ using CView.Content.Resources;
 using CView.Content.Iptv;
 using CView.Core.Media;
 using CView.Core.Matching;
+using CView.Infrastructure.Cinema;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Intelligence;
@@ -93,6 +94,7 @@ RunProgressChecks();
 RunExifChecks();
 await RunHealthChecks();
 await RunWatcherChecks();
+RunNfoChecks();
 
 if (failures.Count == 0)
 {
@@ -2103,6 +2105,137 @@ async Task RunWatcherChecks()
     try
     {
         Directory.Delete(root, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunNfoChecks()
+{
+    // —— 解析:Kodi 标准电影 NFO(含 <xml> 包裹变体) ——
+    var movieXml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <movie>
+          <title>流浪地球 2</title>
+          <originaltitle>The Wandering Earth II</originaltitle>
+          <plot>太阳即将毁灭,人类启动流浪地球计划。</plot>
+          <rating>8.3</rating>
+          <year>2023</year>
+          <premiered>2023-01-22</premiered>
+          <runtime>173</runtime>
+          <genre>科幻</genre>
+          <genre>灾难</genre>
+          <director>郭帆</director>
+          <actor><name>吴京</name><role>刘培强</role></actor>
+          <actor><name>刘德华</name><role>图恒宇</role></actor>
+          <uniqueid type="imdb">tt13535928</uniqueid>
+          <uniqueid type="tmdb">766051</uniqueid>
+        </movie>
+        """;
+    var movie = NfoFile.Parse(movieXml);
+    Expect(movie is not null && movie!.Kind == "movie", "电影 NFO 解析出 movie 根");
+    Expect(movie!.Title == "流浪地球 2" && movie!.Year == 2023, "标题与年份正确");
+    Expect(movie!.Rating == 8.3 && movie!.RuntimeMinutes == 173, "评分与片长正确");
+    Expect(movie!.TmdbId == 766051, "tmdb uniqueid 被选中(imdb 不干扰)");
+    Expect(movie!.Genres.Count == 2 && movie!.Genres[0] == "科幻", "类型列表正确");
+    Expect(movie!.Cast.Count == 2 && movie!.Cast[1].Name == "刘德华"
+        && movie!.Cast[1].Character == "图恒宇", "演员表含角色名");
+
+    var wrapped = NfoFile.Parse($"<xml>{movieXml.Replace("<?xml version=\"1.0\" encoding=\"utf-8\"?>", "")}</xml>");
+    Expect(wrapped is not null && wrapped!.Title == "流浪地球 2", "<xml> 包裹变体同样可读");
+
+    var episode = NfoFile.Parse("""
+        <episodedetails>
+          <title>开始</title>
+          <showtitle>三体</showtitle>
+          <season>1</season>
+          <episode>2</episode>
+          <plot>奇异信号.</plot>
+          <uniqueid type="tmdb">4217103</uniqueid>
+        </episodedetails>
+        """);
+    Expect(episode is not null && episode!.IsEpisode, "分集 NFO 解析出 episodedetails");
+    Expect(episode!.ShowTitle == "三体" && episode!.Season == 1 && episode!.Episode == 2,
+        "分集的剧名/季/集正确");
+
+    Expect(NfoFile.Parse("<html>not nfo</html>") is null, "非 NFO 根返回 null");
+    Expect(NfoFile.Parse("<<broken") is null, "坏 XML 返回 null");
+
+    // —— 导出回环:写出的电影/分集 NFO 再解析回来字段一致 ——
+    var detail = new TmdbMovieDetail(766051, "流浪地球 2", "The Wandering Earth II",
+        "太阳即将毁灭。", "/poster.jpg", "/backdrop.jpg", "2023-01-22", 8.3,
+        ["科幻", "灾难"], 173, ["郭帆"], [new TmdbCastMember("吴京", "刘培强")], null);
+    var exported = NfoFile.Parse(NfoFile.WriteMovie(detail, 766051));
+    Expect(exported is not null && exported!.Title == "流浪地球 2"
+        && exported!.TmdbId == 766051 && exported!.Cast.Count == 1,
+        "导出电影 NFO 可回读且字段一致");
+
+    var exportedEpisode = NfoFile.Parse(NfoFile.WriteEpisode("三体", "开始", 1, 2, "奇异信号.", 7.5, 4217103));
+    Expect(exportedEpisode is not null && exportedEpisode!.ShowTitle == "三体"
+        && exportedEpisode!.Episode == 2, "导出分集 NFO 可回读");
+
+    // —— 探测约定:同名 .nfo 优先,poster/fanart 本地海报 ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-nfo-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var video = Path.Combine(dir, "Movie A.mkv");
+    File.WriteAllBytes(video, []);
+    File.WriteAllText(Path.Combine(dir, "Movie A.nfo"), movieXml);
+    File.WriteAllBytes(Path.Combine(dir, "Movie A-poster.jpg"), [1, 2]);
+    File.WriteAllBytes(Path.Combine(dir, "fanart.jpg"), [1, 2]);
+    Expect(NfoFile.FindForVideo(video) == Path.Combine(dir, "Movie A.nfo"), "同名 .nfo 命中");
+    Expect(NfoFile.FindLocalPoster(video) == Path.Combine(dir, "Movie A-poster.jpg"), "文件名-poster 命中");
+    Expect(NfoFile.FindLocalBackdrop(video) == Path.Combine(dir, "fanart.jpg"), "fanart 命中");
+    var bare = Path.Combine(dir, "B.mkv");
+    File.WriteAllBytes(bare, []);
+    Expect(NfoFile.FindForVideo(bare) is null, "无 NFO 返回 null");
+
+    // —— 导入集成:NFO 元数据入库、本地海报路径、分集归组、未匹配行回填 ——
+    var episodeVideo = Path.Combine(dir, "Pilot.mkv");
+    File.WriteAllBytes(episodeVideo, []);
+    File.WriteAllText(Path.ChangeExtension(episodeVideo, ".nfo"), """
+        <episodedetails>
+          <title>起航</title>
+          <showtitle>千与剧集</showtitle>
+          <season>2</season>
+          <episode>5</episode>
+        </episodedetails>
+        """);
+
+    var store = new CinemaDatabase(Path.Combine(dir, "Cinema.db"));
+    var imported = store.ImportFolder(dir);
+    Expect(imported == 3, $"NFO 图库导入 3 个视频(实际 {imported})");
+
+    var movieRow = store.GetAll().Single(m => m.FilePath == video);
+    Expect(movieRow.Title == "流浪地球 2" && movieRow.TmdbId == 766051, "电影行取 NFO 标题与 TMDB ID");
+    Expect(movieRow.PosterPath == Path.Combine(dir, "Movie A-poster.jpg"), "本地海报路径入库");
+    Expect(movieRow.BackdropPath == Path.Combine(dir, "fanart.jpg"), "本地背景路径入库");
+    Expect(movieRow.RuntimeMinutes == 173 && movieRow.Genres == "科幻/灾难", "片长与类型入库");
+
+    var episodeRow = store.GetAll().Single(m => m.FilePath == episodeVideo);
+    Expect(episodeRow.IsSeries && episodeRow.SeriesTitle == "千与剧集"
+        && episodeRow.Season == 2 && episodeRow.Episode == 5, "分集行按 showtitle 归组并取季集");
+
+    // 二次导入:已匹配行不重写;后补 NFO 的未匹配行被回填。
+    store.ImportFolder(dir);
+    Expect(store.GetAll().Single(m => m.FilePath == video).Rating == 8.3, "二次导入不破坏已匹配行");
+    File.WriteAllText(Path.ChangeExtension(bare, ".nfo"), """
+        <movie><title>手工命名片</title><rating>6.6</rating><uniqueid type="tmdb">42</uniqueid></movie>
+        """);
+    store.ImportFolder(dir);
+    var backfilled = store.GetAll().Single(m => m.FilePath == bare);
+    Expect(backfilled.Title == "手工命名片" && backfilled.TmdbId == 42 && backfilled.Rating == 6.6,
+        "后补 NFO 回填未匹配行");
+
+    // 有 ID 无海报的行进补详情队列;Movie A 有本地海报、Pilot 分集无 ID,都不进队。
+    var needsArt = store.GetIdsWithoutArt();
+    Expect(needsArt.Count == 1 && needsArt[0].FilePath == bare,
+        "补详情队列只收有 ID 无海报的行");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
     }
     catch (IOException)
     {

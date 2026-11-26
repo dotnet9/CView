@@ -111,6 +111,10 @@ public partial class CinemaView : UserControl
         }
     }
 
+    private void OnRematchClicked(object? sender, RoutedEventArgs e) => _vm?.OpenRematchCommand.Execute(null);
+
+    private void OnExportNfoClicked(object? sender, RoutedEventArgs e) => _vm?.ExportNfoCommand.Execute(null);
+
     private void OnFavClicked(object? sender, RoutedEventArgs e)
     {
         if (_vm?.Selected is { } card)

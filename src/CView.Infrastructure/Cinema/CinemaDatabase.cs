@@ -56,10 +56,15 @@ public sealed class CinemaDatabase
         Initialize();
     }
 
-    /// <summary>扫描影片文件夹:递归视频文件、按文件名解析标题年份与剧集季集、新片插入旧片保留刮削状态。</summary>
+    /// <summary>
+    /// 扫描影片文件夹:递归视频文件、按文件名解析标题年份与剧集季集、新片插入旧片保留刮削状态。
+    /// 旁挂 NFO(Kodi/Emby/Jellyfin 通用)优先于文件名:新片带元数据入库,已入库未匹配的行回填;
+    /// 本地海报(poster.jpg/文件名-poster.jpg)与背景(fanart.jpg)探测后记为本地路径。
+    /// </summary>
     public int ImportFolder(string rootFolder, CancellationToken cancellationToken = default)
     {
         var inserted = 0;
+        var updated = 0;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
@@ -73,27 +78,208 @@ public sealed class CinemaDatabase
             }
 
             var parsed = MovieNameParser.Parse(Path.GetFileName(file));
+            var nfo = LoadNfo(file);
             var size = new FileInfo(file).Length;
             var existing = Count(connection, transaction,
                 "SELECT COUNT(*) FROM movies WHERE file_path = $p", ("$p", file));
             if (existing > 0)
             {
+                // 已有 TMDB 匹配的行不动;未匹配的行让 NFO 补全(纠文件名解析错漏/离线补元数据)。
+                if (nfo is not null)
+                {
+                    updated += UpdateFromNfo(connection, transaction, file, nfo.Value);
+                }
+
                 continue;
+            }
+
+            // 文件名解析打底,NFO 逐项覆盖;分集行的 title 是分集名,series_title 才是系列名。
+            var title = parsed.Title;
+            var year = parsed.Year;
+            var season = parsed.Season;
+            var episode = parsed.Episode;
+            var seriesTitle = parsed.IsSeries ? parsed.Title : null;
+            string? plot = null, genres = null, castJson = null, poster = null, backdrop = null;
+            double? rating = null;
+            int? runtime = null, tmdbId = null;
+            if (nfo is not null)
+            {
+                var info = nfo.Value.Info;
+                title = info.Title ?? title;
+                year = info.Year ?? year;
+                season = info.Season ?? season;
+                episode = info.Episode ?? episode;
+                if (info.IsEpisode)
+                {
+                    seriesTitle = info.ShowTitle ?? seriesTitle ?? title;
+                    title = info.Title ?? title; // 分集名。
+                }
+                else if (info.IsTvShow)
+                {
+                    seriesTitle = seriesTitle ?? title;
+                }
+
+                plot = info.Plot;
+                rating = info.Rating;
+                runtime = info.RuntimeMinutes;
+                tmdbId = info.TmdbId;
+                poster = nfo.Value.Poster;
+                backdrop = nfo.Value.Backdrop;
+                if (info.Genres.Count > 0)
+                {
+                    genres = string.Join('/', info.Genres);
+                }
+
+                if (info.Cast.Count > 0)
+                {
+                    castJson = System.Text.Json.JsonSerializer.Serialize(info.Cast, CastOptions);
+                }
             }
 
             Insert(connection, transaction,
                 """
-                INSERT INTO movies (file_path, title, year, file_size, kind, series_title, season, episode, added_at)
-                VALUES ($p, $t, $y, $s, $k, $st, $se, $ep, $at)
+                INSERT INTO movies (file_path, title, year, file_size, tmdb_id, poster_path, backdrop_path,
+                                    overview, rating, runtime, genres, cast_json,
+                                    kind, series_title, season, episode, added_at)
+                VALUES ($p, $t, $y, $s, $id, $po, $bd, $ov, $r, $rt, $g, $c, $k, $st, $se, $ep, $at)
                 """,
-                ("$p", file), ("$t", parsed.Title), ("$y", parsed.Year?.ToString()), ("$s", size.ToString()),
-                ("$k", parsed.IsSeries ? "series" : "movie"), ("$st", parsed.IsSeries ? parsed.Title : null),
-                ("$se", parsed.Season?.ToString()), ("$ep", parsed.Episode?.ToString()), ("$at", now.ToString()));
+                ("$p", file), ("$t", title), ("$y", year?.ToString()),
+                ("$s", size.ToString()), ("$id", tmdbId?.ToString()),
+                ("$po", poster), ("$bd", backdrop),
+                ("$ov", plot), ("$r", rating?.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                ("$rt", runtime?.ToString()),
+                ("$g", genres), ("$c", castJson),
+                ("$k", seriesTitle is not null ? "series" : "movie"),
+                ("$st", seriesTitle),
+                ("$se", season?.ToString()), ("$ep", episode?.ToString()),
+                ("$at", now.ToString()));
             inserted++;
         }
 
         transaction.Commit();
-        return inserted;
+        return inserted + updated;
+    }
+
+    /// <summary>NFO + 本地海报探测结果;没 NFO 返回 null(本地海报随之不生效)。</summary>
+    private static (CView.Content.Cinema.NfoInfo Info, string? Poster, string? Backdrop)? LoadNfo(string videoFile)
+    {
+        var nfoPath = NfoFile.FindForVideo(videoFile);
+        if (nfoPath is null)
+        {
+            return null;
+        }
+
+        NfoInfo? info;
+        try
+        {
+            info = NfoFile.Parse(File.ReadAllText(nfoPath));
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+
+        if (info is null)
+        {
+            return null;
+        }
+
+        return (info, NfoFile.FindLocalPoster(videoFile), NfoFile.FindLocalBackdrop(videoFile));
+    }
+
+    /// <summary>给未匹配的存量行回填 NFO 元数据;已匹配(tmdb_id 非空)的行不动。返回受影响行数。</summary>
+    private static int UpdateFromNfo(SqliteConnection connection, SqliteTransaction transaction,
+        string file, (NfoInfo Info, string? Poster, string? Backdrop) nfo)
+    {
+        var info = nfo.Info;
+        var season = info.Season;
+        var episodeNo = info.Episode;
+        string? seriesTitle = null;
+        var title = info.Title;
+        if (info.IsEpisode)
+        {
+            seriesTitle = info.ShowTitle ?? title;
+            season = info.Season ?? season;
+            episodeNo = info.Episode ?? episodeNo;
+        }
+        else if (info.IsTvShow)
+        {
+            seriesTitle = title;
+        }
+
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText =
+            """
+            UPDATE movies SET
+                title        = COALESCE($t, title),
+                year         = COALESCE($y, year),
+                overview     = COALESCE($ov, overview),
+                rating       = COALESCE($r, rating),
+                runtime      = COALESCE($rt, runtime),
+                genres       = COALESCE($g, genres),
+                cast_json    = COALESCE($c, cast_json),
+                tmdb_id      = COALESCE($id, tmdb_id),
+                poster_path  = COALESCE($po, poster_path),
+                backdrop_path= COALESCE($bd, backdrop_path),
+                series_title = COALESCE($st, series_title),
+                season       = COALESCE($se, season),
+                episode      = COALESCE($ep, episode),
+                kind         = CASE WHEN $st IS NOT NULL THEN 'series' ELSE kind END
+            WHERE file_path = $p AND tmdb_id IS NULL
+            """;
+        command.Parameters.AddWithValue("$t", (object?)title ?? DBNull.Value);
+        command.Parameters.AddWithValue("$y", (object?)info.Year?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$ov", (object?)info.Plot ?? DBNull.Value);
+        command.Parameters.AddWithValue("$r", (object?)info.Rating?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$rt", (object?)info.RuntimeMinutes?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$g", info.Genres.Count > 0 ? string.Join('/', info.Genres) : DBNull.Value);
+        command.Parameters.AddWithValue("$c", info.Cast.Count > 0
+            ? System.Text.Json.JsonSerializer.Serialize(info.Cast, CastOptions) : DBNull.Value);
+        command.Parameters.AddWithValue("$id", (object?)info.TmdbId?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$po", (object?)nfo.Poster ?? DBNull.Value);
+        command.Parameters.AddWithValue("$bd", (object?)nfo.Backdrop ?? DBNull.Value);
+        command.Parameters.AddWithValue("$st", (object?)seriesTitle ?? DBNull.Value);
+        command.Parameters.AddWithValue("$se", (object?)season?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$ep", (object?)episodeNo?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$p", file);
+        return command.ExecuteNonQuery();
+    }
+
+    /// <summary>有 TMDB ID 但还没有海报的行(NFO 带 id 入库、离线导入):按 id 直接补详情,不走搜索。</summary>
+    public IReadOnlyList<CinemaMovie> GetIdsWithoutArt(int limit = 100)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite
+            FROM movies
+            WHERE tmdb_id IS NOT NULL AND (poster_path IS NULL OR poster_path = '')
+            ORDER BY added_at
+            LIMIT $n
+            """;
+        command.Parameters.AddWithValue("$n", limit);
+        using var reader = command.ExecuteReader();
+        var list = new List<CinemaMovie>();
+        var seenSeries = new HashSet<string>();
+        while (reader.Read())
+        {
+            var movie = ReadMovie(reader);
+            if (movie.IsSeries)
+            {
+                var key = movie.SeriesTitle ?? movie.Title;
+                if (!seenSeries.Add(key))
+                {
+                    continue;
+                }
+            }
+
+            list.Add(movie);
+        }
+
+        return list;
     }
 
     /// <summary>待刮削影片(没有 TMDB ID 的),供刮削循环取用;剧集按系列去重取首集。</summary>
