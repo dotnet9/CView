@@ -82,6 +82,7 @@ RunCinemaChecks();
 RunWebDavChecks();
 RunQueryChecks();
 RunGalleryLoopChecks();
+RunAiLoopChecks();
 RunClipChecks();
 RunTimelineChecks();
 RunSmartAlbumChecks();
@@ -1272,6 +1273,64 @@ void RunGalleryLoopChecks()
 
     try
     {
+        Directory.Delete(root, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunAiLoopChecks()
+{
+    static byte[] EncodePng(int width, int height)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(width, height);
+        bitmap.Erase(new SkiaSharp.SKColor(90, 140, 220));
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    // 模型仓库:目录导入(取最大 onnx)→ 原子替换 → 卸载。
+    var modelHome = Path.Combine(Path.GetTempPath(), "cview-models-" + Guid.NewGuid().ToString("N"));
+    var store = new CView.Infrastructure.Intelligence.ModelStore(modelHome);
+    Expect(!store.IsInstalled, "模型初始未安装");
+
+    var source = Path.Combine(modelHome, "src");
+    Directory.CreateDirectory(source);
+    File.WriteAllBytes(Path.Combine(source, "small.onnx"), [1, 2, 3]);
+    File.WriteAllBytes(Path.Combine(source, "big.onnx"), [1, 2, 3, 4, 5, 6]);
+    Expect(store.ImportFromDirectory(source) == store.ModelPath && store.IsInstalled,
+        "模型从目录导入成功(落位 model.onnx)");
+    var installed = File.ReadAllBytes(store.ModelPath);
+    Expect(installed.Length == 6, "同目录多个 ONNX 时取最大的一个");
+    store.Uninstall();
+    Expect(!store.IsInstalled, "卸载只删模型文件");
+    Expect(store.ImportFromDirectory(Path.Combine(modelHome, "empty")) is null,
+        "无 ONNX 目录导入安全返回 null");
+
+    // 待识别照片查询:图片优先、视频排除、删除排除、分析过排除。
+    var root = Path.Combine(Path.GetTempPath(), "cview-ai-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    File.WriteAllBytes(Path.Combine(root, "p1.png"), EncodePng(8, 8));
+    File.WriteAllBytes(Path.Combine(root, "p2.png"), EncodePng(9, 9));
+    File.WriteAllBytes(Path.Combine(root, "clip.mp4"), []);
+
+    var gallery = new GalleryDatabase(root);
+    var metadata = new MetadataStore(gallery);
+    metadata.Initialize();
+    new LibraryScanner().ScanAsync(root, metadata).GetAwaiter().GetResult();
+
+    Expect(metadata.GetUnanalyzedAssets(10).Count == 2, "两张未分析照片在队列");
+    metadata.SaveAnalysis("p1.png", [("sea", 0.9)]);
+    Expect(metadata.GetUnanalyzedAssets(10).Single().Id == "p2.png", "分析过的照片出队");
+    metadata.MarkDeleted(["p2.png"]);
+    Expect(metadata.GetUnanalyzedAssets(10).Count == 0, "回收站照片不入识别队列");
+
+    try
+    {
+        Directory.Delete(modelHome, recursive: true);
         Directory.Delete(root, recursive: true);
     }
     catch (IOException)

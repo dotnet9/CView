@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using CView.App.ViewModels;
 using TKCode.Arc;
 
@@ -50,11 +51,66 @@ public partial class SettingsView : UserControl
         _ = Vm?.RescanAsync();
     }
 
+    private async void OnImportModelClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "选择包含 SigLIP2 ONNX 的目录",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0)
+        {
+            return;
+        }
+
+        var ok = Vm.ImportModelFromFolder(folders[0].Path.LocalPath);
+        RefreshModelStatus();
+        if (!ok)
+        {
+            Vm.StatusLine = "导入失败:目录里没有 .onnx 文件。";
+        }
+    }
+
+    private void OnAnalyzeClicked(object? sender, RoutedEventArgs e)
+    {
+        _ = Vm?.AnalyzeAssetsCommand.ExecuteAsync(null);
+    }
+
+    private void OnUninstallModelClicked(object? sender, RoutedEventArgs e)
+    {
+        Vm?.UninstallModel();
+        RefreshModelStatus();
+    }
+
+    /// <summary>模型状态行:已安装显示落位路径,未安装提示导入。</summary>
+    private void RefreshModelStatus()
+    {
+        if (Vm is null)
+        {
+            return;
+        }
+
+        ModelStatus.Text = Vm.ModelInstalled
+            ? $"模型已安装:{Vm.ModelPath}"
+            : "模型未安装:准备 SigLIP2 ONNX(约 92MB 图像编码器)后导入。";
+    }
+
     private void OnWelcomeClicked(object? sender, RoutedEventArgs e) => Vm?.OpenWelcomeCommand.Execute(null);
 
     private void OnSaveClicked(object? sender, RoutedEventArgs e)
     {
         Vm?.SaveAppSettings();
         HighlightProfile();
+    }
+
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        RefreshModelStatus();
     }
 }

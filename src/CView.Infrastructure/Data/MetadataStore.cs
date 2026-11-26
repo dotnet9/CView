@@ -873,6 +873,32 @@ public sealed class MetadataStore
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
+    /// <summary>待识别照片(未写过分析、未删除、限图片),按加入时间先后。</summary>
+    public IReadOnlyList<AssetRecord> GetUnanalyzedAssets(int limit)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT a.id, a.filename, a.captured_at, a.added_at, a.pixel_width, a.pixel_height,
+                   a.file_size, a.kind, a.deleted_at, a.favorite, a.sha256
+            FROM assets a
+            LEFT JOIN asset_analysis x ON x.asset_id = a.id
+            WHERE x.asset_id IS NULL AND a.deleted_at IS NULL AND a.kind = 'Image'
+            ORDER BY a.added_at
+            LIMIT $n
+            """;
+        command.Parameters.AddWithValue("$n", limit);
+        using var reader = command.ExecuteReader();
+        var list = new List<AssetRecord>();
+        while (reader.Read())
+        {
+            list.Add(ReadAsset(reader));
+        }
+
+        return list;
+    }
+
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection($"Data Source={_dbPath}");

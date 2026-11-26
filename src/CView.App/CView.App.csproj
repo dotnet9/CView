@@ -28,6 +28,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 端侧智能资源:标签表 / 标签嵌入 / 分词器词表,随应用输出 -->
+    <Content Include="..\..\Resources\Models\SigLIP2\**\*" CopyToOutputDirectory="PreserveNewest"
+             Link="Resources\Models\SigLIP2\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CView.Core\CView.Core.csproj" />
     <ProjectReference Include="..\CView.Playback\CView.Playback.csproj" />
     <ProjectReference Include="..\CView.Content\CView.Content.csproj" />

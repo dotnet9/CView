@@ -347,6 +347,104 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>打开图库完成后通知(欢迎窗关闭)。</summary>
     private void NotifyLibraryOpened() => LibraryOpened?.Invoke(this, EventArgs.Empty);
 
+    // —— AI:模型安装与端侧识别 ——
+
+    /// <summary>本地模型仓库(用户目录,不随图库迁移)。</summary>
+    private readonly CView.Infrastructure.Intelligence.ModelStore _models = new();
+
+    public bool ModelInstalled => _models.IsInstalled;
+
+    public string ModelPath => _models.ModelPath;
+
+    /// <summary>从目录导入 ONNX 模型(设置页按钮)。</summary>
+    public bool ImportModelFromFolder(string folder)
+    {
+        var ok = _models.ImportFromDirectory(folder) is not null;
+        OnPropertyChanged(nameof(ModelInstalled));
+        return ok;
+    }
+
+    public void UninstallModel()
+    {
+        _models.Uninstall();
+        OnPropertyChanged(nameof(ModelInstalled));
+    }
+
+    /// <summary>识别未分析照片:嵌入 → 零样本中文标签 → 分析表 + 关键词。</summary>
+    [RelayCommand]
+    public async Task AnalyzeAssetsAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库再识别。";
+            return;
+        }
+
+        if (!_models.IsInstalled)
+        {
+            StatusLine = "先在设置里导入 SigLIP2 ONNX 模型。";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var embedder = CView.Infrastructure.Intelligence.ImageEmbedder.TryCreate(_models.ModelPath);
+            if (embedder is null)
+            {
+                StatusLine = "模型加载失败:文件不是有效的 ONNX?重新导入一次。";
+                return;
+            }
+
+            using (embedder)
+            {
+                var assetsDir = FindTagAssetsDir();
+                var tagIndex = CView.Core.Matching.TagIndex.Load(
+                    File.OpenRead(Path.Combine(assetsDir, "tags.json")),
+                    File.OpenRead(Path.Combine(assetsDir, "tag_embeddings.bin")));
+                var pending = await Task.Run(() => session.Store.GetUnanalyzedAssets(200));
+                StatusLine = $"识别中:待补 {pending.Count} 张…";
+                var done = await Task.Run(() =>
+                    CView.Infrastructure.Intelligence.AssetAnalyzer.AnalyzeBatch(
+                        embedder, tagIndex, session.Store, session.PhotoRoot, pending.Count));
+                StatusLine = $"识别完成:{done} 张,已分析累计 {session.Store.CountAnalyzedAssets()} 张";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"识别失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>标签资源定位:优先应用输出,开发期 dotnet run 回退向上找仓库 Resources。</summary>
+    private static string FindTagAssetsDir()
+    {
+        var candidate = Path.Combine(AppContext.BaseDirectory, "Resources", "Models", "SigLIP2");
+        if (Directory.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 8 && directory is not null; i++)
+        {
+            candidate = Path.Combine(directory.FullName, "Resources", "Models", "SigLIP2");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("找不到 Resources/Models/SigLIP2 标签资源。");
+    }
+
     /// <summary>切模块;电视/影院依赖图库,没开库提示;模块开关在设置里控制。</summary>
     public async Task NavigateToAsync(string module)
     {
