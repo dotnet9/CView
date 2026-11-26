@@ -943,6 +943,89 @@ public partial class MainWindowViewModel : ObservableObject
 
     // —— 保险库备份:照片原件 SHA-256 清单增量拷贝(不加密,清单可校验) ——
 
+    /// <summary>
+    /// 批量识别二维码/条码(ZXing 全离线,无模型):未识别的图片逐一解码,
+    /// 内容入库并截短并入关键词 → 截图里的码可搜索。
+    /// </summary>
+    [RelayCommand]
+    public async Task ScanBarcodesAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库再识别码。";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var service = new CView.Infrastructure.Intelligence.BarcodeService();
+            var done = session.Barcodes.DoneIds();
+            var images = session.Store.GetVisibleAssets()
+                .Where(a => a.Kind == AssetKind.Image && !done.Contains(a.Id))
+                .Take(300)
+                .ToList();
+            var hits = 0;
+            var processed = 0;
+            foreach (var asset in images)
+            {
+                var file = Path.Combine(session.PhotoRoot, asset.Id);
+                if (!File.Exists(file))
+                {
+                    continue;
+                }
+
+                CView.Infrastructure.Intelligence.BarcodeHit? hit;
+                try
+                {
+                    hit = await Task.Run(() => service.Decode(File.ReadAllBytes(file)));
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException
+                    or InvalidOperationException or ArgumentException)
+                {
+                    continue;
+                }
+
+                processed++;
+                if (hit is null)
+                {
+                    continue;
+                }
+
+                session.Barcodes.Save(asset.Id, hit.Text, hit.Format);
+                var token = hit.Text.Length > 60 ? hit.Text[..60] : hit.Text;
+                var keywords = session.Store.GetKeywords(asset.Id).ToList();
+                if (token.Length >= 2 && !keywords.Contains(token, StringComparer.OrdinalIgnoreCase))
+                {
+                    keywords.Add(token);
+                    session.Store.SetKeywords(asset.Id, keywords);
+                }
+
+                hits++;
+                if (hits % 10 == 0)
+                {
+                    StatusLine = $"码识别中:{processed}/{images.Count},已命中 {hits}…";
+                }
+            }
+
+            StatusLine = $"码识别完成:本次 {processed} 张,{hits} 张含码;累计 {session.Barcodes.CountAll()} 张入库,内容已可搜索。";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            StatusLine = $"码识别失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     /// <summary>场景·时段覆盖层开关。</summary>
     [ObservableProperty]
     public partial bool InSceneMode { get; set; }

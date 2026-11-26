@@ -114,6 +114,8 @@ public partial class SettingsView : UserControl
 
     private void OnOcrClicked(object? sender, RoutedEventArgs e) => _ = Vm?.OcrAssetsCommand.ExecuteAsync(null);
 
+    private void OnBarcodeClicked(object? sender, RoutedEventArgs e) => _ = Vm?.ScanBarcodesCommand.ExecuteAsync(null);
+
     private void OnUninstallOcrModelClicked(object? sender, RoutedEventArgs e)
     {
         Vm?.UninstallOcrModel();

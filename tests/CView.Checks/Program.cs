@@ -110,6 +110,7 @@ RunAliyunDriveChecks();
 RunFailoverChecks();
 RunVaultChecks();
 RunGalleryGroupingChecks();
+RunBarcodeChecks();
 
 if (failures.Count == 0)
 {
@@ -2888,6 +2889,84 @@ void RunGalleryGroupingChecks()
     Expect(GalleryGrouping.TripClusters([-5], 2, 1).Count == 0, "非法时间戳忽略");
 
     Console.WriteLine("  场景/时段分组:断言全过");
+}
+
+void RunBarcodeChecks()
+{
+    var service = new BarcodeService();
+
+    // QR 生成(ZXing 像素级输出,无渲染依赖)→ 灰度 → 解码,整链往返。
+    const string payload = "https://cview.local/m/42?from=checks";
+    var writer = new ZXing.BarcodeWriterPixelData
+    {
+        Format = ZXing.BarcodeFormat.QR_CODE,
+        Options = new ZXing.Common.EncodingOptions
+        {
+            Width = 240, Height = 240, Margin = 2, PureBarcode = true,
+        },
+    };
+    var pixels = writer.Write(payload);
+
+    var luminance = new byte[pixels.Width * pixels.Height];
+    for (var i = 0; i < luminance.Length; i++)
+    {
+        // PixelData 是 BGRA。
+        var b = pixels.Pixels[i * 4];
+        var g = pixels.Pixels[i * 4 + 1];
+        var r = pixels.Pixels[i * 4 + 2];
+        luminance[i] = (byte)((r * 19595 + g * 38469 + b * 7472) >> 16);
+    }
+
+    var hit = service.DecodeLuminance(luminance, pixels.Width, pixels.Height);
+    Expect(hit?.Text == payload && hit.Format == "QR_CODE",
+        $"QR 往返解码(实际 {hit?.Text ?? "null"})");
+
+    // 整图链路:像素画进 SKBitmap → PNG → Decode(bytes)。
+    using (var bitmap = new SKBitmap(pixels.Width, pixels.Height))
+    {
+        for (var y = 0; y < pixels.Height; y++)
+        {
+            for (var x = 0; x < pixels.Width; x++)
+            {
+                var offset = (y * pixels.Width + x) * 4;
+                bitmap.SetPixel(x, y, new SKColor(
+                    pixels.Pixels[offset + 2], pixels.Pixels[offset + 1], pixels.Pixels[offset]));
+            }
+        }
+
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        var imageHit = service.Decode(data.ToArray());
+        Expect(imageHit?.Text == payload, "整图 PNG 解码走通");
+    }
+
+    // 无码图给 null(纯白 + 随机点也不误报太离谱:纯白必 null)。
+    var blank = new byte[100 * 100];
+    Array.Fill(blank, (byte)255);
+    Expect(service.DecodeLuminance(blank, 100, 100) is null, "纯白图无码返回 null");
+
+    // 坏图安全返回 null。
+    Expect(service.Decode([1, 2, 3]) is null, "坏图安全返回 null");
+
+    // 码库:入库/完成标记/计数。
+    var dir = Path.Combine(Path.GetTempPath(), "cview-barcode-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var store = new BarcodeStore(Path.Combine(dir, "DerivedCache.db"));
+    store.Save("a.png", payload, "QR_CODE");
+    store.Save("a.png", payload, "QR_CODE"); // 覆盖写
+    store.Save("b.png", "6901234567892", "EAN_13");
+    Expect(store.DoneIds().SetEquals(["a.png", "b.png"]) && store.CountAll() == 2,
+        "码库入库与完成标记");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    Console.WriteLine("  二维码/条码:QR 往返/整图/空图/坏图/码库 断言全过");
 }
 
 void RunFaceChecks()
