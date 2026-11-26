@@ -81,6 +81,7 @@ RunTmdbChecks();
 RunCinemaChecks();
 RunWebDavChecks();
 RunQueryChecks();
+RunGalleryLoopChecks();
 RunClipChecks();
 RunTimelineChecks();
 RunSmartAlbumChecks();
@@ -1207,6 +1208,71 @@ void RunQueryChecks()
     try
     {
         Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunGalleryLoopChecks()
+{
+    static byte[] EncodePng(int width, int height)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(width, height);
+        bitmap.Erase(new SkiaSharp.SKColor(220, 120, 90));
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    // 交互闭环的数据层:指纹查重、回收站恢复、收藏/关键词快照。
+    var root = Path.Combine(Path.GetTempPath(), "cview-loop-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    var pngA = Path.Combine(root, "a.png");
+    var pngB = Path.Combine(root, "b.png");
+    File.WriteAllBytes(pngA, EncodePng(20, 20));
+    File.WriteAllBytes(pngB, EncodePng(30, 12));
+
+    var scanner = new LibraryScanner();
+    var shaA = LibraryScanner.ComputeSha256(pngA);
+    Expect(shaA is { Length: 64 } && shaA == LibraryScanner.ComputeSha256(pngA),
+        "SHA-256 稳定且为 64 位十六进制");
+    Expect(shaA != LibraryScanner.ComputeSha256(pngB), "不同内容指纹不同");
+
+    var gallery = new GalleryDatabase(root);
+    var store = new MetadataStore(gallery);
+    store.Initialize();
+    scanner.ScanAsync(root, store).GetAwaiter().GetResult();
+
+    var page = store.QueryPage(0, 10);
+    Expect(page.All(r => r.Sha256 is not null) && page.Count == 2, "扫描为入库文件计算指纹");
+
+    var idA = store.FindIdBySha256(shaA!);
+    Expect(idA == "a.png", "按指纹命中资产(查重入口)");
+
+    // 回收站:删 → 计数/分页 → 恢复。
+    store.MarkDeleted(["a.png"]);
+    Expect(store.CountDeleted() == 1 && store.CountVisibleAssets() == 1, "软删除后回收站计数");
+    var deletedPage = store.QueryDeletedPage(0, 10);
+    Expect(deletedPage.Count == 1 && deletedPage[0].Id == "a.png", "回收站分页取回被删资产");
+    store.RestoreDeleted(["a.png"]);
+    Expect(store.CountDeleted() == 0 && store.CountVisibleAssets() == 2
+        && !store.QueryPage(0, 10).Single(r => r.Id == "a.png").IsDeleted,
+        "恢复后回到可见集");
+
+    // 收藏态快照(撤销用)与关键词整组覆盖。
+    store.SetFavorite("a.png", true);
+    var states = store.GetFavoriteStates(["a.png", "b.png"]);
+    Expect(states["a.png"] && !states["b.png"], "收藏态批量读取");
+    store.SetKeywords("a.png", ["山", "蓝天"]);
+    Expect(store.GetKeywords("a.png").Count == 2, "关键词整组覆盖");
+    store.SetKeywords("a.png", []);
+    Expect(store.GetKeywords("a.png").Count == 0, "关键词可清空");
+
+    try
+    {
+        Directory.Delete(root, recursive: true);
     }
     catch (IOException)
     {

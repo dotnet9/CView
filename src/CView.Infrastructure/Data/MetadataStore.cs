@@ -83,6 +83,13 @@ public sealed class MetadataStore
             Execute(connection, "ALTER TABLE assets ADD COLUMN keywords TEXT NOT NULL DEFAULT '';");
         }
 
+        if (!ColumnExists(connection, "assets", "sha256"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN sha256 TEXT;");
+        }
+
+        Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_sha ON assets(sha256);");
+
         Execute(connection,
             """
             CREATE TABLE IF NOT EXISTS albums (
@@ -120,7 +127,7 @@ public sealed class MetadataStore
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_deleted ON assets(deleted_at);");
     }
 
-    /// <summary>批量对账写入:新资产插入、已有资产刷新大小与时间戳。</summary>
+    /// <summary>批量对账写入:新资产插入(含可选指纹)、已有资产刷新大小与时间戳。</summary>
     public void UpsertAssets(IReadOnlyList<AssetRecord> assets)
     {
         if (assets.Count == 0)
@@ -134,15 +141,16 @@ public sealed class MetadataStore
         command.Transaction = transaction;
         command.CommandText =
             """
-            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at)
-            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL)
+            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, sha256)
+            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL, $sha)
             ON CONFLICT(id) DO UPDATE SET
                 filename     = $filename,
                 captured_at  = $captured,
                 pixel_width  = $w,
                 pixel_height = $h,
                 file_size    = $size,
-                deleted_at   = NULL
+                deleted_at   = NULL,
+                sha256       = COALESCE($sha, sha256)
             """;
 
         var id = command.Parameters.Add("$id", SqliteType.Text);
@@ -153,6 +161,7 @@ public sealed class MetadataStore
         var height = command.Parameters.Add("$h", SqliteType.Integer);
         var size = command.Parameters.Add("$size", SqliteType.Integer);
         var kind = command.Parameters.Add("$kind", SqliteType.Text);
+        var sha = command.Parameters.Add("$sha", SqliteType.Text);
 
         foreach (var asset in assets)
         {
@@ -164,6 +173,7 @@ public sealed class MetadataStore
             height.Value = asset.PixelHeight;
             size.Value = asset.FileSize;
             kind.Value = asset.Kind.ToString();
+            sha.Value = (object?)asset.Sha256 ?? DBNull.Value;
             command.ExecuteNonQuery();
         }
 
@@ -233,7 +243,7 @@ public sealed class MetadataStore
         using var command = connection.CreateCommand();
         command.CommandText =
             $"""
-            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256
             FROM assets
             {where}
             ORDER BY {SortClause(query.Sort)}
@@ -274,6 +284,44 @@ public sealed class MetadataStore
         using var command = connection.CreateCommand();
         command.CommandText = "UPDATE assets SET favorite = $f WHERE id = $id";
         command.Parameters.AddWithValue("$f", favorite ? 1 : 0);
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>读一批资产的收藏态(撤销时还原用)。</summary>
+    public IReadOnlyDictionary<string, bool> GetFavoriteStates(IReadOnlyList<string> ids)
+    {
+        var map = new Dictionary<string, bool>();
+        if (ids.Count == 0)
+        {
+            return map;
+        }
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        var names = string.Join(',', ids.Select((_, i) => $"$id{i}"));
+        command.CommandText = $"SELECT id, favorite FROM assets WHERE id IN ({names})";
+        for (var i = 0; i < ids.Count; i++)
+        {
+            command.Parameters.AddWithValue($"$id{i}", ids[i]);
+        }
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            map[reader.GetString(0)] = reader.GetInt64(1) != 0;
+        }
+
+        return map;
+    }
+
+    /// <summary>整组覆盖关键词(撤销/重做时还原快照)。</summary>
+    public void SetKeywords(string id, IReadOnlyList<string> keywords)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE assets SET keywords = $kw WHERE id = $id";
+        command.Parameters.AddWithValue("$kw", string.Join(',', keywords));
         command.Parameters.AddWithValue("$id", id);
         command.ExecuteNonQuery();
     }
@@ -662,6 +710,8 @@ public sealed class MetadataStore
     private static AssetRecord ReadAsset(SqliteDataReader reader)
     {
         var deletedAt = reader.IsDBNull(8) ? null : (double?)reader.GetDouble(8);
+        var favorite = reader.FieldCount > 9 && !reader.IsDBNull(9) && reader.GetInt64(9) != 0;
+        var sha = reader.FieldCount > 10 && !reader.IsDBNull(10) ? reader.GetString(10) : null;
         return new AssetRecord(
             reader.GetString(0),
             reader.GetString(1),
@@ -671,7 +721,103 @@ public sealed class MetadataStore
             reader.GetInt32(5),
             reader.GetInt64(6),
             Enum.Parse<AssetKind>(reader.GetString(7)),
-            deletedAt is not null);
+            deletedAt is not null,
+            favorite,
+            sha);
+    }
+
+    /// <summary>恢复回收站里的资产(撤销删除)。</summary>
+    public void RestoreDeleted(IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE assets SET deleted_at = NULL WHERE id = $id AND deleted_at IS NOT NULL";
+        var id = command.Parameters.Add("$id", SqliteType.Text);
+        foreach (var assetId in ids)
+        {
+            id.Value = assetId;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    /// <summary>回收站张数。</summary>
+    public int CountDeleted()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM assets WHERE deleted_at IS NOT NULL";
+        return (int)(long)(command.ExecuteScalar() ?? 0L);
+    }
+
+    /// <summary>回收站分页:按删除时间倒序。</summary>
+    public IReadOnlyList<AssetRecord> QueryDeletedPage(int offset, int limit)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256
+            FROM assets
+            WHERE deleted_at IS NOT NULL
+            ORDER BY deleted_at DESC
+            LIMIT $limit OFFSET $offset
+            """;
+        command.Parameters.AddWithValue("$limit", limit);
+        command.Parameters.AddWithValue("$offset", offset);
+        using var reader = command.ExecuteReader();
+        var list = new List<AssetRecord>();
+        while (reader.Read())
+        {
+            list.Add(ReadAsset(reader));
+        }
+
+        return list;
+    }
+
+    /// <summary>指纹查重:同指纹的未删除资产 ID;没有指纹列命中的返回 null。</summary>
+    public string? FindIdBySha256(string sha256)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT id FROM assets WHERE sha256 = $sha AND deleted_at IS NULL LIMIT 1";
+        command.Parameters.AddWithValue("$sha", sha256);
+        return command.ExecuteScalar() as string;
+    }
+
+    /// <summary>记录一批资产的 SHA-256(已有指纹不覆盖)。</summary>
+    public void SetSha256(IReadOnlyList<(string Id, string Sha)> entries)
+    {
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText =
+            "UPDATE assets SET sha256 = $sha WHERE id = $id AND sha256 IS NULL";
+        var id = command.Parameters.Add("$id", SqliteType.Text);
+        var sha = command.Parameters.Add("$sha", SqliteType.Text);
+        foreach (var (assetId, hash) in entries)
+        {
+            id.Value = assetId;
+            sha.Value = hash;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
     }
 
     /// <summary>记录一条资产的分析结果:命中的标签 ID 与得分(JSON)。</summary>

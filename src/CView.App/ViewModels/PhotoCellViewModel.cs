@@ -22,7 +22,11 @@ public partial class PhotoCellViewModel : ObservableObject
 {
     private bool _thumbnailRequested;
 
-    public PhotoCellViewModel(AssetRecord asset) => Asset = asset;
+    public PhotoCellViewModel(AssetRecord asset)
+    {
+        Asset = asset;
+        IsFavorite = asset.Favorite;
+    }
 
     public AssetRecord Asset { get; }
 
@@ -34,6 +38,13 @@ public partial class PhotoCellViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    /// <summary>收藏星标(右键收藏/取消后由主状态树刷新)。</summary>
+    [ObservableProperty]
+    public partial bool IsFavorite { get; set; }
+
+    /// <summary>按库里的收藏态初始化星标(构造后再置一次即可)。</summary>
+    public void SetFavorite(bool favorite) => IsFavorite = favorite;
 
     /// <summary>模式驱动的单元格尺寸;列表态加宽、比例态按像素比算高。</summary>
     [ObservableProperty]

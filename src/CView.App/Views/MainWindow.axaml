@@ -100,12 +100,39 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Rectangle Width="1" Height="16" Fill="{arc:ArcDesignTokenResource BorderSubtle}" Margin="2,0" />
+            <TextBox Width="110" Watermark="关键词" Text="{Binding NewKeyword}" />
+            <arc:Button Content="± 选中" Click="OnKeywordSelectedClicked" />
+            <arc:Button Content="★ 选中" Click="OnFavoriteSelectedClicked" />
+            <Rectangle Width="1" Height="16" Fill="{arc:ArcDesignTokenResource BorderSubtle}" Margin="2,0" />
+            <arc:Button Content="{Binding UndoLabel}" Variant="Ghost"
+                        Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
+            <arc:Button Content="{Binding RedoLabel}" Variant="Ghost"
+                        Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
+            <arc:Button Content="♻ 恢复选中" Click="OnRestoreSelectedClicked"
+                        IsVisible="{Binding IsTrashMode}" />
           </StackPanel>
         </Border>
 
-        <Panel Grid.Row="2">
+        <Panel Grid.Row="2" DragDrop.AllowDrop="True"
+               DragDrop.DragOver="OnGalleryDragOver" DragDrop.Drop="OnGalleryDrop"
+               PointerPressed="OnGalleryPointerPressed"
+               PointerMoved="OnGalleryPointerMoved"
+               PointerReleased="OnGalleryPointerReleased">
+          <Panel.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="打开" Click="OnMenuOpenClicked" />
+              <MenuItem Header="★ 收藏 / 取消收藏" Click="OnMenuFavoriteClicked" />
+              <MenuItem Header="为选中添加上方关键词" Click="OnMenuKeywordClicked" />
+              <MenuItem Header="加入当前相簿" Command="{Binding AddSelectedToAlbumCommand}" />
+              <MenuItem Header="♻ 从回收站恢复" Click="OnMenuRestoreClicked"
+                        IsVisible="{Binding IsTrashMode}" />
+              <MenuItem Header="🗑 删除选中" Click="OnMenuDeleteClicked"
+                        IsVisible="{Binding !IsTrashMode}" />
+            </ContextMenu>
+          </Panel.ContextMenu>
           <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
-                     Text="图库是空的:重新扫描,或往文件夹里放照片。"
+                     Text="图库是空的:重新扫描,或把照片拖进来(自动查重)。"
                      FontSize="{arc:ArcDesignTokenResource TypeLG}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                      IsVisible="{Binding !HasLibrary}" />
@@ -140,6 +167,11 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          <!-- 框选矩形 -->
+          <Canvas x:Name="RubberCanvas" IsHitTestVisible="False">
+            <Rectangle x:Name="RubberRect" Fill="#224C8BF5" Stroke="#884C8BF5"
+                       StrokeThickness="1" IsVisible="False" />
+          </Canvas>
         </Panel>
       </Grid>
 

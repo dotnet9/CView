@@ -34,6 +34,7 @@ public sealed class LibraryScanner
     {
         var upserted = 0;
         var batch = new List<AssetRecord>(BatchSize);
+        var knownIds = store.AllIds().ToHashSet();
 
         foreach (var file in EnumerateMediaFiles(rootFolder))
         {
@@ -43,6 +44,12 @@ public sealed class LibraryScanner
             if (record is null)
             {
                 continue;
+            }
+
+            // 新入库文件才算指纹(导入查重用),存量老文件不在扫描里补算。
+            if (!knownIds.Contains(record.Id))
+            {
+                record = record with { Sha256 = ComputeSha256(file) };
             }
 
             batch.Add(record);
@@ -62,6 +69,21 @@ public sealed class LibraryScanner
         var removed = ReconcileMissing(rootFolder, store);
 
         return new ScanReport(upserted, removed, upserted);
+    }
+
+    /// <summary>SHA-256 指纹(小写十六进制);读不动的文件留空,不挡入库。</summary>
+    public static string? ComputeSha256(string filePath)
+    {
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))
+                .ToLowerInvariant();
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     private static IEnumerable<string> EnumerateMediaFiles(string rootFolder)

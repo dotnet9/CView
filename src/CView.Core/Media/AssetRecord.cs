@@ -14,7 +14,9 @@ public sealed record AssetRecord(
     int PixelHeight,
     long FileSize,
     AssetKind Kind,
-    bool IsDeleted)
+    bool IsDeleted,
+    bool Favorite = false,
+    string? Sha256 = null)
 {
     /// <summary>未删除资产才参与浏览;回收站由 deleted_at 承载。</summary>
     public bool IsVisible => !IsDeleted;

@@ -1,7 +1,9 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Microsoft.Extensions.DependencyInjection;
+using Avalonia.VisualTree;
 using CView.App.ViewModels;
 using TKCode.Arc;
 
@@ -9,6 +11,12 @@ namespace CView.App.Views;
 
 public partial class MainWindow : ArcWindow
 {
+    private bool _rubberActive;
+    private bool _rubberMoved;
+    private bool _rubberAdditive;
+    private Point _rubberStart;
+    private IPointer? _capturedPointer;
+
     private MainWindowViewModel Vm => (MainWindowViewModel)DataContext!;
 
     public MainWindow()
@@ -29,18 +37,51 @@ public partial class MainWindow : ArcWindow
 
         KeyDown += (_, e) =>
         {
+            // 输入框聚焦时不抢按键(搜索/相簿名/关键词)。
+            var inTextBox = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
             switch (e.Key)
             {
                 case Key.A when e.KeyModifiers.HasFlag(KeyModifiers.Control):
                     Vm.SelectAll();
                     e.Handled = true;
                     break;
-                case Key.Delete:
+                case Key.Delete when !inTextBox:
                     _ = Vm.DeleteSelectedAsync();
                     e.Handled = true;
                     break;
                 case Key.Escape:
                     Vm.ClearSelection();
+                    e.Handled = true;
+                    break;
+                case Key.Z when e.KeyModifiers.HasFlag(KeyModifiers.Control)
+                    && !e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                    _ = Vm.UndoCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    break;
+                case Key.Y when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                case Key.Z when e.KeyModifiers.HasFlag(KeyModifiers.Control)
+                    && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                    _ = Vm.RedoCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    break;
+                case Key.Left when !inTextBox:
+                    Vm.MoveSelection(-1, 0, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Right when !inTextBox:
+                    Vm.MoveSelection(1, 0, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Up when !inTextBox:
+                    Vm.MoveSelection(0, -1, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Down when !inTextBox:
+                    Vm.MoveSelection(0, 1, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Enter or Key.Space when !inTextBox:
+                    _ = Vm.OpenSelectedAsync();
                     e.Handled = true;
                     break;
             }
@@ -55,6 +96,144 @@ public partial class MainWindow : ArcWindow
             }
         };
     }
+
+    // —— 框选 ——
+
+    private void OnGalleryPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        // 按在卡片上时单击交给卡片的 Tapped;拖过阈值升级成框选。
+        _rubberActive = true;
+        _rubberMoved = false;
+        _rubberAdditive = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        _rubberStart = e.GetPosition(RubberCanvas);
+        _capturedPointer = e.Pointer;
+        e.Pointer.Capture(RubberCanvas);
+        e.Handled = false;
+    }
+
+    private void OnGalleryPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_rubberActive || !e.GetCurrentPoint(RubberCanvas).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var now = e.GetPosition(RubberCanvas);
+        if (!_rubberMoved && Math.Abs(now.X - _rubberStart.X) < 4 && Math.Abs(now.Y - _rubberStart.Y) < 4)
+        {
+            return; // 位移过小当点击,不画框不清选区。
+        }
+
+        _rubberMoved = true;
+        if (!_rubberAdditive)
+        {
+            Vm.ClearSelection();
+        }
+
+        var rect = new Rect(
+            Math.Min(_rubberStart.X, now.X), Math.Min(_rubberStart.Y, now.Y),
+            Math.Abs(now.X - _rubberStart.X), Math.Abs(now.Y - _rubberStart.Y));
+        Canvas.SetLeft(RubberRect, rect.X);
+        Canvas.SetTop(RubberRect, rect.Y);
+        RubberRect.Width = rect.Width;
+        RubberRect.Height = rect.Height;
+        RubberRect.IsVisible = true;
+
+        foreach (var cell in GridScroller.GetVisualDescendants().OfType<PhotoCell>())
+        {
+            if (cell.ViewModel is { } vm && CellRectInCanvas(cell) is { } cellRect)
+            {
+                vm.IsSelected = rect.Intersects(cellRect);
+            }
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnGalleryPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_rubberActive)
+        {
+            return;
+        }
+
+        _rubberActive = false;
+        RubberRect.IsVisible = false;
+        _capturedPointer?.Capture(null);
+        _capturedPointer = null;
+        e.Handled = _rubberMoved; // 真框选吃掉释放,避免触发卡片单击。
+    }
+
+    /// <summary>卡片在框选画布坐标系里的矩形;未连接的(虚拟化回收中)返回 null。</summary>
+    private Rect? CellRectInCanvas(PhotoCell cell)
+    {
+        try
+        {
+            if (cell.TransformToVisual(RubberCanvas) is not { } matrix)
+            {
+                return null;
+            }
+
+            var topLeft = matrix.Transform(new Point(0, 0));
+            return new Rect(topLeft, cell.Bounds.Size);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    // —— 拖拽导入 ——
+
+    private void OnGalleryDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File)
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnGalleryDrop(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(DataFormat.File))
+        {
+            return;
+        }
+
+        var files = e.DataTransfer.TryGetFiles()?
+            .Select(f => f.TryGetLocalPath())
+            .OfType<string>()
+            .ToList();
+        if (files is { Count: > 0 })
+        {
+            await Vm.ImportFilesAsync(files);
+        }
+
+        e.Handled = true;
+    }
+
+    // —— 工具条与右键 ——
+
+    private void OnFavoriteSelectedClicked(object? sender, RoutedEventArgs e) => Vm.ToggleFavoriteSelected();
+
+    private void OnKeywordSelectedClicked(object? sender, RoutedEventArgs e) => Vm.ToggleKeywordSelected();
+
+    private void OnRestoreSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.RestoreSelectedAsync();
+
+    private void OnMenuOpenClicked(object? sender, RoutedEventArgs e) => _ = Vm.OpenSelectedAsync();
+
+    private void OnMenuFavoriteClicked(object? sender, RoutedEventArgs e) => Vm.ToggleFavoriteSelected();
+
+    private void OnMenuKeywordClicked(object? sender, RoutedEventArgs e) => Vm.ToggleKeywordSelected();
+
+    private void OnMenuRestoreClicked(object? sender, RoutedEventArgs e) => _ = Vm.RestoreSelectedAsync();
+
+    private void OnMenuDeleteClicked(object? sender, RoutedEventArgs e) => _ = Vm.DeleteSelectedAsync();
 
     private async void OnChooseLibraryClicked(object? sender, RoutedEventArgs e)
     {

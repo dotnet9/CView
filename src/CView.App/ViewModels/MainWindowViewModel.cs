@@ -37,6 +37,13 @@ public partial class MainWindowViewModel : ObservableObject
     private string? _activeAlbumId;
     private List<string>? _pendingSelectionIds;
     private string? _lastHeaderMonth;
+    private bool _trashMode;
+    private PhotoCellViewModel? _anchor;
+
+    // 图库级撤销/重做:删除/恢复/收藏/关键词四类操作入栈。
+    private sealed record UndoEntry(string Description, Action Undo, Action Redo);
+    private readonly List<UndoEntry> _undoStack = [];
+    private readonly List<UndoEntry> _redoStack = [];
 
     public MainWindowViewModel(
         ILibrarySessionFactory sessionFactory,
@@ -103,6 +110,89 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string GridModeLabel { get; set; } = "网格:方形";
+
+    [ObservableProperty]
+    public partial string UndoLabel { get; set; } = "撤销";
+
+    [ObservableProperty]
+    public partial string RedoLabel { get; set; } = "重做";
+
+    public bool CanUndo => _undoStack.Count > 0;
+    public bool CanRedo => _redoStack.Count > 0;
+
+    [ObservableProperty]
+    public partial bool IsTrashMode { get; set; }
+
+    /// <summary>右键/工具条复用的「新关键词」输入。</summary>
+    [ObservableProperty]
+    public partial string NewKeyword { get; set; } = string.Empty;
+
+    private void PushUndo(UndoEntry entry)
+    {
+        _undoStack.Add(entry);
+        _redoStack.Clear();
+        RefreshUndoLabels();
+    }
+
+    private void RefreshUndoLabels()
+    {
+        UndoLabel = _undoStack.Count > 0 ? $"撤销:{_undoStack[^1].Description}" : "撤销";
+        RedoLabel = _redoStack.Count > 0 ? $"重做:{_redoStack[^1].Description}" : "重做";
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+    }
+
+    [RelayCommand]
+    private async Task UndoAsync()
+    {
+        if (_undoStack.Count == 0)
+        {
+            return;
+        }
+
+        var entry = _undoStack[^1];
+        _undoStack.RemoveAt(_undoStack.Count - 1);
+        entry.Undo();
+        _redoStack.Add(entry);
+        RefreshUndoLabels();
+        await ReloadAfterMutationAsync();
+        StatusLine = $"已撤销:{entry.Description}";
+    }
+
+    [RelayCommand]
+    private async Task RedoAsync()
+    {
+        if (_redoStack.Count == 0)
+        {
+            return;
+        }
+
+        var entry = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        entry.Redo();
+        _undoStack.Add(entry);
+        RefreshUndoLabels();
+        await ReloadAfterMutationAsync();
+        StatusLine = $"已重做:{entry.Description}";
+    }
+
+    /// <summary>增删改后的窗口重载(月份条也随可见集刷新)。</summary>
+    private async Task ReloadAfterMutationAsync()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        ResetWindow();
+        _reachedEnd = false;
+        RefreshMonths();
+        await LoadNextPageAsync();
+        _totalVisible = _trashMode
+            ? _session.Store.CountDeleted()
+            : _session.Store.CountVisibleAssets();
+        StatusLine = $"当前 {(_trashMode ? "回收站 " : "")}{_totalVisible} 张";
+    }
 
     private GridMode _gridMode = GridMode.Square;
 
@@ -263,13 +353,242 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>选中项软删除进回收站并清掉其缩略图缓存,随后重载窗口。</summary>
+    /// <summary>框选/键盘导航共同维护的锚点(方向键从锚点出发)。</summary>
+    public void SetAnchor(PhotoCellViewModel cell) => _anchor = cell;
+
+    /// <summary>方向键移动:dx/dy 为格数;Shift 延伸选择,否则清掉旧选。</summary>
+    public void MoveSelection(int dx, int dy, bool extend)
+    {
+        var cells = VisibleCells().ToList();
+        if (cells.Count == 0)
+        {
+            return;
+        }
+
+        var index = _anchor is not null ? cells.IndexOf(_anchor) : -1;
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        var columns = Math.Max(1, ColumnsFor(_gridMode));
+        var next = Math.Clamp(index + dx + dy * columns, 0, cells.Count - 1);
+        var target = cells[next];
+        _anchor = target;
+        if (!extend)
+        {
+            ClearSelection();
+        }
+
+        target.IsSelected = true;
+        _pendingSelectionIds = null;
+    }
+
+    /// <summary>打开锚点或首个选中项(查看器/播放器)。</summary>
+    public Task OpenSelectedAsync()
+    {
+        var cell = _anchor ?? VisibleCells().FirstOrDefault(c => c.IsSelected);
+        return cell is null ? Task.CompletedTask : OpenViewerAsync(cell);
+    }
+
+    /// <summary>右键收藏作用于整个选区:有未收藏的全收藏,否则全取消;可撤销。</summary>
+    public void ToggleFavoriteSelected()
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0)
+        {
+            StatusLine = "先勾选资产,再收藏。";
+            return;
+        }
+
+        var before = session.Store.GetFavoriteStates(ids);
+        var makeFavorite = ids.Any(id => !before.GetValueOrDefault(id));
+        foreach (var id in ids)
+        {
+            session.Store.SetFavorite(id, makeFavorite);
+        }
+
+        PushUndo(new UndoEntry(
+            makeFavorite ? $"收藏 {ids.Count} 张" : $"取消收藏 {ids.Count} 张",
+            () =>
+            {
+                foreach (var (id, state) in before)
+                {
+                    session.Store.SetFavorite(id, state);
+                }
+            },
+            () =>
+            {
+                foreach (var id in ids)
+                {
+                    session.Store.SetFavorite(id, makeFavorite);
+                }
+            }));
+
+        foreach (var cell in VisibleCells())
+        {
+            if (ids.Contains(cell.Asset.Id))
+            {
+                cell.SetFavorite(makeFavorite);
+            }
+        }
+
+        StatusLine = makeFavorite ? $"已收藏 {ids.Count} 张" : $"已取消收藏 {ids.Count} 张";
+    }
+
+    /// <summary>把关键词加到/移出选中资产(按多数态反向);可撤销。</summary>
+    public void ToggleKeywordSelected()
+    {
+        var session = _session;
+        var keyword = NewKeyword.Trim();
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0 || keyword.Length == 0)
+        {
+            StatusLine = ids.Count == 0 ? "先勾选资产。" : "先输入关键词。";
+            return;
+        }
+
+        var snapshots = new Dictionary<string, IReadOnlyList<string>>();
+        var hasKeyword = false;
+        foreach (var id in ids)
+        {
+            var current = session.Store.GetKeywords(id);
+            snapshots[id] = current;
+            hasKeyword |= current.Contains(keyword, StringComparer.OrdinalIgnoreCase);
+        }
+
+        var add = !hasKeyword;
+        var after = new Dictionary<string, IReadOnlyList<string>>();
+        foreach (var id in ids)
+        {
+            var current = snapshots[id].ToList();
+            current.RemoveAll(k => k.Equals(keyword, StringComparison.OrdinalIgnoreCase));
+            if (add)
+            {
+                current.Add(keyword);
+            }
+
+            session.Store.SetKeywords(id, current);
+            after[id] = current;
+        }
+
+        PushUndo(new UndoEntry(
+            add ? $"关键词「{keyword}」+{ids.Count} 张" : $"关键词「{keyword}」-{ids.Count} 张",
+            () =>
+            {
+                foreach (var (id, list) in snapshots)
+                {
+                    session.Store.SetKeywords(id, list);
+                }
+            },
+            () =>
+            {
+                foreach (var (id, list) in after)
+                {
+                    session.Store.SetKeywords(id, list);
+                }
+            }));
+
+        StatusLine = add
+            ? $"已把「{keyword}」加到 {ids.Count} 张"
+            : $"已从 {ids.Count} 张移除「{keyword}」";
+    }
+
+    /// <summary>拖拽导入:复制进图库「导入」目录,SHA-256 查重 + 复制后校验,再扫描入库。</summary>
+    public async Task ImportFilesAsync(IReadOnlyList<string> files)
+    {
+        var session = _session;
+        if (session is null || files.Count == 0)
+        {
+            StatusLine = session is null ? "先打开一个图库,再拖入照片。" : string.Empty;
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var importDir = Path.Combine(session.PhotoRoot, "导入");
+            Directory.CreateDirectory(importDir);
+            var copied = 0;
+            var duplicates = 0;
+            var failed = 0;
+
+            foreach (var file in files)
+            {
+                var sha = CView.Infrastructure.Scanning.LibraryScanner.ComputeSha256(file);
+                if (sha is not null && session.Store.FindIdBySha256(sha) is not null)
+                {
+                    duplicates++;
+                    continue;
+                }
+
+                var target = UniqueTarget(importDir, Path.GetFileName(file));
+                try
+                {
+                    File.Copy(file, target, overwrite: false);
+                    var verify = CView.Infrastructure.Scanning.LibraryScanner.ComputeSha256(target);
+                    if (sha is not null && verify != sha)
+                    {
+                        File.Delete(target);
+                        failed++;
+                        continue;
+                    }
+
+                    copied++;
+                }
+                catch (IOException)
+                {
+                    failed++;
+                }
+            }
+
+            await ScanAsync();
+            ResetWindow();
+            _reachedEnd = false;
+            await LoadNextPageAsync();
+            StatusLine = $"导入完成:新 {copied},重复跳过 {duplicates},失败 {failed}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>同名不覆盖:追加 (2)、(3)…。</summary>
+    private static string UniqueTarget(string dir, string fileName)
+    {
+        var target = Path.Combine(dir, fileName);
+        if (!File.Exists(target))
+        {
+            return target;
+        }
+
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var ext = Path.GetExtension(fileName);
+        for (var n = 2; ; n++)
+        {
+            target = Path.Combine(dir, $"{stem} ({n}){ext}");
+            if (!File.Exists(target))
+            {
+                return target;
+            }
+        }
+    }
+
+    /// <summary>选中项软删除进回收站并清掉其缩略图缓存,随后重载窗口;可撤销。</summary>
     public async Task DeleteSelectedAsync()
     {
         var session = _session;
         var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0)
         {
+            return;
+        }
+
+        if (_trashMode)
+        {
+            StatusLine = "已在回收站;要找回用「恢复选中」。";
             return;
         }
 
@@ -282,11 +601,53 @@ public partial class MainWindowViewModel : ObservableObject
                 session.Thumbnails.Evict(id);
             }
 
+            PushUndo(new UndoEntry(
+                $"删除 {ids.Count} 张",
+                () => session.Store.RestoreDeleted(ids),
+                () => session.Store.MarkDeleted(ids)));
+
             var removed = ids.Count;
+            ClearSelection();
             ResetWindow();
             _totalVisible = session.Store.CountVisibleAssets();
             StatusLine = $"已删除 {removed} 张进回收站,可见 {_totalVisible} 张";
             await LoadNextPageAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>回收站里恢复选中(可撤销)。</summary>
+    public async Task RestoreSelectedAsync()
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0)
+        {
+            StatusLine = ids.Count == 0 ? "先勾选要恢复的资产。" : string.Empty;
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await Task.Run(() => session.Store.RestoreDeleted(ids));
+            foreach (var id in ids)
+            {
+                session.Thumbnails.Evict(id);
+            }
+
+            PushUndo(new UndoEntry(
+                $"恢复 {ids.Count} 张",
+                () => session.Store.MarkDeleted(ids),
+                () => session.Store.RestoreDeleted(ids)));
+
+            ClearSelection();
+            _totalVisible = session.Store.CountDeleted();
+            StatusLine = $"已恢复 {ids.Count} 张,回收站剩 {_totalVisible} 张";
+            await ReloadAfterMutationAsync();
         }
         finally
         {
@@ -318,21 +679,46 @@ public partial class MainWindowViewModel : ObservableObject
         await ReloadAsync();
     }
 
-    /// <summary>类型筛选循环:全部 → 照片 → 视频 → 全部。</summary>
+    /// <summary>类型筛选循环:全部 → 照片 → 视频 → 收藏 → 回收站 → 全部。</summary>
     public async Task CycleFilterAsync()
     {
-        _kindFilter = _kindFilter switch
+        // 状态推进:全部(null,null,非回收站) → 照片 → 视频 → 收藏 → 回收站 → 回到全部。
+        if (_trashMode)
         {
-            null => AssetKind.Image,
-            AssetKind.Image => AssetKind.Video,
-            _ => null,
-        };
-        FilterLabel = _kindFilter switch
+            _trashMode = false;
+            _kindFilter = null;
+            _favoriteFilter = null;
+        }
+        else if (_favoriteFilter == true)
         {
-            AssetKind.Image => "筛选:照片",
-            AssetKind.Video => "筛选:视频",
-            _ => "筛选:全部",
-        };
+            _favoriteFilter = null;
+            _trashMode = true;
+        }
+        else if (_kindFilter is null)
+        {
+            _kindFilter = AssetKind.Image;
+        }
+        else if (_kindFilter == AssetKind.Image)
+        {
+            _kindFilter = AssetKind.Video;
+        }
+        else
+        {
+            _kindFilter = null;
+            _favoriteFilter = true;
+        }
+
+        IsTrashMode = _trashMode;
+        FilterLabel = _trashMode
+            ? "筛选:回收站"
+            : _favoriteFilter == true
+                ? "筛选:收藏"
+                : _kindFilter switch
+                {
+                    AssetKind.Image => "筛选:照片",
+                    AssetKind.Video => "筛选:视频",
+                    _ => "筛选:全部",
+                };
         await ReloadAsync();
     }
 
@@ -452,6 +838,12 @@ public partial class MainWindowViewModel : ObservableObject
     private void SwitchLibrary(string photoRoot)
     {
         _pendingSelectionIds = null;
+        _anchor = null;
+        _undoStack.Clear();
+        _redoStack.Clear();
+        RefreshUndoLabels();
+        _trashMode = false;
+        IsTrashMode = false;
         ResetWindow();
         _session = _sessionFactory.Create(photoRoot);
         HasLibrary = true;
@@ -492,10 +884,20 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var page = await Task.Run(() => session.Store.QueryPage(new AssetQuery(
-            _offset, PageSize, _kindFilter, _favoriteFilter,
-            NullIfEmpty(_activeKeyword), _sort, NullIfEmpty(_activeMonth),
-            NullIfEmpty(_activeAlbumId))));
+        // 回收站视图:按删除时间倒序,不带月份分组。
+        IReadOnlyList<CView.Core.Media.AssetRecord> page;
+        if (_trashMode)
+        {
+            page = await Task.Run(() => session.Store.QueryDeletedPage(_offset, PageSize));
+        }
+        else
+        {
+            page = await Task.Run(() => session.Store.QueryPage(new AssetQuery(
+                _offset, PageSize, _kindFilter, _favoriteFilter,
+                NullIfEmpty(_activeKeyword), _sort, NullIfEmpty(_activeMonth),
+                NullIfEmpty(_activeAlbumId))));
+        }
+
         if (page.Count == 0)
         {
             _reachedEnd = true;
@@ -540,6 +942,14 @@ public partial class MainWindowViewModel : ObservableObject
         cell.ApplyMode(_gridMode);
         cell.LoadThumbnail(_session!.Thumbnails);
         cell.OpenRequested += (_, _) => _ = OpenViewerAsync(cell);
+        // 勾选变化时锚点跟走:方向键从最后勾选的格子出发。
+        cell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PhotoCellViewModel.IsSelected) && cell.IsSelected)
+            {
+                _anchor = cell;
+            }
+        };
     }
 
     /// <summary>双击单元格:视频进播放窗口,照片进查看器(序号按当前排序/筛选)。</summary>
@@ -699,9 +1109,11 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             await LoadNextPageAsync();
-            _totalVisible = _session.Store.CountVisibleAssets(
-                _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword));
-            StatusLine = $"当前 {_totalVisible} 张";
+            _totalVisible = _trashMode
+                ? _session.Store.CountDeleted()
+                : _session.Store.CountVisibleAssets(
+                    _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword));
+            StatusLine = $"当前 {(_trashMode ? "回收站 " : "")}{_totalVisible} 张";
         }
         finally
         {

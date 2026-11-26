@@ -24,4 +24,7 @@ public partial class PhotoCell : UserControl
             }
         };
     }
+
+    /// <summary>框选命中用:取条目状态。</summary>
+    public PhotoCellViewModel? ViewModel => DataContext as PhotoCellViewModel;
 }
