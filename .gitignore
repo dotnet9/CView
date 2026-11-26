@@ -431,3 +431,6 @@ FodyWeavers.xsd
 
 ## Build output
 build/
+
+## 会话本地文件
+.zcode/
