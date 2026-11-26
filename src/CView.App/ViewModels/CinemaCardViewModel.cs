@@ -1,0 +1,348 @@
+using System.Collections.ObjectModel;
+using CView.Content.Cinema;
+using CView.Infrastructure.Cinema;
+using CView.Infrastructure.Playback;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CView.App.ViewModels;
+
+/// <summary>海报墙上的一张卡:电影=单片,剧集=整个系列聚合。</summary>
+public partial class CinemaCardViewModel : ObservableObject
+{
+    private readonly Action<CinemaMovie> _play;
+    private readonly Action<CinemaCardViewModel> _select;
+    private readonly Action<CinemaCardViewModel> _toggleFavorite;
+
+    public CinemaCardViewModel(CinemaMovie movie, PlaybackPosition? resume, Action<CinemaMovie> play,
+        Action<CinemaCardViewModel> select, Action<CinemaCardViewModel> toggleFavorite)
+        : this([movie], play, select, toggleFavorite)
+    {
+        Resume = resume;
+    }
+
+    public CinemaCardViewModel(IReadOnlyList<CinemaMovie> episodes, Action<CinemaMovie> play,
+        Action<CinemaCardViewModel> select, Action<CinemaCardViewModel> toggleFavorite)
+    {
+        _play = play;
+        _select = select;
+        _toggleFavorite = toggleFavorite;
+        var head = episodes[0];
+        Head = head;
+        Episodes = episodes.OrderBy(e => e.Season ?? 1).ThenBy(e => e.Episode ?? 0).ToList();
+        Kind = head.IsSeries ? "series" : "movie";
+        Title = head.IsSeries ? head.SeriesTitle ?? head.Title : head.Title;
+        Year = head.Year;
+        Rating = head.Rating;
+        RuntimeMinutes = head.RuntimeMinutes;
+        PosterPath = head.PosterPath;
+        BackdropPath = head.BackdropPath;
+        Overview = head.Overview;
+        GenresText = head.Genres;
+        Cast = head.Cast;
+        Matched = head.TmdbId is not null;
+        Favorite = head.Favorite;
+        SeasonCount = Episodes.Select(e => e.Season ?? 1).Distinct().Count();
+        InitSeason();
+    }
+
+    public CinemaMovie Head { get; }
+    public string Kind { get; }
+    public bool IsSeries => Kind == "series";
+    public string Title { get; }
+    public int? Year { get; }
+    public double? Rating { get; }
+    public int? RuntimeMinutes { get; }
+    public string? PosterPath { get; }
+    public string? BackdropPath { get; }
+    public string? Overview { get; }
+    public string? GenresText { get; }
+    public IReadOnlyList<TmdbCastMember> Cast { get; }
+    public bool Matched { get; }
+    public List<CinemaMovie> Episodes { get; }
+    public int EpisodeCount => Episodes.Count;
+    public int SeasonCount { get; }
+
+    /// <summary>搜索/筛选匹配用全文:标题、类型、文件路径、演员。</summary>
+    public string SearchText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool Favorite { get; private set; }
+
+    /// <summary>当前续播集(电影=本片;剧集=第一集未看完的分集)。</summary>
+    public CinemaMovie? ResumeTarget { get; private set; }
+
+    /// <summary>续播位置;看完/未开头为 null。</summary>
+    public PlaybackPosition? Resume { get; private set; }
+
+    /// <summary>续播目标集的观看比例 0~1。</summary>
+    public double ProgressFraction { get; private set; }
+
+    /// <summary>剧集:已看完的分集数。</summary>
+    public int WatchedCount { get; private set; }
+
+    public bool IsWatched => IsSeries ? WatchedCount >= EpisodeCount && EpisodeCount > 0 : Watched;
+    public bool IsWatching => !IsWatched && Resume is not null;
+    public bool HasCast => Cast.Count > 0;
+
+    private bool Watched { get; set; }
+
+    /// <summary>角标文本:评分星级旁的观看状态。</summary>
+    public string StateText => IsWatched ? "已看" : IsWatching ? "在看" : Matched ? "未看" : "待识别";
+
+    /// <summary>卡片下的进度条是否可见。</summary>
+    public bool HasProgress => ProgressFraction > 0.01 && !IsWatched;
+
+    /// <summary>一行摘要:电影「剩 32 分钟」;剧集「看到 S1E4 · 48%」。</summary>
+    public string ProgressText
+    {
+        get
+        {
+            if (IsWatched)
+            {
+                return IsSeries ? $"全 {EpisodeCount} 集已看" : "已看完";
+            }
+
+            if (Resume is not null)
+            {
+                var percent = (int)Math.Round(ProgressFraction * 100);
+                return IsSeries && ResumeTarget is { } ep
+                    ? $"看到 S{ep.Season ?? 1:E2}E{ep.Episode:00} · {percent}%"
+                    : $"剩 {Math.Max(1, (int)((Resume.DurationMs - Resume.PositionMs) / 60000))} 分钟 · {percent}%";
+            }
+
+            return IsSeries ? $"{EpisodeCount} 集" : Year is null ? "" : $"{Year}";
+        }
+    }
+
+    /// <summary>由影院面板在重建卡片时填入观看状态。</summary>
+    public void SetProgress(IReadOnlyDictionary<string, PlaybackPosition> progressMap)
+    {
+        _progressMap = progressMap;
+        WatchedCount = 0;
+        ResumeTarget = null;
+        Resume = null;
+        Watched = false;
+        ProgressFraction = 0;
+
+        if (IsSeries)
+        {
+            foreach (var episode in Episodes)
+            {
+                if (progressMap.TryGetValue(episode.FilePath, out var pos))
+                {
+                    if (IsFinished(pos))
+                    {
+                        WatchedCount++;
+                    }
+                    else if (pos.PositionMs >= 5_000 && ResumeTarget is null)
+                    {
+                        ResumeTarget = episode;
+                        Resume = pos;
+                    }
+                    else if (ResumeTarget is null)
+                    {
+                        // 没有可续播集时按「下一集」定位:第一集没看完标记的。
+                        ResumeTarget ??= episode;
+                    }
+                }
+                else if (ResumeTarget is null)
+                {
+                    ResumeTarget = episode;
+                }
+            }
+
+            if (ResumeTarget is not null && progressMap.TryGetValue(ResumeTarget.FilePath, out var target))
+            {
+                Resume = IsFinished(target) ? null : target;
+                ProgressFraction = target.DurationMs > 0
+                    ? Math.Clamp((double)target.PositionMs / target.DurationMs, 0, 1)
+                    : 0;
+            }
+        }
+        else
+        {
+            ResumeTarget = Head;
+            if (progressMap.TryGetValue(Head.FilePath, out var pos))
+            {
+                if (IsFinished(pos))
+                {
+                    Watched = true;
+                    ProgressFraction = 1;
+                }
+                else
+                {
+                    Resume = pos.PositionMs >= 5_000 ? pos : null;
+                    ProgressFraction = pos.DurationMs > 0
+                        ? Math.Clamp((double)pos.PositionMs / pos.DurationMs, 0, 1)
+                        : 0;
+                }
+            }
+        }
+
+        SearchText = string.Join(' ', Title, GenresText, Head.FilePath,
+            string.Join(' ', Cast.Select(c => c.Name))).ToLowerInvariant();
+        OnPropertyChanged(nameof(ResumeTarget));
+        OnPropertyChanged(nameof(Resume));
+        OnPropertyChanged(nameof(ProgressFraction));
+        OnPropertyChanged(nameof(ProgressPercent));
+        OnPropertyChanged(nameof(WatchedCount));
+        OnPropertyChanged(nameof(IsWatched));
+        OnPropertyChanged(nameof(IsWatching));
+        OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(HasProgress));
+        OnPropertyChanged(nameof(ProgressText));
+        OnPropertyChanged(nameof(PlayButtonText));
+        RebuildSeasonEpisodes();
+    }
+
+    public void SetFavorite(bool favorite)
+    {
+        Favorite = favorite;
+        OnPropertyChanged(nameof(Favorite));
+    }
+
+    // —— 详情页与卡片角标用的展示字段 ——
+
+    public string RatingText => Rating is null or 0 ? string.Empty : $"★{Rating:0.0}";
+
+    public string YearText => Year?.ToString() ?? string.Empty;
+
+    /// <summary>一行元信息:年份 · 片长 · 类型。</summary>
+    public string MetaLine
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Year is { } year)
+            {
+                parts.Add(year.ToString());
+            }
+
+            if (!IsSeries && RuntimeMinutes is > 0)
+            {
+                parts.Add($"{RuntimeMinutes} 分钟");
+            }
+
+            if (IsSeries)
+            {
+                parts.Add($"{SeasonCount} 季 {EpisodeCount} 集");
+            }
+
+            if (!string.IsNullOrEmpty(GenresText))
+            {
+                parts.Add(GenresText);
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public double ProgressPercent => Math.Round(ProgressFraction * 100);
+
+    public string PlayButtonText =>
+        Resume is not null ? $"▶ 续播 {ProgressPercent}%" : "▶ 播放";
+
+    public string FavoriteText => Favorite ? "★ 已收藏" : "☆ 收藏";
+
+    /// <summary>剧集:全部季号;电影为空。</summary>
+    public IReadOnlyList<int> Seasons => IsSeries
+        ? Episodes.Select(e => e.Season ?? 1).Distinct().OrderBy(s => s).ToList()
+        : [];
+
+    [ObservableProperty]
+    public partial int SelectedSeason { get; set; }
+
+    /// <summary>当前季的分集行(详情页)。</summary>
+    public ObservableCollection<CinemaEpisodeItem> SeasonEpisodes { get; } = new();
+
+    /// <summary>剧集卡在构造时定到第一集所在季。</summary>
+    public void InitSeason()
+    {
+        if (IsSeries)
+        {
+            SelectedSeason = Seasons.FirstOrDefault();
+            RebuildSeasonEpisodes();
+        }
+    }
+
+    [RelayCommand]
+    private void SelectSeason(object? parameter)
+    {
+        if (parameter is int season || (parameter is string text && int.TryParse(text, out season)))
+        {
+            SelectedSeason = season;
+            RebuildSeasonEpisodes();
+        }
+    }
+
+    private void RebuildSeasonEpisodes()
+    {
+        SeasonEpisodes.Clear();
+        if (!IsSeries)
+        {
+            return;
+        }
+
+        foreach (var episode in Episodes.Where(e => (e.Season ?? 1) == SelectedSeason)
+                     .OrderBy(e => e.Episode ?? 0))
+        {
+            var watched = false;
+            var fraction = 0d;
+            if (_progressMap is not null && _progressMap.TryGetValue(episode.FilePath, out var pos))
+            {
+                watched = pos.DurationMs > 0 && pos.PositionMs > pos.DurationMs - 10_000;
+                fraction = watched
+                    ? 1
+                    : pos.DurationMs > 0 ? Math.Clamp((double)pos.PositionMs / pos.DurationMs, 0, 1) : 0;
+            }
+
+            var percent = (int)Math.Round(fraction * 100);
+            SeasonEpisodes.Add(new CinemaEpisodeItem(
+                episode,
+                $"第{episode.Episode ?? 0}集",
+                watched ? "已看" : fraction > 0.01 ? $"{percent}%" : string.Empty,
+                fraction,
+                watched));
+        }
+    }
+
+    /// <summary>重建卡片时由影院面板注入进度表,供分集行换季重算。</summary>
+    public void AttachProgressMap(IReadOnlyDictionary<string, PlaybackPosition>? progressMap)
+    {
+        _progressMap = progressMap;
+        RebuildSeasonEpisodes();
+    }
+
+    private IReadOnlyDictionary<string, PlaybackPosition>? _progressMap;
+
+    [RelayCommand]
+    private void OpenDetail() => _select(this);
+
+    /// <summary>海报/列表项单击进入详情。</summary>
+    [RelayCommand]
+    private void Play(object? parameter)
+    {
+        var episode = parameter as CinemaMovie ?? ResumeTarget ?? Episodes[0];
+        _play(episode);
+    }
+
+    [RelayCommand]
+    private void ToggleFavorite() => _toggleFavorite(this);
+
+    private static bool IsFinished(PlaybackPosition pos) =>
+        pos.DurationMs > 0 && pos.PositionMs > pos.DurationMs - 10_000;
+}
+
+/// <summary>详情页里的分集行。</summary>
+public sealed record CinemaEpisodeItem(
+    CinemaMovie Source,
+    string Label,
+    string Badge,
+    double Fraction,
+    bool Watched)
+{
+    public bool HasFraction => Fraction > 0.01;
+
+    public int Percent => (int)Math.Round(Fraction * 100);
+}

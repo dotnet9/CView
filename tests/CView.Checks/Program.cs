@@ -17,6 +17,7 @@ using CView.Playback.Probe;
 using CView.Playback.TvClip;
 using CView.Playback.Subtitles;
 using LibVLCSharp.Shared;
+using Microsoft.Data.Sqlite;
 using SkiaSharp;
 using System.Text;
 
@@ -798,6 +799,72 @@ void RunTmdbChecks()
     Expect(detail.Directors.Count == 1 && detail.Directors[0] == "诺兰", "导演按 job 过滤");
     Expect(detail.TrailerUrl == "https://youtu.be/trailerXYZ", "优先取正式预告片");
     Expect(detail.BackdropUrl.StartsWith("https://image.tmdb.org/t/p/w1280"), "背景图用 w1280");
+    Expect(detail.Cast.Count == 0, "无演员时安全为空");
+
+    const string castJson = """
+    {
+      "id": 1,
+      "title": "普通电影",
+      "credits": {
+        "crew": [],
+        "cast": [
+          { "name": "演员甲", "character": "主角" },
+          { "name": "演员乙", "character": "配角" },
+          { "name": "演员丙" }
+        ]
+      }
+    }
+    """;
+    var castDetail = TmdbClient.ParseDetail(castJson);
+    Expect(castDetail.Cast.Count == 3 && castDetail.Cast[0].Name == "演员甲"
+        && castDetail.Cast[0].Character == "主角", "演员表提取");
+    Expect(castDetail.Cast[2].Character is null, "缺角色字段安全为空");
+
+    const string searchTvJson = """
+    {
+      "results": [
+        {
+          "id": 94605,
+          "name": "诡秘之主",
+          "original_name": "Lord of the Mysteries",
+          "poster_path": "/abc.jpg",
+          "first_air_date": "2025-06-02",
+          "vote_average": 8.7
+        }
+      ]
+    }
+    """;
+    var searchTv = TmdbClient.ParseSearch(searchTvJson, tv: true);
+    Expect(searchTv.Count == 1 && searchTv[0].Title == "诡秘之主"
+        && searchTv[0].OriginalTitle == "Lord of the Mysteries"
+        && searchTv[0].ReleaseDate == "2025-06-02",
+        "剧集搜索按 name/first_air_date 解析");
+
+    const string tvDetailJson = """
+    {
+      "id": 94605,
+      "name": "诡秘之主",
+      "original_name": "Lord of the Mysteries",
+      "overview": "蒸汽与机械的浪潮……",
+      "backdrop_path": "/bg.jpg",
+      "first_air_date": "2025-06-02",
+      "vote_average": 8.7,
+      "number_of_seasons": 2,
+      "genres": [ { "id": 10765, "name": "科幻" }, { "id": 16, "name": "动画" } ],
+      "credits": {
+        "cast": [ { "name": "克莱恩", "character": "愚者" } ]
+      },
+      "videos": {
+        "results": [ { "site": "YouTube", "type": "Trailer", "key": "tvTrailer1" } ]
+      }
+    }
+    """;
+    var tvDetail = TmdbClient.ParseTvDetail(tvDetailJson);
+    Expect(tvDetail.Id == 94605 && tvDetail.Title == "诡秘之主" && tvDetail.SeasonCount == 2,
+        "剧集详情基础字段");
+    Expect(tvDetail.Genres.Count == 2 && tvDetail.Cast[0].Name == "克莱恩",
+        "剧集类型与演员提取");
+    Expect(tvDetail.TrailerUrl == "https://youtu.be/tvTrailer1", "剧集预告片提取");
 
     // 真实链路:设置了 TMDB_API_KEY 才联网验证。
     var apiKey = Environment.GetEnvironmentVariable("TMDB_API_KEY");
@@ -816,40 +883,107 @@ void RunCinemaChecks()
 {
     // 文件名解析:中文+年份+发布标签、纯英文名、无信息名。
     var p1 = MovieNameParser.Parse("肖申克的救赎.1994.BluRay.1080p.x264-CHS.mkv");
-    Expect(p1.Title == "肖申克的救赎" && p1.Year == 1994, "中文名+年份+标签解析");
+    Expect(p1.Title == "肖申克的救赎" && p1.Year == 1994 && !p1.IsSeries, "中文名+年份+标签解析");
     var p2 = MovieNameParser.Parse("Inception (2010) 1080p WEB-DL H265.mp4");
     Expect(p2.Title == "Inception" && p2.Year == 2010, "括号年份与 Web-DL 标签解析");
     var p3 = MovieNameParser.Parse(" home movie.mp4 ");
     Expect(p3.Title == "home movie" && p3.Year is null, "无标签文件名原样保留");
 
-    // 影院库:扫描入库 → 待刮削 → 匹配写回。
+    // 剧集标记:S01E02 / s2e10 / 纯集号 / 中文第几集第几季。
+    var s1 = MovieNameParser.Parse("庆余年.S02E05.2024.2160p.WEB-DL.mp4");
+    Expect(s1.Title == "庆余年" && s1.Year == 2024 && s1.Season == 2 && s1.Episode == 5 && s1.IsSeries,
+        "SxxExx 剧集解析");
+    var s2 = MovieNameParser.Parse("Friends.s1e2.The.One.Where.mkv");
+    Expect(s2.Title == "Friends" && s2.Season == 1 && s2.Episode == 2, "小写 s1e2 解析");
+    var s3 = MovieNameParser.Parse("某综艺.EP03.2025.mp4");
+    Expect(s3.Title == "某综艺" && s3.Season is null && s3.Episode == 3, "EP 集号解析");
+    var s4 = MovieNameParser.Parse("故宫 第03集 1080p.mkv");
+    Expect(s4.Title == "故宫" && s4.Episode == 3, "中文「第N集」解析");
+    var s5 = MovieNameParser.Parse("琅琊榜 第2季 第10集.mkv");
+    Expect(s5.Title == "琅琊榜" && s5.Season == 2 && s5.Episode == 10, "中文季+集解析");
+
+    // 影院库:扫描入库(含剧集)→ 剧集归组 → 匹配写回 → 收藏。
     var work = Path.Combine(Path.GetTempPath(), "cview-cinema-" + Guid.NewGuid().ToString("N"));
     var movies = Path.Combine(work, "movies");
     Directory.CreateDirectory(Path.Combine(movies, "sub"));
     File.WriteAllBytes(Path.Combine(movies, "肖申克的救赎.1994.mkv"), "v"u8);
     File.WriteAllBytes(Path.Combine(movies, "sub", "Inception.2010.1080p.BluRay.mkv"), "v"u8);
+    File.WriteAllBytes(Path.Combine(movies, "诡秘之主.S01E01.2025.mkv"), "v"u8);
+    File.WriteAllBytes(Path.Combine(movies, "诡秘之主.S01E02.2025.mkv"), "v"u8);
+    File.WriteAllBytes(Path.Combine(movies, "诡秘之主.S01E03.2025.mkv"), "v"u8);
     File.WriteAllBytes(Path.Combine(movies, "notes.txt"), "忽略"u8);
 
     var db = new CView.Infrastructure.Cinema.CinemaDatabase(Path.Combine(work, "Cinema.db"));
     var inserted = db.ImportFolder(movies);
-    Expect(inserted == 2, "递归扫描入库 2 部影片(文本文件忽略)");
+    Expect(inserted == 5, "递归扫描入库 5 个视频(文本文件忽略)");
+
+    var all0 = db.GetAll();
+    Expect(all0.Count == 5, "全表 5 行(剧集按分集存)");
+    var series = all0.Where(m => m.IsSeries).ToList();
+    Expect(series.Count == 3 && series.All(m => m.SeriesTitle == "诡秘之主"),
+        "剧集行归到同一 series_title");
 
     var unmatched = db.GetUnmatched();
-    Expect(unmatched.Count == 2 && unmatched.All(m => m.TmdbId is null), "初始全部待刮削");
+    Expect(unmatched.Count == 3, "剧集按系列去重后待刮削 3 项(电影 2 + 剧集 1)");
+    Expect(unmatched.Count(m => m.IsSeries) == 1, "剧集待刮削只出现一次");
 
-    var detail = new TmdbMovieDetail(27205, "Inception", "Inception", "A thief...",
+    var movieDetail = new TmdbMovieDetail(27205, "Inception", "Inception", "A thief...",
         "https://image.tmdb.org/t/p/w500/x.jpg", string.Empty, "2010-07-16", 8.4,
-        ["科幻"], 148, ["诺兰"], "https://youtu.be/x");
+        ["科幻"], 148, ["诺兰"], [new TmdbCastMember("演员甲", "主角")], "https://youtu.be/x");
     var inception = unmatched.Single(m => m.Title == "Inception");
-    db.SaveMatch(inception.FilePath, detail, 27205);
+    db.SaveMatch(inception.FilePath, movieDetail, 27205);
+
+    var tvDetail = new TmdbTvDetail(94605, "诡秘之主", "Lord of the Mysteries", "蒸汽与机械……",
+        "https://image.tmdb.org/t/p/w500/tv.jpg", "https://image.tmdb.org/t/p/w1280/bg.jpg",
+        "2025-06-02", 8.7, ["科幻", "动画"], 2,
+        [new TmdbCastMember("克莱恩", "愚者")], "https://youtu.be/tv");
+    var updated = db.SaveTvMatch("诡秘之主", tvDetail, 94605);
+    Expect(updated == 3, "剧集匹配写回全部 3 个分集");
 
     var all = db.GetAll();
-    Expect(all.Count == 2, "影片总数不变");
-    var matched = all.Single(m => m.TmdbId is not null);
-    Expect(matched.TmdbId == 27205 && matched.Title == "Inception" && matched.RuntimeMinutes == 148
-        && matched.PosterPath is not null && matched.Year == 2010,
-        "刮削信息写回且本地年份保留");
-    Expect(db.GetUnmatched().Count == 1, "余下一部待刮削");
+    var matched = all.Single(m => m.TmdbId == 27205);
+    Expect(matched.Title == "Inception" && matched.RuntimeMinutes == 148
+        && matched.PosterPath is not null && matched.Year == 2010 && matched.Cast.Count == 1,
+        "电影刮削信息写回且本地年份保留");
+    var episodes = all.Where(m => m.TmdbId == 94605).ToList();
+    Expect(episodes.Count == 3 && episodes.All(e => e.PosterPath == tvDetail.PosterUrl)
+        && episodes.All(e => e.Genres == "科幻/动画") && episodes.All(e => e.Cast.Count == 1),
+        "剧集海报/类型/演员冗余到每个分集");
+
+    db.SetFavorite(episodes[0].FilePath, true);
+    Expect(db.GetAll().Single(m => m.FilePath == episodes[0].FilePath).Favorite,
+        "收藏开关落库");
+
+    // 旧库升级:按旧表结构建库再打开,新列自动补齐。
+    var oldDbPath = Path.Combine(work, "Old.db");
+    using (var old = new SqliteConnection($"Data Source={oldDbPath}"))
+    {
+        old.Open();
+        using var create = old.CreateCommand();
+        create.CommandText =
+            """
+            CREATE TABLE IF NOT EXISTS movies (
+                file_path   TEXT PRIMARY KEY NOT NULL,
+                title       TEXT NOT NULL,
+                year        INTEGER,
+                file_size   INTEGER NOT NULL,
+                tmdb_id     INTEGER,
+                poster_path TEXT,
+                overview    TEXT,
+                rating      REAL,
+                runtime     INTEGER
+            );
+            INSERT INTO movies (file_path, title, year, file_size)
+            VALUES ('/x/老片.mkv', '老片', '1999', '10');
+            """;
+        create.ExecuteNonQuery();
+    }
+
+    var upgraded = new CView.Infrastructure.Cinema.CinemaDatabase(oldDbPath);
+    var migrated = upgraded.GetAll();
+    Expect(migrated.Count == 1 && migrated[0].Kind == "movie" && !migrated[0].Favorite,
+        "旧库自动补列升级,旧行不丢");
+    Expect(upgraded.GetUnmatched().Count == 1, "升级后的旧行仍可刮削");
 
     try
     {

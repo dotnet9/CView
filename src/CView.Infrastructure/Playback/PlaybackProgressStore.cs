@@ -108,6 +108,23 @@ public sealed class PlaybackProgressStore
         return list;
     }
 
+    /// <summary>全部进度(路径 → 位置),供影院卡片统计已看/在看。</summary>
+    public IReadOnlyDictionary<string, PlaybackPosition> GetAll()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT file_path, position_ms, duration_ms, updated_at FROM progress";
+        using var reader = command.ExecuteReader();
+        var map = new Dictionary<string, PlaybackPosition>();
+        while (reader.Read())
+        {
+            map[reader.GetString(0)] =
+                new PlaybackPosition(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3));
+        }
+
+        return map;
+    }
+
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection($"Data Source={_dbPath}");

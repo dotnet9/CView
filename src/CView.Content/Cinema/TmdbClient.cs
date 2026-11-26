@@ -12,7 +12,10 @@ public sealed record TmdbSearchItem(
     string? ReleaseDate,
     double Rating);
 
-/// <summary>影片详情:含类型、导演与预告片。</summary>
+/// <summary>演职人员:演员名 + 饰演角色。</summary>
+public sealed record TmdbCastMember(string Name, string? Character);
+
+/// <summary>影片详情:含类型、演职员、导演与预告片。</summary>
 public sealed record TmdbMovieDetail(
     int Id,
     string Title,
@@ -25,6 +28,22 @@ public sealed record TmdbMovieDetail(
     IReadOnlyList<string> Genres,
     int RuntimeMinutes,
     IReadOnlyList<string> Directors,
+    IReadOnlyList<TmdbCastMember> Cast,
+    string? TrailerUrl);
+
+/// <summary>剧集详情:季数来自 number_of_seasons,集表按文件实际行展示。</summary>
+public sealed record TmdbTvDetail(
+    int Id,
+    string Title,
+    string? OriginalTitle,
+    string? Overview,
+    string? PosterUrl,
+    string? BackdropUrl,
+    string? FirstAirDate,
+    double Rating,
+    IReadOnlyList<string> Genres,
+    int SeasonCount,
+    IReadOnlyList<TmdbCastMember> Cast,
     string? TrailerUrl);
 
 /// <summary>
@@ -51,6 +70,19 @@ public sealed class TmdbClient(string apiKey, string language = "zh-CN", HttpCli
         return ParseSearch(json);
     }
 
+    public async Task<IReadOnlyList<TmdbSearchItem>> SearchTvAsync(
+        string query, int? firstAirYear = null, CancellationToken cancellationToken = default)
+    {
+        var url = $"{Base}/search/tv?api_key={_apiKey}&language={language}&query={Uri.EscapeDataString(query)}";
+        if (firstAirYear is > 0)
+        {
+            url += $"&first_air_date_year={firstAirYear}";
+        }
+
+        var json = await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return ParseSearch(json, tv: true);
+    }
+
     public async Task<TmdbMovieDetail?> GetMovieAsync(
         int id, CancellationToken cancellationToken = default)
     {
@@ -59,24 +91,37 @@ public sealed class TmdbClient(string apiKey, string language = "zh-CN", HttpCli
         return ParseDetail(json);
     }
 
+    public async Task<TmdbTvDetail?> GetTvAsync(
+        int id, CancellationToken cancellationToken = default)
+    {
+        var url = $"{Base}/tv/{id}?api_key={_apiKey}&language={language}&append_to_response=credits,videos";
+        var json = await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return ParseTvDetail(json);
+    }
+
     /// <summary>海报/背景图完整地址。</summary>
     public static string ImageUrl(string? path, string size = "w500") =>
         string.IsNullOrEmpty(path) ? string.Empty : $"https://image.tmdb.org/t/p/{size}{path}";
 
-    /// <summary>解析搜索响应;公开以便采样测试。</summary>
-    public static IReadOnlyList<TmdbSearchItem> ParseSearch(string json)
+    /// <summary>解析搜索响应;公开以便采样测试。剧集搜索结果字段是 name/first_air_date。</summary>
+    public static IReadOnlyList<TmdbSearchItem> ParseSearch(string json, bool tv = false)
     {
         using var document = JsonDocument.Parse(json);
         var items = new List<TmdbSearchItem>();
         foreach (var item in document.RootElement.GetProperty("results").EnumerateArray())
         {
+            var title = tv
+                ? (Str(item, "name") ?? string.Empty)
+                : (Str(item, "title") ?? string.Empty);
+            var original = tv ? Str(item, "original_name") : Str(item, "original_title");
+            var date = tv ? Str(item, "first_air_date") : Str(item, "release_date");
             items.Add(new TmdbSearchItem(
                 item.GetProperty("id").GetInt32(),
-                item.TryGetProperty("title", out var title) ? title.GetString() ?? string.Empty : string.Empty,
-                Str(item, "original_title"),
+                title,
+                original,
                 Str(item, "overview"),
                 ImageUrl(Str(item, "poster_path"), "w342"),
-                Str(item, "release_date") is { Length: > 0 } date ? date : null,
+                date is { Length: > 0 } ? date : null,
                 item.TryGetProperty("vote_average", out var rating) ? rating.GetDouble() : 0));
         }
 
@@ -88,18 +133,9 @@ public sealed class TmdbClient(string apiKey, string language = "zh-CN", HttpCli
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
+        var cast = ParseCast(root);
 
-        var genres = new List<string>();
-        if (root.TryGetProperty("genres", out var genreArray))
-        {
-            foreach (var g in genreArray.EnumerateArray())
-            {
-                if (g.TryGetProperty("name", out var name))
-                {
-                    genres.Add(name.GetString() ?? string.Empty);
-                }
-            }
-        }
+        var genres = ParseGenres(root);
 
         var directors = new List<string>();
         if (root.TryGetProperty("credits", out var credits)
@@ -116,6 +152,82 @@ public sealed class TmdbClient(string apiKey, string language = "zh-CN", HttpCli
             }
         }
 
+        return new TmdbMovieDetail(
+            root.GetProperty("id").GetInt32(),
+            Str(root, "title") ?? string.Empty,
+            Str(root, "original_title"),
+            Str(root, "overview"),
+            ImageUrl(Str(root, "poster_path")),
+            ImageUrl(Str(root, "backdrop_path"), "w1280"),
+            Str(root, "release_date") is { Length: > 0 } date ? date : null,
+            root.TryGetProperty("vote_average", out var vote) ? vote.GetDouble() : 0,
+            genres,
+            root.TryGetProperty("runtime", out var runtime) ? runtime.GetInt32() : 0,
+            directors,
+            cast,
+            ParseTrailer(root));
+    }
+
+    /// <summary>解析剧集详情;公开以便采样测试。</summary>
+    public static TmdbTvDetail ParseTvDetail(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        return new TmdbTvDetail(
+            root.GetProperty("id").GetInt32(),
+            Str(root, "name") ?? string.Empty,
+            Str(root, "original_name"),
+            Str(root, "overview"),
+            ImageUrl(Str(root, "poster_path")),
+            ImageUrl(Str(root, "backdrop_path"), "w1280"),
+            Str(root, "first_air_date") is { Length: > 0 } date ? date : null,
+            root.TryGetProperty("vote_average", out var vote) ? vote.GetDouble() : 0,
+            ParseGenres(root),
+            root.TryGetProperty("number_of_seasons", out var seasons) ? seasons.GetInt32() : 0,
+            ParseCast(root),
+            ParseTrailer(root));
+    }
+
+    private static IReadOnlyList<string> ParseGenres(JsonElement root)
+    {
+        var genres = new List<string>();
+        if (root.TryGetProperty("genres", out var genreArray))
+        {
+            foreach (var g in genreArray.EnumerateArray())
+            {
+                if (g.TryGetProperty("name", out var name))
+                {
+                    genres.Add(name.GetString() ?? string.Empty);
+                }
+            }
+        }
+
+        return genres;
+    }
+
+    private static IReadOnlyList<TmdbCastMember> ParseCast(JsonElement root)
+    {
+        var cast = new List<TmdbCastMember>();
+        if (root.TryGetProperty("credits", out var credits)
+            && credits.TryGetProperty("cast", out var castArray))
+        {
+            foreach (var member in castArray.EnumerateArray().Take(6))
+            {
+                var name = Str(member, "name");
+                if (string.IsNullOrEmpty(name))
+                {
+                    continue;
+                }
+
+                cast.Add(new TmdbCastMember(name, Str(member, "character")));
+            }
+        }
+
+        return cast;
+    }
+
+    private static string? ParseTrailer(JsonElement root)
+    {
         string? trailer = null;
         if (root.TryGetProperty("videos", out var videos)
             && videos.TryGetProperty("results", out var videoList))
@@ -138,19 +250,7 @@ public sealed class TmdbClient(string apiKey, string language = "zh-CN", HttpCli
             }
         }
 
-        return new TmdbMovieDetail(
-            root.GetProperty("id").GetInt32(),
-            root.TryGetProperty("title", out var t) ? t.GetString() ?? string.Empty : string.Empty,
-            Str(root, "original_title"),
-            Str(root, "overview"),
-            ImageUrl(Str(root, "poster_path")),
-            ImageUrl(Str(root, "backdrop_path"), "w1280"),
-            Str(root, "release_date") is { Length: > 0 } date ? date : null,
-            root.TryGetProperty("vote_average", out var vote) ? vote.GetDouble() : 0,
-            genres,
-            root.TryGetProperty("runtime", out var runtime) ? runtime.GetInt32() : 0,
-            directors,
-            trailer);
+        return trailer;
     }
 
     private static string? Str(JsonElement element, string name) =>

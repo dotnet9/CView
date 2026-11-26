@@ -6,65 +6,87 @@ using CView.Infrastructure.Cinema;
 
 namespace CView.App.Views;
 
-/// <summary>影院面板:扫描影片文件夹、TMDB 补全、详情与播放。</summary>
+/// <summary>影院面板:海报墙浏览、详情侧栏与播放;详情静态文本与图片在此接线。</summary>
 public partial class CinemaView : UserControl
 {
+    private CinemaViewModel? _vm;
+    private bool _wired;
+
     public CinemaView()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => ShowDetail(DataContext as CinemaViewModel);
+        DataContextChanged += (_, _) => Wire(DataContext as CinemaViewModel);
     }
 
-    private void ShowDetail(CinemaViewModel? vm)
+    private void Wire(CinemaViewModel? vm)
     {
+        _vm = vm;
         if (vm is null)
         {
             return;
         }
 
-        vm.PropertyChanged += (_, e) =>
+        if (!_wired)
         {
-            if (e.PropertyName == nameof(CinemaViewModel.Selected))
+            _wired = true;
+            vm.PropertyChanged += (_, e) =>
             {
-                ShowMovie(vm.Selected);
-            }
-        };
-        ShowMovie(vm.Selected);
+                if (e.PropertyName == nameof(CinemaViewModel.Selected))
+                {
+                    ShowDetail(vm.Selected);
+                }
+            };
+            vm.PlayRequested += (_, episode) => Play(episode);
+        }
+
+        ShowDetail(vm.Selected);
     }
 
-    private void ShowMovie(CinemaMovie? movie)
+    private void ShowDetail(CinemaCardViewModel? card)
     {
-        if (movie is null)
+        if (card is null || _vm is null)
         {
             return;
         }
 
-        DetailTitle.Text = movie.Year is null ? movie.Title : $"{movie.Title} ({movie.Year})";
-        DetailMeta.Text = movie.TmdbId is null
-            ? "尚未刮削"
-            : $"★{movie.Rating:0.0} · {movie.RuntimeMinutes} 分钟";
-        DetailOverview.Text = movie.Overview ?? "选择影片文件夹扫描,或填入 TMDB Key 后刮削补全。";
-        Poster.Source = null;
-        (DataContext as CinemaViewModel)?.LoadPosterAsync(movie, bitmap => Poster.Source = bitmap);
+        DetailTitle.Text = card.IsSeries || card.Year is null ? card.Title : $"{card.Title} ({card.Year})";
+        DetailMeta.Text = card.Matched ? card.MetaLine : $"{card.MetaLine} · 待刮削识别";
+        DetailGenres.Text = card.GenresText ?? string.Empty;
+        DetailOverview.Text = string.IsNullOrEmpty(card.Overview)
+            ? "尚无简介:刮削后自动补全。"
+            : card.Overview;
+        PlayButton.Content = card.PlayButtonText;
+        FavButton.Content = card.FavoriteText;
+
+        DetailPoster.Source = null;
+        DetailBackdrop.Source = null;
+        _vm.LoadImageAsync(card.PosterPath, bitmap => DetailPoster.Source = bitmap);
+        _vm.LoadImageAsync(card.BackdropPath, bitmap => DetailBackdrop.Source = bitmap);
     }
 
-    private void Play(CinemaMovie movie)
+    /// <summary>播放并按原有链路落进度;窗口关闭后刷新卡片观看状态。</summary>
+    private void Play(CinemaMovie episode)
     {
-        if (TopLevel.GetTopLevel(this) is not Window window || DataContext is not CinemaViewModel vm)
+        if (TopLevel.GetTopLevel(this) is not Window window || _vm is null)
         {
             return;
         }
 
-        var session = vm.PlayerFactory();
-        var resume = vm.Playback.GetResumable(movie.FilePath)?.PositionMs ?? 0;
-        var player = new PlayerViewModel(session, movie.Title, new Uri(movie.FilePath),
-            resume, (position, duration) => vm.Playback.Save(movie.FilePath, position, duration));
-        _ = new PlayerWindow(player).ShowDialog(window);
+        var title = episode.IsSeries
+            ? $"{episode.SeriesTitle ?? episode.Title} S{episode.Season ?? 1:E2}E{episode.Episode:00}"
+            : episode.Title;
+        var resume = _vm.Playback.GetResumable(episode.FilePath)?.PositionMs ?? 0;
+        var session = _vm.PlayerFactory();
+        var player = new PlayerViewModel(session, title, new Uri(episode.FilePath),
+            resume, (position, duration) => _vm.Playback.Save(episode.FilePath, position, duration));
+        var dialog = new PlayerWindow(player);
+        _ = dialog.ShowDialog(window).ContinueWith(
+            _ => Avalonia.Threading.Dispatcher.UIThread.Post(() => _vm?.RefreshProgress()));
     }
 
     private async void OnScanClicked(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is not { } topLevel || DataContext is not CinemaViewModel vm)
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || _vm is null)
         {
             return;
         }
@@ -77,15 +99,26 @@ public partial class CinemaView : UserControl
 
         if (folders.Count > 0)
         {
-            await vm.ScanFolderAsync(folders[0].Path.LocalPath);
+            await _vm.ScanFolderAsync(folders[0].Path.LocalPath);
         }
     }
 
     private void OnPlayClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is CinemaViewModel { Selected: { } movie })
+        if (_vm?.Selected is { } card)
         {
-            Play(movie);
+            _vm.PlayEpisode(card.ResumeTarget ?? card.Episodes[0]);
         }
     }
+
+    private void OnFavClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vm?.Selected is { } card)
+        {
+            _vm.ToggleFavorite(card);
+            FavButton.Content = card.FavoriteText;
+        }
+    }
+
+    private void OnCloseDetailClicked(object? sender, RoutedEventArgs e) => _vm!.Selected = null;
 }
