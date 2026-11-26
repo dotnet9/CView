@@ -58,11 +58,24 @@ public partial class EditorViewModel : ObservableObject
     [ObservableProperty]
     public partial string CurveLabel { get; private set; } = "曲线:无";
 
+    /// <summary>几何变换标签(旋转步数 + 镜像)。</summary>
+    [ObservableProperty]
+    public partial string TransformLabel { get; private set; } = "几何:原样";
+
+    /// <summary>LUT 标签(导入 .cube 后显示文件名)。</summary>
+    [ObservableProperty]
+    public partial string CubeLabel { get; private set; } = "LUT:无";
+
     /// <summary>操作反馈行。</summary>
     [ObservableProperty]
     public partial string StatusHint { get; set; } = string.Empty;
 
     public event EventHandler? RequestClose;
+
+    private int _rotationQuarter;
+    private bool _flipH;
+    private bool _flipV;
+    private CView.Core.Imaging.CubeLut? _cube;
 
     partial void OnBrightnessChanged(float value) => QueuePreview();
     partial void OnContrastChanged(float value) => QueuePreview();
@@ -77,12 +90,58 @@ public partial class EditorViewModel : ObservableObject
         QueuePreview();
     }
 
+    /// <summary>顺时针转 90°(0→90→180→270 循环)。</summary>
+    [RelayCommand]
+    private void Rotate()
+    {
+        _rotationQuarter = (_rotationQuarter + 1) % 4;
+        RefreshTransformLabel();
+        RenderPreview();
+    }
+
+    [RelayCommand]
+    private void FlipHorizontal()
+    {
+        _flipH = !_flipH;
+        RefreshTransformLabel();
+        RenderPreview();
+    }
+
+    /// <summary>导入 .cube 3D LUT(解析失败给状态行,不动现有参数)。</summary>
+    public void SetCubeLut(string path)
+    {
+        try
+        {
+            _cube = CView.Core.Imaging.CubeLut.Parse(File.ReadAllText(path));
+            CubeLabel = $"LUT:{Path.GetFileNameWithoutExtension(path)}({_cube.Size}³)";
+            QueuePreview();
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            StatusHint = $"LUT 导入失败:{ex.Message}";
+        }
+    }
+
+    private void RefreshTransformLabel()
+    {
+        var rotation = _rotationQuarter == 0 ? string.Empty : $"旋转 {_rotationQuarter * 90}°";
+        var flip = _flipH ? " · 镜像" : string.Empty;
+        TransformLabel = "几何:" + (rotation.Length == 0 && flip.Length == 0
+            ? "原样"
+            : $"{rotation}{flip}".TrimStart(' ', '·'));
+    }
+
     [RelayCommand]
     private void Reset()
     {
         Brightness = Contrast = Saturation = Temperature = 0;
         _curveIndex = 0;
         CurveLabel = "曲线:无";
+        _rotationQuarter = 0;
+        _flipH = _flipV = false;
+        _cube = null;
+        CubeLabel = "LUT:无";
+        RefreshTransformLabel();
         RenderPreview();
         StatusHint = "已重置。";
     }
@@ -93,12 +152,12 @@ public partial class EditorViewModel : ObservableObject
     {
         StatusHint = "渲染全分辨率中…";
         var source = _filePath;
-        var (adjustments, curve) = CurrentEdit();
+        var (adjustments, curve, transform, cube) = CurrentEdit();
         try
         {
             var target = await Task.Run(() =>
             {
-                var bytes = PhotoEditor.ApplyToPng(File.ReadAllBytes(source), adjustments, curve);
+                var bytes = PhotoEditor.ApplyToPng(File.ReadAllBytes(source), adjustments, curve, transform, cube);
                 var directory = Path.GetDirectoryName(source)!;
                 var stem = Path.GetFileNameWithoutExtension(source);
                 var target = Path.Combine(directory, $"{stem}-edited.png");
@@ -123,9 +182,11 @@ public partial class EditorViewModel : ObservableObject
         _previewSource.Dispose();
     }
 
-    private (Adjustments, CurvePoints?) CurrentEdit() =>
+    private (Adjustments, CurvePoints?, CView.Infrastructure.Imaging.TransformOp, CView.Core.Imaging.CubeLut?) CurrentEdit() =>
         (new Adjustments(Brightness, Contrast, Saturation, Temperature),
-         _curveIndex == 0 ? null : CurvePoints.Lift(_curveIndex == 1 ? 0.6f : -0.6f));
+         _curveIndex == 0 ? null : CurvePoints.Lift(_curveIndex == 1 ? 0.6f : -0.6f),
+         new CView.Infrastructure.Imaging.TransformOp(_rotationQuarter, _flipH, _flipV),
+         _cube);
 
     /// <summary>滑杆连发事件:150ms 去抖再渲染。</summary>
     private void QueuePreview()
@@ -142,8 +203,8 @@ public partial class EditorViewModel : ObservableObject
 
     private void RenderPreview()
     {
-        var (adjustments, curve) = CurrentEdit();
-        using var rendered = PhotoEditor.Apply(_previewSource, adjustments, curve);
+        var (adjustments, curve, transform, cube) = CurrentEdit();
+        using var rendered = PhotoEditor.Apply(_previewSource, adjustments, curve, transform, cube);
         using var data = rendered.Encode(SKEncodedImageFormat.Png, 90);
         Preview = new Bitmap(new MemoryStream(data.ToArray()));
     }

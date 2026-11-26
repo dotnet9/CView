@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using CView.App.ViewModels;
 
 namespace CView.App.Views;
@@ -20,5 +22,28 @@ public partial class EditorWindow : Window
                 Close();
             }
         };
+    }
+
+    /// <summary>导入 .cube 3D LUT 文件。</summary>
+    private async void OnImportLutClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || DataContext is not EditorViewModel vm)
+        {
+            return;
+        }
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "选择 .cube 3D LUT 文件",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("cube LUT") { Patterns = ["*.cube"] },
+            ],
+        });
+        if (files.Count > 0)
+        {
+            vm.SetCubeLut(files[0].Path.LocalPath);
+        }
     }
 }

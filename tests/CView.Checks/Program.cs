@@ -113,6 +113,7 @@ RunGalleryGroupingChecks();
 RunBarcodeChecks();
 RunEditorChecks();
 RunYoloChecks();
+RunCubeLutChecks();
 
 if (failures.Count == 0)
 {
@@ -3089,6 +3090,72 @@ void RunYoloChecks()
     }
 
     Console.WriteLine("  YOLO 物体检测:COCO/letterbox/解码/NMS/模型库 断言全过(真模型端到端待自备)");
+}
+
+void RunCubeLutChecks()
+{
+    // 恒等立方体:采样原样返回。
+    var identity = CubeLut.Identity(2);
+    var (r, g, b) = identity.Sample(0.25f, 0.5f, 0.75f);
+    Expect(MathF.Abs(r - 0.25f) < 1e-3 && MathF.Abs(g - 0.5f) < 1e-3 && MathF.Abs(b - 0.75f) < 1e-3,
+        "恒等 LUT 采样原样返回");
+
+    // 解析:2×2×2 反相 cube(角点全按通道取反)+ 注释与空行。
+    var text = """
+        # 反相测试
+        LUT_3D_SIZE 2
+        DOMAIN_MIN 0.0 0.0 0.0
+        DOMAIN_MAX 1.0 1.0 1.0
+
+        1.0 1.0 1.0
+        1.0 1.0 0.0
+        1.0 0.0 1.0
+        1.0 0.0 0.0
+        0.0 1.0 1.0
+        0.0 1.0 0.0
+        0.0 0.0 1.0
+        0.0 0.0 0.0
+        """;
+    var inverted = CubeLut.Parse(text);
+    Expect(inverted.Size == 2, "cube 头解析");
+    var (pr, pg, pb) = inverted.Sample(0.2f, 0.4f, 0.6f);
+    Expect(pr > 0.7f && pg > 0.5f && pb < 0.5f, "反相角点三线性插值(近白角偏红绿)");
+
+    // 角点精确:采样 (1,1,1) → (0,0,0)。
+    var corner = inverted.Sample(1f, 1f, 1f);
+    Expect(corner.R == 0f && corner.G == 0f && corner.B == 0f, "白角落在反相黑角");
+
+    // 坏文件:缺头/数据不足/非数字都拒绝。
+    var rejects = 0;
+    foreach (var bad in new[] { "1.0 1.0 1.0", "LUT_3D_SIZE 2\n1.0 1.0 1.0", "LUT_3D_SIZE 2\nabc" })
+    {
+        try
+        {
+            CubeLut.Parse(bad);
+        }
+        catch (InvalidDataException)
+        {
+            rejects++;
+        }
+    }
+
+    Expect(rejects == 3, "坏 cube 三例全拒");
+
+    // 管线:旋转 90° 交换宽高,镜像不换。
+    using var source = new SKBitmap(20, 10);
+    source.Erase(new SKColor(128, 128, 128));
+    using var rotated = PhotoEditor.Apply(source, new Adjustments(),
+        transform: new TransformOp(1));
+    Expect(rotated.Width == 10 && rotated.Height == 20, "旋转 90° 交换宽高");
+    using var flipped = PhotoEditor.Apply(source, new Adjustments(),
+        transform: new TransformOp(0, FlipH: true));
+    Expect(flipped.Width == 20 && flipped.Height == 10, "镜像不换宽高");
+
+    // LUT 进管线:恒等 cube 输出像素不变。
+    using var same = PhotoEditor.Apply(source, new Adjustments(), cube: identity);
+    Expect(same.GetPixel(5, 5).Red == 128, "恒等 cube 进管线像素不变");
+
+    Console.WriteLine("  .cube LUT/几何变换:恒等/插值/角点/坏文件/旋转镜像 断言全过");
 }
 
 void RunFaceChecks()
