@@ -33,7 +33,7 @@ public partial class CinemaViewModel : ObservableObject
         _playback = playback;
         PlayerFactory = playerFactory;
         _playFile = playFile;
-        foreach (var name in new[] { "全部", "电影", "电视剧", "未匹配", "网盘" })
+        foreach (var name in new[] { "全部", "电影", "电视剧", "追剧", "未匹配", "网盘" })
         {
             CategoryChips.Add(new CinemaChipViewModel(name, name == "全部",
                 chip => SetCategory(chip.Name)));
@@ -101,7 +101,7 @@ public partial class CinemaViewModel : ObservableObject
     public string CategoryLabel => Category;
 
     public IReadOnlyList<string> SortLabels => ["最近添加", "标题", "年份", "评分", "片长"];
-    public IReadOnlyList<string> FilterLabels => ["全部状态", "未看", "在看", "已看", "收藏"];
+    public IReadOnlyList<string> FilterLabels => ["全部状态", "未看", "在看", "已看", "收藏", "本周入库"];
     public IReadOnlyList<string> ViewModeLabels => ["书架", "海报墙", "卡片", "列表"];
 
     /// <summary>详情变化(收藏/进度)通知外壳刷新。</summary>
@@ -676,6 +676,11 @@ public partial class CinemaViewModel : ObservableObject
         {
             cards = cards.Where(c => c.IsCloud);
         }
+        else if (Category == "追剧")
+        {
+            // 在看的剧集(看过≥1集且没看完);卡片级的看/没看口径由 CinemaCardViewModel 统一算。
+            cards = cards.Where(c => c.IsSeries && c.IsWatching);
+        }
         else if (Category == "全部" && SearchText.Trim().Length == 0)
         {
             // 全部分类默认不夹带网盘行,网盘在专属分类里看;搜索时放行全库。
@@ -702,6 +707,12 @@ public partial class CinemaViewModel : ObservableObject
         else if (FilterIndex == 4)
         {
             cards = cards.Where(c => c.Favorite);
+        }
+        else if (FilterIndex == 5)
+        {
+            // 更新流:近 7 天入库的新片/新集。
+            var nowMs = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+            cards = cards.Where(c => CView.Infrastructure.Cinema.CinemaFollow.AddedWithinDays(c.Head.AddedAt, nowMs, 7));
         }
 
         if (query.Length > 0)

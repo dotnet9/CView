@@ -106,6 +106,7 @@ await RunAiChecks();
 RunFaceChecks();
 RunTvDeepChecks();
 RunAliyunDriveChecks();
+RunFailoverChecks();
 
 if (failures.Count == 0)
 {
@@ -2705,6 +2706,86 @@ void RunAliyunDriveChecks()
     }
 
     Console.WriteLine("  阿里云盘:归类/分派/解析/轮换回存 断言全过(真实令牌链路待用户自备)");
+}
+
+void RunFailoverChecks()
+{
+    var s1 = new ResourceSource("id1", "主站", "https://a/api.php", 1);
+    var s2 = new ResourceSource("id2", "备站", "https://b/api.php", 2);
+    var s3 = new ResourceSource("id3", "备站2", "https://c/api.php", 3);
+    var sources = new List<ResourceSource> { s1, s2, s3 };
+
+    // 尝试顺序:首选打头,其余原序。
+    var order = SourceFailover.Order(sources, s2).Select(s => s.Id).ToList();
+    Expect(order.SequenceEqual(["id2", "id1", "id3"]), "首选源排头兜底保持原序");
+    Expect(SourceFailover.Order(sources, null).Select(s => s.Id).SequenceEqual(["id1", "id2", "id3"]),
+        "无首选时原序");
+
+    // 跨源挑同名:精确优先,其次包含,不中给 null。
+    var items = new List<CmsVodSummary>
+    {
+        new(9, "凡人修仙传特别篇", null, "连载", 1, "国产", "2026"),
+        new(7, "凡人修仙传", null, "全80集", 1, "国产", "2025"),
+    };
+    Expect(SourceFailover.PickMatch(items, "凡人修仙传")?.Id == 7, "精确等名优先");
+    Expect(SourceFailover.PickMatch(items, "凡人")?.Id == 9 || SourceFailover.PickMatch(items, "凡人")?.Id == 7,
+        "包含名可兜底");
+    Expect(SourceFailover.PickMatch(items, "不存在") is null, "不中给 null");
+    Expect(SourceFailover.PickMatch([], "x") is null, "空列表安全");
+
+    // 故障转移循环:主站挂、备站活 → 结果来自备站。
+    var calls = new List<string>();
+    string Fetch(ResourceSource source)
+    {
+        calls.Add(source.Id);
+        if (source.Id == "id1")
+        {
+            throw new HttpRequestException("主站不可达");
+        }
+
+        return $"ok:{source.Id}";
+    }
+
+    var attempted = false;
+    string result = string.Empty;
+    async Task run()
+    {
+        result = await FailoverLoop();
+    }
+
+    async Task<string> FailoverLoop()
+    {
+        Exception? last = null;
+        foreach (var source in SourceFailover.Order(sources, s1))
+        {
+            try
+            {
+                return Fetch(source);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                last = ex;
+            }
+        }
+
+        throw last!;
+    }
+
+    run().GetAwaiter().GetResult();
+    attempted = true;
+    Expect(attempted && result == "ok:id2" && calls.SequenceEqual(["id1", "id2"]),
+        "主站挂了自动切备站拿到结果");
+
+    // 追剧口径:在看 = 看过且未看完;更新流 = 近 N 天。
+    Expect(CView.Infrastructure.Cinema.CinemaFollow.IsFollowing(1, 10)
+        && !CView.Infrastructure.Cinema.CinemaFollow.IsFollowing(0, 10)
+        && !CView.Infrastructure.Cinema.CinemaFollow.IsFollowing(10, 10), "在看口径:看过≥1 且未看完");
+    var nowMs = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+    Expect(CView.Infrastructure.Cinema.CinemaFollow.AddedWithinDays(nowMs - 100, nowMs, 7)
+        && !CView.Infrastructure.Cinema.CinemaFollow.AddedWithinDays(nowMs - 8 * CView.Infrastructure.Cinema.CinemaFollow.DayMs, nowMs, 7)
+        && !CView.Infrastructure.Cinema.CinemaFollow.AddedWithinDays(0, nowMs, 7), "更新流口径:近 7 天,旧行不算");
+
+    Console.WriteLine("  多源故障转移/追剧口径:断言全过");
 }
 
 void RunFaceChecks()

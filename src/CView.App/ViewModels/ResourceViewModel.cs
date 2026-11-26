@@ -172,8 +172,8 @@ public partial class ResourceViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var client = new CmsClient(SelectedSource.ApiUrl, _http);
-            var categories = await client.GetCategoriesAsync();
+            var categories = await WithFailoverAsync(source =>
+                new CmsClient(source.ApiUrl, _http).GetCategoriesAsync());
             Categories.Clear();
             Categories.Add(new CmsCategory(0, "全部"));
             foreach (var category in categories)
@@ -195,6 +195,37 @@ public partial class ResourceViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 带多源故障转移的调用:首选源打头,失败(网络/超时/该源无此条目)自动换下一源;
+    /// 换了源给一条状态提示。全源都挂时抛最后一个错误。
+    /// </summary>
+    private async Task<T> WithFailoverAsync<T>(Func<ResourceSource, Task<T>> action,
+        string? titleForFailover = null)
+    {
+        var attempts = SourceFailover.Order(Sources.ToList(), SelectedSource);
+        Exception? last = null;
+        foreach (var source in attempts)
+        {
+            try
+            {
+                var result = await action(source);
+                if (SelectedSource is { } preferred && source.Id != preferred.Id)
+                {
+                    StatusLine = $"源「{preferred.Name}」失败,已切换「{source.Name}」完成本次请求。";
+                }
+
+                return result;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
+                or System.Net.Sockets.SocketException or InvalidOperationException)
+            {
+                last = ex;
+            }
+        }
+
+        throw last ?? new InvalidOperationException("没有可用的站点源。");
+    }
+
     /// <summary>按分类/页码拉海报墙;搜索模式走 wd。</summary>
     private async Task LoadCardsAsync()
     {
@@ -206,11 +237,14 @@ public partial class ResourceViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var client = new CmsClient(SelectedSource.ApiUrl, _http);
             var query = SearchText.Trim();
-            var page = string.IsNullOrEmpty(query)
-                ? await client.GetVodListAsync(Math.Max(1, _page), _categoryId > 0 ? _categoryId : null)
-                : await client.SearchAsync(query, Math.Max(1, _page));
+            var page = await WithFailoverAsync(source =>
+            {
+                var client = new CmsClient(source.ApiUrl, _http);
+                return string.IsNullOrEmpty(query)
+                    ? client.GetVodListAsync(Math.Max(1, _page), _categoryId > 0 ? _categoryId : null)
+                    : client.SearchAsync(query, Math.Max(1, _page));
+            });
             PageIndex = page.Page;
             PageCount = Math.Max(1, page.PageCount);
             Cards.Clear();
@@ -286,9 +320,27 @@ public partial class ResourceViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var client = new CmsClient(SelectedSource.ApiUrl, _http);
-            var details = await client.GetDetailAsync([card.Id]);
-            var detail = details.FirstOrDefault();
+            var detail = await WithFailoverAsync(async source =>
+            {
+                var client = new CmsClient(source.ApiUrl, _http);
+                var details = await client.GetDetailAsync([card.Id]);
+                if (details.FirstOrDefault() is { } same)
+                {
+                    return same;
+                }
+
+                // 换源后 vod id 不可复用:按名重搜挑同名再取详情。
+                var found = await client.SearchAsync(card.Name);
+                var match = SourceFailover.PickMatch(found.Items, card.Name);
+                if (match is null)
+                {
+                    throw new InvalidOperationException($"源「{source.Name}」没有同名条目。");
+                }
+
+                var redetails = await client.GetDetailAsync([match.Id]);
+                return redetails.FirstOrDefault()
+                    ?? throw new InvalidOperationException($"源「{source.Name}」详情为空。");
+            }, card.Name);
             PlayGroups.Clear();
             if (detail is null)
             {
