@@ -34,6 +34,9 @@ public interface ILibrarySession
 
     /// <summary>网络资源库(站点源与稍后看)。</summary>
     ResourceDatabase Resources { get; }
+
+    /// <summary>OCR 文本库(派生缓存,可随时重建)。</summary>
+    Intelligence.OcrTextStore OcrTexts { get; }
 }
 
 public sealed class LibrarySession : ILibrarySession
@@ -50,6 +53,7 @@ public sealed class LibrarySession : ILibrarySession
         Playback = new PlaybackProgressStore(gallery.PlaybackPath);
         Cloud = new CloudDatabase(gallery.CloudPath);
         Resources = new ResourceDatabase(gallery.ResourcesPath);
+        OcrTexts = new Intelligence.OcrTextStore(gallery.DerivedCachePath);
         Store.Initialize();
     }
 
@@ -70,6 +74,8 @@ public sealed class LibrarySession : ILibrarySession
     public CloudDatabase Cloud { get; }
 
     public ResourceDatabase Resources { get; }
+
+    public Intelligence.OcrTextStore OcrTexts { get; }
 }
 
 /// <summary>会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。</summary>

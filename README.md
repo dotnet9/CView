@@ -39,3 +39,4 @@ dotnet run --project tests/CView.Checks     # 逻辑自检
 - [x] M10 影院多刮削:Kodi 系 NFO 导入(新片带元数据、未匹配行回填、分集按 showtitle 归组、本地 poster/fanart 海报)、NFO 导出(tvshow + 每集)、NFO 带 TMDB id 直接按 id 补详情、详情页手动重配(搜索候选列表写回)
 - [x] M11 网盘影院:WebDAV 影片递归扫描入库(云端键 = webdav://账号/路径)、TMDB 补全 + 海报落盘离线可用、影院模块「网盘」分类海报墙(剧集归组/继续观看/重配全复用)、云缓存播放(进度记云端键,断点续播跨会话);修复影院播放双窗口
 - [x] M12 SMB 接入:SMBLibrary(SMB2/3 纯托管)客户端、账号地址按 smb:// 或 UNC 自动归类、目录浏览/影院扫描/云缓存播放全管线与 WebDAV 共用(ICloudFileClient 抽象)
+- [x] M13 OCR 文字识别:PP-OCR det/rec 双 ONNX 端侧识别(用户自备模型导入,CTC 解码与 DBNet 取框纯逻辑离线可测)、识别文本入派生缓存并入关键词 → 截图文字可搜索;模型源全部不可达,下载由用户自备

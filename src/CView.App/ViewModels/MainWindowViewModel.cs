@@ -449,6 +449,138 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    // —— OCR:模型安装与端侧文字识别 ——
+
+    private readonly CView.Infrastructure.Intelligence.OcrModelStore _ocrModels = new();
+
+    public bool OcrModelInstalled => _ocrModels.IsInstalled;
+
+    /// <summary>OCR 模型落位目录(设置页展示)。</summary>
+    public string OcrModelPath => _ocrModels.DetModelPath;
+
+    /// <summary>从目录导入 OCR 三件套(两个 ONNX + 字典);返回失败原因,null = 成功。</summary>
+    public string? ImportOcrModelFromFolder(string folder)
+    {
+        var error = _ocrModels.ImportFromDirectory(folder);
+        OnPropertyChanged(nameof(OcrModelInstalled));
+        return error;
+    }
+
+    public void UninstallOcrModel()
+    {
+        _ocrModels.Uninstall();
+        OnPropertyChanged(nameof(OcrModelInstalled));
+    }
+
+    /// <summary>
+    /// 识别未 OCR 的图片:PP-OCR 检测 + 识别,文本入派生缓存,
+    /// 词元并入关键词列 → 图库搜索/智能相簿直接命中。
+    /// </summary>
+    [RelayCommand]
+    public async Task OcrAssetsAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库再识别文字。";
+            return;
+        }
+
+        if (!_ocrModels.IsInstalled)
+        {
+            StatusLine = "先在设置里导入 OCR 模型(两个 ONNX + 字典)。";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var engine = CView.Infrastructure.Intelligence.OcrEngine.TryCreate(
+                _ocrModels.DetModelPath, _ocrModels.RecModelPath, _ocrModels.DictPath);
+            if (engine is null)
+            {
+                StatusLine = "OCR 模型加载失败:确认 ONNX 与字典是同版本 PP-OCR。";
+                return;
+            }
+
+            using (engine)
+            {
+                var done = session.OcrTexts.DoneIds();
+                var images = session.Store.GetVisibleAssets()
+                    .Where(a => a.Kind == AssetKind.Image && !done.Contains(a.Id))
+                    .Take(100)
+                    .ToList();
+                if (images.Count == 0)
+                {
+                    StatusLine = $"没有待识别的图片;已完成 {session.OcrTexts.CountAll()} 张。";
+                    return;
+                }
+
+                StatusLine = $"文字识别中:待处理 {images.Count} 张…";
+                var processed = 0;
+                foreach (var asset in images)
+                {
+                    var file = Path.Combine(session.PhotoRoot, asset.Id);
+                    if (!File.Exists(file))
+                    {
+                        continue;
+                    }
+
+                    IReadOnlyList<CView.Core.Imaging.OcrLine> lines;
+                    try
+                    {
+                        lines = await Task.Run(() => engine.Recognize(File.ReadAllBytes(file)));
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException
+                        or InvalidOperationException)
+                    {
+                        continue; // 解码失败的单张跳过,不炸整批。
+                    }
+
+                    var text = string.Join(' ', lines.Select(l => l.Text.Trim()));
+                    session.OcrTexts.Save(asset.Id, text, lines.Count);
+                    if (text.Length > 0)
+                    {
+                        var keywords = session.Store.GetKeywords(asset.Id).ToList();
+                        var tokens = text.Split(' ',
+                            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(6);
+                        foreach (var token in tokens)
+                        {
+                            if (token.Length >= 2 && !keywords.Contains(token, StringComparer.OrdinalIgnoreCase))
+                            {
+                                keywords.Add(token);
+                            }
+                        }
+
+                        session.Store.SetKeywords(asset.Id, keywords);
+                    }
+
+                    processed++;
+                    if (processed % 5 == 0 || processed == images.Count)
+                    {
+                        StatusLine = $"文字识别中:{processed}/{images.Count}…";
+                    }
+                }
+
+                StatusLine = $"识别完成:{processed} 张,累计 {session.OcrTexts.CountAll()} 张已入库;文字已可搜索。";
+            }
+        }
+        catch (Exception ex) when (ex is IOException
+            or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or InvalidOperationException)
+        {
+            StatusLine = $"识别失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     /// <summary>标签资源定位:优先应用输出,开发期 dotnet run 回退向上找仓库 Resources。</summary>
     private static string FindTagAssetsDir()
     {

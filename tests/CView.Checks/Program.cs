@@ -98,6 +98,7 @@ await RunWatcherChecks();
 RunNfoChecks();
 RunCloudCinemaChecks();
 RunSmbChecks();
+RunOcrChecks();
 
 if (failures.Count == 0)
 {
@@ -2400,5 +2401,160 @@ void RunSmbChecks()
     catch (IOException)
     {
         // 临时目录清理失败不作为检查失败。
+    }
+}
+
+void RunOcrChecks()
+{
+    // —— CTC 贪心解码:空白跳过、相邻同类合并、空格类是 N+1 ——
+    char[] dict = ['你', '好'];
+    float[] Blank(int best, int classes = 4, float margin = 4f)
+    {
+        var frame = new float[classes];
+        for (var c = 0; c < classes; c++)
+        {
+            frame[c] = c == best ? margin : 0f;
+        }
+
+        return frame;
+    }
+
+    // 帧:空白 → 你 → 你(重复合并) → 好 → 空格 → 你
+    var logits = new[]
+    {
+        Blank(0), Blank(1), Blank(1), Blank(2), Blank(3), Blank(1),
+    };
+    var line = OcrDecode.CtcGreedyDecode(logits, dict);
+    Expect(line.Text == "你好 你", $"CTC 解码出「你好 你」(实际「{line.Text}」)");
+    Expect(line.Confidence > 0.9, "高间隔 logits 的置信度接近 1");
+
+    // 全空白帧 → 空文本,置信度不炸。
+    var empty = OcrDecode.CtcGreedyDecode([Blank(0), Blank(0)], dict);
+    Expect(empty.Text.Length == 0, "全空白帧解码为空串");
+
+    // 类别数与字典不符要抛。
+    var mismatch = false;
+    try
+    {
+        OcrDecode.CtcGreedyDecode([new float[3]], dict);
+    }
+    catch (ArgumentException)
+    {
+        mismatch = true;
+    }
+
+    Expect(mismatch, "类别数与字典不匹配时抛参数异常");
+
+    // —— DBNet 取框:一个高概率连通域一个框,过小框被过滤 ——
+    const int width = 48, height = 48;
+    var map = new float[width * height];
+    for (var y = 8; y < 16; y++)
+    {
+        for (var x = 6; x < 30; x++)
+        {
+            map[y * width + x] = 0.9f; // 24×8 的文字行概率块。
+        }
+    }
+
+    for (var y = 30; y < 32; y++)
+    {
+        for (var x = 30; x < 32; x++)
+        {
+            map[y * width + x] = 0.9f; // 2×2 的噪点,应被 minArea 过滤。
+        }
+    }
+
+    var boxes = OcrDecode.DbBoxes(map, width, height, threshold: 0.5, minArea: 24);
+    Expect(boxes.Count == 1, $"只取到文字行一个框(实际 {boxes.Count})");
+    if (boxes.Count == 1)
+    {
+        var (bx, by, bw, bh) = boxes[0];
+        Expect(bx <= 6 && by <= 8 && bx + bw >= 30 && by + bh >= 16,
+            $"外接矩形罩住整行并外扩({bx},{by},{bw},{bh})");
+    }
+
+    Expect(OcrDecode.DbBoxes(new float[width * height], width, height).Count == 0,
+        "全零概率图无框");
+
+    // —— 模型仓库:三件套导入,大小分拣 det/rec,缺件报错 ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-ocr-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var store = new OcrModelStore(Path.Combine(dir, "installed"));
+    Expect(!store.IsInstalled, "初始未安装");
+
+    var incomplete = store.ImportFromDirectory(dir);
+    Expect(incomplete is not null, "空目录导入给出原因");
+
+    var detSrc = Path.Combine(dir, "ch_ppocr_det.onnx");
+    var recSrc = Path.Combine(dir, "ch_ppocr_rec.onnx");
+    var dictSrc = Path.Combine(dir, "ppocr_keys_v1.txt");
+    File.WriteAllBytes(detSrc, new byte[100]);
+    File.WriteAllBytes(recSrc, new byte[300]);
+    File.WriteAllText(dictSrc, "你\n好\n");
+    Expect(store.ImportFromDirectory(dir) is null, "三件套导入成功");
+    Expect(store.IsInstalled, "导入后三件齐备");
+    Expect(new FileInfo(store.RecModelPath).Length == 300, "最大的 ONNX 落位为识别模型");
+    Expect(new FileInfo(store.DetModelPath).Length == 100, "次大的 ONNX 落位为检测模型");
+
+    var engine = OcrEngine.TryCreate(store.DetModelPath, store.RecModelPath, store.DictPath);
+    Expect(engine is null, "假 ONNX 加载失败返回 null(不抛)");
+
+    store.Uninstall();
+    Expect(!store.IsInstalled, "卸载清空三件");
+
+    // —— 文本库:写读回环、完成集、计数 ——
+    var texts = new OcrTextStore(Path.Combine(dir, "DerivedCache.db"));
+    texts.Save("a.jpg", "你好世界", 2);
+    texts.Save("b.jpg", "", 0);
+    Expect(texts.CountAll() == 2 && texts.DoneIds().SetEquals(["a.jpg", "b.jpg"]),
+        "完成集包含已识别与空结果");
+    texts.Save("a.jpg", "新结果", 1);
+    Expect(texts.CountAll() == 2 && texts.DoneIds().Contains("a.jpg"), "覆盖写不新增行");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    // —— 端到端:真实 PP-OCR 模型在位时,渲染文字图验证识别管线 ——
+    var modelsDir = FindDirectoryUpward("Vendor/models/ocr");
+    if (modelsDir is null)
+    {
+        Console.WriteLine("  (无 Vendor/models/ocr,跳过 OCR 端到端;模型自备后导入即可用)");
+        return;
+    }
+
+    var realEngine = OcrEngine.TryCreate(
+        Path.Combine(modelsDir, "det.onnx"),
+        Path.Combine(modelsDir, "rec.onnx"),
+        Path.Combine(modelsDir, "dict.txt"));
+    if (realEngine is null)
+    {
+        Console.WriteLine("  (OCR 三件套不齐,跳过端到端)");
+        return;
+    }
+
+    using (realEngine)
+    {
+        using var bitmap = new SKBitmap(320, 80);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.White);
+            using var font = new SKFont(SKTypeface.FromFamilyName("Microsoft YaHei"), 40);
+            using var paint = new SKPaint { Color = SKColors.Black };
+            canvas.DrawText("你好 123", 20, 55, font, paint);
+        }
+
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        var lines = realEngine.Recognize(data.ToArray());
+        var text = string.Join(' ', lines.Select(l => l.Text));
+        Console.WriteLine($"  OCR 端到端: {string.Join(" | ", lines.Select(l => $"{l.Text}({l.Confidence:0.00})"))}");
+        Expect(lines.Count >= 1 && text.Replace(" ", "").Contains("123"),
+            "渲染图里识别出数字 123");
     }
 }

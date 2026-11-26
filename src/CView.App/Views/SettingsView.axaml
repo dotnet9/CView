@@ -96,6 +96,25 @@
         </StackPanel>
       </Border>
 
+      <!-- 文字识别(PP-OCR) -->
+      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="文字识别(PP-OCR)" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock x:Name="OcrModelStatus" TextWrapping="Wrap" Opacity="0.8"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="导入模型目录(2 ONNX + 字典)" Click="OnImportOcrModelClicked" />
+            <arc:Button Content="识别图片文字" Click="OnOcrClicked" />
+            <arc:Button Content="卸载模型" Variant="Ghost" Click="OnUninstallOcrModelClicked" />
+          </StackPanel>
+          <TextBlock Text="RapidOCR/PP-OCR 发布包:det + rec 两个 ONNX 与 ppocr_keys_v1.txt 放同一目录导入;识别文字并入关键词,截图即可搜索。全程本机完成。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
       <arc:Button Content="保存设置" HorizontalAlignment="Left" Click="OnSaveClicked" />
 
     </StackPanel>

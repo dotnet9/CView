@@ -87,6 +87,52 @@ public partial class SettingsView : UserControl
         RefreshModelStatus();
     }
 
+    private async void OnImportOcrModelClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "选择包含 PP-OCR det/rec ONNX 与字典的目录",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0)
+        {
+            return;
+        }
+
+        var error = Vm.ImportOcrModelFromFolder(folders[0].Path.LocalPath);
+        RefreshOcrModelStatus();
+        if (error is not null)
+        {
+            Vm.StatusLine = $"OCR 导入失败:{error}";
+        }
+    }
+
+    private void OnOcrClicked(object? sender, RoutedEventArgs e) => _ = Vm?.OcrAssetsCommand.ExecuteAsync(null);
+
+    private void OnUninstallOcrModelClicked(object? sender, RoutedEventArgs e)
+    {
+        Vm?.UninstallOcrModel();
+        RefreshOcrModelStatus();
+    }
+
+    /// <summary>OCR 模型状态行。</summary>
+    private void RefreshOcrModelStatus()
+    {
+        if (Vm is null)
+        {
+            return;
+        }
+
+        OcrModelStatus.Text = Vm.OcrModelInstalled
+            ? $"OCR 模型已安装:{Vm.OcrModelPath}"
+            : "OCR 模型未安装:准备 det/rec 两个 ONNX 与 ppocr_keys_v1.txt(RapidOCR 发布包)后导入。";
+    }
+
     /// <summary>模型状态行:已安装显示落位路径,未安装提示导入。</summary>
     private void RefreshModelStatus()
     {
@@ -112,5 +158,6 @@ public partial class SettingsView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         RefreshModelStatus();
+        RefreshOcrModelStatus();
     }
 }
