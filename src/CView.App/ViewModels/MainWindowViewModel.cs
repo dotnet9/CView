@@ -98,6 +98,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>网络资源模块(开库后创建)。</summary>
     public ResourceViewModel? ResourceModule { get; private set; }
 
+    /// <summary>AI 助手模块(开库后创建,工具操作当前图库)。</summary>
+    public AiViewModel? AiModule { get; private set; }
+
     [ObservableProperty]
     public partial string CurrentModule { get; set; } = "gallery";
 
@@ -268,6 +271,23 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool EnableResource { get; set; } = true;
 
+    [ObservableProperty]
+    public partial bool EnableAi { get; set; } = true;
+
+    /// <summary>AI 接口地址(设置页;DeepSeek/Kimi/GLM/Ollama 预设在设置页一键填)。</summary>
+    [ObservableProperty]
+    public partial string AiBaseUrl { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string AiApiKey { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string AiModel { get; set; } = string.Empty;
+
+    /// <summary>写操作免审批(默认关;开了也要在对话里看得见轨迹)。</summary>
+    [ObservableProperty]
+    public partial bool AiAutoApprove { get; set; }
+
     /// <summary>缩略图档位:0 省空间 / 1 均衡 / 2 大空间(随建库记录,后续单元接线渲染)。</summary>
     [ObservableProperty]
     public partial int ThumbProfileIndex { get; set; } = 1;
@@ -292,6 +312,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowCinema));
         OnPropertyChanged(nameof(ShowCloud));
         OnPropertyChanged(nameof(ShowResource));
+        OnPropertyChanged(nameof(ShowAi));
         OnPropertyChanged(nameof(ShowSettings));
     }
 
@@ -302,6 +323,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool ShowCinema => CurrentModule == "cinema" && IsModuleEnabled("cinema");
     public bool ShowCloud => CurrentModule == "cloud" && IsModuleEnabled("cloud");
     public bool ShowResource => CurrentModule == "resources" && IsModuleEnabled("resources");
+    public bool ShowAi => CurrentModule == "ai" && IsModuleEnabled("ai");
 
     /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
     public void SaveAppSettings()
@@ -327,6 +349,11 @@ public partial class MainWindowViewModel : ObservableObject
             modules.Add("resources");
         }
 
+        if (EnableAi)
+        {
+            modules.Add("ai");
+        }
+
         _enabledModules = modules;
         var profile = ThumbProfileIndex switch
         {
@@ -334,7 +361,8 @@ public partial class MainWindowViewModel : ObservableObject
             2 => "big",
             _ => "balanced",
         };
-        _settings.Save(new AppSettings(LibraryPath, TmdbApiKeyForSettings(), modules, profile));
+        _settings.Save(new AppSettings(LibraryPath, TmdbApiKeyForSettings(), modules, profile,
+            AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), AiAutoApprove));
         if (CurrentModule is "tv" or "cinema" && !IsModuleEnabled(CurrentModule))
         {
             CurrentModule = "gallery";
@@ -360,12 +388,17 @@ public partial class MainWindowViewModel : ObservableObject
         EnableCloud = _enabledModules.Contains("cloud");
         EnableCinema = _enabledModules.Contains("cinema");
         EnableResource = _enabledModules.Contains("resources");
+        EnableAi = _enabledModules.Contains("ai");
         ThumbProfileIndex = app.ThumbProfile switch
         {
             "space" => 0,
             "big" => 2,
             _ => 1,
         };
+        AiBaseUrl = app.AiBaseUrl ?? string.Empty;
+        AiApiKey = app.AiApiKey ?? string.Empty;
+        AiModel = app.AiModel ?? string.Empty;
+        AiAutoApprove = app.AiAutoApprove;
     }
 
     /// <summary>打开欢迎窗。</summary>
@@ -647,7 +680,8 @@ public partial class MainWindowViewModel : ObservableObject
             await ScanAsync();
             await LoadNextPageAsync();
             _settings.Save(new AppSettings(photoRoot, TmdbApiKeyForSettings(), _enabledModules,
-                ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" }));
+                ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" },
+                AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), AiAutoApprove));
             LoadAppSettings();
             NotifyLibraryOpened();
         }
@@ -1247,10 +1281,14 @@ public partial class MainWindowViewModel : ObservableObject
             _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory,
             _session.Cinema, _settings);
         ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory);
+        var aiTools = new CView.Infrastructure.Intelligence.AiTools(
+            _session.Store, photoRoot, _session.Cinema, _session.TV, PlayFile);
+        AiModule = new AiViewModel(aiTools, _settings);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
         OnPropertyChanged(nameof(CloudModule));
         OnPropertyChanged(nameof(ResourceModule));
+        OnPropertyChanged(nameof(AiModule));
         OnPropertyChanged(nameof(Playback));
         OnPropertyChanged(nameof(Cinema));
         OnPropertyChanged(nameof(Cloud));

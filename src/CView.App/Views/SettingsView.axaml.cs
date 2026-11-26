@@ -148,6 +148,37 @@ public partial class SettingsView : UserControl
 
     private void OnWelcomeClicked(object? sender, RoutedEventArgs e) => Vm?.OpenWelcomeCommand.Execute(null);
 
+    /// <summary>AI 预设一键填地址与模型名;Key 需要自己填(Ollama 免 Key)。</summary>
+    private void OnAiPresetClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is null || sender is not Avalonia.Controls.Button button || button.Tag is not string preset)
+        {
+            return;
+        }
+
+        (Vm.AiBaseUrl, Vm.AiModel) = preset switch
+        {
+            "deepseek" => ("https://api.deepseek.com", "deepseek-chat"),
+            "kimi" => ("https://api.moonshot.cn/v1", "moonshot-v1-8k"),
+            "glm" => ("https://open.bigmodel.cn/api/paas/v4", "glm-4-flash"),
+            _ => ("http://localhost:11434/v1", string.Empty),
+        };
+        Vm.StatusLine = preset == "ollama"
+            ? "已填 Ollama 地址;模型名填你本地已拉取的(如 qwen2.5:7b)。"
+            : "已填预设地址与模型名;再填 API Key 并点保存。";
+    }
+
+    private void OnAiApproveClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is null || sender is not Avalonia.Controls.Button button)
+        {
+            return;
+        }
+
+        Vm.AiAutoApprove = !Vm.AiAutoApprove;
+        button.Content = Vm.AiAutoApprove ? "写操作免审批:开" : "写操作免审批:关";
+    }
+
     private void OnSaveClicked(object? sender, RoutedEventArgs e)
     {
         Vm?.SaveAppSettings();
@@ -159,5 +190,14 @@ public partial class SettingsView : UserControl
         base.OnAttachedToVisualTree(e);
         RefreshModelStatus();
         RefreshOcrModelStatus();
+        RefreshAiApprove();
+    }
+
+    private void RefreshAiApprove()
+    {
+        if (Vm is not null)
+        {
+            AiApproveToggle.Content = Vm.AiAutoApprove ? "写操作免审批:开" : "写操作免审批:关";
+        }
     }
 }

@@ -30,6 +30,8 @@
                       Variant="Ghost" Click="OnNavTVClicked" />
           <arc:Button Content="影院" HorizontalAlignment="Stretch"
                       Variant="Ghost" Click="OnNavCinemaClicked" />
+          <arc:Button Content="AI 助手" HorizontalAlignment="Stretch"
+                      Variant="Ghost" Click="OnNavAiClicked" />
           <arc:Button Content="设置" HorizontalAlignment="Stretch"
                       Variant="Ghost" Click="OnNavSettingsClicked" />
           <Separator Margin="0,8" />
@@ -224,6 +226,10 @@
 
       <Panel Grid.Column="1" IsVisible="{Binding ShowCinema}">
         <views:CinemaView DataContext="{Binding CinemaModule}" />
+      </Panel>
+
+      <Panel Grid.Column="1" IsVisible="{Binding ShowAi}">
+        <views:AiView DataContext="{Binding AiModule}" />
       </Panel>
 
       <Panel Grid.Column="1" IsVisible="{Binding ShowSettings}">

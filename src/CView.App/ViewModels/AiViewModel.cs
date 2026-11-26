@@ -1,0 +1,275 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using CView.Content.Ai;
+using CView.Infrastructure.Cinema;
+using CView.Infrastructure.Intelligence;
+using CView.Infrastructure.Data;
+using CView.Infrastructure.Platform;
+using CView.Infrastructure.TV;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CView.App.ViewModels;
+
+/// <summary>
+/// AI 助手面板:OpenAI 兼容协议(DeepSeek/Kimi/GLM/Ollama 一套),工具调用代理循环,
+/// 写操作默认要用户批准;执行轨迹(每次调用与结果)全量落在对话流里,结果即事实。
+/// </summary>
+public partial class AiViewModel : ObservableObject
+{
+    /// <summary>单轮对话的工具调用轮数上限:防失控循环。</summary>
+    private const int MaxToolRounds = 8;
+
+    private const string SystemPrompt =
+        "你是本地照片与媒体库应用 CView 的助手。回答用中文,简洁。" +
+        "你有工具可以搜索照片/影片/频道、查统计、以及执行收藏、加关键词、删除、播放、加相簿等写操作。" +
+        "工具返回的 JSON 是唯一事实来源:只报告工具实际返回的结果,绝不虚构执行结果;" +
+        "写操作的工具调用会先经过用户批准。路径用返回值里的 file/id 字段。";
+
+    private readonly AiTools _tools;
+    private readonly SettingsStore _settings;
+    private readonly LlmClient _client = new();
+    private readonly List<AiMessage> _history = [AiMessage.System(SystemPrompt)];
+
+    /// <summary>挂起的待审批工具调用批(批准后整批执行)。</summary>
+    private List<AiToolCall>? _pendingCalls;
+    private AiChatItemViewModel? _pendingCard;
+
+    public AiViewModel(AiTools tools, SettingsStore settings)
+    {
+        _tools = tools;
+        _settings = settings;
+        Messages.Add(new AiChatItemViewModel("assistant",
+            "我是 CView 助手,可以帮你搜照片/影片/频道、查统计,也能执行收藏、加关键词、删除、播放(写操作会先问你)。先在设置页填好接口地址与 Key。"));
+    }
+
+    public ObservableCollection<AiChatItemViewModel> Messages { get; } = new();
+
+    [ObservableProperty]
+    public partial string Input { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string StatusLine { get; set; } = "就绪。";
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [RelayCommand]
+    private async Task SendAsync()
+    {
+        var text = Input.Trim();
+        if (text.Length == 0 || IsBusy)
+        {
+            return;
+        }
+
+        if (_pendingCalls is not null)
+        {
+            StatusLine = "有写操作等待批准;先点批准或拒绝。";
+            return;
+        }
+
+        Input = string.Empty;
+        Messages.Add(AiChatItemViewModel.User(text));
+        _history.Add(AiMessage.User(text));
+        await RunLoopAsync();
+    }
+
+    /// <summary>代理循环:调模型 → 有工具调用就执行并回喂,直到给出文本回复或轮数用尽。</summary>
+    private async Task RunLoopAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var app = _settings.Load();
+            var baseUrl = app.AiBaseUrl?.Trim();
+            var apiKey = app.AiApiKey?.Trim() ?? string.Empty;
+            var model = app.AiModel?.Trim();
+            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(model))
+            {
+                AddAssistant("还没配置 AI 接口:到设置页选一个预设(DeepSeek/Kimi/GLM/Ollama)并填 Key 与模型名。");
+                return;
+            }
+
+            var specs = _tools.Specs;
+            for (var round = 0; round < MaxToolRounds; round++)
+            {
+                StatusLine = $"思考中…(第 {round + 1} 轮)";
+                var result = await _client.ChatAsync(baseUrl, apiKey, model, _history,
+                    specs.Select(s => s.Def).ToList());
+
+                if (!result.HasToolCalls)
+                {
+                    AddAssistant(string.IsNullOrWhiteSpace(result.Content) ? "(模型没有返回内容)" : result.Content);
+                    StatusLine = "就绪。";
+                    return;
+                }
+
+                // 模型要调工具:先补助手消息,再逐个执行或挂审批。
+                _history.Add(AiMessage.AssistantWithCalls(result.ToolCalls));
+                var pending = new List<AiToolCall>();
+                foreach (var call in result.ToolCalls)
+                {
+                    var spec = specs.FirstOrDefault(s => s.Def.Name == call.Name);
+                    AddToolCall(call);
+                    if (spec is { NeedsApproval: true } && !app.AiAutoApprove)
+                    {
+                        pending.Add(call);
+                    }
+                    else
+                    {
+                        ExecuteAndRecord(call);
+                    }
+                }
+
+                if (pending.Count > 0)
+                {
+                    // 有写操作等批准:挂起,循环交由批准/拒绝按钮续跑。
+                    _pendingCalls = pending;
+                    _pendingCard = new AiChatItemViewModel("approval",
+                        pending.Count == 1
+                            ? $"请求执行「{pending[0].Name}」"
+                            : $"请求执行 {pending.Count} 个写操作(最后一次「{pending[^1].Name}」)")
+                    {
+                        ToolName = pending[^1].Name,
+                        ArgsPreview = TruncateArgs(pending[^1].ArgumentsJson),
+                    };
+                    _pendingCard.Resolve("待批准");
+                    Messages.Add(_pendingCard);
+                    StatusLine = "有写操作等待批准。";
+                    return;
+                }
+
+                // 全部免审批执行完,继续下一轮。
+            }
+
+            AddAssistant("工具调用轮数已达上限,先到这里;你可以继续问。");
+            StatusLine = "就绪。";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
+            or System.Net.Sockets.SocketException or TaskCanceledException or JsonException)
+        {
+            AddError($"调用失败:{ex.Message}");
+            StatusLine = "就绪。";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApproveAsync()
+    {
+        if (_pendingCalls is null)
+        {
+            return;
+        }
+
+        var calls = _pendingCalls;
+        _pendingCalls = null;
+        _pendingCard?.Resolve("已批准");
+        IsBusy = true;
+        try
+        {
+            foreach (var call in calls)
+            {
+                ExecuteAndRecord(call);
+            }
+
+            await RunLoopAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RejectAsync()
+    {
+        if (_pendingCalls is null)
+        {
+            return;
+        }
+
+        var calls = _pendingCalls;
+        _pendingCalls = null;
+        _pendingCard?.Resolve("已拒绝");
+        IsBusy = true;
+        try
+        {
+            foreach (var call in calls)
+            {
+                var message = AiMessage.ToolResult(call.Id,
+                    JsonSerializer.Serialize(new { ok = false, error = "用户拒绝了该操作" }));
+                _history.Add(message);
+                Messages.Add(new AiChatItemViewModel("toolresult", "用户拒绝了这个操作") { ToolName = call.Name });
+            }
+
+            await RunLoopAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>执行工具并把结果回喂历史与对话流(执行轨迹可见)。</summary>
+    private void ExecuteAndRecord(AiToolCall call)
+    {
+        var json = _tools.Dispatch(call.Name, call.ArgumentsJson);
+        _history.Add(AiMessage.ToolResult(call.Id, json));
+        Messages.Add(new AiChatItemViewModel("toolresult", SummarizeResult(json)) { ToolName = call.Name });
+    }
+
+    /// <summary>工具结果摘要:解析 ok/payload 关键字段,坏 JSON 原样截断。</summary>
+    private static string SummarizeResult(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("ok", out var okElement) || !okElement.GetBoolean())
+            {
+                return root.TryGetProperty("error", out var error) ? error.GetString() ?? "执行失败" : "执行失败";
+            }
+
+            return root.TryGetProperty("payload", out var payload)
+                ? JsonSerializer.Serialize(payload, new JsonSerializerOptions
+                {
+                    WriteIndented = false,
+                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                })
+                : json;
+        }
+        catch (JsonException)
+        {
+            return json.Length > 200 ? json[..200] + "…" : json;
+        }
+    }
+
+    private void AddAssistant(string text) =>
+        Messages.Add(AiChatItemViewModel.Assistant(text));
+
+    private void AddError(string text) =>
+        Messages.Add(new AiChatItemViewModel("error", text));
+
+    private void AddToolCall(AiToolCall call) =>
+        Messages.Add(new AiChatItemViewModel("toolcall", string.Empty)
+        {
+            ToolName = call.Name,
+            ArgsPreview = TruncateArgs(call.ArgumentsJson),
+        });
+
+    private static string TruncateArgs(string argumentsJson) =>
+        argumentsJson.Length <= 160 ? argumentsJson : argumentsJson[..160] + "…";
+}
+
+/// <summary>展示项构造器收拢到这里,调用点更整齐。</summary>
+public static class AiChatItemFactory
+{
+    public static AiChatItemViewModel User(string text) => new("user", text);
+
+    public static AiChatItemViewModel Assistant(string text) => new("assistant", text);
+}

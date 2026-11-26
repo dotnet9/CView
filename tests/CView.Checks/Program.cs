@@ -1,5 +1,6 @@
 using CView.Core.Imaging;
 using CView.Core.Layout;
+using CView.Content.Ai;
 using CView.Content.Cinema;
 using CView.Content.Cloud;
 using CView.Infrastructure.Cloud;
@@ -99,6 +100,7 @@ RunNfoChecks();
 RunCloudCinemaChecks();
 RunSmbChecks();
 RunOcrChecks();
+RunAiChecks();
 
 if (failures.Count == 0)
 {
@@ -2556,5 +2558,122 @@ void RunOcrChecks()
         Console.WriteLine($"  OCR 端到端: {string.Join(" | ", lines.Select(l => $"{l.Text}({l.Confidence:0.00})"))}");
         Expect(lines.Count >= 1 && text.Replace(" ", "").Contains("123"),
             "渲染图里识别出数字 123");
+    }
+}
+
+void RunAiChecks()
+{
+    // —— 请求构造:模型/消息角色/工具 schema 嵌入 ——
+    var tools = new List<AiToolDef>
+    {
+        new("search_photos", "搜索照片", "{\"type\":\"object\",\"properties\":{}}"),
+    };
+    var request = LlmClient.BuildRequestJson("deepseek-chat",
+    [
+        AiMessage.System("系统提示"),
+        AiMessage.User("找照片"),
+        AiMessage.AssistantWithCalls([new AiToolCall("call_1", "search_photos", "{\"keyword\":\"海\"}")]),
+        AiMessage.ToolResult("call_1", "{\"ok\":true}"),
+        AiMessage.Assistant("找到了 3 张"),
+    ], tools);
+    Expect(request.Contains("\"model\":\"deepseek-chat\""), "请求带模型名");
+    Expect(request.Contains("\"role\":\"system\"") && request.Contains("\"role\":\"user\""), "角色齐全");
+    Expect(request.Contains("\"tool_call_id\":\"call_1\""), "工具结果带调用 ID");
+    Expect(request.Contains("\"type\":\"function\"") && request.Contains("\"parameters\""), "工具 schema 嵌入");
+    Expect(request.Contains("搜索照片"), "工具描述进入请求");
+
+    // —— 端点归一:补 /chat/completions,完整地址原样 ——
+    Expect(LlmClient.BuildEndpoint("https://api.deepseek.com") == "https://api.deepseek.com/chat/completions",
+        "DeepSeek 地址补全");
+    Expect(LlmClient.BuildEndpoint("https://api.moonshot.cn/v1/") == "https://api.moonshot.cn/v1/chat/completions",
+        "Kimi 地址补全去尾斜杠");
+    Expect(LlmClient.BuildEndpoint("http://localhost:11434/v1/chat/completions")
+        == "http://localhost:11434/v1/chat/completions", "完整端点不重复拼接");
+
+    // —— 响应解析:纯文本、带工具调用、坏 JSON ——
+    var textOnly = LlmClient.ParseResponse("""
+        {"choices":[{"message":{"role":"assistant","content":"你好"},"finish_reason":"stop"}]}
+        """);
+    Expect(textOnly.Content == "你好" && !textOnly.HasToolCalls, "纯文本响应解析");
+
+    // 工具调用样本:外层 JSON 语法引号是普通引号,只有 arguments 值里的引号要转义。
+    var argsJson = "{\"ids\":[\"a\"]}";
+    var sampleJson = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"c9\",\"type\":\"function\",\"function\":{\"name\":\"delete_photos\",\"arguments\":\""
+        + argsJson.Replace("\"", "\\\"")
+        + "\"}}]},\"finish_reason\":\"tool_calls\"}]}";
+
+    var withCalls = LlmClient.ParseResponse(sampleJson);
+    Expect(withCalls.HasToolCalls && withCalls.ToolCalls[0].Name == "delete_photos"
+        && withCalls.ToolCalls[0].ArgumentsJson.Contains("a"), "工具调用解析出名字与参数");
+    var broken = LlmClient.ParseResponse("<html>bad</html>");
+    Expect(broken.Content is null && !broken.HasToolCalls, "坏响应返回空结果不抛");
+
+    // —— 工具集:定义齐全,写操作全部标记需审批 ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-ai-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var gallery = new GalleryDatabase(dir);
+    var store = new MetadataStore(gallery);
+    store.Initialize();
+    File.WriteAllBytes(Path.Combine(dir, "海1.png"), EncodePng(24, 18));
+    File.WriteAllBytes(Path.Combine(dir, "文档截图.png"), EncodePng(30, 12));
+    File.WriteAllBytes(Path.Combine(dir, "样片.mp4"), []);
+    new LibraryScanner().ScanAsync(dir, store).GetAwaiter().GetResult();
+
+    var played = new List<string>();
+    var aiTools = new AiTools(store, dir, cinema: null, tv: null, playFile: (t, f) => played.Add(t + "|" + f));
+    var names = aiTools.Specs.Select(s => s.Def.Name).ToList();
+    Expect(names.Count == 10, $"工具共 10 个(实际 {names.Count})");
+    Expect(aiTools.Specs.Where(s => !s.NeedsApproval).All(s =>
+        names.Contains(s.Def.Name) && s.Def.Name is "search_photos" or "get_stats" or "list_albums"
+            or "search_movies" or "search_channels"), "只读工具五件不需审批");
+    Expect(aiTools.Specs.Where(s => s.NeedsApproval).Select(s => s.Def.Name).ToHashSet()
+        .SetEquals(["favorite_photos", "tag_photos", "delete_photos", "play_media", "add_to_album"]),
+        "写操作五件全部需审批");
+
+    // —— 只读派发:搜索命中文件名,统计口径正确 ——
+    var found = aiTools.Dispatch("search_photos", "{\"keyword\":\"海\"}");
+    Expect(found.Contains("海1.png") && found.Contains("\"ok\":true"), "照片搜索命中文件名");
+    var stats = aiTools.Dispatch("get_stats", "{}");
+    Expect(stats.Contains("\"photos\":2") && stats.Contains("\"movies\":0"), "统计计数正确");
+    var unknown = aiTools.Dispatch("nope", "{}");
+    Expect(unknown.Contains("未知工具"), "未知工具给错误回报");
+    var badArgs = aiTools.Dispatch("search_photos", "{broken");
+    Expect(badArgs.Contains("不合法") || badArgs.Contains("非法") || badArgs.Contains("JSON"),
+        "坏参数给错误回报");
+
+    // —— 写操作派发真的落库(审批闸在 AiViewModel,这里验证执行本身) ——
+    var assets = store.QueryPage(0, 10);
+    var ids = assets.Select(a => a.Id).ToList();
+    var imageId = assets.First(a => a.FileName == "文档截图.png").Id;
+    aiTools.Dispatch("favorite_photos", $"{{\"ids\":[\"{ids[0]}\"],\"favorite\":true}}");
+    Expect(store.GetFavoriteStates([ids[0]])[ids[0]], "收藏工具写库生效");
+    aiTools.Dispatch("tag_photos", $"{{\"ids\":[\"{ids[0]}\"],\"keyword\":\"海边\"}}");
+    Expect(store.GetKeywords(ids[0]).Contains("海边"), "关键词工具写库生效");
+    aiTools.Dispatch("delete_photos", $"{{\"ids\":[\"{imageId}\"]}}");
+    Expect(store.CountVisibleAssets() == 2, "删除工具软删除生效");
+    aiTools.Dispatch("play_media", "{\"query\":\"样片\"}");
+    Expect(played.Count == 1 && played[0].Contains("样片"), "播放工具回调外壳管线");
+    var playMiss = aiTools.Dispatch("play_media", "{\"query\":\"不存在的片\"}");
+    Expect(playMiss.Contains("没找到"), "播放无命中给错误回报");
+    aiTools.Dispatch("add_to_album", $"{{\"album\":\"精选\",\"ids\":[\"{ids[0]}\"]}}");
+    aiTools.Dispatch("add_to_album", $"{{\"album\":\"精选\",\"ids\":[\"{ids[0]}\"]}}");
+    Expect(store.GetAlbums().Single(a => a.Name == "精选").Count == 1, "加相簿工具去重生效");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    static byte[] EncodePng(int width, int height)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(new SKColor(90, 140, 190));
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
     }
 }

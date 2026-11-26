@@ -312,4 +312,7 @@ public partial class MainWindow : ArcWindow
 
     private async void OnNavSettingsClicked(object? sender, RoutedEventArgs e) =>
         await Vm.NavigateToAsync("settings");
+
+    private async void OnNavAiClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.NavigateToAsync("ai");
 }

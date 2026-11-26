@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.App.ViewModels"
+             xmlns:views="using:CView.App.Views"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.App.Views.AiView"
+             x:DataType="vm:AiViewModel">
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="12" RowSpacing="8">
+
+    <!-- 顶栏:状态 + 审批模式指示 -->
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
+      <TextBlock Text="AI 助手" FontSize="16" FontWeight="SemiBold"
+                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+      <TextBlock Text="写操作默认需批准(设置页可改)" FontSize="11" Opacity="0.6"
+                 VerticalAlignment="Center"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      <ProgressBar Width="110" VerticalAlignment="Center"
+                   IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
+    </StackPanel>
+
+    <!-- 对话流:执行轨迹(工具调用与结果)全量可见 -->
+    <ScrollViewer Grid.Row="1" x:Name="ChatScroller" Padding="0,4">
+      <ItemsControl ItemsSource="{Binding Messages}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:AiChatItemViewModel">
+            <Border Margin="2,4" Padding="10,7" CornerRadius="8" MaxWidth="760"
+                    HorizontalAlignment="Left"
+                    Background="#14808080"
+                    BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+              <StackPanel Spacing="4">
+                <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.7"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}">
+                  <TextBlock.Text>
+                    <MultiBinding Converter="{x:Static views:AiRoleConverter.Instance}">
+                      <Binding Path="Kind" />
+                      <Binding Path="ToolName" />
+                    </MultiBinding>
+                  </TextBlock.Text>
+                </TextBlock>
+
+                <!-- 正文(空文本不渲染) -->
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"
+                           IsVisible="{Binding HasText}"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+
+                <!-- 工具调用参数 -->
+                <TextBlock Text="{Binding ArgsPreview}" TextWrapping="Wrap" FontSize="11" Opacity="0.65"
+                           IsVisible="{Binding ShowArgs}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+
+                <!-- 审批卡片按钮 -->
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0"
+                            IsVisible="{Binding IsApproval}">
+                  <arc:Button Content="批准" Command="{Binding $parent[UserControl].DataContext.ApproveCommand}" />
+                  <arc:Button Content="拒绝" Variant="Secondary" Command="{Binding $parent[UserControl].DataContext.RejectCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- 输入 -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <arc:Input Grid.Column="0" PlaceholderText="问点什么,或让它干活(如「把去年的截图都加个资料关键词」)"
+                 Text="{Binding Input}" />
+      <arc:Button Grid.Column="1" Content="发送" Command="{Binding SendCommand}" />
+    </Grid>
+
+    <TextBlock Grid.Row="3" Text="{Binding StatusLine}" FontSize="11" Opacity="0.6"
+               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Grid>
+</UserControl>

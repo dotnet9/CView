@@ -115,6 +115,33 @@
         </StackPanel>
       </Border>
 
+      <!-- AI 助手 -->
+      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="AI 助手(OpenAI 兼容接口)" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <arc:Button Content="DeepSeek" Variant="Ghost" Click="OnAiPresetClicked" Tag="deepseek" />
+            <arc:Button Content="Kimi" Variant="Ghost" Click="OnAiPresetClicked" Tag="kimi" />
+            <arc:Button Content="GLM" Variant="Ghost" Click="OnAiPresetClicked" Tag="glm" />
+            <arc:Button Content="Ollama 本地" Variant="Ghost" Click="OnAiPresetClicked" Tag="ollama" />
+          </StackPanel>
+          <arc:Input PlaceholderText="接口地址(如 https://api.deepseek.com)" Text="{Binding AiBaseUrl}" />
+          <arc:Input PlaceholderText="API Key(Ollama 可留空)" Text="{Binding AiApiKey}" />
+          <arc:Input PlaceholderText="模型名(deepseek-chat / moonshot-v1-8k / glm-4-flash / qwen2.5…)" Text="{Binding AiModel}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button x:Name="AiApproveToggle" Content="写操作免审批:关" Click="OnAiApproveClicked" />
+            <TextBlock Text="开 = AI 的收藏/删除/播放不再询问直接执行;关 = 每次在对话里批准。" FontSize="11"
+                       VerticalAlignment="Center" Opacity="0.6"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          </StackPanel>
+          <TextBlock Text="接口走 OpenAI 兼容 chat/completions;Key 只存图库旁挂设置文件。工具调用与结果全程在对话流可见。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
       <arc:Button Content="保存设置" HorizontalAlignment="Left" Click="OnSaveClicked" />
 
     </StackPanel>
