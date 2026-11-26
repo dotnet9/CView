@@ -1,0 +1,379 @@
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using CView.App;
+using CView.App.ViewModels;
+using CView.App.Views;
+using CView.Infrastructure.Library;
+using CView.Infrastructure.Platform;
+using CView.Playback.Engine;
+using SkiaSharp;
+
+// 界面快照:无头渲染各视图为 PNG,并做布局自检——
+// 越界(被窗口边缘切掉)/挤压(容器装不下)/无模板(Arc 未覆盖的控件,渲染为空白)。
+// 用法:dotnet run --project tests/CView.Snaps -- [输出目录]
+var outDir = args.FirstOrDefault(a => !a.StartsWith("--"))
+    ?? Path.Combine(Path.GetTempPath(), "cview-snaps");
+Directory.CreateDirectory(outDir);
+
+// 注意:必须直接调 ConfigureApp(builder),不能 builder.With(ConfigureApp)——
+// Avalonia 的 With(Action<AppBuilder>) 会丢掉 UseArc 在 AfterSetup 里注册的安装回调,
+// 实测两者分别得到 2123 个设计令牌与 0 个令牌(控件全部裸奔)。
+var appBuilder = AppBuilder.Configure<App>()
+    .UseSkia()
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+CView.App.Program.ConfigureApp(appBuilder);
+appBuilder.SetupWithoutStarting();
+
+var exitCode = 0;
+using var done = new CancellationTokenSource();
+Dispatcher.UIThread.Post(async () =>
+{
+    try
+    {
+        await SnapAllAsync(outDir);
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine(ex);
+        exitCode = 1;
+    }
+    finally
+    {
+        done.Cancel();
+    }
+});
+Dispatcher.UIThread.MainLoop(done.Token);
+return exitCode;
+
+static async Task SnapAllAsync(string outDir)
+{
+    var root = Path.Combine(Path.GetTempPath(), "cview-snaps-lib");
+    if (Directory.Exists(root))
+    {
+        Directory.Delete(root, recursive: true);
+    }
+
+    var photoRoot = Path.Combine(root, "photos");
+    var dataRoot = Path.Combine(root, "data");
+    Directory.CreateDirectory(photoRoot);
+
+    var photos = GeneratePhotos(photoRoot);
+    var movies = Path.Combine(root, "movies");
+    GenerateMovies(movies);
+
+    var settings = new SettingsStore(Path.Combine(dataRoot, "settings.json"));
+    var vm = new MainWindowViewModel(
+        new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(), settings);
+    await vm.OpenLibraryAsync(photoRoot);
+
+    // 造一批相簿/智能相簿,让芯片条有足够的条数暴露换行问题。
+    foreach (var name in new[] { "旅行", "家庭", "2023 夏天", "宠物", "风景", "朋友聚会", "工作中", "孩子成长" })
+    {
+        vm.NewAlbumName = name;
+        await vm.CreateAlbumAsync();
+    }
+
+    await vm.OpenAlbumAsync(null);
+    vm.NewSmartAlbumName = "全部收藏";
+    await vm.SaveSmartAlbumCommand.ExecuteAsync(null);
+
+    SeedTv(vm.TV!, photoRoot);
+    SeedCloud(vm.Cloud!);
+    SeedResources(vm.Resources!);
+    await vm.CinemaModule!.ScanFolderAsync(movies);
+
+    var report = new StringBuilder();
+    var clippedTotal = 0;
+
+    var window = new MainWindow { DataContext = vm };
+    window.Show();
+    await Task.Delay(2500);
+
+    foreach (var (width, height) in new[] { (1360, 860), (1100, 700) })
+    {
+        foreach (var module in new[] { "gallery", "cinema", "tv", "cloud", "resources", "ai", "settings" })
+        {
+            await vm.NavigateToAsync(module);
+            await SettleAsync();
+            clippedTotal += await SnapAsync(window, $"{module}-{width}x{height}", outDir, width, height, report);
+        }
+    }
+
+    await vm.NavigateToAsync("gallery");
+    await SettleAsync();
+    await vm.OpenPeopleAsync();
+    await SettleAsync();
+    clippedTotal += await SnapAsync(window, "gallery-people-1360x860", outDir, 1360, 860, report);
+    vm.ExitPeople();
+    await vm.OpenScenesAsync();
+    await SettleAsync();
+    clippedTotal += await SnapAsync(window, "gallery-scenes-1360x860", outDir, 1360, 860, report);
+    vm.CloseScenes();
+
+    // 深色外观各来一张主视图。
+    Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
+    await SettleAsync();
+    foreach (var module in new[] { "gallery", "cinema", "tv" })
+    {
+        await vm.NavigateToAsync(module);
+        await SettleAsync();
+        clippedTotal += await SnapAsync(window, $"{module}-dark-1360x860", outDir, 1360, 860, report);
+    }
+
+    Application.Current.RequestedThemeVariant = ThemeVariant.Light;
+    await SettleAsync();
+
+    // 独立窗口:欢迎页、查看器、编辑器。
+    var welcome = new WelcomeWindow { DataContext = vm };
+    welcome.Show();
+    await SettleAsync();
+    clippedTotal += await SnapAsync(welcome, "welcome-1360x860", outDir, 1360, 860, report);
+    clippedTotal += await SnapAsync(welcome, "welcome-980x680", outDir, 980, 680, report);
+    welcome.Close();
+
+    var viewerVm = new ViewerViewModel(vm.Session!, 0);
+    var viewer = new ViewerWindow(viewerVm);
+    viewer.Show();
+    await SettleAsync();
+    clippedTotal += await SnapAsync(viewer, "viewer-1360x860", outDir, 1360, 860, report);
+    viewer.Close();
+
+    var editor = new EditorWindow(new EditorViewModel(photos[0]));
+    editor.Show();
+    await SettleAsync();
+    clippedTotal += await SnapAsync(editor, "editor-1100x700", outDir, 1100, 700, report);
+    editor.Close();
+
+    File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
+    Console.WriteLine(report.ToString());
+    Console.WriteLine(clippedTotal == 0
+        ? $"CView.Snaps:越界 0 项 ✓ 输出 {outDir}"
+        : $"CView.Snaps:越界/挤压 {clippedTotal} 项,见 {Path.Combine(outDir, "report.txt")}");
+}
+
+static async Task SettleAsync()
+{
+    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+    await Task.Delay(900);
+    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+}
+
+static async Task<int> SnapAsync(Window window, string name, string outDir, int width, int height, StringBuilder report)
+{
+    window.Width = width;
+    window.Height = height;
+    window.Position = new PixelPoint(0, 0);
+    await SettleAsync();
+
+    var frame = window.CaptureRenderedFrame();
+    if (frame is not null)
+    {
+        frame.Save(Path.Combine(outDir, name + ".png"));
+        frame.Dispose();
+    }
+
+    var clipped = new List<string>();
+    var squeezed = new List<string>();
+    var untemplated = new List<string>();
+    FindOffenders(window, window, false, clipped, squeezed, untemplated);
+    if (clipped.Count > 0 || squeezed.Count > 0 || untemplated.Count > 0)
+    {
+        report.AppendLine($"## {name} ({width}x{height}) 越界 {clipped.Count} / 挤压 {squeezed.Count} / 无模板 {untemplated.Count}");
+        foreach (var line in clipped)
+        {
+            report.AppendLine("  ✂ " + line);
+        }
+
+        foreach (var line in squeezed.Take(12))
+        {
+            report.AppendLine("  ▤ " + line);
+        }
+
+        foreach (var line in untemplated.Take(10))
+        {
+            report.AppendLine("  ⌀ " + line);
+        }
+    }
+
+    return clipped.Count;
+}
+
+/// <summary>
+/// 越界:可见的交互控件/文字有一部分落在窗口客户区之外(被窗口边缘切掉)。
+/// 挤压:容器/控件被安排到小于期望尺寸(内容装不下,通常意味着被裁或互相遮挡)。
+/// 无模板:TemplatedControl 没拿到模板(Arc 未覆盖的类型如 ListBox,渲染出来就是空白)。
+/// 滚动内容区内部跳过(滚动区里的内容本来就可以滚出视口)。
+/// </summary>
+static void FindOffenders(TopLevel root, Visual visual, bool inScroll, List<string> clipped, List<string> squeezed,
+    List<string> untemplated)
+{
+    if (!visual.IsVisible)
+    {
+        return;
+    }
+
+    var scroll = inScroll || visual is ScrollViewer or ScrollContentPresenter;
+    var client = root.ClientSize;
+    if (visual is Control control && control.Bounds.Width > 0 && control.Bounds.Height > 0)
+    {
+        var type = control.GetType().Name;
+        var isText = control is TextBlock { Text: { Length: > 0 } };
+        var isInteractive = control is Button or TextBox or ToggleButton or Slider;
+        if (!scroll && (isText || isInteractive))
+        {
+            var origin = control.TranslatePoint(default, root);
+            if (origin is { } point)
+            {
+                var bounds = new Rect(point, control.Bounds.Size);
+                if (bounds.Left < -0.5 || bounds.Top < -0.5
+                    || bounds.Right > client.Width + 0.5 || bounds.Bottom > client.Height + 0.5)
+                {
+                    clipped.Add($"{type} \"{Describe(control)}\" {bounds} 窗口 {client}");
+                }
+            }
+        }
+
+        // 带省略号的文字自己会收尾,不算挤压;滚动条/进度条本来就是被拉满的。
+        var trims = control is TextBlock { TextTrimming: not null } block && block.TextTrimming != TextTrimming.None;
+        if (!scroll && !trims && control is Layoutable layoutable
+            && (layoutable.DesiredSize.Width - control.Margin.Left - control.Margin.Right > control.Bounds.Width + 1
+                || layoutable.DesiredSize.Height - control.Margin.Top - control.Margin.Bottom > control.Bounds.Height + 1)
+            && control is not (ScrollBar or ProgressBar))
+        {
+            squeezed.Add($"{type} \"{Describe(control)}\" 期望 {layoutable.DesiredSize - control.Margin} 实际 {control.Bounds.Size}");
+        }
+
+        // 无模板检测:Arc 只给部分原生控件做了主题;ListBox 等会以空白呈现。
+        if (!scroll && control is TemplatedControl templated && templated.Template is null
+            && control.Bounds.Width > 2 && control.Bounds.Height > 2)
+        {
+            untemplated.Add($"{type} \"{Describe(control)}\"");
+        }
+    }
+
+    foreach (var child in visual.GetVisualChildren())
+    {
+        FindOffenders(root, child, scroll, clipped, squeezed, untemplated);
+    }
+}
+
+static string Describe(Control control)
+{
+    if (control.Name is { Length: > 0 } name)
+    {
+        return name;
+    }
+
+    if (control is ContentControl { Content: string content })
+    {
+        return content;
+    }
+
+    return control is TextBlock { Text: { Length: > 0 } blockText } ? blockText : control.GetType().Name;
+}
+
+static List<string> GeneratePhotos(string root)
+{
+    var files = new List<string>();
+    var random = new Random(20241126);
+    var dates = new[]
+    {
+        new DateTime(2023, 3, 12, 10, 30, 0, DateTimeKind.Utc),
+        new DateTime(2023, 7, 4, 16, 5, 0, DateTimeKind.Utc),
+        new DateTime(2023, 11, 20, 9, 45, 0, DateTimeKind.Utc),
+        new DateTime(2024, 1, 1, 0, 10, 0, DateTimeKind.Utc),
+        new DateTime(2024, 5, 18, 14, 20, 0, DateTimeKind.Utc),
+        new DateTime(2024, 9, 30, 18, 0, 0, DateTimeKind.Utc),
+    };
+
+    for (var i = 0; i < 84; i++)
+    {
+        var date = dates[i % dates.Length].AddMinutes(i * 3);
+        var folder = Path.Combine(root, date.Year.ToString(), date.Month.ToString("D2"));
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, $"IMG_{date:yyyyMMdd}_{i:D4}.jpg");
+        var portrait = i % 3 == 0;
+        using var bitmap = new SKBitmap(portrait ? 900 : 1600, portrait ? 1350 : 1000);
+        using var canvas = new SKCanvas(bitmap);
+        using var shader = SKShader.CreateLinearGradient(
+            new SKPoint(0, 0), new SKPoint(bitmap.Width, bitmap.Height),
+            [new SKColor((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256)),
+             new SKColor((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256))],
+            SKShaderTileMode.Clamp);
+        using var paint = new SKPaint { Shader = shader };
+        canvas.DrawRect(0, 0, bitmap.Width, bitmap.Height, paint);
+        using var shape = new SKPaint { Color = SKColors.White.WithAlpha(150) };
+        canvas.DrawCircle(bitmap.Width * (float)random.NextDouble(), bitmap.Height * (float)random.Next(),
+            120, shape);
+        canvas.DrawRect(bitmap.Width * 0.2f, bitmap.Height * 0.6f, bitmap.Width * 0.4f, 30, shape);
+
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 86);
+        File.WriteAllBytes(path, data.ToArray());
+        File.SetLastWriteTimeUtc(path, date);
+        files.Add(path);
+    }
+
+    return files;
+}
+
+static void GenerateMovies(string root)
+{
+    Directory.CreateDirectory(root);
+    foreach (var name in new[]
+    {
+        "Inception.2010.1080p.BluRay.mkv",
+        "The Adam Project (2022).mp4",
+        "Dune Part Two 2024.mkv",
+        "Breaking Bad S01E01.mkv",
+        "Breaking Bad S01E02.mkv",
+        "The Bear S02E01.mkv",
+    })
+    {
+        File.WriteAllBytes(Path.Combine(root, name), new byte[64]);
+    }
+}
+
+static void SeedTv(CView.Infrastructure.TV.TVDatabase db, string root)
+{
+    var groups = new[] { "香港", "台湾", "美国", "日本", "韩国", "英国", "法国", "德国", "意大利", "新加坡" };
+    var lines = new List<string> { "#EXTM3U" };
+    var index = 1;
+    foreach (var group in groups)
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            lines.Add($"#EXTINF:-1 tvg-id=\"ch{index}\" tvg-name=\"频道 {index}\" group-title=\"{group}\",频道 {group} {i + 1}");
+            lines.Add($"http://127.0.0.1:9/{index}.m3u8");
+            index++;
+        }
+    }
+
+    db.ImportPlaylist("演示源", Path.Combine(root, "demo.m3u"), string.Join("\n", lines));
+}
+
+static void SeedCloud(CView.Infrastructure.Cloud.CloudDatabase db)
+{
+    db.AddAccount("DiskStation / 迅雷", "https://dsm.local:5006/dav", "demo", "demo");
+    db.AddAccount("家庭 NAS", "smb://192.168.1.10/video", "guest", "");
+    db.AddAccount("阿里云盘", "aliyundrive://demo", "", "refresh-token");
+    // 故意留一个坏账号:验证坏数据不会拖垮打开图库,界面上给出可读提示。
+    db.AddAccount("地址失效的旧账号", "", "", "");
+}
+
+static void SeedResources(CView.Infrastructure.Resources.ResourceDatabase db)
+{
+    foreach (var name in new[] { "XSZAV", "91吃瓜", "黄果短视频", "Avgle", "木瓜视频" })
+    {
+        db.AddSource(name, "http://127.0.0.1:9/api.php/provide/vod/");
+    }
+}

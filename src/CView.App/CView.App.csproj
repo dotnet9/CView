@@ -6,7 +6,14 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <!-- 默认走编译绑定;x:DataType 必须标注 -->
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- 侧边栏/工具栏图标来自 Lucide;全量编译省去逐个登记 -->
+    <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 界面快照工具:复用 Program.ConfigureApp 与视图类型做无头渲染 -->
+    <InternalsVisibleTo Include="CView.Snaps" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
@@ -19,6 +26,7 @@
     <PackageReference Include="TKCode.Arc" />
     <PackageReference Include="TKCode.Arc.Foundation" />
     <PackageReference Include="TKCode.Arc.Fonts" />
+    <PackageReference Include="TKCode.Arc.Icons.Lucide" />
     <PackageReference Include="TKCode.Arc.Video.Native" />
   </ItemGroup>
 

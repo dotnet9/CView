@@ -15,8 +15,8 @@
       <TextBlock Text="写操作默认需批准(设置页可改)" FontSize="11" Opacity="0.6"
                  VerticalAlignment="Center"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-      <ProgressBar Width="110" VerticalAlignment="Center"
-                   IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
+      <arc:ProgressRing Width="18" Height="18" IsIndeterminate="True"
+                        IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
     </StackPanel>
 
     <!-- 对话流:执行轨迹(工具调用与结果)全量可见 -->

@@ -14,19 +14,29 @@
     <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
       <TextBlock Grid.Row="0" Text="资源站点" FontSize="16" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
-      <ListBox Grid.Row="1" ItemsSource="{Binding Sources}"
-               SelectedItem="{Binding SelectedSource}">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="infra:ResourceSource">
-            <StackPanel Margin="4">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
-              <TextBlock Text="{Binding ApiUrl}" Opacity="0.6" FontSize="11"
-                         TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Sources}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="infra:ResourceSource">
+              <arc:Button Variant="Ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                          Click="OnSourceClicked" Margin="0,2">
+                <arc:Button.Variant>
+                  <MultiBinding Converter="{x:Static views:SelectedVariantConverter.Instance}" x:CompileBindings="False">
+                    <Binding Path="." />
+                    <Binding Path="DataContext.SelectedSource" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                  </MultiBinding>
+                </arc:Button.Variant>
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                             Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                  <TextBlock Text="{Binding ApiUrl}" Opacity="0.6" FontSize="11"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </arc:Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
 
       <StackPanel Grid.Row="2" Spacing="6">
         <arc:Input PlaceholderText="站点名称" Text="{Binding NewName}" />

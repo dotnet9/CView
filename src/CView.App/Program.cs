@@ -4,15 +4,23 @@ using TKCode.Arc.Fonts;
 
 namespace CView.App;
 
-internal static class Program
+public static class Program
 {
     [STAThread]
     public static void Main(string[] args) =>
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
 
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
+        ConfigureApp(AppBuilder.Configure<App>())
             .UsePlatformDetect()
+            .LogToTrace();
+
+    /// <summary>
+    /// 应用级配置(Arc 控件家族 + 主题 + 字案 + 桌面直读内核),与平台无关;
+    /// 正式入口接 UsePlatformDetect,界面快照工具(CView.Snaps)接 UseHeadless。
+    /// </summary>
+    public static AppBuilder ConfigureApp(AppBuilder builder) =>
+        builder
             .WithInterFont()
             .WithArcFonts()
             .UseArc(arc => arc
@@ -21,6 +29,5 @@ internal static class Program
                 // 原生库随包 runtimes/<rid>/native 分发,失败自动回落 simulated(路由层用 IsReal 门控)。
                 .UseArcVideoNative()
                 // 不发布具体外观,懒加载的控制主题不会落盘,控件就会"裸奔"。
-                .WithTheme(t => t.Appearance(ArcAppearance.System).Accent(ArcAccentPreset.Neutral)))
-            .LogToTrace();
+                .WithTheme(t => t.Appearance(ArcAppearance.System).Accent(ArcAccentPreset.Neutral)));
 }

@@ -52,8 +52,8 @@
     <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
             Padding="14,8" CornerRadius="20" Background="#AA222222">
       <StackPanel Spacing="6">
-        <Slider x:Name="SeekSlider" Width="560" Minimum="0" Maximum="1000"
-                Value="{Binding SeekValue}"
+        <arc:Slider x:Name="SeekSlider" Width="560" Minimum="0" Maximum="1000"
+                Value="{Binding SeekValue}" IsValueVisible="False"
                 PointerPressed="OnSeekPointerPressed"
                 PointerReleased="OnSeekPointerReleased" />
         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">

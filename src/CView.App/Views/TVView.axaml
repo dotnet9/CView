@@ -20,18 +20,28 @@
     <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
       <TextBlock Grid.Row="0" Text="播放列表" FontSize="16" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
-      <ListBox Grid.Row="1" ItemsSource="{Binding Playlists}"
-               SelectedItem="{Binding SelectedPlaylist}">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="tv:TVPlaylist">
-            <StackPanel Margin="4">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
-              <TextBlock Text="{Binding ChannelCount, StringFormat='{}{0} 个频道'}" Opacity="0.6" FontSize="11" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Playlists}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="tv:TVPlaylist">
+              <arc:Button Variant="Ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                          Click="OnPlaylistClicked" Margin="0,2">
+                <arc:Button.Variant>
+                  <MultiBinding Converter="{x:Static views:SelectedVariantConverter.Instance}" x:CompileBindings="False">
+                    <Binding Path="." />
+                    <Binding Path="DataContext.SelectedPlaylist" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                  </MultiBinding>
+                </arc:Button.Variant>
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                             Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                  <TextBlock Text="{Binding ChannelCount, StringFormat='{}{0} 个频道'}" Opacity="0.6" FontSize="11" />
+                </StackPanel>
+              </arc:Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
       <arc:Input Grid.Row="2" PlaceholderText="在线 M3U 地址" Text="{Binding ImportUrl}" />
       <StackPanel Grid.Row="3" Spacing="6">
         <arc:Button Content="导入在线地址" Command="{Binding ImportFromUrlCommand}" HorizontalAlignment="Stretch" />
@@ -48,15 +58,13 @@
     <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
 
       <DockPanel Grid.Row="0" LastChildFill="False">
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="10">
-          <arc:Input Width="220" PlaceholderText="搜台名 / 分组 / 节目" Text="{Binding SearchText}" />
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+          <arc:Input Width="180" PlaceholderText="搜台名 / 分组 / 节目" Text="{Binding SearchText}" />
           <arc:Button Content="搜索" Variant="Ghost" Command="{Binding RebuildWallCommand}" />
           <arc:Button Content="{Binding FilterLabel}" Variant="Secondary" Command="{Binding CycleFilterCommand}" />
           <arc:Button Content="{Binding ViewModeLabel}" Variant="Secondary" Command="{Binding CycleViewModeCommand}" />
-          <TextBlock Text="{Binding ChannelCountLine}" VerticalAlignment="Center"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </StackPanel>
-        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLine}" VerticalAlignment="Center"
+        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLine}" VerticalAlignment="Center" MaxWidth="230"
                    TextTrimming="CharacterEllipsis"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </DockPanel>
@@ -77,10 +85,11 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <!-- 选中频道详情条 -->
+      <!-- 选中频道详情条(过窄时横向滚动,不越界) -->
       <Border Grid.Row="2" Padding="12,8" CornerRadius="8"
               BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-        <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10">
+        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+          <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10" MinWidth="520">
           <Image Grid.Column="0" Source="{Binding SelectedLogo}" Width="40" Height="40"
                  VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
@@ -95,22 +104,23 @@
             <arc:Button Content="▶ 播放" Command="{Binding PlayCommand}" Margin="0,0,6,6" />
             <arc:Button Content="{Binding SelectedItem.Favorite, Converter={x:Static views:FavTextConverter.Instance}}"
                         Variant="Secondary" Command="{Binding ToggleFavoriteCommand}" Margin="0,0,6,6" />
-            <arc:Button Content="⏪ 回看当前档" Command="{Binding PlayCatchupNowCommand}" Margin="0,0,6,6"
-                        IsVisible="{Binding NowProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <arc:Button Content="⏩ 回看下一档" Command="{Binding PlayCatchupNextCommand}" Margin="0,0,6,6"
-                        IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <arc:Button x:Name="RecordButton" Content="● 录 30 秒" Command="{Binding RecordClipCommand}"
-                        Margin="0,0,6,6" />
-            <arc:Button Content="■ 停止" Command="{Binding CancelRecordCommand}" Margin="0,0,6,6"
-                        IsVisible="{Binding IsRecording}" />
             <arc:Button Content="▦ 多画面" Command="{Binding ToggleMultiviewCommand}" Margin="0,0,6,6" />
             <arc:Button Content="＋ 加入多画面" Command="{Binding AddSelectedToMultiviewCommand}"
                         Margin="0,0,6,6" />
-            <arc:Button Content="🔔 提醒下一档" Command="{Binding RemindNextProgramCommand}"
-                        Margin="0,0,6,6"
-                        IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <arc:DropdownMenu Label="⋯ 更多" Side="Bottom">
+              <arc:MenuEntry Header="⏪ 回看当前档" Command="{Binding PlayCatchupNowCommand}"
+                            IsVisible="{Binding NowProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <arc:MenuEntry Header="⏩ 回看下一档" Command="{Binding PlayCatchupNextCommand}"
+                            IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <arc:MenuEntry Header="● 录 30 秒" Command="{Binding RecordClipCommand}" />
+              <arc:MenuEntry Header="■ 停止录制" Command="{Binding CancelRecordCommand}"
+                            IsVisible="{Binding IsRecording}" />
+              <arc:MenuEntry Header="🔔 提醒下一档" Command="{Binding RemindNextProgramCommand}"
+                            IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </arc:DropdownMenu>
           </WrapPanel>
-        </Grid>
+          </Grid>
+        </ScrollViewer>
       </Border>
 
       <!-- 频道墙 -->
@@ -131,37 +141,41 @@
           </ItemsControl>
         </ScrollViewer>
 
-        <ListBox IsVisible="{Binding IsListView}" ItemsSource="{Binding ChannelItems}"
-                 SelectedItem="{Binding SelectedItem}"
-                 DoubleTapped="OnChannelDoubleTapped">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:TVChannelItemViewModel">
-              <Grid ColumnDefinitions="46,4*,*,90,70" Margin="2" VerticalAlignment="Center">
-                <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.5" />
-                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                <TextBlock Grid.Column="2" Text="{Binding GroupTitle}" Opacity="0.6" Margin="10,0"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="3" Text="{Binding NowText}" Opacity="0.65" Margin="0,0,10,0"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                <TextBlock Grid.Column="4" Text="{Binding BadgeText}" TextAlignment="Right" Opacity="0.8" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+        <ScrollViewer IsVisible="{Binding IsListView}" VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding ChannelItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TVChannelItemViewModel">
+                <Border DoubleTapped="OnChannelDoubleTapped" Padding="8,4" Margin="0,1" CornerRadius="8"
+                        Background="Transparent">
+                  <Grid ColumnDefinitions="46,4*,*,90,70" VerticalAlignment="Center">
+                    <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.5" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                    <TextBlock Grid.Column="2" Text="{Binding GroupTitle}" Opacity="0.6" Margin="10,0"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Text="{Binding NowText}" Opacity="0.65" Margin="0,0,10,0"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                    <TextBlock Grid.Column="4" Text="{Binding BadgeText}" TextAlignment="Right" Opacity="0.8" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </Panel>
 
       <TextBlock Grid.Row="4" FontSize="11" Opacity="0.55"
-                 Text="键盘:数字键直接切台 · ↑↓ 换台 · 回车开播;双击卡片开播。"
+                 Text="{Binding ChannelCountLine, StringFormat='{}{0} · 键盘:数字键直接切台 · ↑↓ 换台 · 回车开播;双击卡片开播。'}"
+                 TextTrimming="CharacterEllipsis"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Grid>
 
-  <!-- 待播提醒横幅:到点弹 90 秒 -->
+  <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行) -->
   <Border IsVisible="{Binding ReminderBanner, Converter={x:Static ObjectConverters.IsNotNull}}"
-          HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0"
+          HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,100,0,0"
           Padding="14,8" CornerRadius="10" Background="#E8C2410C" ZIndex="50">
     <StackPanel Orientation="Horizontal" Spacing="10">
       <TextBlock Text="{Binding ReminderBanner}" VerticalAlignment="Center" FontWeight="SemiBold"

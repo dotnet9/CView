@@ -51,11 +51,10 @@
           </Border>
 
           <!-- 续播进度条 -->
-          <ProgressBar x:Name="Progress" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
-                       Height="4" CornerRadius="2" Minimum="0" Maximum="100"
-                       Value="{Binding ProgressPercent}"
-                       IsVisible="{Binding HasProgress}"
-                       Foreground="#FF4C8BF5" Background="#44808080" />
+          <arc:Progress HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                        Height="4" CornerRadius="2" Minimum="0" Maximum="100"
+                        Value="{Binding ProgressPercent}" IsValueVisible="False"
+                        IsVisible="{Binding HasProgress}" />
         </Panel>
       </Border>
 

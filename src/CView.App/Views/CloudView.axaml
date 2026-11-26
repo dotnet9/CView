@@ -3,55 +3,84 @@
              xmlns:vm="using:CView.App.ViewModels"
              xmlns:views="using:CView.App.Views"
              xmlns:cloud="using:CView.Content.Cloud"
-             xmlns:infra="using:CView.Infrastructure.Cloud"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              x:Class="CView.App.Views.CloudView"
              x:DataType="vm:CloudViewModel">
 
-  <Grid ColumnDefinitions="300,*" Margin="12" ColumnSpacing="12">
+  <UserControl.Styles>
+    <!-- 账号行:当前选中的强调填充 -->
+    <Style Selector="arc|Button.acct.selected">
+      <Setter Property="Variant" Value="Secondary" />
+    </Style>
+  </UserControl.Styles>
 
-    <!-- 左:账号管理 -->
-    <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
-      <TextBlock Grid.Row="0" Text="网盘账号" FontSize="16" FontWeight="SemiBold"
-                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
-      <ListBox Grid.Row="1" ItemsSource="{Binding Accounts}"
-               SelectedItem="{Binding SelectedAccount}">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="infra:CloudAccount">
-            <StackPanel Margin="4">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
-              <TextBlock Text="{Binding BaseUrl}" Opacity="0.6" FontSize="11"
-                         TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+  <Grid ColumnDefinitions="300,*" Margin="12" ColumnSpacing="14">
 
-      <StackPanel Grid.Row="2" Spacing="6">
-        <arc:Input PlaceholderText="名称" Text="{Binding NewName}" />
-        <arc:Input PlaceholderText="https://dav… · smb://192.168.1.10/media · aliyundrive://阿里云盘" Text="{Binding NewUrl}" />
-        <arc:Input PlaceholderText="用户名(阿里云盘不用)" Text="{Binding NewUser}" />
-        <arc:Input PlaceholderText="密码 / 阿里云盘填刷新令牌(留空不改)" Text="{Binding NewPass}" />
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <arc:Button Content="测试" Variant="Ghost" Command="{Binding TestConnectCommand}" />
-          <arc:Button Content="保存" Command="{Binding SaveAccountCommand}" />
-          <arc:Button Content="编辑" Variant="Ghost" Command="{Binding EditAccountCommand}" />
-          <arc:Button Content="删除" Variant="Ghost" Command="{Binding DeleteAccountCommand}" />
+    <!-- 左:账号列表 + 紧凑表单 -->
+    <Grid Grid.Column="0" RowDefinitions="Auto,1.2*,1.3*,Auto" RowSpacing="8">
+      <DockPanel Grid.Row="0" LastChildFill="False">
+        <TextBlock Text="网盘账号" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <arc:Button DockPanel.Dock="Right" Content="＋ 新增" Size="Small"
+                    Command="{Binding NewAccountCommand}" />
+      </DockPanel>
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Accounts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CloudAccountItemViewModel">
+              <arc:Button Classes="acct" Classes.selected="{Binding IsCurrent}"
+                          Variant="Ghost" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Left"
+                          Click="OnAccountClicked" Margin="0,2">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <arc:Badge Content="{Binding Kind}" Size="Small" />
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                    <TextBlock Text="{Binding BaseUrl}" Opacity="0.6" FontSize="11"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </StackPanel>
+              </arc:Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <Border Grid.Row="2" Padding="12" CornerRadius="12"
+              Background="{arc:ArcDesignTokenResource SurfaceMuted}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="账号表单" FontSize="12" FontWeight="SemiBold" Opacity="0.8"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <arc:Input PlaceholderText="名称" Size="Small" Text="{Binding NewName}" />
+          <arc:Input PlaceholderText="https://dav… · smb://主机/共享 · aliyundrive://阿里云盘"
+                     Size="Small" Text="{Binding NewUrl}" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+            <arc:Input Grid.Column="0" PlaceholderText="用户名" Size="Small" Text="{Binding NewUser}" />
+            <arc:Input Grid.Column="1" PlaceholderText="密码/刷新令牌" Size="Small" Text="{Binding NewPass}" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <arc:Button Content="保存" Size="Small" Command="{Binding SaveAccountCommand}" />
+            <arc:Button Content="测试" Variant="Ghost" Size="Small" Command="{Binding TestConnectCommand}" />
+            <arc:Button Content="删除选中" Variant="Ghost" Size="Small" Command="{Binding DeleteAccountCommand}" />
+          </StackPanel>
         </StackPanel>
-      </StackPanel>
-      <TextBlock Grid.Row="3" Text="{Binding StatusLine}" TextWrapping="Wrap" FontSize="11"
+      </Border>
+
+      <TextBlock Grid.Row="3" Text="{Binding StatusLine}" TextWrapping="Wrap" FontSize="11" MaxHeight="56"
                  Opacity="0.7"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
 
     <!-- 右:目录浏览 -->
-    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="8">
 
       <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
         <arc:Button Content="⬆ 上级" Variant="Secondary" Command="{Binding GoUpCommand}" />
         <arc:Button Content="↻ 刷新" Variant="Ghost" Command="{Binding RefreshCommand}" />
         <arc:Button Content="扫描网盘影片" Command="{Binding ScanMoviesCommand}" />
+        <arc:Button Content="编辑选中" Variant="Ghost" Command="{Binding EditAccountCommand}" />
         <ItemsControl ItemsSource="{Binding Breadcrumbs}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -71,31 +100,32 @@
         </ItemsControl>
       </StackPanel>
 
-      <TextBlock Grid.Row="1" Text="账号列表为空:左侧添加 WebDAV 或 SMB 账号并保存。"
-                 IsVisible="{Binding !SelectedAccount, FallbackValue=False}"
-                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Entries}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="cloud:WebDavEntry">
+              <Border DoubleTapped="OnEntryDoubleTapped" Padding="8,5" Margin="0,1" CornerRadius="8"
+                       Background="Transparent">
+                <Grid ColumnDefinitions="26,4*,130,90" VerticalAlignment="Center">
+                  <TextBlock Grid.Column="0" FontSize="15"
+                             Text="{Binding IsDirectory, Converter={x:Static views:EntryIconConverter.Instance}}" />
+                  <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Margin="4,0"
+                             TextTrimming="CharacterEllipsis"
+                             Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                  <TextBlock Grid.Column="2" FontSize="11" Opacity="0.6"
+                             Text="{Binding ModifiedMs, Converter={x:Static views:EntryTimeConverter.Instance}}" />
+                  <TextBlock Grid.Column="3" FontSize="11" Opacity="0.6" TextAlignment="Right"
+                             Text="{Binding Size, Converter={x:Static views:EntrySizeConverter.Instance}}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
 
-      <ListBox Grid.Row="2" ItemsSource="{Binding Entries}"
-               DoubleTapped="OnEntryDoubleTapped">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="cloud:WebDavEntry">
-            <Grid ColumnDefinitions="26,4*,130,90" Margin="2" VerticalAlignment="Center">
-              <TextBlock Grid.Column="0" FontSize="15"
-                         Text="{Binding IsDirectory, Converter={x:Static views:EntryIconConverter.Instance}}" />
-              <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Margin="4,0"
-                         TextTrimming="CharacterEllipsis"
-                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
-              <TextBlock Grid.Column="2" FontSize="11" Opacity="0.6"
-                         Text="{Binding ModifiedMs, Converter={x:Static views:EntryTimeConverter.Instance}}" />
-              <TextBlock Grid.Column="3" FontSize="11" Opacity="0.6" TextAlignment="Right"
-                         Text="{Binding Size, Converter={x:Static views:EntrySizeConverter.Instance}}" />
-            </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-
-      <TextBlock Grid.Row="3" FontSize="11" Opacity="0.55"
+      <TextBlock Grid.Row="2" FontSize="11" Opacity="0.55"
                  Text="双击进入文件夹;双击视频文件先缓存到图库再播放。「扫描网盘影片」入库后到影院页「网盘」分类看海报墙。SMB 地址:smb://主机/共享名。"
+                 TextWrapping="Wrap"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Grid>

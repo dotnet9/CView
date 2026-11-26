@@ -104,4 +104,40 @@ public partial class CinemaView : UserControl
     }
 
     private void OnCloseDetailClicked(object? sender, RoutedEventArgs e) => _vm!.Selected = null;
+
+    /// <summary>列表行按下:选中进详情。</summary>
+    private void OnListRowClicked(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (_vm is not null && sender is Border { DataContext: CinemaCardViewModel card })
+        {
+            _vm.Selected = card;
+        }
+    }
+
+    /// <summary>列表行双击:选中并起播第一集。</summary>
+    private void OnListRowDoubleTapped(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is null || sender is not Border { DataContext: CinemaCardViewModel card })
+        {
+            return;
+        }
+
+        _vm.Selected = card;
+        _vm.PlayEpisode(card.ResumeTarget ?? card.Episodes[0]);
+        e.Handled = true;
+    }
+
+    /// <summary>搜索框回车。</summary>
+    private void OnSearchSubmitted(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is null || sender is TKCode.Arc.SearchField { Text: { } keyword })
+        {
+            if (sender is TKCode.Arc.SearchField field)
+            {
+                _vm!.SearchText = field.Text ?? string.Empty;
+            }
+
+            _vm?.ApplyFiltersCommand.Execute(null);
+        }
+    }
 }

@@ -86,6 +86,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>应用级设置存取(影院读 TMDB Key)。</summary>
     public SettingsStore Settings => _settings;
 
+    /// <summary>当前图库会话;没开图库为 null。</summary>
+    public ILibrarySession? Session => _session;
+
     /// <summary>电视模块(开库后创建)。</summary>
     public TVViewModel? TvModule { get; private set; }
 
@@ -1719,7 +1722,19 @@ public partial class MainWindowViewModel : ObservableObject
             PhotoSort.SizeAsc => PhotoSort.KindAsc,
             _ => PhotoSort.CapturedDesc,
         };
-        SortLabel = _sort switch
+        await ApplySortAsync(_sort);
+    }
+
+    /// <summary>直达排序(顶栏菜单用)。</summary>
+    public async Task SetSortAsync(PhotoSort sort)
+    {
+        _sort = sort;
+        await ApplySortAsync(sort);
+    }
+
+    private async Task ApplySortAsync(PhotoSort sort)
+    {
+        SortLabel = sort switch
         {
             PhotoSort.CapturedDesc => "排序:拍摄时间 ↓",
             PhotoSort.CapturedAsc => "排序:拍摄时间 ↑",
@@ -1728,6 +1743,60 @@ public partial class MainWindowViewModel : ObservableObject
             PhotoSort.SizeDesc => "排序:体积 大→小",
             PhotoSort.SizeAsc => "排序:体积 小→大",
             _ => "排序:类型(图片在前)",
+        };
+        await ReloadAsync();
+    }
+
+    /// <summary>直达筛选(顶栏菜单用):状态 = 类型 + 收藏 + 回收站。</summary>
+    public async Task SetFilterAsync(AssetKind? kind, bool? favorite, bool trash)
+    {
+        _kindFilter = kind;
+        _favoriteFilter = favorite;
+        _trashMode = trash;
+        IsTrashMode = trash;
+        FilterLabel = trash
+            ? "筛选:回收站"
+            : favorite == true
+                ? "筛选:收藏"
+                : kind switch
+                {
+                    AssetKind.Image => "筛选:照片",
+                    AssetKind.Video => "筛选:视频",
+                    _ => "筛选:全部",
+                };
+        await ReloadAsync();
+    }
+
+    /// <summary>直达时间(顶栏菜单用);-1 = 全部时间,否则 Months 下标。</summary>
+    public async Task SetMonthAsync(int cursor)
+    {
+        if (cursor < 0)
+        {
+            _monthCursor = -1;
+            _activeMonth = null;
+            MonthLabel = "时间:全部";
+        }
+        else if (cursor <= Months.Count - 1)
+        {
+            _monthCursor = cursor;
+            var (month, count) = Months[cursor];
+            _activeMonth = month;
+            MonthLabel = $"时间:{month[..4]}年{month[5..]}月({count})";
+        }
+
+        await ReloadAsync();
+    }
+
+    /// <summary>直达网格形态(顶栏菜单用)。</summary>
+    public async Task SetGridModeAsync(GridMode mode)
+    {
+        _gridMode = mode;
+        GridModeLabel = mode switch
+        {
+            GridMode.Aspect => "网格:比例",
+            GridMode.Waterfall => "网格:瀑布流",
+            GridMode.List => "网格:列表",
+            _ => "网格:方形",
         };
         await ReloadAsync();
     }
@@ -1841,6 +1910,20 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>标高亮:按相簿 Id / 智能规则 Id 刷芯片选中态。</summary>
+    private void MarkCurrentAlbum(string? albumId, string? smartRuleId)
+    {
+        foreach (var album in Albums)
+        {
+            album.IsCurrent = album.Id == albumId;
+        }
+
+        foreach (var smart in SmartAlbums)
+        {
+            smart.IsCurrent = smart.Rule.Id == smartRuleId;
+        }
+    }
+
     /// <summary>把当前筛选/排序状态存为智能相簿。</summary>
     [RelayCommand]
     private async Task SaveSmartAlbumAsync()
@@ -1860,6 +1943,51 @@ public partial class MainWindowViewModel : ObservableObject
         await Task.CompletedTask;
     }
 
+    // —— 顶栏收纳菜单的对话框请求:VM 发事件,窗口弹名字输入框 —— /
+
+    /// <summary>请求弹「新建相簿」对话框;窗口订阅后取名字回调 ConfirmCreateAlbumAsync。</summary>
+    public event EventHandler? AlbumCreateRequested;
+
+    [RelayCommand]
+    private void RequestCreateAlbum() => AlbumCreateRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>确认新建相簿(对话框回填的名字)。</summary>
+    public Task ConfirmCreateAlbumAsync(string name)
+    {
+        NewAlbumName = name;
+        return CreateAlbumAsync();
+    }
+
+    /// <summary>请求弹「存为智能相簿」对话框。</summary>
+    public event EventHandler? SmartAlbumSaveRequested;
+
+    [RelayCommand]
+    private void RequestSaveSmartAlbum() => SmartAlbumSaveRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>确认存为智能相簿。</summary>
+    public Task ConfirmSaveSmartAlbumAsync(string name)
+    {
+        NewSmartAlbumName = name;
+        return SaveSmartAlbumCommand.ExecuteAsync(null);
+    }
+
+    // —— 右键菜单直达命令(菜单行只有 Command,没有 Click) —— /
+
+    [RelayCommand]
+    private Task OpenSelectedMenu() => OpenSelectedAsync();
+
+    [RelayCommand]
+    private void FavoriteSelectedMenu() => ToggleFavoriteSelected();
+
+    [RelayCommand]
+    private void KeywordSelectedMenu() => ToggleKeywordSelected();
+
+    [RelayCommand]
+    private Task RestoreSelectedMenu() => RestoreSelectedAsync();
+
+    [RelayCommand]
+    private Task DeleteSelectedMenu() => DeleteSelectedAsync();
+
     /// <summary>应用智能相簿规则(芯片点击)。</summary>
     public async Task ApplySmartAlbumAsync(SmartAlbumItemViewModel? item)
     {
@@ -1878,6 +2006,7 @@ public partial class MainWindowViewModel : ObservableObject
         _sort = rule.Sort;
         SelectedAlbumId = null;
         AlbumLabel = $"相簿:{rule.Name}(智能)";
+        MarkCurrentAlbum(null, rule.Id);
         await ReloadAsync();
     }
 
@@ -2377,6 +2506,7 @@ public partial class MainWindowViewModel : ObservableObject
             ? "全部"
             : Albums.FirstOrDefault(a => a.Id == albumId)?.Name ?? "相簿";
         AlbumLabel = $"相簿:{name}";
+        MarkCurrentAlbum(albumId, null);
         await ReloadAsync();
     }
 
@@ -2389,7 +2519,10 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var item = new AlbumItemViewModel(id, name, count,
                 a => _ = OpenAlbumAsync(a.Id),
-                a => DeleteAlbumById(a.Id));
+                a => DeleteAlbumById(a.Id))
+            {
+                IsCurrent = id == selected,
+            };
             Albums.Add(item);
         }
 

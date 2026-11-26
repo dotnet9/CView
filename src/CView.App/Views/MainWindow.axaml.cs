@@ -36,7 +36,17 @@ public partial class MainWindow : ArcWindow
         Opened += async (_, _) =>
         {
             Vm.LoadAppSettings();
-            await Vm.OpenLastLibraryAsync();
+            // 恢复上次图库是尽力而为:库里任何坏数据都不该让启动链路崩掉。
+            try
+            {
+                await Vm.OpenLastLibraryAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"[CView] 恢复上次图库失败:{ex}");
+                Vm.StatusLine = $"恢复上次图库失败:{ex.Message};可重新选择图库文件夹。";
+            }
+
             if (!Vm.HasLibrary)
             {
                 ShowWelcome();
@@ -104,8 +114,33 @@ public partial class MainWindow : ArcWindow
                     .ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(
                         () => viewModel.CinemaModule?.RefreshProgress()));
                 viewModel.RequestWelcome += (_, _) => ShowWelcome();
+                // 收纳菜单触发的命名对话框:新建相簿 / 存为智能相簿。
+                viewModel.AlbumCreateRequested += async (_, _) =>
+                    await PromptNameAsync("新建相簿", "相簿名", viewModel.ConfirmCreateAlbumAsync);
+                viewModel.SmartAlbumSaveRequested += async (_, _) =>
+                    await PromptNameAsync("存为智能相簿", "智能相簿名(存当前筛选与排序)",
+                        viewModel.ConfirmSaveSmartAlbumAsync);
             }
         };
+    }
+
+    /// <summary>名字输入对话框:确定后回调;取消/关闭不动。</summary>
+    private async Task PromptNameAsync(string title, string label, Func<string, Task> confirm)
+    {
+        var input = new Input
+        {
+            PlaceholderText = label,
+            MinWidth = 260,
+        };
+        var result = await Dialog.ShowAsync(this, title, content: input, actions:
+        [
+            new DialogAction("取消", null, ButtonVariant.Ghost),
+            new DialogAction("确定", true, ButtonVariant.Primary),
+        ]);
+        if (result is true && !string.IsNullOrWhiteSpace(input.Text))
+        {
+            await confirm(input.Text.Trim());
+        }
     }
 
     /// <summary>欢迎窗:模态;图库就绪(VM.LibraryOpened)后自动关闭。</summary>
@@ -254,15 +289,46 @@ public partial class MainWindow : ArcWindow
 
     private void OnRestoreSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.RestoreSelectedAsync();
 
-    private void OnMenuOpenClicked(object? sender, RoutedEventArgs e) => _ = Vm.OpenSelectedAsync();
+    /// <summary>排序菜单:CommandParameter 携带 PhotoSort。</summary>
+    private void OnSortMenuClicked(object? sender, MenuEntryClickedEventArgs e)
+    {
+        if (e.Entry.CommandParameter is CView.Infrastructure.Data.PhotoSort sort)
+        {
+            _ = Vm.SetSortAsync(sort);
+        }
+    }
 
-    private void OnMenuFavoriteClicked(object? sender, RoutedEventArgs e) => Vm.ToggleFavoriteSelected();
+    /// <summary>筛选菜单:CommandParameter = all/image/video/favorite/trash。</summary>
+    private void OnFilterMenuClicked(object? sender, MenuEntryClickedEventArgs e)
+    {
+        _ = e.Entry.CommandParameter switch
+        {
+            "image" => Vm.SetFilterAsync(CView.Core.Media.AssetKind.Image, null, trash: false),
+            "video" => Vm.SetFilterAsync(CView.Core.Media.AssetKind.Video, null, trash: false),
+            "favorite" => Vm.SetFilterAsync(null, true, trash: false),
+            "trash" => Vm.SetFilterAsync(null, null, trash: true),
+            _ => Vm.SetFilterAsync(null, null, trash: false),
+        };
+    }
 
-    private void OnMenuKeywordClicked(object? sender, RoutedEventArgs e) => Vm.ToggleKeywordSelected();
+    /// <summary>网格菜单:CommandParameter 携带 GridMode。</summary>
+    private void OnGridMenuClicked(object? sender, MenuEntryClickedEventArgs e)
+    {
+        if (e.Entry.CommandParameter is GridMode mode)
+        {
+            _ = Vm.SetGridModeAsync(mode);
+        }
+    }
 
-    private void OnMenuRestoreClicked(object? sender, RoutedEventArgs e) => _ = Vm.RestoreSelectedAsync();
-
-    private void OnMenuDeleteClicked(object? sender, RoutedEventArgs e) => _ = Vm.DeleteSelectedAsync();
+    /// <summary>搜索框回车/提交。</summary>
+    private void OnSearchSubmitted(object? sender, RoutedEventArgs e)
+    {
+        if (sender is SearchField { Text: { } keyword })
+        {
+            Vm.Keyword = keyword;
+            _ = Vm.ApplyFiltersCommand.ExecuteAsync(null);
+        }
+    }
 
     private async void OnChooseLibraryClicked(object? sender, RoutedEventArgs e)
     {
@@ -321,27 +387,15 @@ public partial class MainWindow : ArcWindow
         }
     }
 
-    private async void OnNavGalleryClicked(object? sender, RoutedEventArgs e) =>
-        await Vm.NavigateToAsync("gallery");
+    /// <summary>侧边导航:Tag 携带模块键。</summary>
+    private async void OnNavClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button { Tag: string module })
+        {
+            await Vm.NavigateToAsync(module);
+        }
+    }
 
     private async void OnOpenAllAlbumsClicked(object? sender, RoutedEventArgs e) =>
         await Vm.OpenAlbumAsync(null);
-
-    private async void OnNavTVClicked(object? sender, RoutedEventArgs e) =>
-        await Vm.NavigateToAsync("tv");
-
-    private async void OnNavCloudClicked(object? sender, RoutedEventArgs e) =>
-        await Vm.NavigateToAsync("cloud");
-
-    private async void OnNavResourceClicked(object? sender, RoutedEventArgs e) =>
-        await Vm.NavigateToAsync("resources");
-
-    private async void OnNavCinemaClicked(object? sender, RoutedEventArgs e) =>
-        await Vm.NavigateToAsync("cinema");
-
-    private async void OnNavSettingsClicked(object? sender, RoutedEventArgs e) =>
-        await Vm.NavigateToAsync("settings");
-
-    private async void OnNavAiClicked(object? sender, RoutedEventArgs e) =>
-        await Vm.NavigateToAsync("ai");
 }

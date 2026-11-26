@@ -18,13 +18,22 @@ public partial class CloudView : UserControl
 
     private async void OnEntryDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (Vm is null || sender is not ListBox list || list.SelectedItem is not WebDavEntry entry)
+        if (Vm is null || sender is not Border { DataContext: WebDavEntry entry })
         {
             return;
         }
 
         await Vm.OpenEntryAsync(entry);
         e.Handled = true;
+    }
+
+    /// <summary>点选账号行。</summary>
+    private void OnAccountClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not null && sender is TKCode.Arc.Button { DataContext: CloudAccountItemViewModel item })
+        {
+            Vm.SelectAccount(item);
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)

@@ -21,6 +21,10 @@ public partial class AlbumItemViewModel : ObservableObject
 
     public string Id { get; }
 
+    /// <summary>当前打开的相簿(芯片高亮用)。</summary>
+    [ObservableProperty]
+    public partial bool IsCurrent { get; set; }
+
     [ObservableProperty]
     public partial string Name { get; private set; }
 

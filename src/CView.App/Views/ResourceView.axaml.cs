@@ -33,6 +33,15 @@ public partial class ResourceView : UserControl
         Vm.PlayEpisode(episode);
     }
 
+    /// <summary>点选资源站点行。</summary>
+    private void OnSourceClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not null && sender is TKCode.Arc.Button { DataContext: CView.Infrastructure.Resources.ResourceSource source })
+        {
+            Vm.SelectedSource = source;
+        }
+    }
+
     /// <summary>
     /// 分集播放:走共享播放器链路;m3u8 与不可直读的直链由路由落 libvlc,
     /// mp4/mov 等直链在本机 Media Foundation 可解时走 Arc 直读。

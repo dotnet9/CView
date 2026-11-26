@@ -184,10 +184,20 @@ public partial class TVView : UserControl
 
     private void OnChannelDoubleTapped(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is TVViewModel { SelectedItem: { } item })
+        if (DataContext is TVViewModel vm && sender is Border { DataContext: TVChannelItemViewModel item })
         {
+            vm.SelectedItem = item;
             Play(item.Channel);
             e.Handled = true;
+        }
+    }
+
+    /// <summary>点选播放列表行。</summary>
+    private void OnPlaylistClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TVViewModel vm && sender is TKCode.Arc.Button { DataContext: CView.Infrastructure.TV.TVPlaylist playlist })
+        {
+            vm.SelectedPlaylist = playlist;
         }
     }
 }

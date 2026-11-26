@@ -22,6 +22,10 @@ public partial class SmartAlbumItemViewModel : ObservableObject
 
     public SmartAlbum Rule { get; }
 
+    /// <summary>当前应用的智能相簿(芯片高亮用)。</summary>
+    [ObservableProperty]
+    public partial bool IsCurrent { get; set; }
+
     [ObservableProperty]
     public partial string Name { get; private set; }
 

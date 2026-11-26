@@ -43,7 +43,7 @@ public partial class CloudViewModel : ObservableObject
 
     public Func<VideoPlayerSession> PlayerFactory { get; }
 
-    public ObservableCollection<CloudAccount> Accounts { get; } = new();
+    public ObservableCollection<CloudAccountItemViewModel> Accounts { get; } = new();
 
     public ObservableCollection<WebDavEntry> Entries { get; } = new();
 
@@ -76,6 +76,22 @@ public partial class CloudViewModel : ObservableObject
     /// <summary>视频文件请求播放(已下载到本地缓存);由视图转成播放会话。</summary>
     public event EventHandler<(string Title, string LocalFile)>? PlayRequested;
 
+    /// <summary>账号表单(Popover)开合;新增/编辑时打开,保存后收起。</summary>
+    [ObservableProperty]
+    public partial bool IsFormOpen { get; set; }
+
+    /// <summary>打开空白表单新增账号。</summary>
+    [RelayCommand]
+    private void NewAccount()
+    {
+        SelectedAccount = SelectedAccount; // 保持当前选中不动
+        NewName = string.Empty;
+        NewUrl = string.Empty;
+        NewUser = string.Empty;
+        NewPass = string.Empty;
+        IsFormOpen = true;
+    }
+
     partial void OnSelectedAccountChanged(CloudAccount? value)
     {
         _client?.Dispose();
@@ -84,6 +100,18 @@ public partial class CloudViewModel : ObservableObject
         Breadcrumbs.Clear();
         if (value is null)
         {
+            return;
+        }
+
+        foreach (var item in Accounts)
+        {
+            item.IsCurrent = item.Id == value.Id;
+        }
+
+        // 库里的坏账号(空地址/非法 URL)不让它拖垮打开图库:提示并跳过。
+        if (CView.Infrastructure.Cloud.CloudEndpoint.Validate(value.BaseUrl) is { } reason)
+        {
+            StatusLine = $"账号「{value.Name}」不可用:{reason};选中它修改地址即可。";
             return;
         }
 
@@ -110,6 +138,12 @@ public partial class CloudViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(NewUrl))
         {
             StatusLine = "先填服务器地址(https://dav… 或 smb://主机/共享名)。";
+            return;
+        }
+
+        if (CView.Infrastructure.Cloud.CloudEndpoint.Validate(NewUrl) is { } unusable)
+        {
+            StatusLine = unusable;
             return;
         }
 
@@ -140,6 +174,12 @@ public partial class CloudViewModel : ObservableObject
             return;
         }
 
+        if (CView.Infrastructure.Cloud.CloudEndpoint.Validate(NewUrl) is { } invalid)
+        {
+            StatusLine = invalid;
+            return;
+        }
+
         if (SelectedAccount is { } editing)
         {
             _db.UpdateAccount(editing.Id, NewName.Trim(), NewUrl.Trim(), NewUser.Trim(), NewPass);
@@ -151,6 +191,7 @@ public partial class CloudViewModel : ObservableObject
             StatusLine = $"已添加「{NewName}」";
         }
 
+        IsFormOpen = false;
         ReloadAccounts();
     }
 
@@ -180,6 +221,7 @@ public partial class CloudViewModel : ObservableObject
         NewUrl = account.BaseUrl;
         NewUser = account.UserName;
         NewPass = string.Empty;
+        IsFormOpen = true;
     }
 
     /// <summary>进入目录 / 播放文件。</summary>
@@ -525,13 +567,26 @@ public partial class CloudViewModel : ObservableObject
 
     private void ReloadAccounts()
     {
+        var selectedId = SelectedAccount?.Id;
         Accounts.Clear();
         foreach (var account in _db.GetAccounts())
         {
-            Accounts.Add(account);
+            var item = new CloudAccountItemViewModel(account)
+            {
+                IsCurrent = account.Id == selectedId,
+            };
+            Accounts.Add(item);
         }
 
-        SelectedAccount = Accounts.FirstOrDefault();
+        // 选中保持:之前选中的还在就沿用,否则选第一个可用的(坏账号也能选中看提示)。
+        SelectedAccount = _db.GetAccounts().FirstOrDefault(a => a.Id == selectedId)
+            ?? _db.GetAccounts().FirstOrDefault();
+    }
+
+    /// <summary>点选账号列表行。</summary>
+    public void SelectAccount(CloudAccountItemViewModel? item)
+    {
+        SelectedAccount = item?.Account;
     }
 
     /// <summary>PROPFIND 返回的 href 已带尾斜杠;统一成「段/段/」形态。</summary>
