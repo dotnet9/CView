@@ -147,6 +147,61 @@ public partial class SettingsView : UserControl
 
     private void OnFaceClicked(object? sender, RoutedEventArgs e) => _ = Vm?.FaceAssetsCommand.ExecuteAsync(null);
 
+    /// <summary>选目录做保险库增量备份;失败写状态行不炸界面。</summary>
+    private async void OnVaultBackupClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "选择备份目标目录(照片原件按清单增量拷贝)",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await Vm.BackupVaultAsync(folders[0].Path.LocalPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Vm.StatusLine = $"备份失败:{ex.Message}";
+        }
+    }
+
+    private async void OnVaultVerifyClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "选择要校验的备份目录",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await Vm.VerifyVaultAsync(folders[0].Path.LocalPath);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            Vm.StatusLine = $"校验失败:{ex.Message}";
+        }
+    }
+
     private void OnUninstallFaceModelClicked(object? sender, RoutedEventArgs e)
     {
         Vm?.UninstallFaceModel();

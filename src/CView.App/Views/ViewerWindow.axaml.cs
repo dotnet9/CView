@@ -12,6 +12,7 @@ public partial class ViewerWindow : Window
     private readonly ViewerViewModel _vm;
     private readonly ScaleTransform _zoom = new();
     private readonly TranslateTransform _pan = new();
+    private Avalonia.Threading.DispatcherTimer? _slideshow;
     private Point _dragOrigin;
     private bool _dragging;
 
@@ -28,7 +29,29 @@ public partial class ViewerWindow : Window
         Photo.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
         _vm.RequestClose += (_, _) => Close();
-        Closed += (_, _) => _vm.Dispose();
+        Closed += (_, _) =>
+        {
+            _slideshow?.Stop();
+            _vm.Dispose();
+        };
+
+        // 幻灯片:间隔随 VM 状态起停,节拍翻页并循环回第一张。
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ViewerViewModel.SlideshowSeconds))
+            {
+                return;
+            }
+
+            _slideshow?.Stop();
+            if (_vm.SlideshowSeconds > 0)
+            {
+                _slideshow = new Avalonia.Threading.DispatcherTimer(
+                    TimeSpan.FromSeconds(_vm.SlideshowSeconds), Avalonia.Threading.DispatcherPriority.Background,
+                    (_, _) => _vm.SlideshowTick());
+                _slideshow.Start();
+            }
+        };
 
         KeyDown += (_, e) =>
         {

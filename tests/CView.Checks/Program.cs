@@ -1,5 +1,6 @@
 using CView.Core.Imaging;
 using CView.Core.Layout;
+using CView.Infrastructure.Backup;
 using CView.Content.Ai;
 using CView.Content.Cinema;
 using CView.Content.Cloud;
@@ -107,6 +108,7 @@ RunFaceChecks();
 RunTvDeepChecks();
 RunAliyunDriveChecks();
 RunFailoverChecks();
+RunVaultChecks();
 
 if (failures.Count == 0)
 {
@@ -2786,6 +2788,65 @@ void RunFailoverChecks()
         && !CView.Infrastructure.Cinema.CinemaFollow.AddedWithinDays(0, nowMs, 7), "更新流口径:近 7 天,旧行不算");
 
     Console.WriteLine("  多源故障转移/追剧口径:断言全过");
+}
+
+void RunVaultChecks()
+{
+    var dir = Path.Combine(Path.GetTempPath(), "cview-vault-" + Guid.NewGuid().ToString("N"));
+    var photoRoot = Path.Combine(dir, "lib");
+    var backupRoot = Path.Combine(dir, "backup");
+    Directory.CreateDirectory(Path.Combine(photoRoot, "旅行"));
+    File.WriteAllBytes(Path.Combine(photoRoot, "a.png"), [1, 2, 3]);
+    File.WriteAllBytes(Path.Combine(photoRoot, "旅行", "b.png"), [4, 5, 6, 7]);
+    File.WriteAllBytes(Path.Combine(photoRoot, "Metadata.db"), [9]);       // 应被排除
+    Directory.CreateDirectory(Path.Combine(photoRoot, "CloudCache"));
+    File.WriteAllBytes(Path.Combine(photoRoot, "CloudCache", "c.png"), [8]); // 应被排除
+
+    var vault = new VaultBackup(photoRoot);
+    var scan = vault.Scan();
+    Expect(scan.Count == 2 && scan.All(e => e.Id is "a.png" or "旅行/b.png"),
+        $"扫描只收原件(实际 {string.Join(',', scan.Select(e => e.Id))})");
+
+    var copied = vault.BackupTo(backupRoot);
+    Expect(copied == 2 && File.Exists(Path.Combine(backupRoot, "旅行", "b.png")),
+        "首次备份全量拷贝");
+    var manifest = VaultBackup.Load(VaultBackup.ManifestPath(backupRoot));
+    Expect(manifest.Entries.Count == 2 && manifest.Entries[0].Id == "a.png"
+        && manifest.Entries[0].Sha256.Length == 64, "清单含 SHA-256 且按路径排序");
+
+    // 无变化重跑:零拷贝。
+    Expect(vault.BackupTo(backupRoot) == 0, "增量重跑跳过已备文件");
+
+    // 改一个文件 + 新增一个:只拷差异。
+    File.WriteAllBytes(Path.Combine(photoRoot, "a.png"), [1, 2, 3, 4]);
+    File.WriteAllBytes(Path.Combine(photoRoot, "d.png"), [9, 9]);
+    copied = vault.BackupTo(backupRoot);
+    Expect(copied == 2, $"改一增一只拷两份(实际 {copied})");
+
+    // 校验:全在位 → 删一个 → 丢一份;改体积 → 不符一份。
+    var report = vault.Verify(backupRoot);
+    Expect(report.Total == 3 && report.Missing == 0 && report.SizeMismatch == 0, "校验备份完好");
+    File.Delete(Path.Combine(backupRoot, "d.png"));
+    var broken = vault.Verify(backupRoot);
+    Expect(broken.Missing == 1 && broken.Total == 3, "校验发现丢失");
+    File.WriteAllBytes(Path.Combine(backupRoot, "a.png"), [1]);
+    Expect(vault.Verify(backupRoot).SizeMismatch == 1, "校验发现体积不符");
+
+    // 坏清单安全回退空清单。
+    File.WriteAllText(VaultBackup.ManifestPath(backupRoot), "{broken");
+    Expect(VaultBackup.Load(VaultBackup.ManifestPath(backupRoot)).Entries.Count == 0,
+        "坏清单回退空清单不抛");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    Console.WriteLine("  保险库备份:扫描/增量/校验/坏清单 断言全过");
 }
 
 void RunFaceChecks()

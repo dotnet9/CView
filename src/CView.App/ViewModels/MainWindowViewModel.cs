@@ -941,6 +941,44 @@ public partial class MainWindowViewModel : ObservableObject
     private void RefreshMergeLabels() =>
         MergeHint = PendingMerge is null ? string.Empty : $"合并来源「{PendingMerge.Name}」:再点另一组的「合并」完成,重点同组取消。";
 
+    // —— 保险库备份:照片原件 SHA-256 清单增量拷贝(不加密,清单可校验) ——
+
+    /// <summary>备份到目录(增量:同路径同 SHA 跳过);返回(本次拷贝数,清单条数)。</summary>
+    public async Task<(int Copied, int Total)> BackupVaultAsync(string backupRoot)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            throw new InvalidOperationException("先打开一个图库再备份。");
+        }
+
+        var (copied, total) = await Task.Run(() =>
+        {
+            var vault = new CView.Infrastructure.Backup.VaultBackup(session.PhotoRoot);
+            var copiedCount = vault.BackupTo(backupRoot);
+            return (copiedCount, vault.Scan().Count);
+        });
+        StatusLine = $"备份完成:新拷贝 {copied} 个文件,清单共 {total} 条 → {backupRoot}";
+        return (copied, total);
+    }
+
+    /// <summary>校验备份目录(存在性 + 体积,秒级)。</summary>
+    public async Task<CView.Infrastructure.Backup.VaultVerifyReport> VerifyVaultAsync(string backupRoot)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            throw new InvalidOperationException("先打开一个图库再校验。");
+        }
+
+        var report = await Task.Run(() =>
+            new CView.Infrastructure.Backup.VaultBackup(session.PhotoRoot).Verify(backupRoot));
+        StatusLine = report.Missing == 0 && report.SizeMismatch == 0
+            ? $"备份完好:{report.Total} 条全部在位。"
+            : $"备份有异常:共 {report.Total} 条,丢失 {report.Missing}、体积不符 {report.SizeMismatch};建议重新备份。";
+        return report;
+    }
+
     /// <summary>标签资源定位:优先应用输出,开发期 dotnet run 回退向上找仓库 Resources。</summary>
     private static string FindTagAssetsDir()
     {

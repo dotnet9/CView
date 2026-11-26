@@ -68,6 +68,38 @@ public partial class ViewerViewModel : ObservableObject
     [RelayCommand]
     private void Close() => RequestClose?.Invoke(this, EventArgs.Empty);
 
+    // —— 幻灯片:自动翻页,节拍由窗口定时器驱动,到最后一张回第一张循环 ——
+
+    /// <summary>幻灯间隔秒;0 = 停。循环 5 → 10 → 3 → 停。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SlideshowLabel))]
+    public partial int SlideshowSeconds { get; private set; }
+
+    public string SlideshowLabel => SlideshowSeconds == 0 ? "▶ 幻灯" : $"⏸ 幻灯 {SlideshowSeconds}s";
+
+    /// <summary>幻灯开停;窗口监听该属性变化起停定时器。</summary>
+    [RelayCommand]
+    private void ToggleSlideshow() =>
+        SlideshowSeconds = SlideshowSeconds switch { 0 => 5, 5 => 10, 10 => 3, _ => 0 };
+
+    /// <summary>幻灯节拍:最后一张回第一张,其余进下一张。</summary>
+    public void SlideshowTick()
+    {
+        if (Total == 0)
+        {
+            return;
+        }
+
+        if (Index >= Total - 1)
+        {
+            Index = 0;
+            _ = LoadCurrentAsync();
+            return;
+        }
+
+        _ = NextCommand.ExecuteAsync(null);
+    }
+
     /// <summary>缩放:wheel 步进,1x~8x。</summary>
     public void ApplyZoomStep(int direction) =>
         Zoom = Math.Clamp(Zoom + direction * 0.25, 1.0, 8.0);
