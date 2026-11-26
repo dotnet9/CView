@@ -35,6 +35,10 @@ public sealed record TVProgram(
 /// <summary>
 /// 电视直播库(每图库一套 Television.db):播放列表导入、频道存取、EPG 挂接与现在/接下来查询。
 /// </summary>
+/// <summary>一条节目提醒;start 为开播时刻(Unix 毫秒),fired 表示已提示过。</summary>
+public sealed record TVReminder(
+    string Id, string ChannelId, string ChannelName, string Title, long StartMs, bool Fired);
+
 public sealed class TVDatabase
 {
     private readonly string _dbPath;
@@ -324,6 +328,97 @@ public sealed class TVDatabase
         return list;
     }
 
+    // —— 节目提醒 ——
+
+    /// <summary>设提醒:同一频道同一开播时间幂等(已存在直接返回其 ID)。</summary>
+    public string AddReminder(string channelId, string channelName, string title, long startMs)
+    {
+        using var connection = Open();
+        using (var find = connection.CreateCommand())
+        {
+            find.CommandText = "SELECT id FROM reminders WHERE channel_id = $c AND start_ms = $s";
+            find.Parameters.AddWithValue("$c", channelId);
+            find.Parameters.AddWithValue("$s", startMs);
+            var existing = find.ExecuteScalar() as string;
+            if (existing is not null)
+            {
+                return existing;
+            }
+        }
+
+        var id = Guid.NewGuid().ToString("N");
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO reminders (id, channel_id, channel_name, title, start_ms, fired, created_at)
+            VALUES ($id, $c, $name, $title, $s, 0, $at)
+            """;
+        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$c", channelId);
+        command.Parameters.AddWithValue("$name", channelName);
+        command.Parameters.AddWithValue("$title", title);
+        command.Parameters.AddWithValue("$s", startMs);
+        command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        command.ExecuteNonQuery();
+        return id;
+    }
+
+    /// <summary>未触发的提醒,按开播时间升序。</summary>
+    public IReadOnlyList<TVReminder> GetPendingReminders()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT id, channel_id, channel_name, title, start_ms, fired FROM reminders "
+            + "WHERE fired = 0 ORDER BY start_ms";
+        return ReadReminders(command);
+    }
+
+    /// <summary>到点提醒:start 在 [now−1h, now+window] 内的最早一条(过档一小时仍算命中,防错过)。</summary>
+    public TVReminder? FindDue(long nowMs, long windowMs)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT id, channel_id, channel_name, title, start_ms, fired FROM reminders "
+            + "WHERE fired = 0 AND start_ms <= $limit AND start_ms >= $floor ORDER BY start_ms LIMIT 1";
+        command.Parameters.AddWithValue("$limit", nowMs + windowMs);
+        command.Parameters.AddWithValue("$floor", nowMs - 3_600_000);
+        return ReadReminders(command).FirstOrDefault();
+    }
+
+    public void MarkFired(string id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE reminders SET fired = 1 WHERE id = $id";
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
+    public void CancelReminder(string id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM reminders WHERE id = $id";
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
+    private static IReadOnlyList<TVReminder> ReadReminders(SqliteCommand command)
+    {
+        using var reader = command.ExecuteReader();
+        var list = new List<TVReminder>();
+        while (reader.Read())
+        {
+            list.Add(new TVReminder(
+                reader.GetString(0), reader.GetString(1), reader.GetString(2),
+                reader.GetString(3), reader.GetInt64(4), reader.GetInt64(5) != 0));
+        }
+
+        return list;
+    }
+
     private static TVChannel ReadChannel(SqliteDataReader reader)
     {
         var headers = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(7))
@@ -392,6 +487,18 @@ public sealed class TVDatabase
             );
             """);
         Execute(connection, null, "CREATE INDEX IF NOT EXISTS idx_channels_playlist ON channels(playlist_id);");
+        Execute(connection, null,
+            """
+            CREATE TABLE IF NOT EXISTS reminders (
+                id           TEXT PRIMARY KEY NOT NULL,
+                channel_id   TEXT NOT NULL,
+                channel_name TEXT NOT NULL,
+                title        TEXT NOT NULL,
+                start_ms     INTEGER NOT NULL,
+                fired        INTEGER NOT NULL DEFAULT 0,
+                created_at   INTEGER NOT NULL
+            );
+            """);
         Execute(connection, null,
             """
             CREATE TABLE IF NOT EXISTS programs (

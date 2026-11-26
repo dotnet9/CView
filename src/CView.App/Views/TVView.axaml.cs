@@ -24,6 +24,74 @@ public partial class TVView : UserControl
             _ticker.Start();
         };
         Unloaded += (_, _) => _ticker?.Stop();
+        DataContextChanged += (_, _) =>
+        {
+            if (_boundVm is not null)
+            {
+                _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            }
+
+            _boundVm = DataContext as TVViewModel;
+            if (_boundVm is not null)
+            {
+                _boundVm.PropertyChanged += OnVmPropertyChanged;
+            }
+
+            BindMultiviewVideos();
+        };
+    }
+
+    private TVViewModel? _boundVm;
+
+    /// <summary>槽位或开关变化时重绑四路 VideoView(VideoView 靠代码后置挂 MediaPlayer)。</summary>
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TVViewModel.Slots) or nameof(TVViewModel.IsMultiview))
+        {
+            BindMultiviewVideos();
+        }
+    }
+
+    private void BindMultiviewVideos()
+    {
+        if (DataContext is not TVViewModel vm)
+        {
+            return;
+        }
+
+        var slots = vm.Slots;
+        MultiVideo0.MediaPlayer = slots[0]?.Session.Player;
+        MultiVideo1.MediaPlayer = slots[1]?.Session.Player;
+        MultiVideo2.MediaPlayer = slots[2]?.Session.Player;
+        MultiVideo3.MediaPlayer = slots[3]?.Session.Player;
+    }
+
+    private void OnCloseCell(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TVViewModel vm
+            || sender is not Avalonia.Controls.Button { Tag: int index })
+        {
+            return;
+        }
+
+        if (vm.Slots[index] is { } cell)
+        {
+            vm.CloseMultiviewCell(cell);
+        }
+    }
+
+    private void OnPromoteCell(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TVViewModel vm
+            || sender is not Avalonia.Controls.Button { Tag: int index })
+        {
+            return;
+        }
+
+        if (vm.Slots[index] is { } cell)
+        {
+            vm.PromoteMultiviewCell(cell);
+        }
     }
 
     private void Play(TVChannel channel)
@@ -35,7 +103,7 @@ public partial class TVView : UserControl
 
         vm.TouchRecent(channel);
         var session = vm.PlayerFactory();
-        var player = new PlayerViewModel(session, channel.Name, new Uri(channel.Url));
+        var player = new PlayerViewModel(session, channel.Name, new Uri(channel.Url), isLive: true);
         _ = new PlayerWindow(player).ShowDialog(window);
     }
 

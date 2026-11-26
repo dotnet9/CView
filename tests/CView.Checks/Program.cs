@@ -104,6 +104,7 @@ RunSmbChecks();
 RunOcrChecks();
 await RunAiChecks();
 RunFaceChecks();
+RunTvDeepChecks();
 
 if (failures.Count == 0)
 {
@@ -2562,6 +2563,67 @@ void RunOcrChecks()
         Expect(lines.Count >= 1 && text.Replace(" ", "").Contains("123"),
             "渲染图里识别出数字 123");
     }
+}
+
+void RunTvDeepChecks()
+{
+    // —— 多画面规则:HLS-only、上限 4、去重 ——
+    var hls = new TVChannel("c1", "p1", "CCTV-HLS", null, null, "央视", "http://g/hls.m3u8",
+        new Dictionary<string, string>(), IsHls: true, null, null, 1);
+    var ts = new TVChannel("c2", "p1", "CCTV-TS", null, null, "央视", "udp://g/ts",
+        new Dictionary<string, string>(), IsHls: false, null, null, 2);
+    var added = new List<string>();
+    Expect(MultiviewPolicy.Validate(hls, 0, added) is null, "HLS 频道可入格");
+    added.Add(hls.Id);
+    Expect(MultiviewPolicy.Validate(ts, 1, added) == "多画面只支持 HLS 频道(原生流多路解码不稳)。",
+        "非 HLS 拒绝");
+    Expect(MultiviewPolicy.Validate(hls, 1, added) == "该频道已在多画面里。", "同频道拒绝");
+    var hls2 = new TVChannel("c3", "p1", "卫视-HLS", null, null, "卫视", "http://g/2.m3u8",
+        new Dictionary<string, string>(), IsHls: true, null, null, 3);
+    Expect(MultiviewPolicy.Validate(hls2, 4, []) == "多画面最多 4 路;先关一路再加。",
+        "第 5 路拒绝");
+    Expect(MultiviewPolicy.Validate(null, 0, []) == "先选一个频道。", "空频道拒绝");
+
+    // —— 节目提醒:幂等、到点窗口、触发标记、取消 ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-tvdeep-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var tv = new TVDatabase(Path.Combine(dir, "Television.db"));
+    var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+    var soon = now + 60_000;
+    var far = now + 3_600_000;
+    var past = now - 2 * 3_600_000;
+
+    var id1 = tv.AddReminder("c1", "CCTV-1", "新闻联播", soon);
+    var idDup = tv.AddReminder("c1", "CCTV-1", "新闻联播", soon);
+    Expect(id1 == idDup, "同频道同档提醒幂等");
+    tv.AddReminder("c2", "东方卫视", "晚档", far);
+    tv.AddReminder("c3", "深圳卫视", "早档", past);
+
+    var pending = tv.GetPendingReminders();
+    Expect(pending.Count == 3 && pending[0].StartMs == past, "待提醒按开播时间升序");
+
+    Expect(tv.FindDue(now, 60_000)?.Id == id1, "开播前 1 分钟算到点");
+    Expect(tv.FindDue(soon + 10 * 60_000, 60_000)?.Id == id1, "过档未超 1 小时仍补提醒");
+    Expect(tv.FindDue(now, 0) is null, "窗口为 0 时不提前触发");
+    Expect(tv.FindDue(now, 60_000)?.Title == "新闻联播", "到点带节目名");
+
+    tv.MarkFired(id1);
+    Expect(tv.FindDue(now, 60_000) is null, "已触发不再提醒");
+    Expect(tv.GetPendingReminders().Count == 2, "触发后从待提醒移除");
+
+    tv.CancelReminder(tv.GetPendingReminders()[0].Id);
+    Expect(tv.GetPendingReminders().Count == 1, "取消提醒生效");
+
+    try
+    {
+        Directory.Delete(dir, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+
+    Console.WriteLine("  电视深水区:多画面规则/提醒闭环 断言全过");
 }
 
 void RunFaceChecks()

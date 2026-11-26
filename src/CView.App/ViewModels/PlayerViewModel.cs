@@ -24,13 +24,14 @@ public partial class PlayerViewModel : ObservableObject
     private TrackDescription[]? _audioTracks;
 
     public PlayerViewModel(VideoPlayerSession session, string title, Uri source,
-        long resumeMs = 0, Action<long, long>? persist = null)
+        long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false)
     {
         _session = session;
         Title = title;
         Source = source;
         ResumeMs = resumeMs;
         Persist = persist;
+        IsLive = isLive;
     }
 
     public VideoPlayerSession Session => _session;
@@ -43,6 +44,14 @@ public partial class PlayerViewModel : ObservableObject
 
     /// <summary>进度落盘回调(位置,时长);窗口节拍器周期调用。</summary>
     public Action<long, long>? Persist { get; }
+
+    /// <summary>直播源(HLS):支持时移——暂停缓冲、回退已缓冲段、回到直播边缘。</summary>
+    [ObservableProperty]
+    public partial bool IsLive { get; set; }
+
+    /// <summary>时移状态行:贴边显示「● 直播」,落后显示「时移 −mm:ss」。</summary>
+    [ObservableProperty]
+    public partial string LiveLabel { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -207,7 +216,50 @@ public partial class PlayerViewModel : ObservableObject
         {
             SeekValue = Math.Clamp(player.Time * 1000.0 / player.Length, 0, 1000);
         }
+
+        if (IsLive)
+        {
+            // HLS 直播:窗口在涨,贴边算直播,落后算时移。
+            LiveLabel = player.Length <= 0 || player.Length - player.Time < 15_000
+                ? "● 直播"
+                : $"时移 −{Format(player.Length - player.Time)}";
+        }
     }
+
+    // —— 时移(直播 HLS):暂停继续用 ⏯;回退吃缓冲段,回到直播跳到播放窗口边缘 ——
+
+    /// <summary>时移回退 N 秒(在已缓冲窗口内,直播 HLS 的 Length 随播放增长)。</summary>
+    [RelayCommand]
+    private void ShiftBack(int seconds)
+    {
+        var player = _session.Player;
+        if (player.Time <= 0)
+        {
+            return;
+        }
+
+        player.Time = Math.Max(0, player.Time - seconds * 1000L);
+        StatusHint = $"已回退 {seconds} 秒(缓冲窗口内)。";
+    }
+
+    /// <summary>回到直播边缘:跳到播放窗口末端;没有长度信息时提示重新切台。</summary>
+    [RelayCommand]
+    private void ShiftToLive()
+    {
+        var player = _session.Player;
+        if (player.Length > 0)
+        {
+            player.Time = Math.Max(0, player.Length - 1_000);
+            StatusHint = "已回到直播边缘。";
+            return;
+        }
+
+        StatusHint = "该流读不到播放窗口;重新切台即回直播。";
+    }
+
+    /// <summary>播放器给窗口的状态提示(时移操作反馈)。</summary>
+    [ObservableProperty]
+    public partial string StatusHint { get; set; } = string.Empty;
 
     private static string Format(long milliseconds)
     {

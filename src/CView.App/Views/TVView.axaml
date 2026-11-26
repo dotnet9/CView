@@ -3,6 +3,7 @@
              xmlns:vm="using:CView.App.ViewModels"
              xmlns:views="using:CView.App.Views"
              xmlns:tv="using:CView.Infrastructure.TV"
+             xmlns:vlc="using:LibVLCSharp.Avalonia"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              x:Class="CView.App.Views.TVView"
              x:DataType="vm:TVViewModel"
@@ -12,6 +13,7 @@
     <views:BoolToVariantConverter x:Key="ChipVariant" />
   </UserControl.Resources>
 
+  <Panel>
   <Grid ColumnDefinitions="300,*" Margin="12" ColumnSpacing="12">
 
     <!-- 左:播放列表管理 -->
@@ -101,6 +103,12 @@
                         Margin="0,0,6,6" />
             <arc:Button Content="■ 停止" Command="{Binding CancelRecordCommand}" Margin="0,0,6,6"
                         IsVisible="{Binding IsRecording}" />
+            <arc:Button Content="▦ 多画面" Command="{Binding ToggleMultiviewCommand}" Margin="0,0,6,6" />
+            <arc:Button Content="＋ 加入多画面" Command="{Binding AddSelectedToMultiviewCommand}"
+                        Margin="0,0,6,6" />
+            <arc:Button Content="🔔 提醒下一档" Command="{Binding RemindNextProgramCommand}"
+                        Margin="0,0,6,6"
+                        IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </WrapPanel>
         </Grid>
       </Border>
@@ -150,5 +158,86 @@
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Grid>
+
+  <!-- 待播提醒横幅:到点弹 90 秒 -->
+  <Border IsVisible="{Binding ReminderBanner, Converter={x:Static ObjectConverters.IsNotNull}}"
+          HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0"
+          Padding="14,8" CornerRadius="10" Background="#E8C2410C" ZIndex="50">
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <TextBlock Text="{Binding ReminderBanner}" VerticalAlignment="Center" FontWeight="SemiBold"
+                 Foreground="White" MaxWidth="520" TextWrapping="Wrap" />
+      <arc:Button Content="▶ 去播" Command="{Binding PlayReminderCommand}" />
+      <arc:Button Content="知道了" Variant="Ghost" Command="{Binding DismissReminderBannerCommand}" />
+    </StackPanel>
+  </Border>
+
+  <!-- 多画面覆盖层:固定 2×2 四路 HLS(VideoView 由代码后置按槽位挂 MediaPlayer) -->
+  <Border IsVisible="{Binding IsMultiview}" Padding="12" Background="#F5101216" ZIndex="40">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,8">
+        <TextBlock Text="多画面(HLS)" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <arc:Button DockPanel.Dock="Right" Content="退出多画面" Command="{Binding ToggleMultiviewCommand}" />
+      </DockPanel>
+      <UniformGrid Grid.Row="1" Rows="2" Columns="2">
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+                IsVisible="{Binding Slots[0], Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Panel>
+            <vlc:VideoView x:Name="MultiVideo0" />
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
+                        VerticalAlignment="Top" Margin="8">
+              <TextBlock Text="{Binding Slots[0].ChannelName}" Foreground="White" FontWeight="SemiBold"
+                         MaxWidth="180" TextTrimming="CharacterEllipsis" />
+              <Button Content="⤢ 全屏" Padding="6,2" Tag="0" Click="OnPromoteCell" />
+              <Button Content="×" Padding="6,2" Tag="0" Click="OnCloseCell" />
+            </StackPanel>
+          </Panel>
+        </Border>
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+                IsVisible="{Binding Slots[1], Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Panel>
+            <vlc:VideoView x:Name="MultiVideo1" />
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
+                        VerticalAlignment="Top" Margin="8">
+              <TextBlock Text="{Binding Slots[1].ChannelName}" Foreground="White" FontWeight="SemiBold"
+                         MaxWidth="180" TextTrimming="CharacterEllipsis" />
+              <Button Content="⤢ 全屏" Padding="6,2" Tag="1" Click="OnPromoteCell" />
+              <Button Content="×" Padding="6,2" Tag="1" Click="OnCloseCell" />
+            </StackPanel>
+          </Panel>
+        </Border>
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+                IsVisible="{Binding Slots[2], Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Panel>
+            <vlc:VideoView x:Name="MultiVideo2" />
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
+                        VerticalAlignment="Top" Margin="8">
+              <TextBlock Text="{Binding Slots[2].ChannelName}" Foreground="White" FontWeight="SemiBold"
+                         MaxWidth="180" TextTrimming="CharacterEllipsis" />
+              <Button Content="⤢ 全屏" Padding="6,2" Tag="2" Click="OnPromoteCell" />
+              <Button Content="×" Padding="6,2" Tag="2" Click="OnCloseCell" />
+            </StackPanel>
+          </Panel>
+        </Border>
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+                IsVisible="{Binding Slots[3], Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Panel>
+            <vlc:VideoView x:Name="MultiVideo3" />
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
+                        VerticalAlignment="Top" Margin="8">
+              <TextBlock Text="{Binding Slots[3].ChannelName}" Foreground="White" FontWeight="SemiBold"
+                         MaxWidth="180" TextTrimming="CharacterEllipsis" />
+              <Button Content="⤢ 全屏" Padding="6,2" Tag="3" Click="OnPromoteCell" />
+              <Button Content="×" Padding="6,2" Tag="3" Click="OnCloseCell" />
+            </StackPanel>
+          </Panel>
+        </Border>
+      </UniformGrid>
+      <TextBlock Grid.Row="2" FontSize="11" Opacity="0.55"
+                 Text="仅 HLS 频道可入;墙面选频道后点「＋ 加入多画面」;点格子「⤢」回全屏单路(带时移)。"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Grid>
+  </Border>
+  </Panel>
 
 </UserControl>

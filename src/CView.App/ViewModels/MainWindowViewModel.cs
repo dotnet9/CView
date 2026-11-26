@@ -1601,7 +1601,8 @@ public partial class MainWindowViewModel : ObservableObject
         StartWatching(photoRoot);
 
         // 模块随图库重建:电视/影院/网盘数据都在图库旁挂目录里。
-        TvModule = new TVViewModel(_session.TV, _playerFactory, PlayFile);
+        TvModule = new TVViewModel(_session.TV, _playerFactory, PlayFile, PlayLiveTv,
+            () => CView.Playback.Engine.VideoPlayerSession.CreateOnSharedCore());
         CinemaModule = new CinemaViewModel(
             _session.Cinema, _settings, _playerFactory, _session.Playback, PlayFile);
         CloudModule = new CloudViewModel(
@@ -1979,6 +1980,11 @@ public partial class MainWindowViewModel : ObservableObject
             _playerFactory(), title, new Uri(filePath), resume,
             (position, duration) => session.Playback.Save(filePath, position, duration)));
     }
+
+    /// <summary>直播电视起播:时移版播放器(暂停缓冲/回退 30 秒/回到直播),不落播放进度。</summary>
+    private void PlayLiveTv(string title, string url) =>
+        PlayerReady?.Invoke(this, new PlayerViewModel(
+            _playerFactory(), title, new Uri(url), isLive: true));
 
     /// <summary>网盘播放:按账号取凭据,整文件下载到 CloudCache(同名缓存命中即播),进度记云端键。WebDAV 与 SMB 共管线。</summary>
     private async Task PlayCloudAsync(string title, string cloudKey, string scheme, string accountId, string cloudPath)

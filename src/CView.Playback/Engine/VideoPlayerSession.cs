@@ -12,10 +12,12 @@ public sealed class VideoPlayerSession : IDisposable
     public static VideoPlayerSession? Shared { get; private set; }
 
     private readonly LibVLC _libVlc;
+    private readonly bool _ownsCore;
 
-    private VideoPlayerSession(LibVLC libVlc)
+    private VideoPlayerSession(LibVLC libVlc, bool ownsCore)
     {
         _libVlc = libVlc;
+        _ownsCore = ownsCore;
         Player = new MediaPlayer(_libVlc) { EnableHardwareDecoding = true };
     }
 
@@ -28,8 +30,18 @@ public sealed class VideoPlayerSession : IDisposable
         }
 
         LibVLCSharp.Shared.Core.Initialize();
-        Shared = new VideoPlayerSession(new LibVLC("--no-video-title-show"));
+        Shared = new VideoPlayerSession(new LibVLC("--no-video-title-show"), ownsCore: true);
         return Shared;
+    }
+
+    /// <summary>
+    /// 多画面:在共享 libvlc 核心上再开一路独立 MediaPlayer;
+    /// 核心生命周期仍归 Shared,子路 Dispose 只销毁自己的播放器。
+    /// </summary>
+    public static VideoPlayerSession CreateOnSharedCore()
+    {
+        CreateShared();
+        return new VideoPlayerSession(Shared!._libVlc, ownsCore: false);
     }
 
     /// <summary>绑定到界面视频宿主后使用。</summary>
@@ -55,10 +67,13 @@ public sealed class VideoPlayerSession : IDisposable
     public void Dispose()
     {
         Player.Dispose();
-        _libVlc.Dispose();
-        if (Shared == this)
+        if (_ownsCore)
         {
-            Shared = null;
+            _libVlc.Dispose();
+            if (Shared == this)
+            {
+                Shared = null;
+            }
         }
     }
 }

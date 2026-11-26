@@ -21,20 +21,30 @@ public partial class TVViewModel : ObservableObject
     private readonly System.Net.Http.HttpClient _logoHttp = new();
     private readonly SemaphoreSlim _logoGate = new(4, 4);
     private readonly Action<string, string> _playFile;
+    private readonly Action<string, string>? _playLive;
+    private readonly Func<VideoPlayerSession>? _multiviewFactory;
     private readonly ConcurrentDictionary<string, IImage?> _logoMemory = new();
     private readonly List<TVChannelItemViewModel> _allItems = [];
     private DispatcherTimer? _digitTimer;
+    private DispatcherTimer? _reminderTimer;
+    private DispatcherTimer? _bannerTimer;
     private CancellationTokenSource? _recordCts;
 
     public TVViewModel(TVDatabase database, Func<VideoPlayerSession> playerFactory,
-        Action<string, string> playFile)
+        Action<string, string> playFile,
+        Action<string, string>? playLive = null,
+        Func<VideoPlayerSession>? multiviewFactory = null)
     {
         _db = database;
         PlayerFactory = playerFactory;
         _playFile = playFile;
+        _playLive = playLive;
+        _multiviewFactory = multiviewFactory;
         _logoCache = new TvLogoCache(
             Path.Combine(Path.GetDirectoryName(database.DbPath) ?? ".", "Logos"));
         ReloadPlaylists();
+        RefreshReminders();
+        StartReminderWatch();
     }
 
     public Func<VideoPlayerSession> PlayerFactory { get; }
@@ -505,7 +515,19 @@ public partial class TVViewModel : ObservableObject
     {
         PlayRequested?.Invoke(this, item.Channel);
         TouchRecent(item.Channel);
-        _playFile(item.Name, item.Channel.Url);
+        PlayLive(item.Name, item.Channel.Url);
+    }
+
+    /// <summary>直播播放入口:走时移版播放器(带直播状态与回退),没接时退回普通管线。</summary>
+    private void PlayLive(string name, string url)
+    {
+        if (_playLive is not null)
+        {
+            _playLive(name, url);
+            return;
+        }
+
+        _playFile(name, url);
     }
 
     /// <summary>回看指定档节目:频道带 catchup-source 模板才可用。</summary>
@@ -638,4 +660,235 @@ public partial class TVViewModel : ObservableObject
 
         SelectedPlaylist = Playlists.FirstOrDefault();
     }
+
+    // —— 多画面(最多 4 路 HLS) ——
+
+    /// <summary>多画面覆盖层开关;退出时停掉并释放全部子路。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Slots))]
+    public partial bool IsMultiview { get; set; }
+
+    public ObservableCollection<MultiviewCellViewModel> MultiviewCells { get; } = new();
+
+    /// <summary>固定 4 槽位(视图按索引绑 VideoView);空槽为 null。</summary>
+    public IReadOnlyList<MultiviewCellViewModel?> Slots =>
+    [
+        MultiviewCells.Count > 0 ? MultiviewCells[0] : null,
+        MultiviewCells.Count > 1 ? MultiviewCells[1] : null,
+        MultiviewCells.Count > 2 ? MultiviewCells[2] : null,
+        MultiviewCells.Count > 3 ? MultiviewCells[3] : null,
+    ];
+
+    [RelayCommand]
+    private void ToggleMultiview()
+    {
+        if (IsMultiview)
+        {
+            ExitMultiview();
+            return;
+        }
+
+        if (_multiviewFactory is null)
+        {
+            StatusLine = "播放内核未开多画面;需 libvlc 共享核心支持。";
+            return;
+        }
+
+        IsMultiview = true;
+        // 自动铺位:当前选中优先,再按当前墙面顺序补 HLS 频道到 4 路。
+        foreach (var item in ChannelItems.Where(i => i.Channel.IsHls).Take(MultiviewPolicy.MaxCells))
+        {
+            AddCell(item.Channel);
+        }
+
+        StatusLine = MultiviewCells.Count == 0
+            ? "多画面开着:当前频道没有 HLS 流;从墙面选 HLS 频道「加入多画面」。"
+            : $"多画面 {MultiviewCells.Count} 路;点格子回到全屏,× 关掉那一路。";
+    }
+
+    private void ExitMultiview()
+    {
+        foreach (var cell in MultiviewCells)
+        {
+            cell.Session.Stop();
+            cell.Session.Dispose();
+        }
+
+        MultiviewCells.Clear();
+        IsMultiview = false;
+        OnPropertyChanged(nameof(Slots));
+    }
+
+    /// <summary>把当前选中频道加入多画面(HLS-only、上限、去重由 MultiviewPolicy 把关)。</summary>
+    [RelayCommand]
+    private void AddSelectedToMultiview()
+    {
+        var channel = SelectedItem?.Channel;
+        var error = MultiviewPolicy.Validate(channel, MultiviewCells.Count,
+            MultiviewCells.Select(c => c.ChannelId));
+        if (error is not null)
+        {
+            StatusLine = error;
+            return;
+        }
+
+        AddCell(channel!);
+        OnPropertyChanged(nameof(Slots));
+        StatusLine = $"多画面 {MultiviewCells.Count}/{MultiviewPolicy.MaxCells} 路:+{channel!.Name}";
+    }
+
+    private void AddCell(TVChannel channel)
+    {
+        if (MultiviewCells.Count >= MultiviewPolicy.MaxCells || _multiviewFactory is null)
+        {
+            return;
+        }
+
+        var session = _multiviewFactory();
+        session.Play(new Uri(channel.Url));
+        MultiviewCells.Add(new MultiviewCellViewModel(session, channel.Id, channel.Name, channel.Url));
+        OnPropertyChanged(nameof(Slots));
+    }
+
+    /// <summary>关掉一路:停播并释放该路会话。</summary>
+    public void CloseMultiviewCell(MultiviewCellViewModel cell)
+    {
+        cell.Session.Stop();
+        cell.Session.Dispose();
+        MultiviewCells.Remove(cell);
+        OnPropertyChanged(nameof(Slots));
+        if (MultiviewCells.Count == 0)
+        {
+            IsMultiview = false;
+        }
+    }
+
+    /// <summary>点格子:关掉多画面,该频道回全屏单路(带时移)。</summary>
+    public void PromoteMultiviewCell(MultiviewCellViewModel cell)
+    {
+        var name = cell.ChannelName;
+        var url = cell.Url;
+        ExitMultiview();
+        PlayLive(name, url);
+    }
+
+    // —— 节目提醒 ——
+
+    public ObservableCollection<TVReminder> Reminders { get; } = new();
+
+    /// <summary>到点横幅文本;空 = 不显示。</summary>
+    [ObservableProperty]
+    public partial string ReminderBanner { get; set; } = string.Empty;
+
+    /// <summary>横幅对应的提醒(供「去播」按钮)。</summary>
+    public TVReminder? ReminderDue { get; private set; }
+
+    /// <summary>给当前选中频道的下一档设提醒(同频道同档幂等)。</summary>
+    [RelayCommand]
+    private void RemindNextProgram()
+    {
+        var item = SelectedItem;
+        var program = NextProgram;
+        if (item is null || program is null)
+        {
+            StatusLine = "没有「下一档」节目单;先刷新 EPG。";
+            return;
+        }
+
+        _db.AddReminder(item.Channel.Id, item.Name, program.Title, program.StartMs);
+        RefreshReminders();
+        StatusLine = $"已设提醒:{HHmm(program.StartMs)} {program.Title}({item.Name})。";
+    }
+
+    [RelayCommand]
+    private void RemoveReminder(TVReminder reminder)
+    {
+        _db.CancelReminder(reminder.Id);
+        RefreshReminders();
+    }
+
+    private void RefreshReminders()
+    {
+        Reminders.Clear();
+        foreach (var reminder in _db.GetPendingReminders().Take(20))
+        {
+            Reminders.Add(reminder);
+        }
+    }
+
+    /// <summary>每 30 秒查一次到点提醒(开播前 1 分钟内算到点);命中弹横幅 90 秒。</summary>
+    private void StartReminderWatch()
+    {
+        _reminderTimer = new DispatcherTimer(TimeSpan.FromSeconds(30), DispatcherPriority.Background,
+            (_, _) => CheckReminders());
+        _reminderTimer.Start();
+    }
+
+    private void CheckReminders()
+    {
+        var due = _db.FindDue(DateTimeOffset.Now.ToUnixTimeMilliseconds(), 60_000);
+        if (due is null)
+        {
+            return;
+        }
+
+        _db.MarkFired(due.Id);
+        RefreshReminders();
+        ShowReminderBanner(due);
+    }
+
+    private void ShowReminderBanner(TVReminder reminder)
+    {
+        ReminderDue = reminder;
+        OnPropertyChanged(nameof(ReminderDue));
+        ReminderBanner = $"{HHmm(reminder.StartMs)} {reminder.ChannelName} · {reminder.Title} 该播了!";
+        _bannerTimer?.Stop();
+        _bannerTimer = new DispatcherTimer(TimeSpan.FromSeconds(90), DispatcherPriority.Background,
+            (_, _) =>
+            {
+                _bannerTimer?.Stop();
+                ReminderBanner = string.Empty;
+            });
+        _bannerTimer.Start();
+    }
+
+    /// <summary>横幅「去播」:按频道 ID 全列表找频道起播(找不到提示已不在库里)。</summary>
+    [RelayCommand]
+    private void PlayReminder()
+    {
+        var reminder = ReminderDue;
+        if (reminder is null)
+        {
+            return;
+        }
+
+        var channel = Playlists
+            .SelectMany(p => _db.GetChannels(p.Id))
+            .FirstOrDefault(c => c.Id == reminder.ChannelId);
+        if (channel is null)
+        {
+            StatusLine = "该频道已不在任何播放列表里。";
+            return;
+        }
+
+        ReminderBanner = string.Empty;
+        PlayLive(channel.Name, channel.Url);
+        StatusLine = $"去播 {channel.Name}。";
+    }
+
+    [RelayCommand]
+    private void DismissReminderBanner() => ReminderBanner = string.Empty;
+}
+
+/// <summary>多画面一路:独立播放会话 + 频道信息(格子关闭/回全屏用)。</summary>
+public sealed class MultiviewCellViewModel(
+    VideoPlayerSession session, string channelId, string channelName, string url)
+{
+    public VideoPlayerSession Session { get; } = session;
+
+    public string ChannelId { get; } = channelId;
+
+    public string ChannelName { get; } = channelName;
+
+    public string Url { get; } = url;
 }

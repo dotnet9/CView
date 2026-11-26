@@ -12,13 +12,28 @@
 
     <vlc:VideoView x:Name="VideoHost" />
 
-    <!-- 顶部:标题与进度 -->
+    <!-- 顶部:标题与进度;直播源带时移状态 -->
     <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
             Padding="14,6" CornerRadius="16" Background="#AA111111">
       <StackPanel Orientation="Horizontal" Spacing="12">
         <TextBlock Text="{Binding Title}" Foreground="White" MaxWidth="520"
                    TextTrimming="CharacterEllipsis" />
         <TextBlock Text="{Binding PositionLabel}" Foreground="#99FFFFFF" />
+        <TextBlock Text="{Binding LiveLabel}" Foreground="#FF7FD0FF" FontWeight="SemiBold"
+                   IsVisible="{Binding IsLive}" />
+      </StackPanel>
+    </Border>
+
+    <!-- 直播时移条:HLS 频道可见 -->
+    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0"
+            Padding="12,6" CornerRadius="16" Background="#AA111111"
+            IsVisible="{Binding IsLive}">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Content="⏪ 30s" Width="64" Command="{Binding ShiftBackCommand}"
+                CommandParameter="30" />
+        <Button Content="回到直播" Command="{Binding ShiftToLiveCommand}" />
+        <TextBlock Text="{Binding StatusHint}" VerticalAlignment="Center"
+                   Foreground="#99FFFFFF" MaxWidth="220" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
 
