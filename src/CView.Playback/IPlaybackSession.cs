@@ -46,6 +46,18 @@ public interface IPlaybackSession : IDisposable
     /// <summary>按 AudioTrackNames 的序号切音轨;返回轨名,不支持或失败返回 null。</summary>
     string? SelectAudioTrack(int index);
 
+    /// <summary>可选外挂字幕轨名(按发现顺序);无外挂字幕或引擎内渲染时为空。</summary>
+    IReadOnlyList<string> SubtitleTrackNames { get; }
+
+    /// <summary>按 SubtitleTrackNames 的序号切外挂字幕;-1 = 关闭;返回轨名,不支持返回 null。</summary>
+    string? SelectSubtitleTrack(int index);
+
+    /// <summary>音量 0~1;引擎不支持时写入被忽略。</summary>
+    double Volume { get; set; }
+
+    /// <summary>静音。</summary>
+    bool IsMuted { get; set; }
+
     /// <summary>播到片尾(非循环)。</summary>
     event EventHandler? Ended;
 

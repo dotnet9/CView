@@ -20,6 +20,40 @@ public static class CloudEndpoint
 
     public const int SmbDefaultPort = 445;
 
+    /// <summary>
+    /// 地址能否建客户端:返回 null 表示可用,否则返回给人看的原因。
+    /// 建客户端前先过这一关——WebDAV 地址不是合法 http(s) 绝对 URL 时 new Uri 会直接抛,
+    /// 库里存着坏账号会让「打开图库」整条链路崩掉。
+    /// </summary>
+    public static string? Validate(string? url)
+    {
+        var trimmed = (url ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            return "地址不能为空";
+        }
+
+        var kind = KindOf(trimmed);
+        if (kind == Aliyun)
+        {
+            return null;
+        }
+
+        if (kind == Smb)
+        {
+            var info = ParseSmb(trimmed);
+            return info.Host.Length == 0 ? "SMB 地址缺少主机名(如 smb://192.168.1.10/视频)" : null;
+        }
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return "WebDAV 地址需为 http(s) 开头的完整地址(如 https://dav.example.com/dav)";
+        }
+
+        return null;
+    }
+
     /// <summary>按地址推断协议类型;smb:// 或 UNC → SMB,aliyundrive:// 或 aliyun:// → 阿里云盘,其余回 WebDAV。</summary>
     public static string KindOf(string url)
     {

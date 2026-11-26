@@ -63,6 +63,9 @@ public partial class PlayerViewModel : ObservableObject
         old.Stop();
         old.Dispose();
         _session = _vlcFactory();
+        // 音量/静音状态跨会话保留。
+        _session.Volume = Volume;
+        _session.IsMuted = IsMuted;
         SessionReplaced?.Invoke(this, EventArgs.Empty);
     }
 
@@ -118,6 +121,63 @@ public partial class PlayerViewModel : ObservableObject
     public bool HasSubtitle => SubtitleText.Length > 0;
 
     partial void OnSubtitleTextChanged(string value) => OnPropertyChanged(nameof(HasSubtitle));
+
+    /// <summary>音量 0~1;窗口滑杆/静音按钮双向。</summary>
+    [ObservableProperty]
+    public partial double Volume { get; set; } = 1.0;
+
+    partial void OnVolumeChanged(double value) => _session.Volume = value;
+
+    [ObservableProperty]
+    public partial bool IsMuted { get; set; }
+
+    partial void OnIsMutedChanged(bool value)
+    {
+        _session.IsMuted = value;
+        MuteLabel = value ? "🔇" : "🔊";
+    }
+
+    /// <summary>静音按钮文案。</summary>
+    [ObservableProperty]
+    public partial string MuteLabel { get; set; } = "🔊";
+
+    [ObservableProperty]
+    public partial string SubtitleLabel { get; set; } = "字幕";
+
+    /// <summary>可选外挂字幕轨(Arc 界面渲染);vlc slave 内渲染无轨概念,列表为空。</summary>
+    public IReadOnlyList<string> SubtitleTrackNames => _session.SubtitleTrackNames;
+
+    /// <summary>字幕循环:关闭 → 逐轨;vlc 会话无外挂轨时提示「内渲染」。</summary>
+    [RelayCommand]
+    private void CycleSubtitleTrack()
+    {
+        var names = _session.SubtitleTrackNames;
+        if (names.Count == 0)
+        {
+            SubtitleLabel = "字幕:内渲染";
+            return;
+        }
+
+        _subtitleIndex = _subtitleIndex + 1 > names.Count - 1 ? -1 : _subtitleIndex + 1;
+        var name = _session.SelectSubtitleTrack(_subtitleIndex);
+        SubtitleLabel = name is null ? "字幕:关闭" : $"字幕:{name}";
+    }
+
+    private int _subtitleIndex = -1;
+
+    /// <summary>请求切换画中画(置顶小窗);窗口负责实际形态切换。</summary>
+    public event EventHandler? RequestPipToggle;
+
+    [RelayCommand]
+    private void TogglePip() => RequestPipToggle?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>画中画状态;按钮文案由窗口翻转。</summary>
+    [ObservableProperty]
+    public partial bool IsPip { get; set; }
+
+    /// <summary>静音切换。</summary>
+    [RelayCommand]
+    private void ToggleMute() => IsMuted = !IsMuted;
 
     public event EventHandler? RequestClose;
 

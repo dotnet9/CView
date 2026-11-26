@@ -147,6 +147,23 @@ public sealed class VideoPlayerSession : IDisposable, IPlaybackSession
         return Player.SetAudioTrack(_audioTracks[index].Id) ? _audioTracks[index].Name : null;
     }
 
+    // vlc 的外挂字幕走 slave 在画面内渲染,没有可切换的轨道概念(全部同时挂载)。
+    public IReadOnlyList<string> SubtitleTrackNames => [];
+
+    public string? SelectSubtitleTrack(int index) => null;
+
+    public double Volume
+    {
+        get => Player.Volume / 100.0;
+        set => Player.Volume = (int)(Math.Clamp(value, 0, 1) * 100);
+    }
+
+    public bool IsMuted
+    {
+        get => Player.Mute;
+        set => Player.Mute = value;
+    }
+
     public event EventHandler? Ended;
 
     // vlc 会话不上报失败事件(libvlc 自身的错误以状态呈现,回退只针对 Arc 早失败),显式空实现。

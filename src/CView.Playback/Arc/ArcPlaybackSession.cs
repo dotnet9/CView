@@ -16,7 +16,8 @@ public sealed class ArcPlaybackSession : IDisposable, IPlaybackSession
 {
     private readonly IVideoPlayer _player;
     private VideoSurface? _surface;
-    private SubtitleTrack? _subtitles;
+    private IReadOnlyList<(string Name, SubtitleTrack Track)> _subtitleTracks = [];
+    private int _activeSubtitle = -1;
     private string? _currentCue;
     private string? _pendingAspect;
     private bool _failedReported;
@@ -65,11 +66,16 @@ public sealed class ArcPlaybackSession : IDisposable, IPlaybackSession
         Stop();
         _failedReported = false;
         _currentCue = null;
-        _subtitles = source.IsFile
+        _activeSubtitle = -1;
+        // 外挂字幕全部解析成候选轨,默认选第一轨(与 vlc slave 行为对齐);可 SubtitleTrackNames 切换。
+        _subtitleTracks = source.IsFile
             ? SubtitleLoader.FindSidecarFiles(source.LocalPath)
-                .Select(SubtitleLoader.LoadFile)
-                .FirstOrDefault(track => track is not null)
-            : null;
+                .Select(path => (Name: Path.GetFileName(path), Track: SubtitleLoader.LoadFile(path)))
+                .Where(pair => pair.Track is not null)
+                .Select(pair => (pair.Name, pair.Track!))
+                .ToList()
+            : [];
+        _activeSubtitle = _subtitleTracks.Count > 0 ? 0 : -1;
         _loadCts = new CancellationTokenSource();
         _ = LoadAndStartAsync(source, _loadCts.Token);
     }
@@ -139,6 +145,34 @@ public sealed class ArcPlaybackSession : IDisposable, IPlaybackSession
 
     public string? SelectAudioTrack(int index) => null;
 
+    public IReadOnlyList<string> SubtitleTrackNames =>
+        _subtitleTracks.Select(pair => pair.Name).ToList();
+
+    public string? SelectSubtitleTrack(int index)
+    {
+        if (index < -1 || index >= _subtitleTracks.Count)
+        {
+            return null;
+        }
+
+        _activeSubtitle = index;
+        _currentCue = null;
+        SubtitleCueChanged?.Invoke(this, null);
+        return index >= 0 ? _subtitleTracks[index].Name : "关闭";
+    }
+
+    public double Volume
+    {
+        get => _player.Volume;
+        set => _player.Volume = Math.Clamp(value, 0, 1);
+    }
+
+    public bool IsMuted
+    {
+        get => _player.IsMuted;
+        set => _player.IsMuted = value;
+    }
+
     public event EventHandler? Ended;
 
     public event EventHandler<string>? Failed;
@@ -180,7 +214,10 @@ public sealed class ArcPlaybackSession : IDisposable, IPlaybackSession
 
     private void OnPositionChanged(object? sender, EventArgs e)
     {
-        var text = CueAt(_subtitles, TimeMs);
+        var track = _activeSubtitle >= 0 && _activeSubtitle < _subtitleTracks.Count
+            ? _subtitleTracks[_activeSubtitle].Track
+            : null;
+        var text = CueAt(track, TimeMs);
         if (text != _currentCue)
         {
             _currentCue = text;

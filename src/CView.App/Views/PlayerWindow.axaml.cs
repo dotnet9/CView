@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using CView.App.ViewModels;
 using CView.Playback;
 using CView.Playback.Arc;
 using CView.Playback.Engine;
+using SkiaSharp;
 
 namespace CView.App.Views;
 
@@ -33,6 +35,7 @@ public partial class PlayerWindow : Window
         _vm.RefreshFromPlayer();
 
         _vm.RequestClose += (_, _) => Close();
+        _vm.RequestPipToggle += (_, _) => Dispatcher.UIThread.Post(TogglePip);
         _vm.SessionReplaced += (_, _) =>
         {
             HookSession(_vm.Session);
@@ -41,6 +44,8 @@ public partial class PlayerWindow : Window
         Closed += (_, _) =>
         {
             _ticker.Stop();
+            _thumbTimer?.Stop();
+            _grabber?.Dispose();
             VideoHost.MediaPlayer = null;
             ArcHost.Player = null;
             _vm.Persist?.Invoke(_vm.Session.TimeMs, _vm.Session.LengthMs);
@@ -147,6 +152,114 @@ public partial class PlayerWindow : Window
     }
 
     private void OnSubtitleCue(object? sender, string? text) => _vm.SubtitleText = text ?? string.Empty;
+
+    // —— 进度条悬停缩略图(Arc 直读会话):移动时记录目标点,防抖后抓帧 —— /
+
+    private ArcFrameGrabber? _grabber;
+    private DispatcherTimer? _thumbTimer;
+    private long _thumbTargetMs;
+    private double _thumbTargetX;
+
+    private void OnSeekSliderPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_vm.Session is not ArcPlaybackSession
+            || !ArcFrameGrabber.Available
+            || _vm.Session.LengthMs <= 0
+            || sender is not Avalonia.Controls.Slider slider)
+        {
+            return;
+        }
+
+        var fraction = Math.Clamp(e.GetPosition(slider).X / Math.Max(1, slider.Bounds.Width), 0, 1);
+        _thumbTargetMs = (long)(fraction * _vm.Session.LengthMs);
+        _thumbTargetX = e.GetPosition(this).X;
+        if (_grabber is null)
+        {
+            _grabber = new ArcFrameGrabber();
+            _thumbTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(220), DispatcherPriority.Background,
+                (_, _) =>
+                {
+                    _thumbTimer!.Stop();
+                    _ = GrabThumbAsync();
+                });
+        }
+
+        ShowThumbPlaceholder();
+        _thumbTimer!.Stop();
+        _thumbTimer.Start();
+    }
+
+    private void OnSeekSliderPointerExited(object? sender, RoutedEventArgs e) => SeekPreview.IsVisible = false;
+
+    private async Task GrabThumbAsync()
+    {
+        if (_grabber is null || _vm.Session is not ArcPlaybackSession)
+        {
+            return;
+        }
+
+        var bitmap = await _grabber.GrabAsync(_vm.Source, _thumbTargetMs);
+        if (bitmap is null || _pip)
+        {
+            return;
+        }
+
+        using (bitmap)
+        using (var data = bitmap.Encode(SKEncodedImageFormat.Png, 80))
+        using (var stream = new MemoryStream(data.AsSpan().ToArray()))
+        {
+            ThumbImage.Source = new Avalonia.Media.Imaging.Bitmap(stream);
+            ThumbTime.Text = FormatMs(_thumbTargetMs);
+        }
+    }
+
+    private void ShowThumbPlaceholder()
+    {
+        var x = Math.Clamp(_thumbTargetX - 94, 8, Width - 200);
+        SeekPreview.Margin = new Avalonia.Thickness(x, 0, 0, 92);
+        SeekPreview.IsVisible = !_pip;
+        ThumbTime.Text = FormatMs(_thumbTargetMs);
+    }
+
+    private static string FormatMs(long ms)
+    {
+        var total = TimeSpan.FromMilliseconds(Math.Max(0, ms));
+        return $"{total.Minutes:D2}:{total.Seconds:D2}";
+    }
+
+    // —— 画中画:置顶迷你窗;退出还原尺寸与状态 ——
+
+    private bool _pip;
+    private double _savedWidth;
+    private double _savedHeight;
+    private WindowState _savedState;
+
+    private void TogglePip()
+    {
+        _pip = !_pip;
+        _vm.IsPip = _pip;
+        TopBar.IsVisible = !_pip;
+        BottomBar.IsVisible = !_pip;
+        if (_pip)
+        {
+            _savedWidth = Width;
+            _savedHeight = Height;
+            _savedState = WindowState;
+            WindowState = WindowState.Normal;
+            Topmost = true;
+            ShowInTaskbar = false;
+            Width = 416;
+            Height = 254;
+        }
+        else
+        {
+            Topmost = false;
+            ShowInTaskbar = true;
+            Width = _savedWidth;
+            Height = _savedHeight;
+            WindowState = _savedState;
+        }
+    }
 
     /// <summary>续播:时长就绪(可 Seek)后跳一次,过早 Seek 会被解码器吞掉。</summary>
     private void TryResume()

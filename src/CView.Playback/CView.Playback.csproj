@@ -5,10 +5,13 @@
        该包传递依赖 Avalonia 但不引入任何可视控件。 -->
   <PropertyGroup>
     <Description>播放内核:引擎抽象、ffmpeg 管道、字幕解析;不依赖 UI。</Description>
+    <!-- Arc 帧抓取器逐行拷贝 CPU 帧用固定指针 -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="LibVLCSharp" />
+    <PackageReference Include="SkiaSharp" />
     <PackageReference Include="TKCode.Arc.Video" />
   </ItemGroup>
 
