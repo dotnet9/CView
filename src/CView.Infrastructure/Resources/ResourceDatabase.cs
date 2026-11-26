@@ -126,6 +126,17 @@ public sealed class ResourceDatabase
         return (long)(command.ExecuteScalar() ?? 0L) > 0;
     }
 
+    /// <summary>移除稍后看书签;返回是否真删了一行。</summary>
+    public bool RemoveBookmark(string sourceId, int vodId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM bookmarks WHERE source_id = $sid AND vod_id = $vid";
+        command.Parameters.AddWithValue("$sid", sourceId);
+        command.Parameters.AddWithValue("$vid", vodId.ToString());
+        return command.ExecuteNonQuery() > 0;
+    }
+
     private static void TrimBookmarks(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();

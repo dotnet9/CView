@@ -168,15 +168,28 @@ public partial class SettingsView : UserControl
             : "已填预设地址与模型名;再填 API Key 并点保存。";
     }
 
-    private void OnAiApproveClicked(object? sender, RoutedEventArgs e)
+    /// <summary>写操作审批档芯片:each 逐项 / highrisk 仅高危 / auto 自动。</summary>
+    private void OnAiApprovalClicked(object? sender, RoutedEventArgs e)
     {
-        if (Vm is null || sender is not Avalonia.Controls.Button button)
+        if (Vm is null || sender is not Avalonia.Controls.Button button || button.Tag is not string mode)
         {
             return;
         }
 
-        Vm.AiAutoApprove = !Vm.AiAutoApprove;
-        button.Content = Vm.AiAutoApprove ? "写操作免审批:开" : "写操作免审批:关";
+        Vm.AiApprovalMode = mode;
+        UpdateAiChips();
+    }
+
+    /// <summary>工具档芯片:fast 24 / standard 40 / deep 73。</summary>
+    private void OnAiToolModeClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is null || sender is not Avalonia.Controls.Button button || button.Tag is not string mode)
+        {
+            return;
+        }
+
+        Vm.AiToolMode = mode;
+        UpdateAiChips();
     }
 
     private void OnSaveClicked(object? sender, RoutedEventArgs e)
@@ -190,14 +203,25 @@ public partial class SettingsView : UserControl
         base.OnAttachedToVisualTree(e);
         RefreshModelStatus();
         RefreshOcrModelStatus();
-        RefreshAiApprove();
+        UpdateAiChips();
     }
 
-    private void RefreshAiApprove()
+    /// <summary>激活档位加 ▸ 前缀;两排芯片一起刷。</summary>
+    private void UpdateAiChips()
     {
-        if (Vm is not null)
+        if (Vm is null)
         {
-            AiApproveToggle.Content = Vm.AiAutoApprove ? "写操作免审批:开" : "写操作免审批:关";
+            return;
         }
+
+        MarkChip(AiApprovalEach, "each", Vm.AiApprovalMode, "逐项审批");
+        MarkChip(AiApprovalHighRisk, "highrisk", Vm.AiApprovalMode, "仅高危审批");
+        MarkChip(AiApprovalAuto, "auto", Vm.AiApprovalMode, "自动执行");
+        MarkChip(AiToolFast, "fast", Vm.AiToolMode, "快速 24");
+        MarkChip(AiToolStandard, "standard", Vm.AiToolMode, "标准 40");
+        MarkChip(AiToolDeep, "deep", Vm.AiToolMode, "深度 73");
     }
+
+    private static void MarkChip(Avalonia.Controls.Button button, string tag, string mode, string label) =>
+        button.Content = tag == mode ? "▸ " + label : label;
 }

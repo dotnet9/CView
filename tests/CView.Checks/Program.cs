@@ -13,6 +13,8 @@ using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Intelligence;
 using CView.Infrastructure.Platform;
+using CView.Infrastructure.Playback;
+using CView.Infrastructure.Resources;
 using CView.Infrastructure.Scanning;
 using CView.Infrastructure.TV;
 using CView.Playback;
@@ -100,7 +102,7 @@ RunNfoChecks();
 RunCloudCinemaChecks();
 RunSmbChecks();
 RunOcrChecks();
-RunAiChecks();
+await RunAiChecks();
 
 if (failures.Count == 0)
 {
@@ -2561,7 +2563,7 @@ void RunOcrChecks()
     }
 }
 
-void RunAiChecks()
+async Task RunAiChecks()
 {
     // —— 请求构造:模型/消息角色/工具 schema 嵌入 ——
     var tools = new List<AiToolDef>
@@ -2608,7 +2610,7 @@ void RunAiChecks()
     var broken = LlmClient.ParseResponse("<html>bad</html>");
     Expect(broken.Content is null && !broken.HasToolCalls, "坏响应返回空结果不抛");
 
-    // —— 工具集:定义齐全,写操作全部标记需审批 ——
+    // —— 工具集:73 件目录,五模块分档,高危 8 件,审批门禁纯逻辑 ——
     var dir = Path.Combine(Path.GetTempPath(), "cview-ai-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(dir);
     var gallery = new GalleryDatabase(dir);
@@ -2619,25 +2621,96 @@ void RunAiChecks()
     File.WriteAllBytes(Path.Combine(dir, "样片.mp4"), []);
     new LibraryScanner().ScanAsync(dir, store).GetAwaiter().GetResult();
 
+    var cinemaDb = new CinemaDatabase(Path.Combine(dir, "Cinema.db"));
+    cinemaDb.ImportFolder(dir);
+    var cloudKey = CloudMovieKey.Build("webdav", "acc1", "电影/云上A.mkv");
+    cinemaDb.UpsertCloudMovies(
+    [
+        new CinemaMovie(cloudKey, "云上A", null, 123, null, null, null, null,
+            null, "movie", null, null, null, Source: "webdav:acc1"),
+    ]);
+    var resourceDb = new ResourceDatabase(Path.Combine(dir, "Resources.db"));
+    var cloudDb = new CloudDatabase(Path.Combine(dir, "Cloud.db"));
+    var progressDb = new PlaybackProgressStore(Path.Combine(dir, "Playback.db"));
+    var tvDb = new TVDatabase(Path.Combine(dir, "Television.db"));
+    tvDb.ImportPlaylist("测试源", "local",
+        """
+        #EXTM3U
+        #EXTINF:-1 tvg-id="cctv1" group-title="央视",CCTV-1 综合
+        http://g1/cctv1
+        #EXTINF:-1 group-title="卫视",东方卫视
+        http://g1/dongshi
+        """);
+
     var played = new List<string>();
-    var aiTools = new AiTools(store, dir, cinema: null, tv: null, playFile: (t, f) => played.Add(t + "|" + f));
-    var names = aiTools.Specs.Select(s => s.Def.Name).ToList();
-    Expect(names.Count == 10, $"工具共 10 个(实际 {names.Count})");
-    Expect(aiTools.Specs.Where(s => !s.NeedsApproval).All(s =>
-        names.Contains(s.Def.Name) && s.Def.Name is "search_photos" or "get_stats" or "list_albums"
-            or "search_movies" or "search_channels"), "只读工具五件不需审批");
-    Expect(aiTools.Specs.Where(s => s.NeedsApproval).Select(s => s.Def.Name).ToHashSet()
-        .SetEquals(["favorite_photos", "tag_photos", "delete_photos", "play_media", "add_to_album"]),
-        "写操作五件全部需审批");
+    var aiTools = new AiTools(store, dir, cinemaDb, tvDb, resourceDb, cloudDb, progressDb,
+        playFile: (t, f) => played.Add(t + "|" + f));
+
+    var specs = aiTools.Specs;
+    var names = specs.Select(s => s.Def.Name).ToList();
+    Expect(names.Count == 73, $"工具共 73 件(实际 {names.Count})");
+    Expect(names.Distinct().Count() == 73, "工具名无重复");
+    Expect(specs.All(s => s.Def.Description.Length > 0), "每个工具都有描述");
+    var schemaOk = true;
+    foreach (var spec in specs)
+    {
+        using var schema = System.Text.Json.JsonDocument.Parse(spec.Def.ParametersJson);
+        var root = schema.RootElement;
+        if (!root.TryGetProperty("type", out var type) || type.GetString() != "object")
+        {
+            schemaOk = false;
+        }
+
+        if (schemaOk && root.TryGetProperty("required", out var required))
+        {
+            var properties = root.GetProperty("properties");
+            schemaOk = required.EnumerateArray()
+                .All(r => properties.TryGetProperty(r.GetString() ?? "", out _));
+        }
+    }
+
+    Expect(schemaOk, "schema 全部是 object 且 required ⊆ properties");
+    Expect(specs.Where(s => s.Kind == AiToolKind.Read).All(s => !s.NeedsApproval),
+        "只读工具一律直通");
+    var high = specs.Where(s => s.Risk == AiToolRisk.High).Select(s => s.Def.Name).ToHashSet();
+    Expect(high.SetEquals(["delete_photos", "delete_album", "remove_movie_from_library",
+            "add_resource_source", "delete_resource_source", "add_cloud_account",
+            "delete_cloud_account", "clear_cloud_cinema"]),
+        $"高危 8 件集中在删除/凭据/外部端点(实际 {high.Count})");
+
+    int Candidates(string mode) => specs.Count(s => AiPolicy.InCandidates(s, mode));
+    Expect(Candidates("fast") == 24, $"快速档 24 件(实际 {Candidates("fast")})");
+    Expect(Candidates("standard") == 40, $"标准档 40 件(实际 {Candidates("standard")})");
+    Expect(Candidates("deep") == 73, "深度档全量 73 件");
+    var fastNames = specs.Where(s => AiPolicy.InCandidates(s, "fast")).Select(s => s.Def.Name).ToHashSet();
+    var standardNames = specs.Where(s => AiPolicy.InCandidates(s, "standard")).Select(s => s.Def.Name).ToHashSet();
+    Expect(fastNames.IsSubsetOf(standardNames) && standardNames.IsSubsetOf(names.ToHashSet()),
+        "候选集 fast ⊆ standard ⊆ deep");
+    Expect(AiPolicy.MaxRounds("fast") == 12 && AiPolicy.MaxRounds("standard") == 24
+        && AiPolicy.MaxRounds("deep") == 48, "轮数预算 12/24/48");
+
+    Expect(new[] { "each", "highrisk", "auto" }.All(mode =>
+        !AiPolicy.ShouldAsk(AiToolKind.Read, AiToolRisk.Normal, mode)), "只读任何审批档都直通");
+    Expect(AiPolicy.ShouldAsk(AiToolKind.Write, AiToolRisk.Normal, "each")
+        && AiPolicy.ShouldAsk(AiToolKind.Write, AiToolRisk.High, "each"), "逐项档写操作全问");
+    Expect(!AiPolicy.ShouldAsk(AiToolKind.Write, AiToolRisk.Normal, "highrisk")
+        && AiPolicy.ShouldAsk(AiToolKind.Write, AiToolRisk.High, "highrisk"), "仅高危档只问高危");
+    Expect(!AiPolicy.ShouldAsk(AiToolKind.Write, AiToolRisk.Normal, "auto")
+        && !AiPolicy.ShouldAsk(AiToolKind.Write, AiToolRisk.High, "auto"), "自动档全免(轨迹仍可见)");
+    Expect(AiPolicy.NormalizeApprovalMode(null, legacyAutoApprove: true) == "auto",
+        "旧免审批开关迁移为 auto");
+    Expect(AiPolicy.NormalizeApprovalMode(null) == "each"
+        && AiPolicy.NormalizeApprovalMode("HIGHRISK") == "highrisk"
+        && AiPolicy.NormalizeApprovalMode("bogus") == "each", "审批档归一:未知回退逐项");
 
     // —— 只读派发:搜索命中文件名,统计口径正确 ——
-    var found = aiTools.Dispatch("search_photos", "{\"keyword\":\"海\"}");
+    var found = await aiTools.DispatchAsync("search_photos", "{\"keyword\":\"海\"}");
     Expect(found.Contains("海1.png") && found.Contains("\"ok\":true"), "照片搜索命中文件名");
-    var stats = aiTools.Dispatch("get_stats", "{}");
-    Expect(stats.Contains("\"photos\":2") && stats.Contains("\"movies\":0"), "统计计数正确");
-    var unknown = aiTools.Dispatch("nope", "{}");
+    var stats = await aiTools.DispatchAsync("get_stats", "{}");
+    Expect(stats.Contains("\"photos\":2") && stats.Contains("\"channels\":2"), "统计计数正确(照片/频道)");
+    var unknown = await aiTools.DispatchAsync("nope", "{}");
     Expect(unknown.Contains("未知工具"), "未知工具给错误回报");
-    var badArgs = aiTools.Dispatch("search_photos", "{broken");
+    var badArgs = await aiTools.DispatchAsync("search_photos", "{broken");
     Expect(badArgs.Contains("不合法") || badArgs.Contains("非法") || badArgs.Contains("JSON"),
         "坏参数给错误回报");
 
@@ -2645,19 +2718,117 @@ void RunAiChecks()
     var assets = store.QueryPage(0, 10);
     var ids = assets.Select(a => a.Id).ToList();
     var imageId = assets.First(a => a.FileName == "文档截图.png").Id;
-    aiTools.Dispatch("favorite_photos", $"{{\"ids\":[\"{ids[0]}\"],\"favorite\":true}}");
+    await aiTools.DispatchAsync("favorite_photos", $"{{\"ids\":[\"{ids[0]}\"],\"favorite\":true}}");
     Expect(store.GetFavoriteStates([ids[0]])[ids[0]], "收藏工具写库生效");
-    aiTools.Dispatch("tag_photos", $"{{\"ids\":[\"{ids[0]}\"],\"keyword\":\"海边\"}}");
+    await aiTools.DispatchAsync("tag_photos", $"{{\"ids\":[\"{ids[0]}\"],\"keyword\":\"海边\"}}");
     Expect(store.GetKeywords(ids[0]).Contains("海边"), "关键词工具写库生效");
-    aiTools.Dispatch("delete_photos", $"{{\"ids\":[\"{imageId}\"]}}");
+    await aiTools.DispatchAsync("delete_photos", $"{{\"ids\":[\"{imageId}\"]}}");
     Expect(store.CountVisibleAssets() == 2, "删除工具软删除生效");
-    aiTools.Dispatch("play_media", "{\"query\":\"样片\"}");
+    await aiTools.DispatchAsync("play_media", "{\"query\":\"样片\"}");
     Expect(played.Count == 1 && played[0].Contains("样片"), "播放工具回调外壳管线");
-    var playMiss = aiTools.Dispatch("play_media", "{\"query\":\"不存在的片\"}");
+    var playMiss = await aiTools.DispatchAsync("play_media", "{\"query\":\"不存在的片\"}");
     Expect(playMiss.Contains("没找到"), "播放无命中给错误回报");
-    aiTools.Dispatch("add_to_album", $"{{\"album\":\"精选\",\"ids\":[\"{ids[0]}\"]}}");
-    aiTools.Dispatch("add_to_album", $"{{\"album\":\"精选\",\"ids\":[\"{ids[0]}\"]}}");
+    await aiTools.DispatchAsync("add_to_album", $"{{\"album\":\"精选\",\"ids\":[\"{ids[0]}\"]}}");
+    await aiTools.DispatchAsync("add_to_album", $"{{\"album\":\"精选\",\"ids\":[\"{ids[0]}\"]}}");
     Expect(store.GetAlbums().Single(a => a.Name == "精选").Count == 1, "加相簿工具去重生效");
+
+    // —— 新处理器抽样:相簿闭环 / 智能相簿 / 关键词统计与移除 / 回收站恢复 ——
+    await aiTools.DispatchAsync("create_album", "{\"name\":\"旅行\"}");
+    await aiTools.DispatchAsync("rename_album", "{\"album\":\"旅行\",\"new_name\":\"行摄\"}");
+    await aiTools.DispatchAsync("set_album_cover", $"{{\"album\":\"行摄\",\"asset_id\":\"{ids[0]}\"}}");
+    var coverOk = store.GetAlbums().Single(a => a.Name == "行摄").CoverAssetId == ids[0];
+    await aiTools.DispatchAsync("delete_album", "{\"album\":\"行摄\"}");
+    Expect(coverOk && !store.GetAlbums().Any(a => a.Name == "行摄"), "相簿改名/封面/删除闭环");
+
+    await aiTools.DispatchAsync("create_smart_album", "{\"name\":\"收藏夹\",\"favorite\":true}");
+    var smartPreview = await aiTools.DispatchAsync("preview_smart_album", "{\"name\":\"收藏夹\"}");
+    Expect(smartPreview.Contains(ids[0]), "智能相簿按收藏条件命中");
+    await aiTools.DispatchAsync("delete_smart_album", "{\"name\":\"收藏夹\"}");
+    Expect(store.GetSmartAlbums().All(a => a.Name != "收藏夹"), "智能相簿删除生效");
+
+    var keywords = await aiTools.DispatchAsync("list_keywords", "{}");
+    Expect(keywords.Contains("海边"), "关键词统计含刚打的标签");
+    await aiTools.DispatchAsync("remove_keyword", $"{{\"ids\":[\"{ids[0]}\"],\"keyword\":\"海边\"}}");
+    Expect(!store.GetKeywords(ids[0]).Contains("海边"), "关键词移除生效");
+
+    await aiTools.DispatchAsync("delete_photos", $"{{\"ids\":[\"{ids[1]}\"]}}");
+    var deletedPage = await aiTools.DispatchAsync("list_deleted", "{}");
+    await aiTools.DispatchAsync("restore_photos", $"{{\"ids\":[\"{ids[1]}\"]}}");
+    Expect(deletedPage.Contains(ids[1]) && store.CountVisibleAssets() == 2,
+        "回收站列出并恢复(早前删的文档截图仍在站)");
+
+    var shaMiss = await aiTools.DispatchAsync("find_by_sha256", "{\"sha\":\"beef\"}");
+    Expect(shaMiss.Contains("\"exists\":false"), "SHA 查重无命中干净返回");
+    var months = await aiTools.DispatchAsync("list_months", "{}");
+    Expect(months.Contains("\"ok\":true"), "月份统计可派发");
+
+    // —— 影院:网盘行/详情/分集/移除,进度跨库联查 ——
+    var cloudSearch = await aiTools.DispatchAsync("search_movies", "{\"query\":\"云上A\"}");
+    Expect(cloudSearch.Contains("webdav://acc1/") && cloudSearch.Contains("\"cloud\":true"),
+        "网盘影片按云端键返回");
+    var detail = await aiTools.DispatchAsync("get_movie_detail", "{\"query\":\"样片\"}");
+    Expect(detail.Contains("样片") && detail.Contains("\"ok\":true"), "影片详情命中本地行");
+    var episodeMiss = await aiTools.DispatchAsync("play_episode", "{\"series\":\"样片\"}");
+    Expect(episodeMiss.Contains("没找到"), "对影片(非剧集)播分集给错误回报");
+    progressDb.Save(cloudKey, 60_000, 120_000);
+    var resume = await aiTools.DispatchAsync("get_cinema_resume", "{}");
+    Expect(resume.Contains("云上A") && resume.Contains("\"percent\":50"), "继续观看按云端键联到影院并算百分比");
+    var history = await aiTools.DispatchAsync("get_watch_history", "{}");
+    Expect(history.Contains(cloudKey), "播放历史带完整播放键");
+    var removed = await aiTools.DispatchAsync("remove_movie_from_library", "{\"query\":\"样片\"}");
+    Expect(removed.Contains("\"removed\":1") && cinemaDb.GetAll().Count == 1, "影片行移除生效(文件本体不动)");
+
+    // —— 网络资源(零网络:书签走本地库,站点源增删) ——
+    await aiTools.DispatchAsync("add_resource_source",
+        "{\"name\":\"测试站\",\"api_url\":\"https://cms.invalid/api.php\"}");
+    var sources = await aiTools.DispatchAsync("list_resource_sources", "{}");
+    Expect(sources.Contains("测试站"), "站点源添加生效");
+    await aiTools.DispatchAsync("bookmark_resource", "{\"vod_id\":7,\"name\":\"手填资源\"}");
+    var bookmarks = await aiTools.DispatchAsync("list_bookmarks", "{}");
+    var unbookmarked = await aiTools.DispatchAsync("remove_bookmark", "{\"vod_id\":7}");
+    Expect(bookmarks.Contains("手填资源") && unbookmarked.Contains("\"removed\":true"),
+        "稍后看书签加入与移除");
+    await aiTools.DispatchAsync("delete_resource_source", "{\"source\":\"测试站\"}");
+    Expect(resourceDb.GetSources().Count == 0, "站点源删除生效");
+
+    // —— 网盘:账号增删(密码不出现在结果),云端入库行清理 ——
+    await aiTools.DispatchAsync("add_cloud_account",
+        "{\"name\":\"家里NAS\",\"base_url\":\"webdav://192.168.1.10:5006\",\"user_name\":\"u\",\"password\":\"secret\"}");
+    var accounts = await aiTools.DispatchAsync("list_cloud_accounts", "{}");
+    Expect(accounts.Contains("家里NAS") && !accounts.Contains("secret"), "账号列表不回显密码");
+    await aiTools.DispatchAsync("delete_cloud_account", "{\"account\":\"家里NAS\"}");
+    Expect(cloudDb.GetAccounts().Count == 0, "账号删除生效");
+    var cleared = await aiTools.DispatchAsync("clear_cloud_cinema", "{\"scheme\":\"webdav\"}");
+    Expect(cleared.Contains("\"removed\":1") && cinemaDb.GetAll().Count(m => m.IsCloud) == 0,
+        "云端入库行按协议清理(本地行保留)");
+    Expect(cinemaDb.GetAll().Count == 0, "清云端行后全库只剩空");
+
+    // —— 电视:频道搜索/收藏/播放/EPG 骨架 ——
+    var channels = await aiTools.DispatchAsync("search_channels", "{\"query\":\"CCTV\"}");
+    Expect(channels.Contains("CCTV-1") && channels.Contains("央视"), "频道搜索命中台名与分组");
+    await aiTools.DispatchAsync("favorite_channel", "{\"query\":\"CCTV-1\",\"favorite\":true}");
+    var favChannels = await aiTools.DispatchAsync("list_favorite_channels", "{}");
+    Expect(favChannels.Contains("CCTV-1"), "频道收藏生效");
+    var beforePlay = played.Count;
+    await aiTools.DispatchAsync("play_channel", "{\"query\":\"东方卫视\"}");
+    Expect(played.Count == beforePlay + 1 && played[^1].Contains("http://g1/dongshi"),
+        "频道播放回调且最近观看落库");
+    var epg = await aiTools.DispatchAsync("get_epg_now", "{\"channel\":\"CCTV\"}");
+    Expect(epg.Contains("\"ok\":true") && epg.Contains("CCTV-1"), "EPG 骨架可派发(无节目单时空档)");
+
+    // —— 只读工具健壮性:全量空参派发,一律返回带 ok 字段的 JSON(不抛异常) ——
+    var robust = true;
+    foreach (var spec in specs.Where(s => s.Kind == AiToolKind.Read))
+    {
+        var answer = await aiTools.DispatchAsync(spec.Def.Name, "{}");
+        if (!answer.Contains("\"ok\":"))
+        {
+            robust = false;
+            Console.WriteLine($"  只读工具 {spec.Def.Name} 异常: {answer[..Math.Min(80, answer.Length)]}");
+        }
+    }
+
+    Expect(robust, "只读工具空参派发全部安全返回");
 
     try
     {

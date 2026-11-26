@@ -131,8 +131,18 @@
           <arc:Input PlaceholderText="API Key(Ollama 可留空)" Text="{Binding AiApiKey}" />
           <arc:Input PlaceholderText="模型名(deepseek-chat / moonshot-v1-8k / glm-4-flash / qwen2.5…)" Text="{Binding AiModel}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <arc:Button x:Name="AiApproveToggle" Content="写操作免审批:关" Click="OnAiApproveClicked" />
-            <TextBlock Text="开 = AI 的收藏/删除/播放不再询问直接执行;关 = 每次在对话里批准。" FontSize="11"
+            <arc:Button x:Name="AiApprovalEach" Content="逐项审批" Variant="Ghost" Click="OnAiApprovalClicked" Tag="each" />
+            <arc:Button x:Name="AiApprovalHighRisk" Content="仅高危审批" Variant="Ghost" Click="OnAiApprovalClicked" Tag="highrisk" />
+            <arc:Button x:Name="AiApprovalAuto" Content="自动执行" Variant="Ghost" Click="OnAiApprovalClicked" Tag="auto" />
+            <TextBlock Text="写操作(收藏/删除/播放/账号等)何时先问你;高危 = 删除、凭据、外部站点。" FontSize="11"
+                       VerticalAlignment="Center" Opacity="0.6"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button x:Name="AiToolFast" Content="快速 24" Variant="Ghost" Click="OnAiToolModeClicked" Tag="fast" />
+            <arc:Button x:Name="AiToolStandard" Content="标准 40" Variant="Ghost" Click="OnAiToolModeClicked" Tag="standard" />
+            <arc:Button x:Name="AiToolDeep" Content="深度 73" Variant="Ghost" Click="OnAiToolModeClicked" Tag="deep" />
+            <TextBlock Text="每次对话发给模型的工具候选集;档位越高轮数预算越大(12/24/48)。" FontSize="11"
                        VerticalAlignment="Center" Opacity="0.6"
                        Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           </StackPanel>

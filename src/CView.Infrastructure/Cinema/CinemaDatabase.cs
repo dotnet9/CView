@@ -403,6 +403,16 @@ public sealed class CinemaDatabase
         command.ExecuteNonQuery();
     }
 
+    /// <summary>按文件键移除影片行(本地路径或网盘云端键);返回删除行数。不动文件本体。</summary>
+    public int RemoveMovie(string filePath)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM movies WHERE file_path = $p";
+        command.Parameters.AddWithValue("$p", filePath);
+        return command.ExecuteNonQuery();
+    }
+
     /// <summary>
     /// 网盘影片行入库(按 cloud key upsert):新行全量插入;已匹配行只刷体积,
     /// 未匹配行允许文件名解析结果更新(重命名/重新归组)。返回新插入行数。

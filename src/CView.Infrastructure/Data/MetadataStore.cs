@@ -360,6 +360,22 @@ public sealed class MetadataStore
         return value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
+    /// <summary>全部可见资产的关键词列原文(逗号分隔),AI 关键词统计一次拉取不逐条查询。</summary>
+    public IReadOnlyList<string> GetKeywordColumns()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT keywords FROM assets WHERE deleted_at IS NULL";
+        using var reader = command.ExecuteReader();
+        var list = new List<string>();
+        while (reader.Read())
+        {
+            list.Add(reader.IsDBNull(0) ? string.Empty : reader.GetString(0));
+        }
+
+        return list;
+    }
+
     /// <summary>排序子句:全部可走索引或小结果集,不进内存排序。</summary>
     private static string SortClause(PhotoSort sort) => sort switch
     {

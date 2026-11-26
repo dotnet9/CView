@@ -1,21 +1,26 @@
 using System.Text.Json;
 using CView.Content.Ai;
+using CView.Content.Resources;
 using CView.Infrastructure.Cinema;
+using CView.Infrastructure.Cloud;
 using CView.Infrastructure.Data;
+using CView.Infrastructure.Playback;
+using CView.Infrastructure.Resources;
+using CView.Infrastructure.Scanning;
 using CView.Infrastructure.TV;
 
 namespace CView.Infrastructure.Intelligence;
 
-/// <summary>一个 AI 工具:定义 + 是否需要审批。</summary>
-public sealed record AiToolSpec(AiToolDef Def, bool NeedsApproval);
-
 /// <summary>
-/// CView 的 AI 工具集:照片检索/统计/相簿只读直通,
-/// 收藏/关键词/删除/播放/加相簿属写操作,审批模式下先问用户再执行。
-/// 派发结果一律是 JSON 字符串,回喂给模型形成执行轨迹。
+/// CView 的 AI 工具集(73 件,目录见 AiToolCatalog):图库 36 + 影院 14 + 网络资源 10 + 网盘 6 + 电视 7。
+/// 只读直通;写操作按审批档先问用户再执行。派发结果一律是 JSON 字符串,回喂给模型形成执行轨迹。
+/// CMS 检索与长任务(体检/重扫)走异步;其余处理器同步直查各模块库。
 /// </summary>
 public sealed class AiTools(MetadataStore store, string photoRoot,
-    CinemaDatabase? cinema, TVDatabase? tv, Action<string, string> playFile)
+    CinemaDatabase? cinema = null, TVDatabase? tv = null,
+    ResourceDatabase? resources = null, CloudDatabase? cloud = null,
+    PlaybackProgressStore? progress = null,
+    Action<string, string>? playFile = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -24,35 +29,14 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    /// <summary>全部工具定义(模型看到的 schema)。</summary>
-    public IReadOnlyList<AiToolSpec> Specs { get; } =
-    [
-        New("search_photos", "按关键词/月份/类型搜索图库照片,返回文件名与路径列表",
-            Json([("keyword", "string", "文件名或关键词,可空"), ("month", "string", "yyyy-MM,可空"),
-                ("kind", "string", "Image 或 Video,可空")], [])),
-        New("get_stats", "图库统计:照片/视频/回收站/相簿/影片/频道数量", Json([], [])),
-        New("list_albums", "列出全部相簿与张数", Json([], [])),
-        New("search_movies", "按标题搜索影院影片(含网盘),返回标题/年份/评分/路径键",
-            Json([("query", "string", "标题关键词")], ["query"])),
-        New("search_channels", "按台名或分组搜索电视频道",
-            Json([("query", "string", "台名或分组关键词")], ["query"])),
-        New("favorite_photos", "批量收藏或取消收藏照片",
-            Json([("ids", "array of string", "资产 ID 列表"), ("favorite", "boolean", "true 收藏 false 取消")],
-                ["ids", "favorite"]), needsApproval: true),
-        New("tag_photos", "给照片批量加关键词",
-            Json([("ids", "array of string", "资产 ID 列表"), ("keyword", "string", "要加的关键词")],
-                ["ids", "keyword"]), needsApproval: true),
-        New("delete_photos", "把照片移入回收站(软删除,可恢复)",
-            Json([("ids", "array of string", "资产 ID 列表")], ["ids"]), needsApproval: true),
-        New("play_media", "播放影片或照片(按关键词匹配后起播)",
-            Json([("query", "string", "标题或文件名关键词")], ["query"]), needsApproval: true),
-        New("add_to_album", "把照片加入相簿,相簿不存在时先创建",
-            Json([("album", "string", "相簿名"), ("ids", "array of string", "资产 ID 列表")],
-                ["album", "ids"]), needsApproval: true),
-    ];
+    /// <summary>CMS 直连的站外请求上限;工具调用不该挂住对话。</summary>
+    private static readonly TimeSpan CmsTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>全部工具定义(模型看到的 schema;候选集按模式再筛)。</summary>
+    public IReadOnlyList<AiToolSpec> Specs { get; } = AiToolCatalog.Build();
 
     /// <summary>派发一次工具调用;未知工具或参数坏掉返回错误 JSON(模型可自纠)。</summary>
-    public string Dispatch(string name, string argumentsJson)
+    public async Task<string> DispatchAsync(string name, string argumentsJson)
     {
         JsonElement args;
         try
@@ -67,41 +51,137 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
         try
         {
-            return name switch
+            switch (name)
             {
-                "search_photos" => SearchPhotos(args),
-                "get_stats" => GetStats(),
-                "list_albums" => ListAlbums(),
-                "search_movies" => SearchMovies(args),
-                "search_channels" => SearchChannels(args),
-                "favorite_photos" => FavoritePhotos(args),
-                "tag_photos" => TagPhotos(args),
-                "delete_photos" => DeletePhotos(args),
-                "play_media" => PlayMedia(args),
-                "add_to_album" => AddToAlbum(args),
-                _ => Err($"未知工具:{name}"),
-            };
+                case "search_resource":
+                    return await SearchResourceAsync(args);
+                case "get_resource_detail":
+                    return await GetResourceDetailAsync(args);
+                case "get_resource_categories":
+                    return await GetResourceCategoriesAsync(args);
+                case "play_resource":
+                    return await PlayResourceAsync(args);
+                case "bookmark_resource":
+                    return await BookmarkResourceAsync(args);
+                case "run_health_check":
+                    return await Task.Run(RunHealthCheck);
+                case "rescan_cinema":
+                    if (cinema is null)
+                    {
+                        return Err("影院库未就绪。");
+                    }
+
+                    var imported = await Task.Run(() => cinema.ImportFolder(photoRoot));
+                    return Ok(new { imported, hint = "重扫完成:新片入库,已匹配行不动" });
+                default:
+                    return DispatchSync(name, args);
+            }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException
+            or HttpRequestException or TaskCanceledException or System.Net.Sockets.SocketException
+            or System.IO.IOException or JsonException)
         {
             return Err($"工具执行失败:{ex.Message}");
         }
     }
 
+    private string DispatchSync(string name, JsonElement args) => name switch
+    {
+        // 图库·只读
+        "search_photos" => SearchPhotos(args),
+        "get_stats" => GetStats(),
+        "get_photo_detail" => GetPhotoDetail(args),
+        "list_recent" => ListRecent(args),
+        "list_favorites" => ListFavorites(args),
+        "list_videos" => ListVideos(args),
+        "list_months" => ListMonths(),
+        "list_photos_by_month" => ListPhotosByMonth(args),
+        "list_keywords" => ListKeywords(),
+        "list_deleted" => ListDeleted(args),
+        "list_albums" => ListAlbums(),
+        "get_album_photos" => GetAlbumPhotos(args),
+        "list_smart_albums" => ListSmartAlbums(),
+        "preview_smart_album" => PreviewSmartAlbum(args),
+        "get_analysis_tags" => GetAnalysisTags(args),
+        "get_ai_progress" => GetAiProgress(),
+        "find_by_sha256" => FindBySha256(args),
+        "get_duplicates_report" => GetDuplicatesReport(),
+        "list_large_files" => ListLargeFiles(args),
+        "get_watch_history" => GetWatchHistory(),
+        "get_storage_overview" => GetStorageOverview(),
+
+        // 图库·写
+        "favorite_photos" => FavoritePhotos(args),
+        "tag_photos" => TagPhotos(args),
+        "remove_keyword" => RemoveKeyword(args),
+        "add_to_album" => AddToAlbum(args),
+        "remove_from_album" => RemoveFromAlbum(args),
+        "create_album" => CreateAlbum(args),
+        "rename_album" => RenameAlbum(args),
+        "delete_album" => DeleteAlbum(args),
+        "set_album_cover" => SetAlbumCover(args),
+        "create_smart_album" => CreateSmartAlbum(args),
+        "delete_smart_album" => DeleteSmartAlbum(args),
+        "delete_photos" => DeletePhotos(args),
+        "restore_photos" => RestorePhotos(args),
+        "play_media" => PlayMedia(args),
+
+        // 影院
+        "search_movies" => SearchMovies(args),
+        "get_movie_detail" => GetMovieDetail(args),
+        "list_series" => ListSeries(),
+        "list_episodes" => ListEpisodes(args),
+        "list_movies_by_genre" => ListMoviesByGenre(args),
+        "list_favorite_movies" => ListFavoriteMovies(),
+        "list_recent_movies" => ListRecentMovies(args),
+        "get_cinema_resume" => GetCinemaResume(),
+        "list_unmatched_movies" => ListUnmatchedMovies(),
+        "list_missing_art" => ListMissingArt(),
+        "play_episode" => PlayEpisode(args),
+        "favorite_movie" => FavoriteMovie(args),
+        "remove_movie_from_library" => RemoveMovieFromLibrary(args),
+
+        // 网络资源(同步部分)
+        "list_resource_sources" => ListResourceSources(),
+        "list_bookmarks" => ListBookmarks(args),
+        "remove_bookmark" => RemoveBookmark(args),
+        "add_resource_source" => AddResourceSource(args),
+        "delete_resource_source" => DeleteResourceSource(args),
+
+        // 网盘
+        "list_cloud_accounts" => ListCloudAccounts(),
+        "list_cloud_movies" => ListCloudMovies(),
+        "get_cloud_cache_overview" => GetCloudCacheOverview(),
+        "add_cloud_account" => AddCloudAccount(args),
+        "delete_cloud_account" => DeleteCloudAccount(args),
+        "clear_cloud_cinema" => ClearCloudCinema(args),
+
+        // 电视
+        "list_playlists" => ListPlaylists(),
+        "search_channels" => SearchChannels(args),
+        "get_epg_now" => GetEpgNow(args),
+        "list_favorite_channels" => ListFavoriteChannels(args),
+        "list_recent_channels" => ListRecentChannels(args),
+        "favorite_channel" => FavoriteChannel(args),
+        "play_channel" => PlayChannel(args),
+
+        _ => Err($"未知工具:{name}"),
+    };
+
+    // —— 图库·只读 ——
+
     private string SearchPhotos(JsonElement args)
     {
-        var keyword = Str(args, "keyword");
-        var month = Str(args, "month");
-        var kind = Str(args, "kind");
-        var query = new AssetQuery(0, 10,
-            Kind: kind == "Video" ? CView.Core.Media.AssetKind.Video
-                : kind == "Image" ? CView.Core.Media.AssetKind.Image
+        var query = new AssetQuery(0, Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50),
+            Kind: Str(args, "kind") == "Video" ? CView.Core.Media.AssetKind.Video
+                : Str(args, "kind") == "Image" ? CView.Core.Media.AssetKind.Image
                 : null,
-            Favorite: null,
-            Keyword: keyword,
-            Month: month);
+            Favorite: BoolOpt(args, "favorite"),
+            Keyword: Str(args, "keyword"),
+            Sort: ParseSort(Str(args, "sort")),
+            Month: Str(args, "month"));
         var page = store.QueryPage(query);
-        var total = store.CountVisibleAssets(query.Kind, null, keyword);
+        var total = store.CountVisibleAssets(query.Kind, query.Favorite, query.Keyword, query.Month);
         return Ok(new
         {
             total,
@@ -110,6 +190,7 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
             {
                 id = a.Id,
                 filename = a.FileName,
+                kind = a.Kind.ToString(),
                 captured = DateTimeOffset.FromUnixTimeSeconds(a.CapturedAt).ToString("yyyy-MM-dd"),
                 favorite = a.Favorite,
             }),
@@ -135,65 +216,225 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         });
     }
 
-    private string ListAlbums() => Ok(new
+    private string GetPhotoDetail(JsonElement args)
     {
-        albums = store.GetAlbums().Select(a => new { name = a.Name, count = a.Count }),
+        var id = Str(args, "id");
+        var asset = store.GetAssetsByIds([id]).FirstOrDefault();
+        if (asset is null)
+        {
+            return Err($"没找到资产 {id}。");
+        }
+
+        return Ok(new
+        {
+            asset.Id,
+            asset.FileName,
+            kind = asset.Kind.ToString(),
+            width = asset.PixelWidth,
+            height = asset.PixelHeight,
+            sizeBytes = asset.FileSize,
+            captured = DateTimeOffset.FromUnixTimeSeconds(asset.CapturedAt).ToString("yyyy-MM-dd HH:mm"),
+            added = DateTimeOffset.FromUnixTimeSeconds(asset.AddedAt).ToString("yyyy-MM-dd"),
+            asset.Favorite,
+            asset.Sha256,
+            keywords = store.GetKeywords(id),
+            path = Path.Combine(photoRoot, asset.Id),
+        });
+    }
+
+    private string ListRecent(JsonElement args) => AssetList(
+        store.GetVisibleAssets().OrderByDescending(a => a.AddedAt), IntOpt(args, "limit") ?? 20);
+
+    private string ListFavorites(JsonElement args) => AssetList(
+        store.GetVisibleAssets().Where(a => a.Favorite)
+            .OrderByDescending(a => a.CapturedAt), IntOpt(args, "limit") ?? 20);
+
+    private string ListVideos(JsonElement args) => AssetList(
+        store.GetVisibleAssets().Where(a => a.Kind == CView.Core.Media.AssetKind.Video)
+            .OrderByDescending(a => a.CapturedAt), IntOpt(args, "limit") ?? 20);
+
+    private string ListMonths() => Ok(new
+    {
+        months = store.GetMonthCounts(),
+        hint = "yyyy-MM → 张数",
     });
 
-    private string SearchMovies(JsonElement args)
+    private string ListPhotosByMonth(JsonElement args)
     {
-        var query = Str(args, "query");
-        if (cinema is null)
+        var month = Str(args, "month");
+        if (month.Length == 0)
         {
-            return Err("影院库未就绪。");
+            return Err("month 不能为空(yyyy-MM)。");
         }
 
-        var all = cinema.GetAll();
-        var results = all
-            .Where(m => m.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || (m.SeriesTitle ?? "").Contains(query, StringComparison.OrdinalIgnoreCase))
-            .GroupBy(m => m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title)
-            .Select(g => g.First())
-            .Take(10)
+        return Ok(AssetPayload(store.QueryPage(new AssetQuery(0, Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50),
+            Month: month))));
+    }
+
+    private string ListKeywords() => Ok(new
+    {
+        keywords = store.GetKeywordColumns()
+            .SelectMany(text => text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .GroupBy(keyword => keyword, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(group => group.Count())
+            .Take(30)
+            .Select(group => new { keyword = group.Key, count = group.Count() }),
+    });
+
+    private string ListDeleted(JsonElement args) => AssetList(
+        store.QueryDeletedPage(0, Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50)),
+        Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50));
+
+    private string ListAlbums() => Ok(new
+    {
+        albums = store.GetAlbums().Select(a => new { id = a.Id, name = a.Name, count = a.Count }),
+    });
+
+    private string GetAlbumPhotos(JsonElement args)
+    {
+        var album = ResolveAlbum(Str(args, "album"));
+        if (album is null)
+        {
+            return Err($"没找到相簿「{Str(args, "album")}」。");
+        }
+
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50);
+        return Ok(AssetPayload(store.GetAlbumAssets(album.Value.Id).Take(limit).ToList()));
+    }
+
+    private string ListSmartAlbums() => Ok(new
+    {
+        smartAlbums = store.GetSmartAlbums().Select(a => new
+        {
+            a.Name,
+            kind = a.Kind?.ToString(),
+            favorite = a.Favorite,
+            a.Keyword,
+            a.Month,
+        }),
+    });
+
+    private string PreviewSmartAlbum(JsonElement args)
+    {
+        var name = Str(args, "name");
+        var album = store.GetSmartAlbums().FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (album is null)
+        {
+            return Err($"没找到智能相簿「{name}」。");
+        }
+
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50);
+        return Ok(AssetPayload(store.QueryPage(MetadataStore.ToQuery(album, 0, limit))));
+    }
+
+    private string GetAnalysisTags(JsonElement args)
+    {
+        var id = Str(args, "id");
+        var tags = store.GetAnalysis(id);
+        if (tags.Count == 0)
+        {
+            return Err($"资产 {id} 还没有端侧分析结果。");
+        }
+
+        return Ok(new
+        {
+            id,
+            tags = tags.OrderByDescending(t => t.Score).Select(t => new { tag = t.TagId, score = Math.Round(t.Score, 3) }),
+        });
+    }
+
+    private string GetAiProgress()
+    {
+        var analyzed = store.CountAnalyzedAssets();
+        var total = store.CountVisibleAssets();
+        return Ok(new
+        {
+            analyzed,
+            total,
+            remaining = total - analyzed,
+            unanalyzedSample = store.GetUnanalyzedAssets(5).Select(a => a.FileName),
+        });
+    }
+
+    private string FindBySha256(JsonElement args)
+    {
+        var sha = Str(args, "sha");
+        var id = store.FindIdBySha256(sha);
+        return Ok(new { sha, exists = id is not null, id });
+    }
+
+    private string GetDuplicatesReport()
+    {
+        var groups = store.GetVisibleAssets()
+            .Where(a => a.Sha256 is not null)
+            .GroupBy(a => a.Sha256!, StringComparer.Ordinal)
+            .Where(group => group.Count() >= 2)
             .ToList();
         return Ok(new
         {
-            total = results.Count,
-            movies = results.Select(m => new
+            duplicateGroups = groups.Count,
+            items = groups.Take(10).Select(group => new
             {
-                title = m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title,
-                year = m.Year,
-                rating = m.Rating,
-                series = m.IsSeries,
-                episodes = all.Count(x =>
-                    (x.SeriesTitle ?? x.Title) == (m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title)),
-                file = m.FilePath,
-                cloud = m.IsCloud,
+                sha = group.Key[..Math.Min(12, group.Key.Length)] + "…",
+                count = group.Count(),
+                files = group.Select(a => a.FileName),
             }),
-            hint = "file 是播放键:本地为路径,网盘为云端键,play_media 直接用",
+            hint = "全部重复组可在体检页浏览",
         });
     }
 
-    private string SearchChannels(JsonElement args)
+    private string ListLargeFiles(JsonElement args)
     {
-        var query = Str(args, "query");
-        if (tv is null || tv.GetPlaylists() is not { Count: > 0 } playlists)
+        var minBytes = (long)Math.Max(1, IntOpt(args, "min_mb") ?? 100) << 20;
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50);
+        return Ok(AssetPayload(store.GetVisibleAssets()
+            .Where(a => a.FileSize >= minBytes)
+            .OrderByDescending(a => a.FileSize)
+            .Take(limit)
+            .ToList()));
+    }
+
+    private string GetWatchHistory()
+    {
+        if (progress is null)
         {
-            return Err("电视库没有播放列表。");
+            return Err("播放进度库未就绪。");
         }
 
-        var channels = playlists
-            .SelectMany(p => tv.GetChannels(p.Id))
-            .Where(c => c.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || (c.GroupTitle ?? "").Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Take(10)
-            .ToList();
+        var titles = MovieTitleLookup();
+        var items = progress.GetAll()
+            .Where(kv => kv.Value.PositionMs >= 5_000)
+            .OrderByDescending(kv => kv.Value.UpdatedAtMs)
+            .Take(20)
+            .Select(kv => new
+            {
+                key = kv.Key,
+                title = titles.TryGetValue(kv.Key, out var title) ? title : Path.GetFileName(kv.Key),
+                positionMin = kv.Value.PositionMs / 60_000,
+                durationMin = kv.Value.DurationMs / 60_000,
+                percent = kv.Value.DurationMs > 0 ? (int)(100 * kv.Value.PositionMs / kv.Value.DurationMs) : 0,
+            });
+        return Ok(new { items });
+    }
+
+    private string GetStorageOverview()
+    {
+        var all = store.GetVisibleAssets();
+        var images = all.Where(a => a.Kind == CView.Core.Media.AssetKind.Image).ToList();
+        var videos = all.Where(a => a.Kind == CView.Core.Media.AssetKind.Video).ToList();
+        var largest = all.OrderByDescending(a => a.FileSize).FirstOrDefault();
         return Ok(new
         {
-            total = channels.Count,
-            channels = channels.Select(c => new { name = c.Name, group = c.GroupTitle, url = c.Url }),
+            totalBytes = all.Sum(a => a.FileSize),
+            imageBytes = images.Sum(a => a.FileSize),
+            imageCount = images.Count,
+            videoBytes = videos.Sum(a => a.FileSize),
+            videoCount = videos.Count,
+            largest = largest is null ? null : new { largest.FileName, mb = largest.FileSize >> 20 },
         });
     }
+
+    // —— 图库·写 ——
 
     private string FavoritePhotos(JsonElement args)
     {
@@ -230,11 +471,187 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         return Ok(new { done = ids.Count, keyword });
     }
 
+    private string RemoveKeyword(JsonElement args)
+    {
+        var ids = Ids(args);
+        var keyword = Str(args, "keyword");
+        if (keyword.Length == 0)
+        {
+            return Err("keyword 不能为空。");
+        }
+
+        var done = 0;
+        foreach (var id in ids)
+        {
+            var current = store.GetKeywords(id);
+            var keywords = current
+                .Where(k => !k.Equals(keyword, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (keywords.Count != current.Count)
+            {
+                store.SetKeywords(id, keywords);
+                done++;
+            }
+        }
+
+        return Ok(new { done, keyword });
+    }
+
+    private string AddToAlbum(JsonElement args) => MutateAlbum(args, add: true);
+
+    private string RemoveFromAlbum(JsonElement args) => MutateAlbum(args, add: false);
+
+    private string MutateAlbum(JsonElement args, bool add)
+    {
+        var name = Str(args, "album");
+        var ids = Ids(args);
+        if (name.Length == 0)
+        {
+            return Err("album 不能为空。");
+        }
+
+        var albumId = store.GetAlbums().FirstOrDefault(a =>
+            a.Id == name || a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Id;
+        if (albumId is not { Length: > 0 })
+        {
+            if (!add)
+            {
+                return Err($"没找到相簿「{name}」。");
+            }
+
+            albumId = store.CreateAlbum(name);
+        }
+
+        if (add)
+        {
+            store.AddToAlbum(albumId, ids);
+        }
+        else
+        {
+            store.RemoveFromAlbum(albumId, ids);
+        }
+
+        return Ok(new { album = name, affected = ids.Count, add });
+    }
+
+    private string CreateAlbum(JsonElement args)
+    {
+        var name = Str(args, "name");
+        if (name.Length == 0)
+        {
+            return Err("name 不能为空。");
+        }
+
+        var existing = store.GetAlbums().FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (existing.Name is not null)
+        {
+            return Ok(new { id = existing.Id, name, existed = true, count = existing.Count });
+        }
+
+        return Ok(new { id = store.CreateAlbum(name), name, existed = false });
+    }
+
+    private string RenameAlbum(JsonElement args)
+    {
+        var album = ResolveAlbum(Str(args, "album"));
+        if (album is null)
+        {
+            return Err($"没找到相簿「{Str(args, "album")}」。");
+        }
+
+        var newName = Str(args, "new_name");
+        if (newName.Length == 0)
+        {
+            return Err("new_name 不能为空。");
+        }
+
+        store.RenameAlbum(album.Value.Id, newName);
+        return Ok(new { oldName = album.Value.Name, newName });
+    }
+
+    private string DeleteAlbum(JsonElement args)
+    {
+        var album = ResolveAlbum(Str(args, "album"));
+        if (album is null)
+        {
+            return Err($"没找到相簿「{Str(args, "album")}」。");
+        }
+
+        store.DeleteAlbum(album.Value.Id);
+        return Ok(new { deleted = album.Value.Name, hint = "只删相簿,资产本体不动" });
+    }
+
+    private string SetAlbumCover(JsonElement args)
+    {
+        var album = ResolveAlbum(Str(args, "album"));
+        if (album is null)
+        {
+            return Err($"没找到相簿「{Str(args, "album")}」。");
+        }
+
+        var assetId = Str(args, "asset_id");
+        if (store.GetAssetsByIds([assetId]).Count == 0)
+        {
+            return Err($"没找到资产 {assetId}。");
+        }
+
+        store.SetAlbumCover(album.Value.Id, assetId);
+        return Ok(new { album = album.Value.Name, cover = assetId });
+    }
+
+    private string CreateSmartAlbum(JsonElement args)
+    {
+        var name = Str(args, "name");
+        if (name.Length == 0)
+        {
+            return Err("name 不能为空。");
+        }
+
+        var kind = Str(args, "kind") == "Video" ? CView.Core.Media.AssetKind.Video
+            : Str(args, "kind") == "Image" ? CView.Core.Media.AssetKind.Image
+            : (CView.Core.Media.AssetKind?)null;
+        var id = store.CreateSmartAlbum(name, kind, BoolOpt(args, "favorite"),
+            NullIfEmpty(Str(args, "keyword")), NullIfEmpty(Str(args, "month")), PhotoSort.CapturedDesc);
+        return Ok(new { id, name });
+    }
+
+    private string DeleteSmartAlbum(JsonElement args)
+    {
+        var name = Str(args, "name");
+        var album = store.GetSmartAlbums().FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (album is null)
+        {
+            return Err($"没找到智能相簿「{name}」。");
+        }
+
+        store.DeleteSmartAlbum(album.Id);
+        return Ok(new { deleted = album.Name });
+    }
+
     private string DeletePhotos(JsonElement args)
     {
         var ids = Ids(args);
         store.MarkDeleted(ids);
         return Ok(new { deleted = ids.Count, hint = "已进回收站,可恢复" });
+    }
+
+    private string RestorePhotos(JsonElement args)
+    {
+        var ids = Ids(args);
+        store.RestoreDeleted(ids);
+        return Ok(new { restored = ids.Count });
+    }
+
+    private string RunHealthCheck()
+    {
+        var report = new HealthScanner(store, photoRoot).Run();
+        return Ok(new
+        {
+            scanned = report.Scanned,
+            fingerprintsAdded = report.FingerprintsAdded,
+            groups = report.Groups.Select(g => new { kind = g.Kind, title = g.Title, count = g.AssetIds.Count }),
+            hint = "详情到体检页按结论浏览",
+        });
     }
 
     private string PlayMedia(JsonElement args)
@@ -243,6 +660,11 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         if (query.Length == 0)
         {
             return Err("query 不能为空。");
+        }
+
+        if (playFile is null)
+        {
+            return Err("外壳未接播放管线。");
         }
 
         // 先影片后照片;命中即起播(外壳统一管线,网盘键也走这里)。
@@ -272,25 +694,1036 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         return Err($"没找到匹配「{query}」的影片或照片。");
     }
 
-    private string AddToAlbum(JsonElement args)
+    // —— 影院·只读 ——
+
+    private string SearchMovies(JsonElement args)
     {
-        var name = Str(args, "album");
-        var ids = Ids(args);
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var query = Str(args, "query");
+        var all = cinema.GetAll();
+        var results = MatchMovies(all, query)
+            .GroupBy(m => m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title)
+            .Select(g => g.First())
+            .Take(10)
+            .ToList();
+        return Ok(new
+        {
+            total = results.Count,
+            movies = results.Select(m => new
+            {
+                title = m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title,
+                year = m.Year,
+                rating = m.Rating,
+                series = m.IsSeries,
+                episodes = all.Count(x =>
+                    (x.SeriesTitle ?? x.Title) == (m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title)),
+                file = m.FilePath,
+                cloud = m.IsCloud,
+            }),
+            hint = "file 是播放键:本地为路径,网盘为云端键,play_media 直接用",
+        });
+    }
+
+    private string GetMovieDetail(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var movie = MatchMovies(cinema.GetAll(), Str(args, "query")).FirstOrDefault();
+        if (movie is null)
+        {
+            return Err($"没找到匹配「{Str(args, "query")}」的影片。");
+        }
+
+        object? episodes = null;
+        if (movie.IsSeries)
+        {
+            episodes = cinema.GetAll()
+                .Where(x => (x.SeriesTitle ?? x.Title) == (movie.SeriesTitle ?? movie.Title))
+                .OrderBy(x => x.Season ?? 0).ThenBy(x => x.Episode ?? 0)
+                .Select(x => new { season = x.Season, episode = x.Episode, title = x.Title, file = x.FilePath });
+        }
+        return Ok(new
+        {
+            title = movie.IsSeries ? movie.SeriesTitle ?? movie.Title : movie.Title,
+            episodeTitle = movie.IsSeries ? movie.Title : null,
+            movie.Year,
+            movie.Rating,
+            runtimeMin = movie.RuntimeMinutes,
+            genres = movie.Genres,
+            overview = movie.Overview,
+            cast = movie.Cast.Take(8).Select(c => c.Name),
+            tmdbId = movie.TmdbId,
+            movie.Favorite,
+            file = movie.FilePath,
+            cloud = movie.IsCloud,
+            episodes,
+        });
+    }
+
+    private string ListSeries()
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        return Ok(new
+        {
+            series = cinema.GetAll().Where(m => m.IsSeries)
+                .GroupBy(m => m.SeriesTitle ?? m.Title)
+                .Select(g => new
+                {
+                    title = g.Key,
+                    episodes = g.Count(),
+                    year = g.First().Year,
+                    rating = g.First().Rating,
+                })
+                .OrderBy(s => s.title)
+                .Take(50),
+        });
+    }
+
+    private string ListEpisodes(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var rows = MatchMovies(cinema.GetAll(), Str(args, "series"))
+            .Where(m => m.IsSeries)
+            .OrderBy(m => m.Season ?? 0).ThenBy(m => m.Episode ?? 0)
+            .ToList();
+        if (rows.Count == 0)
+        {
+            return Err($"没找到剧集「{Str(args, "series")}」。");
+        }
+
+        return Ok(new
+        {
+            series = rows[0].SeriesTitle ?? rows[0].Title,
+            total = rows.Count,
+            episodes = rows.Select(m => new
+            {
+                season = m.Season,
+                episode = m.Episode,
+                title = m.Title,
+                file = m.FilePath,
+            }),
+        });
+    }
+
+    private string ListMoviesByGenre(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var genre = Str(args, "genre");
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50);
+        return Ok(new
+        {
+            movies = cinema.GetAll()
+                .Where(m => !m.IsSeries && (m.Genres ?? "").Contains(genre, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(m => m.Rating ?? 0)
+                .Take(limit)
+                .Select(m => new { m.Title, m.Year, m.Rating, m.Genres }),
+        });
+    }
+
+    private string ListFavoriteMovies()
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        return Ok(new
+        {
+            movies = cinema.GetAll().Where(m => m.Favorite)
+                .Select(m => new
+                {
+                    title = m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title,
+                    m.Year,
+                    m.Rating,
+                    file = m.FilePath,
+                })
+                .Take(50),
+        });
+    }
+
+    private string ListRecentMovies(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 50);
+        return Ok(new
+        {
+            movies = cinema.GetAll()
+                .OrderByDescending(m => m.AddedAt)
+                .Take(limit)
+                .Select(m => new
+                {
+                    title = m.IsSeries ? $"{m.SeriesTitle ?? m.Title} S{m.Season}E{m.Episode}" : m.Title,
+                    m.Year,
+                    added = m.AddedAt > 0
+                        ? DateTimeOffset.FromUnixTimeMilliseconds(m.AddedAt).ToString("yyyy-MM-dd")
+                        : null,
+                    file = m.FilePath,
+                }),
+        });
+    }
+
+    private string GetCinemaResume()
+    {
+        if (cinema is null || progress is null)
+        {
+            return Err("影院或进度库未就绪。");
+        }
+
+        var files = cinema.GetAll().Select(m => m.FilePath).ToHashSet();
+        var titles = MovieTitleLookup();
+        var items = progress.GetAll()
+            .Where(kv => files.Contains(kv.Key) && kv.Value.PositionMs >= 5_000)
+            .OrderByDescending(kv => kv.Value.UpdatedAtMs)
+            .Take(20)
+            .Select(kv => new
+            {
+                file = kv.Key,
+                title = titles.TryGetValue(kv.Key, out var title) ? title : Path.GetFileName(kv.Key),
+                percent = kv.Value.DurationMs > 0 ? (int)(100 * kv.Value.PositionMs / kv.Value.DurationMs) : 0,
+            });
+        return Ok(new { items });
+    }
+
+    private string ListUnmatchedMovies()
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        return Ok(new
+        {
+            movies = cinema.GetUnmatched(50).Select(m => new { m.Title, m.Year, file = m.FilePath }),
+        });
+    }
+
+    private string ListMissingArt()
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        return Ok(new
+        {
+            movies = cinema.GetIdsWithoutArt().Select(m => new { m.Title, m.Year, file = m.FilePath }),
+            hint = "补全走影院详情页刮削",
+        });
+    }
+
+    // —— 影院·写 ——
+
+    private string PlayEpisode(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        if (playFile is null)
+        {
+            return Err("外壳未接播放管线。");
+        }
+
+        var rows = MatchMovies(cinema.GetAll(), Str(args, "series"))
+            .Where(m => m.IsSeries)
+            .ToList();
+        var season = IntOpt(args, "season");
+        var episode = IntOpt(args, "episode");
+        if (season is { } s)
+        {
+            rows = rows.Where(m => (m.Season ?? 1) == s).ToList();
+        }
+
+        if (episode is { } e)
+        {
+            rows = rows.Where(m => (m.Episode ?? 1) == e).ToList();
+        }
+
+        var pick = rows.OrderBy(m => m.Season ?? 0).ThenBy(m => m.Episode ?? 0).FirstOrDefault();
+        if (pick is null)
+        {
+            return Err($"没找到匹配「{Str(args, "series")}」的分集。");
+        }
+
+        var title = pick.IsSeries ? $"{pick.SeriesTitle ?? pick.Title} S{pick.Season}E{pick.Episode}" : pick.Title;
+        playFile(title, pick.FilePath);
+        return Ok(new { played = title, file = pick.FilePath });
+    }
+
+    private string FavoriteMovie(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var movie = MatchMovies(cinema.GetAll(), Str(args, "query")).FirstOrDefault();
+        if (movie is null)
+        {
+            return Err($"没找到匹配「{Str(args, "query")}」的影片。");
+        }
+
+        var favorite = Bool(args, "favorite");
+        cinema.SetFavorite(movie.FilePath, favorite);
+        return Ok(new { movie = movie.Title, favorite });
+    }
+
+    private string RemoveMovieFromLibrary(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var query = Str(args, "query");
+        if (query.Length == 0)
+        {
+            return Err("query 不能为空(标题或文件键)。");
+        }
+
+        var all = cinema.GetAll();
+        var rows = all.Where(m => m.FilePath == query).ToList();
+        if (rows.Count == 0)
+        {
+            rows = MatchMovies(all, query).ToList();
+            if (Bool(args, "series") && rows.Count > 0)
+            {
+                var seriesTitle = rows[0].SeriesTitle ?? rows[0].Title;
+                rows = all.Where(m => (m.SeriesTitle ?? m.Title) == seriesTitle).ToList();
+            }
+            else
+            {
+                rows = rows.Take(1).ToList();
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            return Err($"没找到匹配「{query}」的影片行。");
+        }
+
+        var removed = rows.Sum(row => cinema.RemoveMovie(row.FilePath));
+        return Ok(new { removed, titles = rows.Select(r => r.Title).Take(20) });
+    }
+
+    // —— 网络资源 ——
+
+    private string ListResourceSources() => resources is null
+        ? Err("网络资源模块未就绪。")
+        : Ok(new { sources = resources.GetSources().Select(s => new { s.Id, s.Name, s.ApiUrl }) });
+
+    private async Task<string> SearchResourceAsync(JsonElement args)
+    {
+        var (source, error) = RequireSource(args);
+        if (source is null)
+        {
+            return Err(error);
+        }
+
+        var query = Str(args, "query");
+        if (query.Length == 0)
+        {
+            return Err("query 不能为空。");
+        }
+
+        var page = Math.Max(1, IntOpt(args, "page") ?? 1);
+        using var cts = new CancellationTokenSource(CmsTimeout);
+        var result = await new CmsClient(source.ApiUrl).SearchAsync(query, page, cts.Token);
+        return Ok(new
+        {
+            source = source.Name,
+            result.Page,
+            result.PageCount,
+            result.Total,
+            items = result.Items.Take(20).Select(v => new
+            {
+                vodId = v.Id,
+                v.Name,
+                v.Pic,
+                v.Remarks,
+                v.Year,
+                category = v.CategoryName,
+            }),
+        });
+    }
+
+    private async Task<string> GetResourceDetailAsync(JsonElement args)
+    {
+        var (source, error) = RequireSource(args);
+        if (source is null)
+        {
+            return Err(error);
+        }
+
+        var vodId = IntOpt(args, "vod_id");
+        if (vodId is null)
+        {
+            return Err("vod_id 不能为空。");
+        }
+
+        using var cts = new CancellationTokenSource(CmsTimeout);
+        var detail = (await new CmsClient(source.ApiUrl).GetDetailAsync([vodId.Value], cts.Token)).FirstOrDefault();
+        if (detail is null)
+        {
+            return Err($"站点没有返回资源 {vodId} 的详情。");
+        }
+
+        return Ok(new
+        {
+            vodId = detail.Id,
+            detail.Name,
+            detail.Pic,
+            detail.Remarks,
+            category = detail.CategoryName,
+            detail.Year,
+            detail.Area,
+            detail.Director,
+            detail.Actors,
+            detail.Overview,
+            detail.Rating,
+            playGroups = detail.PlayGroups.Select(g => new
+            {
+                group = g.Group,
+                count = g.Item2.Count,
+                episodes = g.Item2.Take(60).Select(e => e.Title),
+            }),
+        });
+    }
+
+    private async Task<string> GetResourceCategoriesAsync(JsonElement args)
+    {
+        var (source, error) = RequireSource(args);
+        if (source is null)
+        {
+            return Err(error);
+        }
+
+        using var cts = new CancellationTokenSource(CmsTimeout);
+        var categories = await new CmsClient(source.ApiUrl).GetCategoriesAsync(cts.Token);
+        return Ok(new
+        {
+            source = source.Name,
+            categories = categories.Select(c => new { id = c.Id, name = c.Name }),
+        });
+    }
+
+    private async Task<string> PlayResourceAsync(JsonElement args)
+    {
+        var (source, error) = RequireSource(args);
+        if (source is null)
+        {
+            return Err(error);
+        }
+
+        if (playFile is null)
+        {
+            return Err("外壳未接播放管线。");
+        }
+
+        var vodId = IntOpt(args, "vod_id");
+        if (vodId is null)
+        {
+            return Err("vod_id 不能为空。");
+        }
+
+        using var cts = new CancellationTokenSource(CmsTimeout);
+        var detail = (await new CmsClient(source.ApiUrl).GetDetailAsync([vodId.Value], cts.Token)).FirstOrDefault();
+        var episodes = detail?.PlayGroups.FirstOrDefault().Item2 ?? [];
+        if (episodes.Count == 0)
+        {
+            return Err($"资源 {detail?.Name ?? vodId.ToString()} 没有播放地址。");
+        }
+
+        var episodeKey = Str(args, "episode");
+        (string Title, string Url) pick;
+        if (episodeKey.Length == 0)
+        {
+            pick = episodes[0];
+        }
+        else if (int.TryParse(episodeKey, out var index))
+        {
+            pick = episodes[Math.Clamp(index - 1, 0, episodes.Count - 1)];
+        }
+        else
+        {
+            pick = episodes.FirstOrDefault(e => e.Title.Contains(episodeKey, StringComparison.OrdinalIgnoreCase));
+            if (string.IsNullOrEmpty(pick.Title))
+            {
+                pick = episodes[0];
+            }
+        }
+
+        playFile($"{detail!.Name}·{pick.Title}", pick.Url);
+        return Ok(new { played = $"{detail.Name}·{pick.Title}", source = source.Name });
+    }
+
+    private async Task<string> BookmarkResourceAsync(JsonElement args)
+    {
+        var (source, error) = RequireSource(args);
+        if (source is null)
+        {
+            return Err(error);
+        }
+
+        var vodId = IntOpt(args, "vod_id");
+        if (vodId is null)
+        {
+            return Err("vod_id 不能为空。");
+        }
+
+        var name = Str(args, "name");
+        string? pic = null;
+        string? remarks = null;
         if (name.Length == 0)
         {
-            return Err("album 不能为空。");
+            try
+            {
+                using var cts = new CancellationTokenSource(CmsTimeout);
+                var detail = (await new CmsClient(source.ApiUrl).GetDetailAsync([vodId.Value], cts.Token))
+                    .FirstOrDefault();
+                name = detail?.Name ?? $"资源{vodId}";
+                pic = detail?.Pic;
+                remarks = detail?.Remarks;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                name = $"资源{vodId}";
+            }
         }
 
-        var albumId = store.GetAlbums().FirstOrDefault(a =>
-            a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Id;
-        if (albumId is not { Length: > 0 })
-        {
-            albumId = store.CreateAlbum(name);
-        }
-
-        store.AddToAlbum(albumId, ids);
-        return Ok(new { album = name, added = ids.Count });
+        resources!.AddBookmark(source.Id, source.Name, vodId.Value, name, pic, remarks);
+        return Ok(new { bookmarked = name, source = source.Name });
     }
+
+    private string ListBookmarks(JsonElement args) => resources is null
+        ? Err("网络资源模块未就绪。")
+        : Ok(new
+        {
+            bookmarks = resources.GetBookmarks(Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 100))
+                .Select(b => new
+                {
+                    source = b.SourceName,
+                    vodId = b.VodId,
+                    b.Name,
+                    b.Remarks,
+                    added = DateTimeOffset.FromUnixTimeMilliseconds(b.AddedAt).ToString("yyyy-MM-dd"),
+                }),
+        });
+
+    private string RemoveBookmark(JsonElement args)
+    {
+        if (resources is null)
+        {
+            return Err("网络资源模块未就绪。");
+        }
+
+        var vodId = IntOpt(args, "vod_id");
+        if (vodId is null)
+        {
+            return Err("vod_id 不能为空。");
+        }
+
+        var source = ResolveSource(args);
+        if (source is null)
+        {
+            return Err("没有可用站点源;书签按站点+资源 ID 定位。");
+        }
+
+        return Ok(new { removed = resources.RemoveBookmark(source.Id, vodId.Value), source = source.Name });
+    }
+
+    private string AddResourceSource(JsonElement args)
+    {
+        if (resources is null)
+        {
+            return Err("网络资源模块未就绪。");
+        }
+
+        var name = Str(args, "name");
+        var apiUrl = Str(args, "api_url");
+        if (name.Length == 0 || apiUrl.Length == 0)
+        {
+            return Err("name 与 api_url 都不能为空。");
+        }
+
+        return Ok(new { id = resources.AddSource(name, apiUrl), name });
+    }
+
+    private string DeleteResourceSource(JsonElement args)
+    {
+        if (resources is null)
+        {
+            return Err("网络资源模块未就绪。");
+        }
+
+        var key = Str(args, "source");
+        var source = resources.GetSources().FirstOrDefault(s => s.Id == key)
+            ?? resources.GetSources().FirstOrDefault(s => s.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
+        if (source is null)
+        {
+            return Err($"没找到站点「{key}」。");
+        }
+
+        resources.DeleteSource(source.Id);
+        return Ok(new { deleted = source.Name });
+    }
+
+    // —— 网盘 ——
+
+    private string ListCloudAccounts() => cloud is null
+        ? Err("网盘模块未就绪。")
+        : Ok(new
+        {
+            accounts = cloud.GetAccounts().Select(a => new { a.Id, a.Name, a.BaseUrl, a.Kind }),
+            hint = "出于隐私不返回密码",
+        });
+
+    private string ListCloudMovies()
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var all = cinema.GetAll().Where(m => m.IsCloud).ToList();
+        return Ok(new
+        {
+            total = all.Count,
+            movies = all
+                .GroupBy(m => m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title)
+                .Select(g => new
+                {
+                    title = g.Key,
+                    episodes = g.Count(),
+                    year = g.First().Year,
+                    source = g.First().Source,
+                    file = g.First().FilePath,
+                })
+                .Take(50),
+        });
+    }
+
+    private string GetCloudCacheOverview()
+    {
+        var cacheDir = Path.Combine(photoRoot, "CloudCache");
+        if (!Directory.Exists(cacheDir))
+        {
+            return Ok(new { files = 0, bytes = 0L, posterBytes = 0L });
+        }
+
+        var files = Directory.EnumerateFiles(cacheDir, "*", SearchOption.AllDirectories).ToList();
+        var posterDir = Path.Combine(cacheDir, "Posters");
+        return Ok(new
+        {
+            files = files.Count,
+            bytes = files.Sum(f => new FileInfo(f).Length),
+            posterBytes = Directory.Exists(posterDir)
+                ? Directory.EnumerateFiles(posterDir, "*", SearchOption.AllDirectories)
+                    .Sum(f => new FileInfo(f).Length)
+                : 0L,
+        });
+    }
+
+    private string AddCloudAccount(JsonElement args)
+    {
+        if (cloud is null)
+        {
+            return Err("网盘模块未就绪。");
+        }
+
+        var name = Str(args, "name");
+        var baseUrl = Str(args, "base_url");
+        var userName = Str(args, "user_name");
+        if (name.Length == 0 || baseUrl.Length == 0 || userName.Length == 0)
+        {
+            return Err("name / base_url / user_name 都不能为空。");
+        }
+
+        return Ok(new
+        {
+            id = cloud.AddAccount(name, baseUrl, userName, Str(args, "password"), NullIfEmpty(Str(args, "kind"))),
+            name,
+            hint = "目录浏览与影院扫描到网盘页操作",
+        });
+    }
+
+    private string DeleteCloudAccount(JsonElement args)
+    {
+        if (cloud is null)
+        {
+            return Err("网盘模块未就绪。");
+        }
+
+        var key = Str(args, "account");
+        var account = cloud.GetAccounts().FirstOrDefault(a => a.Id == key)
+            ?? cloud.GetAccounts().FirstOrDefault(a => a.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
+        if (account is null)
+        {
+            return Err($"没找到账号「{key}」。");
+        }
+
+        cloud.DeleteAccount(account.Id);
+        return Ok(new { deleted = account.Name });
+    }
+
+    private string ClearCloudCinema(JsonElement args)
+    {
+        if (cinema is null)
+        {
+            return Err("影院库未就绪。");
+        }
+
+        var scheme = Str(args, "scheme").ToLowerInvariant();
+        var accountKey = Str(args, "account");
+        string? accountId = null;
+        if (accountKey.Length > 0 && cloud is not null)
+        {
+            accountId = cloud.GetAccounts()
+                .FirstOrDefault(a => a.Id == accountKey
+                    || a.Name.Contains(accountKey, StringComparison.OrdinalIgnoreCase))?.Id;
+            if (accountId is null)
+            {
+                return Err($"没找到账号「{accountKey}」。");
+            }
+        }
+
+        var sources = cinema.GetAll().Where(m => m.IsCloud)
+            .Select(m => m.Source).Distinct().ToList();
+        var targets = sources.Where(s =>
+            (scheme.Length == 0 || s.StartsWith(scheme + ":", StringComparison.OrdinalIgnoreCase))
+            && (accountId is null || s.EndsWith(":" + accountId, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        var removed = targets.Sum(source => cinema.DeleteBySource(source));
+        return Ok(new { removed, sources = targets.Count, hint = "只删入库行,云端文件不动" });
+    }
+
+    // —— 电视 ——
+
+    private string ListPlaylists() => tv is null
+        ? Err("电视库未就绪。")
+        : Ok(new
+        {
+            playlists = tv.GetPlaylists().Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.ChannelCount,
+                epg = p.EpgUrl,
+            }),
+        });
+
+    private string SearchChannels(JsonElement args)
+    {
+        if (tv is null || tv.GetPlaylists() is not { Count: > 0 } playlists)
+        {
+            return Err("电视库没有播放列表。");
+        }
+
+        var query = Str(args, "query");
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 10, 1, 50);
+        var channels = playlists
+            .SelectMany(p => tv.GetChannels(p.Id))
+            .Where(c => c.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || (c.GroupTitle ?? "").Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Take(limit)
+            .ToList();
+        return Ok(new
+        {
+            total = channels.Count,
+            channels = channels.Select(c => new
+            {
+                name = c.Name,
+                group = c.GroupTitle,
+                url = c.Url,
+                favorite = c.Favorite,
+                catchupDays = c.CatchUpDays,
+            }),
+        });
+    }
+
+    private string GetEpgNow(JsonElement args)
+    {
+        if (tv is null || tv.GetPlaylists() is not { Count: > 0 } playlists)
+        {
+            return Err("电视库没有播放列表。");
+        }
+
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var channelQuery = Str(args, "channel");
+        if (channelQuery.Length > 0)
+        {
+            var hit = FindChannel(channelQuery);
+            if (hit is null)
+            {
+                return Err($"没找到频道「{channelQuery}」。");
+            }
+
+            var around = tv.GetAround(hit.Value.Channel.Id, nowMs);
+            return Ok(new
+            {
+                channel = hit.Value.Channel.Name,
+                now = ProgramView(around.FirstOrDefault()),
+                next = ProgramView(around.Skip(1).FirstOrDefault()),
+            });
+        }
+
+        var playlist = Str(args, "playlist").Length == 0
+            ? playlists[0]
+            : playlists.FirstOrDefault(p => p.Id == Str(args, "playlist")
+                || p.Name.Contains(Str(args, "playlist"), StringComparison.OrdinalIgnoreCase)) ?? playlists[0];
+        var nowMap = tv.GetNowPrograms(playlist.Id, nowMs);
+        var names = tv.GetChannels(playlist.Id).ToDictionary(c => c.Id, c => c.Name);
+        return Ok(new
+        {
+            playlist = playlist.Name,
+            onAir = nowMap.Take(10).Select(kv => new
+            {
+                channel = names.TryGetValue(kv.Key, out var name) ? name : kv.Key,
+                program = kv.Value.Title,
+                start = DateTimeOffset.FromUnixTimeMilliseconds(kv.Value.StartMs).ToString("HH:mm"),
+                end = DateTimeOffset.FromUnixTimeMilliseconds(kv.Value.EndMs).ToString("HH:mm"),
+            }),
+        });
+    }
+
+    private string ListFavoriteChannels(JsonElement args)
+    {
+        if (tv is null || tv.GetPlaylists() is not { Count: > 0 } playlists)
+        {
+            return Err("电视库没有播放列表。");
+        }
+
+        var target = ResolvePlaylist(Str(args, "playlist"), playlists);
+        var channels = (target is null
+                ? playlists.SelectMany(p => tv.GetFavorites(p.Id))
+                : tv.GetFavorites(target.Id))
+            .Take(50)
+            .ToList();
+        return Ok(new
+        {
+            total = channels.Count,
+            channels = channels.Select(c => new { c.Name, group = c.GroupTitle, url = c.Url }),
+        });
+    }
+
+    private string ListRecentChannels(JsonElement args)
+    {
+        if (tv is null || tv.GetPlaylists() is not { Count: > 0 } playlists)
+        {
+            return Err("电视库没有播放列表。");
+        }
+
+        var target = ResolvePlaylist(Str(args, "playlist"), playlists);
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 10, 1, 50);
+        var channels = (target is null
+                ? playlists.SelectMany(p => tv.GetRecent(p.Id, limit))
+                : tv.GetRecent(target.Id, limit))
+            .Take(limit)
+            .ToList();
+        return Ok(new
+        {
+            channels = channels.Select(c => new { c.Name, group = c.GroupTitle, url = c.Url }),
+        });
+    }
+
+    private string FavoriteChannel(JsonElement args)
+    {
+        if (tv is null)
+        {
+            return Err("电视库未就绪。");
+        }
+
+        var hit = FindChannel(Str(args, "query"));
+        if (hit is null)
+        {
+            return Err($"没找到频道「{Str(args, "query")}」。");
+        }
+
+        var favorite = Bool(args, "favorite");
+        tv.SetFavorite(hit.Value.Channel.Id, favorite);
+        return Ok(new { channel = hit.Value.Channel.Name, favorite });
+    }
+
+    private string PlayChannel(JsonElement args)
+    {
+        if (tv is null)
+        {
+            return Err("电视库未就绪。");
+        }
+
+        if (playFile is null)
+        {
+            return Err("外壳未接播放管线。");
+        }
+
+        var hit = FindChannel(Str(args, "query"));
+        if (hit is null)
+        {
+            return Err($"没找到频道「{Str(args, "query")}」。");
+        }
+
+        tv.TouchRecent(hit.Value.Channel.Id);
+        playFile(hit.Value.Channel.Name, hit.Value.Channel.Url);
+        return Ok(new { played = hit.Value.Channel.Name, url = hit.Value.Channel.Url });
+    }
+
+    // —— 私有助手 ——
+
+    private string AssetList(IEnumerable<CView.Core.Media.AssetRecord> assets, int limit) =>
+        Ok(AssetPayload(assets.Take(limit).ToList()));
+
+    private object AssetPayload(IReadOnlyList<CView.Core.Media.AssetRecord> assets) => new
+    {
+        returned = assets.Count,
+        photos = assets.Select(a => new
+        {
+            id = a.Id,
+            filename = a.FileName,
+            kind = a.Kind.ToString(),
+            sizeBytes = a.FileSize,
+            captured = DateTimeOffset.FromUnixTimeSeconds(a.CapturedAt).ToString("yyyy-MM-dd"),
+            favorite = a.Favorite,
+        }),
+    };
+
+    private (string Id, string Name)? ResolveAlbum(string key)
+    {
+        if (key.Length == 0)
+        {
+            return null;
+        }
+
+        var albums = store.GetAlbums();
+        var exact = albums.FirstOrDefault(a => a.Id == key);
+        if (exact.Id is not null)
+        {
+            return (exact.Id, exact.Name);
+        }
+
+        var byName = albums.FirstOrDefault(a => a.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (byName.Id is not null)
+        {
+            return (byName.Id, byName.Name);
+        }
+
+        var fuzzy = albums.FirstOrDefault(a => a.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
+        return fuzzy.Id is null ? null : (fuzzy.Id, fuzzy.Name);
+    }
+
+    /// <summary>标题/系列/文件键匹配;空查询给空集,避免「全量当候选」。</summary>
+    private IEnumerable<CinemaMovie> MatchMovies(IReadOnlyList<CinemaMovie> all, string query)
+    {
+        if (query.Length == 0)
+        {
+            return [];
+        }
+
+        return all.Where(m => m.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || (m.SeriesTitle ?? "").Contains(query, StringComparison.OrdinalIgnoreCase)
+            || m.FilePath.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private IReadOnlyDictionary<string, string> MovieTitleLookup() => (cinema?.GetAll() ?? [])
+        .GroupBy(m => m.FilePath)
+        .ToDictionary(g => g.Key, g => g.First().IsSeries
+            ? $"{g.First().SeriesTitle ?? g.First().Title} S{g.First().Season}E{g.First().Episode}"
+            : g.First().Title);
+
+    private (TVChannel Channel, TVPlaylist Playlist)? FindChannel(string query)
+    {
+        if (tv is null || query.Length == 0 || tv.GetPlaylists() is not { Count: > 0 } playlists)
+        {
+            return null;
+        }
+
+        foreach (var playlist in playlists)
+        {
+            foreach (var channel in tv.GetChannels(playlist.Id))
+            {
+                if (channel.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || (channel.GroupTitle ?? "").Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    return (channel, playlist);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static TVPlaylist? ResolvePlaylist(string key, IReadOnlyList<TVPlaylist> playlists) =>
+        key.Length == 0 ? null
+            : playlists.FirstOrDefault(p => p.Id == key)
+                ?? playlists.FirstOrDefault(p => p.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
+
+    private static object? ProgramView(TVProgram? program) => program is null
+        ? null
+        : new
+        {
+            program.Title,
+            subtitle = program.Subtitle,
+            start = DateTimeOffset.FromUnixTimeMilliseconds(program.StartMs).ToString("HH:mm"),
+            end = DateTimeOffset.FromUnixTimeMilliseconds(program.EndMs).ToString("HH:mm"),
+        };
+
+    private (ResourceSource? Source, string Error) RequireSource(JsonElement args)
+    {
+        if (resources is null)
+        {
+            return (null, "网络资源模块未就绪。");
+        }
+
+        var source = ResolveSource(args);
+        return source is null
+            ? (null, "没有可用站点源;先在资源页或用 add_resource_source 添加。")
+            : (source, string.Empty);
+    }
+
+    private ResourceSource? ResolveSource(JsonElement args)
+    {
+        var key = Str(args, "source");
+        var sources = resources?.GetSources() ?? [];
+        return key.Length == 0
+            ? sources.FirstOrDefault()
+            : sources.FirstOrDefault(s => s.Id == key)
+                ?? sources.FirstOrDefault(s => s.Name.Contains(key, StringComparison.OrdinalIgnoreCase))
+                ?? sources.FirstOrDefault(s => s.ApiUrl.Contains(key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static PhotoSort ParseSort(string sort) => sort.ToLowerInvariant() switch
+    {
+        "captured_asc" => PhotoSort.CapturedAsc,
+        "title_asc" => PhotoSort.TitleAsc,
+        "title_desc" => PhotoSort.TitleDesc,
+        "size_desc" => PhotoSort.SizeDesc,
+        "size_asc" => PhotoSort.SizeAsc,
+        "kind_asc" => PhotoSort.KindAsc,
+        _ => PhotoSort.CapturedDesc,
+    };
 
     // —— 参数读取小工具 ——
 
@@ -301,6 +1734,19 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
     private static bool Bool(JsonElement args, string name) =>
         args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    private static bool? BoolOpt(JsonElement args, string name) =>
+        args.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean()
+            : null;
+
+    private static int? IntOpt(JsonElement args, string name) =>
+        args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt32(out var number)
+            ? number
+            : null;
+
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
     private static List<string> Ids(JsonElement args)
     {
@@ -324,41 +1770,4 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
     private static string Truncate(string text, int max) =>
         text.Length <= max ? text : text[..max] + "…";
-
-    private static AiToolSpec New(string name, string description,
-        string parameters, string[]? required = null, bool needsApproval = false) =>
-        new(new AiToolDef(name, description, parameters), needsApproval);
-
-    private static string Json((string Name, string Type, string Description)[] properties, string[]? required = null)
-    {
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("type", "object");
-            writer.WriteStartObject("properties");
-            foreach (var (name, type, description) in properties)
-            {
-                writer.WriteStartObject(name);
-                writer.WriteString("type", type);
-                writer.WriteString("description", description);
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndObject();
-            if (required is { Length: > 0 })
-            {
-                writer.WriteStartArray("required");
-                foreach (var name in required)
-                {
-                    writer.WriteStringValue(name);
-                }
-
-                writer.WriteEndArray();
-            }
-            writer.WriteEndObject();
-        }
-
-        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
-    }
 }

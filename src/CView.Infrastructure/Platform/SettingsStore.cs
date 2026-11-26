@@ -14,7 +14,9 @@ public sealed record AppSettings(
     string? AiBaseUrl = null,
     string? AiApiKey = null,
     string? AiModel = null,
-    bool AiAutoApprove = false)
+    bool AiAutoApprove = false,
+    string? AiApprovalMode = null,
+    string? AiToolMode = null)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "cloud", "tv", "cinema", "resources", "ai"];

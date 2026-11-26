@@ -13,18 +13,17 @@ namespace CView.App.ViewModels;
 
 /// <summary>
 /// AI 助手面板:OpenAI 兼容协议(DeepSeek/Kimi/GLM/Ollama 一套),工具调用代理循环,
-/// 写操作默认要用户批准;执行轨迹(每次调用与结果)全量落在对话流里,结果即事实。
+/// 73 件工具按三档模式(快速 24/标准 40/深度 73)发给模型,写操作按审批档
+/// (逐项/仅高危/自动)决定是否先问用户;执行轨迹(每次调用与结果)全量落在对话流里,结果即事实。
 /// </summary>
 public partial class AiViewModel : ObservableObject
 {
-    /// <summary>单轮对话的工具调用轮数上限:防失控循环。</summary>
-    private const int MaxToolRounds = 8;
-
     private const string SystemPrompt =
         "你是本地照片与媒体库应用 CView 的助手。回答用中文,简洁。" +
-        "你有工具可以搜索照片/影片/频道、查统计、以及执行收藏、加关键词、删除、播放、加相簿等写操作。" +
+        "工具覆盖五模块:图库(检索/相簿/智能相簿/标签/体检)、影院(影片/剧集/收藏/重扫)、" +
+        "网络资源(CMS 站点搜索与播放)、网盘(账号/云影片)、电视(频道/节目单/播放)。" +
         "工具返回的 JSON 是唯一事实来源:只报告工具实际返回的结果,绝不虚构执行结果;" +
-        "写操作的工具调用会先经过用户批准。路径用返回值里的 file/id 字段。";
+        "写操作的工具调用会按审批档先经过用户批准。路径用返回值里的 file/id 字段。";
 
     private readonly AiTools _tools;
     private readonly SettingsStore _settings;
@@ -40,7 +39,9 @@ public partial class AiViewModel : ObservableObject
         _tools = tools;
         _settings = settings;
         Messages.Add(new AiChatItemViewModel("assistant",
-            "我是 CView 助手,可以帮你搜照片/影片/频道、查统计,也能执行收藏、加关键词、删除、播放(写操作会先问你)。先在设置页填好接口地址与 Key。"));
+            "我是 CView 助手,工具箱 73 件,覆盖图库/影院/网络资源/网盘/电视五个模块:能检索、能统计," +
+            "也能收藏、加关键词、建相簿、删片、起播(写操作默认先问你,审批档在设置页调)。" +
+            "先在设置页填好接口地址与 Key。"));
     }
 
     public ObservableCollection<AiChatItemViewModel> Messages { get; } = new();
@@ -91,10 +92,13 @@ public partial class AiViewModel : ObservableObject
                 return;
             }
 
-            var specs = _tools.Specs;
-            for (var round = 0; round < MaxToolRounds; round++)
+            var toolMode = AiPolicy.NormalizeToolMode(app.AiToolMode);
+            var approvalMode = AiPolicy.NormalizeApprovalMode(app.AiApprovalMode, app.AiAutoApprove);
+            var maxRounds = AiPolicy.MaxRounds(toolMode);
+            var specs = _tools.Specs.Where(s => AiPolicy.InCandidates(s, toolMode)).ToList();
+            for (var round = 0; round < maxRounds; round++)
             {
-                StatusLine = $"思考中…(第 {round + 1} 轮)";
+                StatusLine = $"思考中…(第 {round + 1}/{maxRounds} 轮)";
                 var result = await _client.ChatAsync(baseUrl, apiKey, model, _history,
                     specs.Select(s => s.Def).ToList());
 
@@ -107,32 +111,35 @@ public partial class AiViewModel : ObservableObject
 
                 // 模型要调工具:先补助手消息,再逐个执行或挂审批。
                 _history.Add(AiMessage.AssistantWithCalls(result.ToolCalls));
-                var pending = new List<AiToolCall>();
+                var pending = new List<(AiToolCall Call, AiToolRisk Risk)>();
                 foreach (var call in result.ToolCalls)
                 {
-                    var spec = specs.FirstOrDefault(s => s.Def.Name == call.Name);
+                    var spec = specs.FirstOrDefault(s => s.Def.Name == call.Name)
+                        ?? _tools.Specs.FirstOrDefault(s => s.Def.Name == call.Name);
                     AddToolCall(call);
-                    if (spec is { NeedsApproval: true } && !app.AiAutoApprove)
+                    if (spec is { } found
+                        && AiPolicy.ShouldAsk(found.Kind, found.Risk, approvalMode))
                     {
-                        pending.Add(call);
+                        pending.Add((call, found.Risk));
                     }
                     else
                     {
-                        ExecuteAndRecord(call);
+                        await ExecuteAndRecordAsync(call);
                     }
                 }
 
                 if (pending.Count > 0)
                 {
                     // 有写操作等批准:挂起,循环交由批准/拒绝按钮续跑。
-                    _pendingCalls = pending;
+                    _pendingCalls = pending.Select(p => p.Call).ToList();
+                    var risky = pending.Any(p => p.Risk == AiToolRisk.High);
                     _pendingCard = new AiChatItemViewModel("approval",
                         pending.Count == 1
-                            ? $"请求执行「{pending[0].Name}」"
-                            : $"请求执行 {pending.Count} 个写操作(最后一次「{pending[^1].Name}」)")
+                            ? $"请求执行「{pending[0].Call.Name}」{(risky ? "(高危)" : string.Empty)}"
+                            : $"请求执行 {pending.Count} 个写操作(最后一次「{pending[^1].Call.Name}」){(risky ? "(含高危)" : string.Empty)}")
                     {
-                        ToolName = pending[^1].Name,
-                        ArgsPreview = TruncateArgs(pending[^1].ArgumentsJson),
+                        ToolName = pending[^1].Call.Name,
+                        ArgsPreview = TruncateArgs(pending[^1].Call.ArgumentsJson),
                     };
                     _pendingCard.Resolve("待批准");
                     Messages.Add(_pendingCard);
@@ -174,7 +181,7 @@ public partial class AiViewModel : ObservableObject
         {
             foreach (var call in calls)
             {
-                ExecuteAndRecord(call);
+                await ExecuteAndRecordAsync(call);
             }
 
             await RunLoopAsync();
@@ -216,9 +223,9 @@ public partial class AiViewModel : ObservableObject
     }
 
     /// <summary>执行工具并把结果回喂历史与对话流(执行轨迹可见)。</summary>
-    private void ExecuteAndRecord(AiToolCall call)
+    private async Task ExecuteAndRecordAsync(AiToolCall call)
     {
-        var json = _tools.Dispatch(call.Name, call.ArgumentsJson);
+        var json = await _tools.DispatchAsync(call.Name, call.ArgumentsJson);
         _history.Add(AiMessage.ToolResult(call.Id, json));
         Messages.Add(new AiChatItemViewModel("toolresult", SummarizeResult(json)) { ToolName = call.Name });
     }

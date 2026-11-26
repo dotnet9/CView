@@ -284,9 +284,13 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial string AiModel { get; set; } = string.Empty;
 
-    /// <summary>写操作免审批(默认关;开了也要在对话里看得见轨迹)。</summary>
+    /// <summary>写操作审批档:each 逐项 / highrisk 仅高危 / auto 全免(轨迹仍全量可见)。</summary>
     [ObservableProperty]
-    public partial bool AiAutoApprove { get; set; }
+    public partial string AiApprovalMode { get; set; } = "each";
+
+    /// <summary>AI 工具档:fast 快速 24 件 / standard 标准 40 件 / deep 深度 73 件。</summary>
+    [ObservableProperty]
+    public partial string AiToolMode { get; set; } = "standard";
 
     /// <summary>缩略图档位:0 省空间 / 1 均衡 / 2 大空间(随建库记录,后续单元接线渲染)。</summary>
     [ObservableProperty]
@@ -362,7 +366,7 @@ public partial class MainWindowViewModel : ObservableObject
             _ => "balanced",
         };
         _settings.Save(new AppSettings(LibraryPath, TmdbApiKeyForSettings(), modules, profile,
-            AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), AiAutoApprove));
+            AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode));
         if (CurrentModule is "tv" or "cinema" && !IsModuleEnabled(CurrentModule))
         {
             CurrentModule = "gallery";
@@ -398,7 +402,9 @@ public partial class MainWindowViewModel : ObservableObject
         AiBaseUrl = app.AiBaseUrl ?? string.Empty;
         AiApiKey = app.AiApiKey ?? string.Empty;
         AiModel = app.AiModel ?? string.Empty;
-        AiAutoApprove = app.AiAutoApprove;
+        AiApprovalMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeApprovalMode(
+            app.AiApprovalMode, app.AiAutoApprove);
+        AiToolMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeToolMode(app.AiToolMode);
     }
 
     /// <summary>打开欢迎窗。</summary>
@@ -681,7 +687,7 @@ public partial class MainWindowViewModel : ObservableObject
             await LoadNextPageAsync();
             _settings.Save(new AppSettings(photoRoot, TmdbApiKeyForSettings(), _enabledModules,
                 ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" },
-                AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), AiAutoApprove));
+                AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode));
             LoadAppSettings();
             NotifyLibraryOpened();
         }
@@ -1282,7 +1288,8 @@ public partial class MainWindowViewModel : ObservableObject
             _session.Cinema, _settings);
         ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory);
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
-            _session.Store, photoRoot, _session.Cinema, _session.TV, PlayFile);
+            _session.Store, photoRoot, _session.Cinema, _session.TV,
+            _session.Resources, _session.Cloud, _session.Playback, PlayFile);
         AiModule = new AiViewModel(aiTools, _settings);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
