@@ -32,6 +32,12 @@ public sealed class GalleryDatabase
     /// <summary>播放进度库:续看位置;换图库自动换库。</summary>
     public string PlaybackPath => Path.Combine(RootPath, "Playback.db");
 
+    /// <summary>网络存储库:WebDAV 等网盘账号;换图库自动换库。</summary>
+    public string CloudPath => Path.Combine(RootPath, "Cloud.db");
+
+    /// <summary>网盘下载缓存目录(播放前落盘),可随时清空。</summary>
+    public string CloudCacheDir => Path.Combine(RootPath, "CloudCache");
+
     /// <summary>台标缓存目录(电视库同级 Logos/)。</summary>
     public string LogoDir => Path.Combine(RootPath, "Logos");
 

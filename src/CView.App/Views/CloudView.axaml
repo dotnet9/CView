@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.App.ViewModels"
+             xmlns:views="using:CView.App.Views"
+             xmlns:cloud="using:CView.Content.Cloud"
+             xmlns:infra="using:CView.Infrastructure.Cloud"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.App.Views.CloudView"
+             x:DataType="vm:CloudViewModel">
+
+  <Grid ColumnDefinitions="300,*" Margin="12" ColumnSpacing="12">
+
+    <!-- 左:账号管理 -->
+    <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+      <TextBlock Grid.Row="0" Text="网盘账号" FontSize="16" FontWeight="SemiBold"
+                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+      <ListBox Grid.Row="1" ItemsSource="{Binding Accounts}"
+               SelectedItem="{Binding SelectedAccount}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="infra:CloudAccount">
+            <StackPanel Margin="4">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
+              <TextBlock Text="{Binding BaseUrl}" Opacity="0.6" FontSize="11"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel Grid.Row="2" Spacing="6">
+        <arc:Input PlaceholderText="名称" Text="{Binding NewName}" />
+        <arc:Input PlaceholderText="https://dav.example.com/dav/" Text="{Binding NewUrl}" />
+        <arc:Input PlaceholderText="用户名" Text="{Binding NewUser}" />
+        <arc:Input PlaceholderText="密码(编辑时留空不改)" Text="{Binding NewPass}" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <arc:Button Content="测试" Variant="Ghost" Command="{Binding TestConnectCommand}" />
+          <arc:Button Content="保存" Command="{Binding SaveAccountCommand}" />
+          <arc:Button Content="编辑" Variant="Ghost" Command="{Binding EditAccountCommand}" />
+          <arc:Button Content="删除" Variant="Ghost" Command="{Binding DeleteAccountCommand}" />
+        </StackPanel>
+      </StackPanel>
+      <TextBlock Grid.Row="3" Text="{Binding StatusLine}" TextWrapping="Wrap" FontSize="11"
+                 Opacity="0.7"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Grid>
+
+    <!-- 右:目录浏览 -->
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+
+      <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+        <arc:Button Content="⬆ 上级" Variant="Secondary" Command="{Binding GoUpCommand}" />
+        <arc:Button Content="↻ 刷新" Variant="Ghost" Command="{Binding RefreshCommand}" />
+        <ItemsControl ItemsSource="{Binding Breadcrumbs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CloudCrumb">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <arc:Button Content="{Binding Name}" Variant="Ghost"
+                            Command="{Binding $parent[UserControl].DataContext.OpenBreadcrumbCommand}"
+                            CommandParameter="{Binding}" />
+                <TextBlock Text="/" VerticalAlignment="Center" Opacity="0.5" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <TextBlock Grid.Row="1" Text="账号列表为空:左侧添加 WebDAV 账号并保存。"
+                 IsVisible="{Binding !SelectedAccount, FallbackValue=False}"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+
+      <ListBox Grid.Row="2" ItemsSource="{Binding Entries}"
+               DoubleTapped="OnEntryDoubleTapped">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="cloud:WebDavEntry">
+            <Grid ColumnDefinitions="26,4*,130,90" Margin="2" VerticalAlignment="Center">
+              <TextBlock Grid.Column="0" FontSize="15"
+                         Text="{Binding IsDirectory, Converter={x:Static views:EntryIconConverter.Instance}}" />
+              <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Margin="4,0"
+                         TextTrimming="CharacterEllipsis"
+                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
+              <TextBlock Grid.Column="2" FontSize="11" Opacity="0.6"
+                         Text="{Binding ModifiedMs, Converter={x:Static views:EntryTimeConverter.Instance}}" />
+              <TextBlock Grid.Column="3" FontSize="11" Opacity="0.6" TextAlignment="Right"
+                         Text="{Binding Size, Converter={x:Static views:EntrySizeConverter.Instance}}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock Grid.Row="3" FontSize="11" Opacity="0.55"
+                 Text="双击进入文件夹;双击视频文件先缓存到图库再播放。"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Grid>
+  </Grid>
+</UserControl>

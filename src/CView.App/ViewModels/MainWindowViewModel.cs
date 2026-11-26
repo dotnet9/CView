@@ -69,6 +69,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>当前图库的影院库;没开图库为 null。</summary>
     public CView.Infrastructure.Cinema.CinemaDatabase? Cinema => _session?.Cinema;
 
+    /// <summary>当前图库的网络存储库;没开图库为 null。</summary>
+    public CView.Infrastructure.Cloud.CloudDatabase? Cloud => _session?.Cloud;
+
     /// <summary>当前图库的播放进度库;没开图库为 null。</summary>
     public CView.Infrastructure.Playback.PlaybackProgressStore? Playback => _session?.Playback;
 
@@ -80,6 +83,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>影院模块(开库后创建)。</summary>
     public CinemaViewModel? CinemaModule { get; private set; }
+
+    /// <summary>网络存储模块(开库后创建)。</summary>
+    public CloudViewModel? CloudModule { get; private set; }
 
     [ObservableProperty]
     public partial string CurrentModule { get; set; } = "gallery";
@@ -264,6 +270,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowGallery));
         OnPropertyChanged(nameof(ShowTV));
         OnPropertyChanged(nameof(ShowCinema));
+        OnPropertyChanged(nameof(ShowCloud));
         OnPropertyChanged(nameof(ShowSettings));
     }
 
@@ -272,6 +279,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool ShowGallery => CurrentModule == "gallery" && IsModuleEnabled("gallery");
     public bool ShowTV => CurrentModule == "tv" && IsModuleEnabled("tv");
     public bool ShowCinema => CurrentModule == "cinema" && IsModuleEnabled("cinema");
+    public bool ShowCloud => CurrentModule == "cloud" && IsModuleEnabled("cloud");
 
     /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
     public void SaveAppSettings()
@@ -955,14 +963,18 @@ public partial class MainWindowViewModel : ObservableObject
         HasLibrary = true;
         _reachedEnd = false;
 
-        // 模块随图库重建:电视/影院数据都在图库旁挂目录里。
+        // 模块随图库重建:电视/影院/网盘数据都在图库旁挂目录里。
         TvModule = new TVViewModel(_session.TV, _playerFactory, PlayFile);
         CinemaModule = new CinemaViewModel(
             _session.Cinema, _settings, _playerFactory, _session.Playback, PlayFile);
+        CloudModule = new CloudViewModel(
+            _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
+        OnPropertyChanged(nameof(CloudModule));
         OnPropertyChanged(nameof(Playback));
         OnPropertyChanged(nameof(Cinema));
+        OnPropertyChanged(nameof(Cloud));
         OnPropertyChanged(nameof(TV));
         RefreshAlbums();
         RefreshSmartAlbums();
