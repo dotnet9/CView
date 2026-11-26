@@ -109,6 +109,7 @@ RunTvDeepChecks();
 RunAliyunDriveChecks();
 RunFailoverChecks();
 RunVaultChecks();
+RunGalleryGroupingChecks();
 
 if (failures.Count == 0)
 {
@@ -2847,6 +2848,46 @@ void RunVaultChecks()
     }
 
     Console.WriteLine("  保险库备份:扫描/增量/校验/坏清单 断言全过");
+}
+
+void RunGalleryGroupingChecks()
+{
+    // 场景:按最高分标签聚合,≥2 张成组,张数倒序,标签大小写归一取首见写法。
+    var tagged = new List<(string AssetId, string? TopTag)>
+    {
+        ("a", "人物"), ("b", "人物"), ("c", "人物"),
+        ("d", "食物"), ("e", "食物"),
+        ("f", "风景"),
+        ("g", null), ("h", ""),
+        ("i", "人物"), // 大小写归一进同一组
+    };
+    var scenes = GalleryGrouping.SceneClusters(tagged);
+    Expect(scenes.Count == 2 && scenes[0] == ("人物", 4) && scenes[1] == ("食物", 2),
+        $"场景组排序与归一(实际 {string.Join(';', scenes.Select(s => $"{s.Tag}:{s.Count}"))})");
+    Expect(GalleryGrouping.SceneClusters([("a", "风景")]).Count == 0, "单张不成组");
+    Expect(GalleryGrouping.SceneClusters([]).Count == 0, "空输入安全");
+
+    // 时段:同日连拍合一段,间隔超 2 天开新段,≥6 张成段,按时间倒序。
+    long D(int day, int hour = 12) =>
+        new DateTimeOffset(2026, 5, day, hour, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+    var dates = new List<long>
+    {
+        D(1, 9), D(1, 10), D(1, 11), D(1, 12),   // 段一:5.1 四张
+        D(2, 9), D(2, 10),                       // 段一续:5.2 两张(共 6)
+        D(10, 9), D(10, 10), D(10, 11),          // 间隔 8 天 → 新段:三张
+        D(30, 9),                                // 单张不成段
+    };
+    var trips = GalleryGrouping.TripClusters(dates, gapDays: 2, minPhotos: 6);
+    Expect(trips.Count == 1 && trips[0].Count == 6, $"6 张成段、3 张被丢(实际 {trips.Count} 段)");
+    Expect(trips[0].StartMs == D(1, 9) && trips[0].EndMs == D(2, 10), "段起止正确");
+
+    var allTrips = GalleryGrouping.TripClusters(dates, gapDays: 2, minPhotos: 1);
+    Expect(allTrips.Count == 3 && allTrips[0].StartMs == D(30, 9) && allTrips[2].StartMs == D(1, 9),
+        "放宽下限后按时间倒序出 3 段");
+    Expect(GalleryGrouping.TripClusters([], 2, 1).Count == 0, "空输入安全");
+    Expect(GalleryGrouping.TripClusters([-5], 2, 1).Count == 0, "非法时间戳忽略");
+
+    Console.WriteLine("  场景/时段分组:断言全过");
 }
 
 void RunFaceChecks()

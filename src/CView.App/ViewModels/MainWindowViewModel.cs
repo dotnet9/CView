@@ -943,6 +943,68 @@ public partial class MainWindowViewModel : ObservableObject
 
     // —— 保险库备份:照片原件 SHA-256 清单增量拷贝(不加密,清单可校验) ——
 
+    /// <summary>场景·时段覆盖层开关。</summary>
+    [ObservableProperty]
+    public partial bool InSceneMode { get; set; }
+
+    public ObservableCollection<SceneGroupViewModel> SceneGroups { get; } = new();
+
+    public ObservableCollection<TripGroupViewModel> TripGroups { get; } = new();
+
+    /// <summary>打开场景·时段页:端侧标签聚场景,拍摄日期连续段聚出行。</summary>
+    [RelayCommand]
+    public Task OpenScenesAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = "先打开一个图库。";
+            return Task.CompletedTask;
+        }
+
+        InSceneMode = true;
+        SceneGroups.Clear();
+        TripGroups.Clear();
+
+        var visible = session.Store.GetVisibleAssets().Select(a => a.Id).ToHashSet();
+        var tops = session.Store.GetAllAnalysis()
+            .Where(a => visible.Contains(a.AssetId))
+            .GroupBy(a => a.AssetId)
+            .Select(group => (group.Key, group.OrderByDescending(x => x.Score).First().TagId))
+            .ToList();
+        foreach (var (tag, count) in CView.Core.Media.GalleryGrouping.SceneClusters(tops))
+        {
+            SceneGroups.Add(new SceneGroupViewModel(tag, count));
+        }
+
+        var captured = session.Store.GetVisibleAssets()
+            .Where(a => a.Kind == AssetKind.Image && a.CapturedAt > 0)
+            .Select(a => a.CapturedAt);
+        foreach (var (start, end, count) in CView.Core.Media.GalleryGrouping.TripClusters(captured, 2, 6))
+        {
+            var startText = DateTimeOffset.FromUnixTimeMilliseconds(start).ToString("yyyy-MM-dd");
+            var endText = DateTimeOffset.FromUnixTimeMilliseconds(end).ToString("yyyy-MM-dd");
+            TripGroups.Add(new TripGroupViewModel(
+                start == end ? startText : $"{startText} ~ {endText}", count, start, end));
+        }
+
+        StatusLine = SceneGroups.Count == 0 && TripGroups.Count == 0
+            ? "还没有分组:场景分组要先把照片跑一遍端侧识别,时段要照片带拍摄时间且成段。"
+            : $"{SceneGroups.Count} 个场景组、{TripGroups.Count} 个时段;点场景组按关键词进墙浏览。";
+        return Task.CompletedTask;
+    }
+
+    /// <summary>点场景组:退出覆盖层,按该标签进关键词墙。</summary>
+    public void OpenSceneGroup(string tag)
+    {
+        InSceneMode = false;
+        Keyword = tag;
+        ApplyFiltersCommand.Execute(null);
+        StatusLine = $"场景「{tag}」:{SceneGroups.FirstOrDefault(g => g.Tag == tag)?.Count} 张,已按关键词进墙。";
+    }
+
+    public void CloseScenes() => InSceneMode = false;
+
     /// <summary>备份到目录(增量:同路径同 SHA 跳过);返回(本次拷贝数,清单条数)。</summary>
     public async Task<(int Copied, int Total)> BackupVaultAsync(string backupRoot)
     {

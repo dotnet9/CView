@@ -295,6 +295,20 @@ public partial class MainWindow : ArcWindow
     /// <summary>打开人物覆盖层(或刷新分组)。</summary>
     private async void OnPeopleClicked(object? sender, RoutedEventArgs e) => await Vm.OpenPeopleCommand.ExecuteAsync(null);
 
+    /// <summary>打开场景·时段覆盖层。</summary>
+    private async void OnScenesClicked(object? sender, RoutedEventArgs e) => await Vm.OpenScenesCommand.ExecuteAsync(null);
+
+    private void OnCloseScenesClicked(object? sender, RoutedEventArgs e) => Vm.CloseScenes();
+
+    /// <summary>点场景组:按该标签进关键词墙。</summary>
+    private void OnSceneGroupClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button { DataContext: SceneGroupViewModel group })
+        {
+            Vm.OpenSceneGroup(group.Tag);
+        }
+    }
+
     private void OnExitPeopleClicked(object? sender, RoutedEventArgs e) => Vm.ExitPeople();
 
     /// <summary>点脸小图:进对应照片的查看器。</summary>

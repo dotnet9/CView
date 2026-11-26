@@ -62,6 +62,7 @@
             <arc:Button Content="{Binding GridModeLabel}" Variant="Secondary" Click="OnCycleGridModeClicked" />
             <arc:Button Content="{Binding HealthLabel}" Variant="Secondary" Click="OnHealthScanClicked" />
             <arc:Button Content="人物" Variant="Secondary" Click="OnPeopleClicked" />
+            <arc:Button Content="场景" Variant="Secondary" Click="OnScenesClicked" />
             <arc:Input Width="220" PlaceholderText="搜索文件名 / 关键词" Text="{Binding Keyword}" />
             <arc:Button Content="搜索" Variant="Ghost" Command="{Binding ApplyFiltersCommand}" />
             <ProgressBar Width="120" VerticalAlignment="Center"
@@ -219,6 +220,48 @@
               <TextBlock Grid.Row="2" Text="模型自备导入(OpenCV Zoo);同簇自动聚组,可重命名、合并与忽略;重扫自动回填命名。"
                          Opacity="0.6" FontSize="11"
                          Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+            </Grid>
+          </Border>
+          <!-- 场景·时段覆盖层:端侧标签聚场景(点按进关键词墙),拍摄连续段聚出行 -->
+          <Border IsVisible="{Binding InSceneMode}" Padding="16"
+                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                  Background="#E816181C" ZIndex="40">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+              <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,10">
+                <TextBlock Text="场景 · 时段" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <arc:Button DockPanel.Dock="Right" Content="退出" Variant="Ghost" Click="OnCloseScenesClicked" />
+              </DockPanel>
+              <TextBlock Grid.Row="1" Text="场景(端侧标签分组,点按按关键词进墙)" FontSize="12" Opacity="0.7"
+                         Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              <ItemsControl Grid.Row="2" ItemsSource="{Binding SceneGroups}" Margin="0,6,0,14">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SceneGroupViewModel">
+                    <arc:Button Content="{Binding Tag}" Margin="0,0,6,6"
+                                Click="OnSceneGroupClicked" ToolTip.Tip="{Binding Count}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Grid.Row="3" Text="时段(拍摄日期连续段,≥6 张成段)" FontSize="12" Opacity="0.7"
+                         Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              <ItemsControl Grid.Row="4" ItemsSource="{Binding TripGroups}" Margin="0,6,0,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TripGroupViewModel">
+                    <arc:Button Content="{Binding Label}" Variant="Secondary" Margin="0,0,6,6"
+                                IsEnabled="False" ToolTip.Tip="{Binding Count}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </Grid>
           </Border>
           <Panel.ContextMenu>

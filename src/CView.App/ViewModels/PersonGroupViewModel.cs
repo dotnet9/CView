@@ -83,3 +83,9 @@ public partial class PersonGroupViewModel : ObservableObject
         _remove = remove;
     }
 }
+
+/// <summary>场景·时段页一个场景组:标签(即关键词)+ 张数。</summary>
+public sealed record SceneGroupViewModel(string Tag, int Count);
+
+/// <summary>场景·时段页一个时段:日期区间文案 + 张数与起止。</summary>
+public sealed record TripGroupViewModel(string Label, int Count, long StartMs, long EndMs);

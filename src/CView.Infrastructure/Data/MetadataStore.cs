@@ -360,6 +360,42 @@ public sealed class MetadataStore
         return value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
+    /// <summary>全部端侧分析行(场景页一次拉全,内存里挑每图最高分标签);坏行跳过。</summary>
+    public IReadOnlyList<(string AssetId, string TagId, double Score)> GetAllAnalysis()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT asset_id, tags_json FROM asset_analysis";
+        using var reader = command.ExecuteReader();
+        var list = new List<(string AssetId, string TagId, double Score)>();
+        while (reader.Read())
+        {
+            var assetId = reader.GetString(0);
+            try
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(reader.GetString(1));
+                foreach (var tag in document.RootElement.EnumerateArray())
+                {
+                    var id = tag.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+                    var score = tag.TryGetProperty("score", out var scoreElement)
+                        && scoreElement.ValueKind == System.Text.Json.JsonValueKind.Number
+                        ? scoreElement.GetDouble()
+                        : 0;
+                    if (id is { Length: > 0 })
+                    {
+                        list.Add((assetId, id, score));
+                    }
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // 坏行跳过,不炸整表。
+            }
+        }
+
+        return list;
+    }
+
     /// <summary>全部可见资产的关键词列原文(逗号分隔),AI 关键词统计一次拉取不逐条查询。</summary>
     public IReadOnlyList<string> GetKeywordColumns()
     {
