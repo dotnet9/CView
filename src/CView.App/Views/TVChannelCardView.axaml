@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.App.ViewModels"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.App.Views.TVChannelCardView"
+             x:DataType="vm:TVChannelItemViewModel">
+
+  <!-- 一张频道卡:台标 + 频道号 + 能力角标 + 节目单提示;选中态走 Classes.selected。 -->
+  <Border x:Name="Root" Classes.card-root="True" Classes.selected="{Binding IsSelected}"
+          Width="200" CornerRadius="8" Padding="0" ClipToBounds="True"
+          BorderThickness="1"
+          BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+          Background="#14808080">
+    <StackPanel Margin="8" Spacing="6">
+
+      <!-- 台标区 -->
+      <Border CornerRadius="6" Height="90" Background="#22909090" ClipToBounds="True">
+        <Panel>
+          <TextBlock x:Name="Placeholder" Text="{Binding Name}" TextWrapping="Wrap" FontSize="18"
+                     FontWeight="SemiBold" TextAlignment="Center" VerticalAlignment="Center"
+                     HorizontalAlignment="Center" Margin="8,0" Opacity="0.55" MaxLines="2"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <Image x:Name="Logo" Stretch="Uniform" Margin="10" />
+          <!-- 频道号 -->
+          <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
+                  CornerRadius="4" Background="#CC101418" Padding="5,1">
+            <TextBlock FontSize="11" Foreground="#F5F5F5" Text="{Binding Number}" />
+          </Border>
+          <!-- 能力角标 -->
+          <TextBlock x:Name="Badge" FontSize="10" FontWeight="SemiBold" Foreground="#66D0D0D0"
+                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,4"
+                     Text="{Binding BadgeText}" />
+        </Panel>
+      </Border>
+
+      <!-- 台名 + 收藏 -->
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock Grid.Column="1" Text="★" FontSize="13" Foreground="#FFD700"
+                   IsVisible="{Binding Favorite}" />
+      </Grid>
+
+      <!-- 节目单提示 -->
+      <TextBlock Text="{Binding NowText}" FontSize="11" Opacity="0.65" MaxLines="1"
+                 TextTrimming="CharacterEllipsis"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+    </StackPanel>
+  </Border>
+
+  <UserControl.Styles>
+    <Style Selector="Border.card-root.selected">
+      <Setter Property="Background" Value="#3C4C8BF5" />
+      <Setter Property="BorderBrush" Value="#FF4C8BF5" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

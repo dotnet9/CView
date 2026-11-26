@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -7,7 +8,7 @@ using CView.Infrastructure.TV;
 
 namespace CView.App.Views;
 
-/// <summary>电视直播面板:导入列表、选频道看节目单、双击起播。</summary>
+/// <summary>电视直播面板:导入列表、分组频道墙、数字键切台、回看与录制。</summary>
 public partial class TVView : UserControl
 {
     private DispatcherTimer? _ticker;
@@ -32,9 +33,56 @@ public partial class TVView : UserControl
             return;
         }
 
+        vm.TouchRecent(channel);
         var session = vm.PlayerFactory();
         var player = new PlayerViewModel(session, channel.Name, new Uri(channel.Url));
         _ = new PlayerWindow(player).ShowDialog(window);
+    }
+
+    /// <summary>数字键切台、↑↓ 换台、回车开播;输入框聚焦时不拦。</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not TVViewModel vm
+            || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox)
+        {
+            return;
+        }
+
+        var digit = e.Key switch
+        {
+            Key.D0 or Key.NumPad0 => '0',
+            Key.D1 or Key.NumPad1 => '1',
+            Key.D2 or Key.NumPad2 => '2',
+            Key.D3 or Key.NumPad3 => '3',
+            Key.D4 or Key.NumPad4 => '4',
+            Key.D5 or Key.NumPad5 => '5',
+            Key.D6 or Key.NumPad6 => '6',
+            Key.D7 or Key.NumPad7 => '7',
+            Key.D8 or Key.NumPad8 => '8',
+            Key.D9 or Key.NumPad9 => '9',
+            _ => default(char?),
+        };
+
+        if (digit is { } d)
+        {
+            vm.AppendDigit(d);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up)
+        {
+            vm.CycleChannelCommand.Execute(-1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Down)
+        {
+            vm.CycleChannelCommand.Execute(1);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Enter or Key.Space)
+        {
+            vm.PlayCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private async void OnImportFileClicked(object? sender, RoutedEventArgs e)
@@ -62,13 +110,10 @@ public partial class TVView : UserControl
 
     private void OnChannelDoubleTapped(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is TVViewModel { SelectedChannel: { } channel })
+        if (DataContext is TVViewModel { SelectedItem: { } item })
         {
-            Play(channel);
+            Play(item.Channel);
             e.Handled = true;
         }
     }
-
-    private void OnRefreshNowNextClicked(object? sender, RoutedEventArgs e) =>
-        (DataContext as TVViewModel)?.RefreshNowNext();
 }

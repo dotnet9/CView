@@ -20,7 +20,8 @@ public sealed record TVChannel(
     bool IsHls,
     string? CatchUpSource,
     int? CatchUpDays,
-    int Sort);
+    int Sort,
+    bool Favorite = false);
 
 /// <summary>一档节目;时间为 Unix 毫秒。</summary>
 public sealed record TVProgram(
@@ -125,7 +126,7 @@ public sealed class TVDatabase
         command.CommandText =
             """
             SELECT id, playlist_id, name, tvg_id, logo_url, group_title, url, headers_json,
-                   is_hls, catchup_source, catchup_days, sort
+                   is_hls, catchup_source, catchup_days, sort, favorite
             FROM channels WHERE playlist_id = $id ORDER BY sort
             """;
         command.Parameters.AddWithValue("$id", playlistId);
@@ -137,6 +138,110 @@ public sealed class TVDatabase
         }
 
         return list;
+    }
+
+    /// <summary>收藏开关。</summary>
+    public void SetFavorite(string channelId, bool favorite)
+    {
+        using var connection = Open();
+        Execute(connection, null, "UPDATE channels SET favorite = $f WHERE id = $id",
+            ("$f", favorite ? "1" : "0"), ("$id", channelId));
+    }
+
+    /// <summary>播放列表内的收藏频道(按台序)。</summary>
+    public IReadOnlyList<TVChannel> GetFavorites(string playlistId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT id, playlist_id, name, tvg_id, logo_url, group_title, url, headers_json,
+                   is_hls, catchup_source, catchup_days, sort, favorite
+            FROM channels WHERE playlist_id = $id AND favorite = '1' ORDER BY sort
+            """;
+        command.Parameters.AddWithValue("$id", playlistId);
+        using var reader = command.ExecuteReader();
+        var list = new List<TVChannel>();
+        while (reader.Read())
+        {
+            list.Add(ReadChannel(reader));
+        }
+
+        return list;
+    }
+
+    /// <summary>记录一次观看(最近观看去重保留 40 条)。</summary>
+    public void TouchRecent(string channelId)
+    {
+        using var connection = Open();
+        Execute(connection, null,
+            """
+            INSERT INTO recent (channel_id, watched_at) VALUES ($id, $at)
+            ON CONFLICT(channel_id) DO UPDATE SET watched_at = $at
+            """,
+            ("$id", channelId), ("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()));
+        Execute(connection, null,
+            """
+            DELETE FROM recent WHERE channel_id IN (
+                SELECT channel_id FROM recent ORDER BY watched_at DESC LIMIT -1 OFFSET 40
+            )
+            """);
+    }
+
+    /// <summary>最近观看的频道(时间倒序;已删除频道自动排除)。</summary>
+    public IReadOnlyList<TVChannel> GetRecent(string playlistId, int limit = 40)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT c.id, c.playlist_id, c.name, c.tvg_id, c.logo_url, c.group_title, c.url, c.headers_json,
+                   c.is_hls, c.catchup_source, c.catchup_days, c.sort, c.favorite
+            FROM recent r JOIN channels c ON c.id = r.channel_id
+            WHERE c.playlist_id = $pid
+            ORDER BY r.watched_at DESC
+            LIMIT $n
+            """;
+        command.Parameters.AddWithValue("$pid", playlistId);
+        command.Parameters.AddWithValue("$n", limit);
+        using var reader = command.ExecuteReader();
+        var list = new List<TVChannel>();
+        while (reader.Read())
+        {
+            list.Add(ReadChannel(reader));
+        }
+
+        return list;
+    }
+
+    /// <summary>一屏节目单:播放列表内每个频道正在播的一档 → 频道 ID。</summary>
+    public IReadOnlyDictionary<string, TVProgram> GetNowPrograms(string playlistId, long atMs)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT c.id, p.title, p.subtitle, p.overview, p.start_ms, p.end_ms
+            FROM programs p JOIN channels c ON c.id = p.channel_id
+            WHERE c.playlist_id = $pid AND p.start_ms <= $at AND p.end_ms > $at
+            ORDER BY p.start_ms
+            """;
+        command.Parameters.AddWithValue("$pid", playlistId);
+        command.Parameters.AddWithValue("$at", atMs);
+        using var reader = command.ExecuteReader();
+        var map = new Dictionary<string, TVProgram>();
+        while (reader.Read())
+        {
+            // 列序:c.id, p.title, p.subtitle, p.overview, p.start_ms, p.end_ms。
+            var channelId = reader.GetString(0);
+            map[channelId] = new TVProgram(
+                channelId, reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.GetInt64(4), reader.GetInt64(5));
+        }
+
+        return map;
     }
 
     /// <summary>
@@ -224,6 +329,7 @@ public sealed class TVDatabase
         var headers = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(7))
             ?? new Dictionary<string, string>();
         var days = reader.IsDBNull(10) ? null : (int?)reader.GetInt32(10);
+        var favorite = reader.FieldCount > 12 && !reader.IsDBNull(12) && reader.GetString(12) == "1";
         return new TVChannel(
             reader.GetString(0), reader.GetString(1), reader.GetString(2),
             reader.IsDBNull(3) ? null : reader.GetString(3),
@@ -231,7 +337,7 @@ public sealed class TVDatabase
             reader.IsDBNull(5) ? null : reader.GetString(5),
             reader.GetString(6), headers, reader.GetInt32(8) != 0,
             reader.IsDBNull(9) ? null : reader.GetString(9),
-            days, reader.GetInt32(11));
+            days, reader.GetInt32(11), favorite);
     }
 
     private static TVProgram ReadProgram(SqliteDataReader reader) => new(
@@ -281,7 +387,8 @@ public sealed class TVDatabase
                 is_hls         INTEGER NOT NULL,
                 catchup_source TEXT,
                 catchup_days   INTEGER,
-                sort           INTEGER NOT NULL
+                sort           INTEGER NOT NULL,
+                favorite       TEXT NOT NULL DEFAULT '0'
             );
             """);
         Execute(connection, null, "CREATE INDEX IF NOT EXISTS idx_channels_playlist ON channels(playlist_id);");
@@ -295,6 +402,34 @@ public sealed class TVDatabase
                 start_ms   INTEGER NOT NULL,
                 end_ms     INTEGER NOT NULL,
                 PRIMARY KEY (channel_id, start_ms)
+            );
+            """);
+
+        // 旧库升级:favorite 列与最近观看表。
+        var hasFavorite = false;
+        using (var probe = connection.CreateCommand())
+        {
+            probe.CommandText = "PRAGMA table_info(channels)";
+            using var reader = probe.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.GetString(1) == "favorite")
+                {
+                    hasFavorite = true;
+                }
+            }
+        }
+
+        if (!hasFavorite)
+        {
+            Execute(connection, null, "ALTER TABLE channels ADD COLUMN favorite TEXT NOT NULL DEFAULT '0'");
+        }
+
+        Execute(connection, null,
+            """
+            CREATE TABLE IF NOT EXISTS recent (
+                channel_id TEXT PRIMARY KEY NOT NULL,
+                watched_at INTEGER NOT NULL
             );
             """);
     }

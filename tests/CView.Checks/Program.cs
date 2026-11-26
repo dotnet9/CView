@@ -729,9 +729,85 @@ void RunTVChecks()
     Expect(around.Count == 2 && around[0].Title == "新闻联播" && around[1].Title == "天气预报",
         "现在/接下来查询正确");
 
+    // 收藏、最近观看与一屏节目单。
+    var first = db.GetChannels(playlistId)[0];
+    db.SetFavorite(first.Id, true);
+    Expect(db.GetChannels(playlistId)[0].Favorite, "收藏开关落库");
+    db.SetFavorite(first.Id, false);
+    Expect(!db.GetChannels(playlistId)[0].Favorite, "取消收藏生效");
+
+    db.TouchRecent(first.Id);
+    var recent = db.GetRecent(playlistId);
+    Expect(recent.Count == 1 && recent[0].Id == first.Id, "最近观看记录");
+    for (var i = 0; i < 45; i++)
+    {
+        db.TouchRecent(first.Id);
+    }
+
+    Expect(db.GetRecent(playlistId).Count <= 40, "最近观看去重且不超 40 条");
+
+    var nowMap = db.GetNowPrograms(playlistId, nowMs);
+    Expect(nowMap.Count == 1 && nowMap[first.Id].Title == "新闻联播", "一屏节目单按频道归位");
+    var laterMap = db.GetNowPrograms(playlistId,
+        XmltvParser.ParseXmltvDate("20261125150000 +0800")!.Value);
+    Expect(laterMap.Count == 0, "档期外一屏节目单为空");
+
     db.DeletePlaylist(playlistId);
     Expect(db.GetPlaylists().Count == 0 && db.GetChannels(playlistId).Count == 0,
         "删除列表级联清掉频道与节目");
+
+    // 旧库升级:无 favorite 列的 channels 表打开时自动补列。
+    var oldTvPath = Path.Combine(work, "Old.db");
+    using (var old = new SqliteConnection($"Data Source={oldTvPath}"))
+    {
+        old.Open();
+        using var create = old.CreateCommand();
+        create.CommandText =
+            """
+            CREATE TABLE IF NOT EXISTS playlists (
+                id            TEXT PRIMARY KEY NOT NULL,
+                name          TEXT NOT NULL,
+                source        TEXT NOT NULL,
+                epg_url       TEXT NOT NULL,
+                channel_count INTEGER NOT NULL,
+                added_at      INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS channels (
+                id             TEXT PRIMARY KEY NOT NULL,
+                playlist_id    TEXT NOT NULL,
+                name           TEXT NOT NULL,
+                tvg_id         TEXT,
+                logo_url       TEXT,
+                group_title    TEXT,
+                url            TEXT NOT NULL,
+                headers_json   TEXT NOT NULL,
+                is_hls         INTEGER NOT NULL,
+                catchup_source TEXT,
+                catchup_days   INTEGER,
+                sort           INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS programs (
+                channel_id TEXT NOT NULL,
+                title      TEXT NOT NULL,
+                subtitle   TEXT,
+                overview   TEXT,
+                start_ms   INTEGER NOT NULL,
+                end_ms     INTEGER NOT NULL,
+                PRIMARY KEY (channel_id, start_ms)
+            );
+            INSERT INTO playlists (id, name, source, epg_url, channel_count, added_at)
+            VALUES ('p1', '旧列表', 'old.m3u', '', '1', '0');
+            INSERT INTO channels (id, playlist_id, name, url, headers_json, is_hls, sort)
+            VALUES ('c1', 'p1', '旧频道', 'https://x/y.m3u8', '{}', '1', '1');
+            """;
+        create.ExecuteNonQuery();
+    }
+
+    var upgraded = new CView.Infrastructure.TV.TVDatabase(oldTvPath);
+    var oldChannels = upgraded.GetChannels("p1");
+    Expect(oldChannels.Count == 1 && !oldChannels[0].Favorite, "旧电视库自动补列升级,旧行不丢");
+    upgraded.SetFavorite("c1", true);
+    Expect(upgraded.GetChannels("p1")[0].Favorite, "升级后的旧行可收藏");
 
     try
     {
