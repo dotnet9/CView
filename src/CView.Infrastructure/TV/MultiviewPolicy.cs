@@ -2,7 +2,7 @@ namespace CView.Infrastructure.TV;
 
 /// <summary>
 /// 多画面规则(纯逻辑,离线可测):仅 HLS 直播流可入(原生 ts 流多路解码内存与音频竞争不可控,
-/// Luma 同款限制),上限 4 路,重复频道拒绝。
+/// 上游同款限制),上限 4 路,重复频道拒绝。
 /// </summary>
 public static class MultiviewPolicy
 {

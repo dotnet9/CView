@@ -110,7 +110,7 @@ public partial class TVView : UserControl
     {
         var player = await PlayerViewModel.CreateAsync(
             vm.PlayerFactory, channel.Name, new Uri(channel.Url), isLive: true);
-        _ = new PlayerWindow(player).ShowDialog(window);
+        _ = AppDialogs.ShowModalAsync(window, new PlayerWindow(player));
     }
 
     /// <summary>数字键切台、↑↓ 换台、回车开播;输入框聚焦时不拦。</summary>
@@ -179,6 +179,46 @@ public partial class TVView : UserControl
         if (files.Count > 0)
         {
             await vm.ImportFromFileAsync(files[0].Path.LocalPath);
+        }
+    }
+
+    private async void OnSourcesImportClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || DataContext is not TVViewModel vm)
+        {
+            return;
+        }
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "选择资源清单 JSON",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
+        });
+
+        if (files.Count > 0)
+        {
+            await vm.ImportSourcesFileAsync(files[0].Path.LocalPath);
+        }
+    }
+
+    private async void OnSourcesExportClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || DataContext is not TVViewModel vm)
+        {
+            return;
+        }
+
+        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "导出电视源清单 JSON",
+            SuggestedFileName = "cview-television.sources.json",
+            FileTypeChoices = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
+        });
+
+        if (file?.Path.LocalPath is { } path)
+        {
+            await vm.ExportSourcesFileAsync(path);
         }
     }
 

@@ -14,6 +14,7 @@ using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Intelligence;
 using CView.Infrastructure.Platform;
+using CView.Infrastructure.Interop;
 using CView.Infrastructure.Playback;
 using CView.Infrastructure.Resources;
 using CView.Infrastructure.Scanning;
@@ -111,6 +112,7 @@ RunTvDeepChecks();
 RunAliyunDriveChecks();
 RunFailoverChecks();
 RunVaultChecks();
+RunSourcesInteropChecks();
 RunGalleryGroupingChecks();
 RunBarcodeChecks();
 RunEditorChecks();
@@ -3683,4 +3685,54 @@ async Task RunAiChecks()
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
+}
+
+void RunSourcesInteropChecks()
+{
+    // 场景:上游清单 JSON → 解析 → 逐条分类(电视/CMS 接口/网页适配器)→ 往返一致。
+    // 样例全部内联合成,不读真实导出文件。
+    var televisionJson = $$"""
+{"exportedAt":"2026-11-27T00:00:00Z","format":"{{ExternalSourcesFile.WireFormatTag}}","scope":"television","version":1,"items":[
+{"kind":"iptv","name":"示例源A","urlString":"https://example.org/a.m3u","epgURLString":"https://epg.example.org/xmltv","region":"CN","isEnabled":true},
+{"name":"示例源B","urlString":"https://example.org/b.m3u8"}]}
+""";
+    var television = SourcesFileCodec.Parse(televisionJson);
+    Expect(television is { Items.Count: 2 } && television.Scope == "television", "清单 JSON 可解析");
+    var tvPlan = SourcesImportPlanner.Plan(television!);
+    Expect(tvPlan.TelevisionCount == 2 && tvPlan.CmsApiCount == 0 && tvPlan.SkippedCount == 0,
+        $"EPG 形态与 .m3u8 形态都归电视源(实际 电视{tvPlan.TelevisionCount}/CMS{tvPlan.CmsApiCount}/跳过{tvPlan.SkippedCount})");
+
+    var resourceJson = $$"""
+{"exportedAt":"2026-11-27T00:00:00Z","format":"{{ExternalSourcesFile.WireFormatTag}}","scope":"catalogResource","version":1,"items":[
+{"kind":"cms","name":"接口站","baseURL":"https://site.example.org/api.php/provide/vod/","isEnabled":true},
+{"kind":"knit","name":"网页站A","baseURL":"https://a.example.org/"},
+{"kind":"missav","name":"网页站B","baseURL":"https://b.example.org/"}]}
+""";
+    var resource = SourcesFileCodec.Parse(resourceJson);
+    var resPlan = SourcesImportPlanner.Plan(resource!);
+    Expect(resPlan.CmsApiCount == 1 && resPlan.SkippedCount == 2 && resPlan.TelevisionCount == 0,
+        $"CMS 接口归资源站,网页适配器源跳过(实际 电视{resPlan.TelevisionCount}/CMS{resPlan.CmsApiCount}/跳过{resPlan.SkippedCount})");
+
+    // 往返:导出 → 再解析,字段不丢。
+    var exported = SourcesFileCodec.Build("television",
+        [SourcesFileCodec.TelevisionItem("回环A", "https://example.org/r.m3u", "https://epg.example.org/x"),
+         SourcesFileCodec.TelevisionItem("回环B", "https://example.org/s.m3u", null)],
+        "2026-11-27T01:02:03Z");
+    var roundTrip = SourcesFileCodec.Parse(exported);
+    Expect(roundTrip is { Items.Count: 2 }
+        && roundTrip.Items[0].EpgUrl == "https://epg.example.org/x"
+        && roundTrip.Items[1].EpgUrl is null
+        && roundTrip.Items[1].IsEnabled == true,
+        "导出再解析字段保真(EPG 有无/isEnabled)");
+
+    // 坏输入:坏 JSON / 缺 format / 格式标签不匹配 → 一律 null。
+    Expect(SourcesFileCodec.Parse("{broken") is null, "坏 JSON 回退 null");
+    Expect(SourcesFileCodec.Parse("{\"items\":[]}") is null, "缺 format 回退 null");
+    Expect(SourcesFileCodec.Parse("{\"format\":\"cview.export\",\"items\":[]}") is null, "格式标签不符回退 null");
+
+    // IPTV 形态判定边界:普通 url 无 EPG 非电视源。
+    var plainUrl = new ExternalSourceItem("web", "普通链接", "https://x.example.org/", "https://x.example.org/play", null, null, true);
+    Expect(!SourcesFileCodec.IsIptvSource(plainUrl) && !SourcesFileCodec.IsCmsApiSource(plainUrl), "普通网页链接两类都不是");
+
+    Console.WriteLine("  资源清单互导:解析/分类/往返/坏输入 断言全过");
 }

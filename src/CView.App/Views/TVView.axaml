@@ -51,6 +51,10 @@
           <arc:Button Content="刷新节目单" Variant="Ghost" Command="{Binding RefreshEpgCommand}" HorizontalAlignment="Stretch" />
           <arc:Button Content="删除列表" Variant="Ghost" Command="{Binding DeletePlaylistCommand}" HorizontalAlignment="Stretch" />
         </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <arc:Button Content="清单导入" Variant="Ghost" Click="OnSourcesImportClicked" HorizontalAlignment="Stretch" />
+          <arc:Button Content="清单导出" Variant="Ghost" Click="OnSourcesExportClicked" HorizontalAlignment="Stretch" />
+        </StackPanel>
       </StackPanel>
     </Grid>
 

@@ -13,7 +13,7 @@ public sealed record VaultManifest(IReadOnlyList<VaultEntry> Entries, long Creat
 public sealed record VaultVerifyReport(int Total, int Missing, int SizeMismatch);
 
 /// <summary>
-/// 保险库备份(Luma 同款口径):照片原件按 SHA-256 清单增量拷贝,不加密;
+/// 保险库备份(上游同款口径):照片原件按 SHA-256 清单增量拷贝,不加密;
 /// 旁挂数据(CloudCache/录制/台标/脸图/各 .db)不进保险库,只有原件和用户子目录。
 /// 重跑自动跳过清单里已有同 SHA 的文件;校验只对存在性与体积(快,不重哈希)。
 /// </summary>

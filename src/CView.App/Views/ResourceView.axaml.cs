@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using CView.App.ViewModels;
 using CView.Content.Resources;
 
@@ -42,6 +43,46 @@ public partial class ResourceView : UserControl
         }
     }
 
+    private async void OnSourcesImportClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "选择资源清单 JSON",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
+        });
+
+        if (files.Count > 0)
+        {
+            await Vm.ImportSourcesFileAsync(files[0].Path.LocalPath);
+        }
+    }
+
+    private async void OnSourcesExportClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
+        {
+            return;
+        }
+
+        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "导出资源源清单 JSON",
+            SuggestedFileName = "cview-catalogResource.sources.json",
+            FileTypeChoices = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
+        });
+
+        if (file?.Path.LocalPath is { } path)
+        {
+            await Vm.ExportSourcesFileAsync(path);
+        }
+    }
+
     /// <summary>
     /// 分集播放:走共享播放器链路;m3u8 与不可直读的直链由路由落 libvlc,
     /// mp4/mov 等直链在本机 Media Foundation 可解时走 Arc 直读。
@@ -59,6 +100,6 @@ public partial class ResourceView : UserControl
     private async Task OpenPlayerAsync(string title, Uri source, Window window)
     {
         var player = await PlayerViewModel.CreateAsync(Vm!.PlayerFactory, title, source);
-        _ = new PlayerWindow(player).ShowDialog(window);
+        _ = AppDialogs.ShowModalAsync(window, new PlayerWindow(player));
     }
 }

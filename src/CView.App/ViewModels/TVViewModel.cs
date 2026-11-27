@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CView.Content.Iptv;
+using CView.Infrastructure.Interop;
 using CView.Infrastructure.TV;
 using CView.Playback.Engine;
 using CView.Playback.Ffmpeg;
@@ -448,6 +449,82 @@ public partial class TVViewModel : ObservableObject
         {
             StatusLine = $"导入失败:{ex.Message}";
         }
+    }
+
+    /// <summary>从外部资源清单 JSON 导入:电视源逐个拉 M3U 落库,其余条目计数回报。</summary>
+    public async Task ImportSourcesFileAsync(string path)
+    {
+        var file = SourcesFileCodec.Parse(await File.ReadAllTextAsync(path));
+        if (file is null)
+        {
+            StatusLine = "不是资源清单 JSON(format=*.sources)。";
+            return;
+        }
+
+        var plan = SourcesImportPlanner.Plan(file);
+        if (plan.TelevisionCount == 0)
+        {
+            StatusLine = ImportSummary(file.Scope, plan, imported: 0, failed: 0);
+            return;
+        }
+
+        StatusLine = $"清单导入:正在拉取 {plan.TelevisionCount} 个播放列表…";
+        using var http = new HttpClient();
+        var imported = 0;
+        var failed = 0;
+        foreach (var (item, target) in plan.Items)
+        {
+            if (target != SourcesImportTarget.Television || item.Url is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                var text = await http.GetStringAsync(item.Url);
+                _db.ImportPlaylist(item.Name ?? "清单电视源", item.Url, text);
+                imported++;
+            }
+            catch (Exception)
+            {
+                failed++;
+            }
+        }
+
+        ReloadPlaylists();
+        StatusLine = ImportSummary(file.Scope, plan, imported, failed);
+    }
+
+    /// <summary>把播放列表(含各自 EPG 地址)导出为 television 资源清单 JSON。</summary>
+    public async Task ExportSourcesFileAsync(string path)
+    {
+        var items = _db.GetPlaylists()
+            .Select(p => SourcesFileCodec.TelevisionItem(p.Name, p.Source, string.IsNullOrEmpty(p.EpgUrl) ? null : p.EpgUrl))
+            .ToList();
+        await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeTelevision, items, DateTime.UtcNow.ToString("O")));
+        StatusLine = $"已导出 {items.Count} 个播放列表为电视源清单";
+    }
+
+    private static string ImportSummary(string scope, SourcesImportPlan plan, int imported, int failed)
+    {
+        var parts = new List<string>();
+        if (imported > 0 || failed > 0)
+        {
+            parts.Add($"电视源导入 {imported} 个" + (failed > 0 ? $"(失败 {failed})" : string.Empty));
+        }
+
+        if (plan.CmsApiCount > 0)
+        {
+            parts.Add($"{plan.CmsApiCount} 个 CMS 接口源请到资源页导入");
+        }
+
+        if (plan.SkippedCount > 0)
+        {
+            parts.Add($"{plan.SkippedCount} 个网页适配器源跳过(CView 不支持)");
+        }
+
+        var head = parts.Count > 0 ? string.Join(";", parts) : "没有可导入的条目";
+        return $"[清单/{scope}] {head}";
     }
 
     [RelayCommand]

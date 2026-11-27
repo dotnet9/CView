@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CView.Content.Resources;
+using CView.Infrastructure.Interop;
 using CView.Infrastructure.Resources;
 using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -412,6 +413,55 @@ public partial class ResourceViewModel : ObservableObject
         _db.DeleteSource(SelectedSource.Id);
         ReloadSources();
         StatusLine = "已删除站点。";
+    }
+
+    /// <summary>从外部资源清单 JSON 导入 CMS 接口源;电视源/网页适配器源计数回报。</summary>
+    public async Task ImportSourcesFileAsync(string path)
+    {
+        var file = SourcesFileCodec.Parse(await File.ReadAllTextAsync(path));
+        if (file is null)
+        {
+            StatusLine = "不是资源清单 JSON(format=*.sources)。";
+            return;
+        }
+
+        var plan = SourcesImportPlanner.Plan(file);
+        foreach (var (item, target) in plan.Items)
+        {
+            if (target == SourcesImportTarget.CmsApi && item.BaseUrl is not null)
+            {
+                _db.AddSource(item.Name ?? "清单资源源", item.BaseUrl);
+            }
+        }
+
+        ReloadSources();
+        var parts = new List<string>();
+        if (plan.CmsApiCount > 0)
+        {
+            parts.Add($"CMS 接口源导入 {plan.CmsApiCount} 个");
+        }
+
+        if (plan.TelevisionCount > 0)
+        {
+            parts.Add($"{plan.TelevisionCount} 个电视源请到电视页导入");
+        }
+
+        if (plan.SkippedCount > 0)
+        {
+            parts.Add($"{plan.SkippedCount} 个网页适配器源跳过(CView 不支持)");
+        }
+
+        StatusLine = $"[清单/{file.Scope}] " + (parts.Count > 0 ? string.Join(";", parts) : "没有可导入的条目");
+    }
+
+    /// <summary>把站点清单导出为 catalogResource 资源清单 JSON。</summary>
+    public async Task ExportSourcesFileAsync(string path)
+    {
+        var items = _db.GetSources()
+            .Select(s => SourcesFileCodec.CmsApiItem(s.Name, s.ApiUrl))
+            .ToList();
+        await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeResource, items, DateTime.UtcNow.ToString("O")));
+        StatusLine = $"已导出 {items.Count} 个站点为资源源清单";
     }
 
     [RelayCommand]

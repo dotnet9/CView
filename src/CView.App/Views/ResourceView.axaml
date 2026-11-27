@@ -46,6 +46,10 @@
           <arc:Button Content="删除" Variant="Ghost" Command="{Binding DeleteSourceCommand}" />
           <arc:Button Content="⏱ 稍后看" Variant="Secondary" Command="{Binding ShowBookmarksCommand}" />
         </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <arc:Button Content="清单导入" Variant="Ghost" Click="OnSourcesImportClicked" />
+          <arc:Button Content="清单导出" Variant="Ghost" Click="OnSourcesExportClicked" />
+        </StackPanel>
       </StackPanel>
       <TextBlock Grid.Row="3" Text="{Binding StatusLine}" TextWrapping="Wrap" FontSize="11"
                  Opacity="0.7"
