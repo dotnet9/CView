@@ -18,7 +18,7 @@
 
     <!-- 左:播放列表管理 -->
     <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
-      <TextBlock Grid.Row="0" Text="播放列表" FontSize="16" FontWeight="SemiBold"
+      <TextBlock Grid.Row="0" Text="播放列表" FontSize="15" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <ItemsControl ItemsSource="{Binding Playlists}">
@@ -73,25 +73,31 @@
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </DockPanel>
 
-      <!-- 分组芯片 -->
-      <ItemsControl Grid.Row="1" ItemsSource="{Binding GroupChips}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <WrapPanel />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:CinemaChipViewModel">
-            <arc:Button Margin="0,0,6,6" Content="{Binding Name}"
-                        Variant="{Binding IsSelected, Converter={StaticResource ChipVariant}}"
-                        Command="{Binding SelectCommand}" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <!-- 分组芯片:Luma 胶囊托盘 -->
+      <Border Grid.Row="1" CornerRadius="20" Padding="10,6"
+              Background="{arc:ArcDesignTokenResource SurfaceRaised}"
+              BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+              HorizontalAlignment="Left">
+        <ItemsControl ItemsSource="{Binding GroupChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CinemaChipViewModel">
+              <arc:Button Margin="0,0,6,0" Content="{Binding Name}"
+                          Variant="{Binding IsSelected, Converter={StaticResource ChipVariant}}"
+                          Command="{Binding SelectCommand}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
 
       <!-- 选中频道详情条(过窄时横向滚动,不越界) -->
-      <Border Grid.Row="2" Padding="12,8" CornerRadius="8"
-              BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+      <Border Grid.Row="2" Padding="12,8" CornerRadius="14"
+              BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+              Background="{arc:ArcDesignTokenResource SurfaceRaised}">
         <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
           <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10" MinWidth="520">
           <Image Grid.Column="0" Source="{Binding SelectedLogo}" Width="40" Height="40"
@@ -177,20 +183,22 @@
     </Grid>
   </Grid>
 
-  <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行) -->
+  <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行);Luma amber 胶囊 + 深字 -->
   <Border IsVisible="{Binding ReminderBanner, Converter={x:Static ObjectConverters.IsNotNull}}"
           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,100,0,0"
-          Padding="14,8" CornerRadius="10" Background="#E8C2410C" ZIndex="50">
+          Padding="14,8" CornerRadius="12"
+          Background="{arc:ArcDesignTokenResource Accent}"
+          BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource AccentStrong}" ZIndex="50">
     <StackPanel Orientation="Horizontal" Spacing="10">
       <TextBlock Text="{Binding ReminderBanner}" VerticalAlignment="Center" FontWeight="SemiBold"
-                 Foreground="White" MaxWidth="520" TextWrapping="Wrap" />
+                 Foreground="{arc:ArcDesignTokenResource AccentForeground}" MaxWidth="520" TextWrapping="Wrap" />
       <arc:Button Content="▶ 去播" Command="{Binding PlayReminderCommand}" />
       <arc:Button Content="知道了" Variant="Ghost" Command="{Binding DismissReminderBannerCommand}" />
     </StackPanel>
   </Border>
 
   <!-- 多画面覆盖层:固定 2×2 四路 HLS(VideoView 由代码后置按槽位挂 MediaPlayer) -->
-  <Border IsVisible="{Binding IsMultiview}" Padding="12" Background="#F5101216" ZIndex="40">
+  <Border IsVisible="{Binding IsMultiview}" Padding="12" Background="{DynamicResource LumaOverlayFill}" ZIndex="40">
     <Grid RowDefinitions="Auto,*,Auto">
       <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,8">
         <TextBlock Text="多画面(HLS)" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -198,7 +206,7 @@
         <arc:Button DockPanel.Dock="Right" Content="退出多画面" Command="{Binding ToggleMultiviewCommand}" />
       </DockPanel>
       <UniformGrid Grid.Row="1" Rows="2" Columns="2">
-        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[0], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
             <vlc:VideoView x:Name="MultiVideo0" />
@@ -211,7 +219,7 @@
             </StackPanel>
           </Panel>
         </Border>
-        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[1], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
             <vlc:VideoView x:Name="MultiVideo1" />
@@ -224,7 +232,7 @@
             </StackPanel>
           </Panel>
         </Border>
-        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[2], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
             <vlc:VideoView x:Name="MultiVideo2" />
@@ -237,7 +245,7 @@
             </StackPanel>
           </Panel>
         </Border>
-        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="#33FFFFFF"
+        <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[3], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
             <vlc:VideoView x:Name="MultiVideo3" />

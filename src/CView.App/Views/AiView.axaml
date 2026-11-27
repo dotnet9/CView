@@ -26,9 +26,9 @@
       <ItemsControl ItemsSource="{Binding Messages}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:AiChatItemViewModel">
-            <Border Margin="2,4" Padding="10,7" CornerRadius="8" MaxWidth="760"
+            <Border Margin="2,4" Padding="10,7" CornerRadius="10" MaxWidth="760"
                     HorizontalAlignment="Left"
-                    Background="#14808080"
+                    Background="{DynamicResource LumaGlassFill}"
                     BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
               <StackPanel Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="8">

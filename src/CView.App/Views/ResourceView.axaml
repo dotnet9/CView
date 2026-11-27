@@ -12,7 +12,7 @@
 
     <!-- 左:站点管理 -->
     <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
-      <TextBlock Grid.Row="0" Text="资源站点" FontSize="16" FontWeight="SemiBold"
+      <TextBlock Grid.Row="0" Text="资源站点" FontSize="15" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <ItemsControl ItemsSource="{Binding Sources}">
@@ -103,9 +103,10 @@
           </ItemsControl>
         </ScrollViewer>
 
-        <!-- 详情侧栏 -->
-        <Border Grid.Column="1" CornerRadius="10" Padding="14" BorderThickness="1"
-                BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}" Background="#16808080"
+        <!-- 详情侧栏:Luma 面板规格(圆角 18 + 面板填充) -->
+        <Border Grid.Column="1" CornerRadius="18" Padding="14" BorderThickness="1"
+                BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                Background="{DynamicResource LumaPanelFill}"
                 IsVisible="{Binding SelectedCard}">
           <DockPanel>
             <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"

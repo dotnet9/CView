@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Media;
 using TKCode.Arc;
 using TKCode.Arc.Fonts;
+using CView.App.Themes;
 
 namespace CView.App;
 
@@ -36,5 +38,8 @@ public static class Program
                 .UseArcVideoNative()
 #endif
                 // 不发布具体外观,懒加载的控制主题不会落盘,控件就会"裸奔"。
-                .WithTheme(t => t.Appearance(ArcAppearance.System).Accent(ArcAccentPreset.Neutral)));
+                // Luma(拾光)视觉复刻:amber 种子 + Luma 预设(深浅双主题令牌覆盖)。
+                .WithTheme(t => t.Appearance(ArcAppearance.System)
+                    .Accent(Color.Parse(LumaThemePreset.AccentHex))
+                    .Preset(LumaThemePreset.Create())));
 }

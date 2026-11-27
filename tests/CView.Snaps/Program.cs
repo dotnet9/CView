@@ -120,8 +120,9 @@ static async Task SnapAllAsync(string outDir)
     vm.CloseScenes();
 
     // 深色外观各来一张主视图。
-    Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-    await SettleAsync();
+    // 注意:外观切换必须走 ArcThemeManager(ThemeSwitcher 的正路)——直接设 Application 的
+    // RequestedThemeVariant 只会翻 x:ThemeDictionaries 字典,Arc 令牌不会重算,两半各亮各的。
+    TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));    await SettleAsync();
     foreach (var module in new[] { "gallery", "cinema", "tv" })
     {
         await vm.NavigateToAsync(module);
@@ -129,7 +130,7 @@ static async Task SnapAllAsync(string outDir)
         clippedTotal += await SnapAsync(window, $"{module}-dark-1360x860", outDir, 1360, 860, report);
     }
 
-    Application.Current.RequestedThemeVariant = ThemeVariant.Light;
+    TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
     await SettleAsync();
 
     // 独立窗口:欢迎页、查看器、编辑器。

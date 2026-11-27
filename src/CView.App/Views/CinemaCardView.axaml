@@ -8,10 +8,10 @@
   <!-- 一张海报卡:0 书架 1 海报墙 2 卡片 3 迷你(继续观看);尺寸与文字层由代码按 Mode 调整。 -->
   <Panel x:Name="Root">
     <StackPanel Spacing="6">
-      <Border x:Name="PosterFrame" CornerRadius="8" ClipToBounds="True"
+      <Border x:Name="PosterFrame" CornerRadius="14" ClipToBounds="True"
               BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-              Background="#2E808080">
+              Background="{arc:ArcDesignTokenResource SurfaceMuted}">
         <Panel Tapped="OnTapped" DoubleTapped="OnDoubleTapped">
           <!-- 无海报时露出标题占位 -->
           <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextAlignment="Center"
@@ -22,29 +22,29 @@
           <Image x:Name="Poster" Stretch="UniformToFill" />
 
           <!-- 状态角标(未看/在看/已看/待识别) -->
-          <Border x:Name="StateBadge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
-                  CornerRadius="4" Background="#CC101418" Padding="6,2">
-            <TextBlock Text="{Binding StateText}" FontSize="11" Foreground="#F5F5F5" />
+          <Border x:Name="StateBadge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7"
+                  CornerRadius="5" Background="{DynamicResource LumaBadgeFill}" Padding="6,2">
+            <TextBlock Text="{Binding StateText}" FontSize="10.5" Foreground="#EBFFFFFF" />
           </Border>
 
           <!-- 评分角标 -->
-          <Border x:Name="RatingBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
-                  CornerRadius="4" Background="#CCB8860B" Padding="6,2">
-            <TextBlock Text="{Binding RatingText}" FontSize="11" FontWeight="SemiBold"
-                       Foreground="White" />
+          <Border x:Name="RatingBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7"
+                  CornerRadius="5" Background="{DynamicResource LumaBadgeFill}" Padding="6,2">
+            <TextBlock Text="{Binding RatingText}" FontSize="10.5" FontWeight="SemiBold"
+                       Foreground="#FFC46B" />
           </Border>
 
           <!-- 收藏星标 -->
-          <TextBlock x:Name="FavStar" Text="★" FontSize="14" Foreground="#FFD700"
+          <TextBlock x:Name="FavStar" Text="★" FontSize="14" Foreground="#FFC46B"
                      HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,10"
                      IsVisible="{Binding Favorite}" />
 
           <!-- 迷你模式标题浮层 -->
           <Border x:Name="OverlayTitle" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
-                  Background="#AA101418" Padding="8,4" IsVisible="False">
+                  Background="{DynamicResource LumaPosterScrim}" Padding="8,4" IsVisible="False">
             <StackPanel>
               <TextBlock Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
-                         Foreground="White" />
+                         Foreground="#EBFFFFFF" />
               <TextBlock Text="{Binding ProgressText}" FontSize="10" Opacity="0.8"
                          Foreground="#DDDDDD" />
             </StackPanel>

@@ -51,38 +51,43 @@
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </DockPanel>
 
-    <!-- 分类导航 + 类型芯片 -->
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
-      <ItemsControl ItemsSource="{Binding CategoryChips}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="6" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:CinemaChipViewModel">
-            <arc:Button Content="{Binding Name}"
-                        Variant="{Binding IsSelected, Converter={StaticResource ChipVariant}}"
-                        Command="{Binding SelectCommand}" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <Rectangle Width="1" Height="18" Fill="{arc:ArcDesignTokenResource BorderSubtle}" Margin="4,0" />
-      <ItemsControl ItemsSource="{Binding GenreChips}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="6" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:CinemaChipViewModel">
-            <arc:Button Content="{Binding Name}"
-                        Variant="{Binding IsSelected, Converter={StaticResource ChipVariant}}"
-                        Command="{Binding SelectCommand}" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </StackPanel>
+    <!-- 分类导航 + 类型芯片:Luma 胶囊托盘(圆角 20 + 发丝描边) -->
+    <Border Grid.Row="1" CornerRadius="20" Padding="10,6"
+            Background="{arc:ArcDesignTokenResource SurfaceRaised}"
+            BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+            HorizontalAlignment="Left">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <ItemsControl ItemsSource="{Binding CategoryChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CinemaChipViewModel">
+              <arc:Button Content="{Binding Name}"
+                          Variant="{Binding IsSelected, Converter={StaticResource ChipVariant}}"
+                          Command="{Binding SelectCommand}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Rectangle Width="1" Height="18" Fill="{arc:ArcDesignTokenResource BorderSubtle}" Margin="4,0" />
+        <ItemsControl ItemsSource="{Binding GenreChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CinemaChipViewModel">
+              <arc:Button Content="{Binding Name}"
+                          Variant="{Binding IsSelected, Converter={StaticResource ChipVariant}}"
+                          Command="{Binding SelectCommand}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
 
     <!-- 继续观看 -->
     <StackPanel Grid.Row="2" Spacing="6" IsVisible="{Binding HasContinue}">
@@ -150,7 +155,7 @@
                                Margin="8,0"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                     <TextBlock Grid.Column="3" Text="{Binding RatingText}" TextAlignment="Right"
-                               Foreground="#FFB8860B" />
+                               Foreground="#FFC46B" />
                     <TextBlock Grid.Column="4" Text="{Binding ProgressText}" Opacity="0.65"
                                TextAlignment="Right" Margin="8,0"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
@@ -164,11 +169,11 @@
         </ScrollViewer>
       </Panel>
 
-      <!-- 详情侧栏 -->
-      <Border Grid.Column="1" CornerRadius="10" Padding="14"
+      <!-- 详情侧栏:Luma 面板规格(圆角 18 + 面板填充) -->
+      <Border Grid.Column="1" CornerRadius="18" Padding="14"
               BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-              Background="#16808080"
+              Background="{DynamicResource LumaPanelFill}"
               IsVisible="{Binding Selected}">
         <DockPanel>
           <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"
@@ -219,7 +224,8 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="content:TmdbCastMember">
                       <StackPanel Width="64" Spacing="3">
-                        <Border Width="44" Height="44" CornerRadius="22" Background="#2E808080"
+                        <Border Width="44" Height="44" CornerRadius="22"
+                                Background="{DynamicResource LumaGlassFill}"
                                 HorizontalAlignment="Center">
                           <TextBlock Text="{Binding Name, Converter={x:Static views:InitialConverter.Instance}}"
                                      FontSize="18" FontWeight="SemiBold" Opacity="0.7"
@@ -278,7 +284,7 @@
                             <TextBlock Grid.Column="0" Text="{Binding Label}" FontWeight="SemiBold"
                                        Foreground="{arc:ArcDesignTokenResource Foreground}" />
                             <TextBlock Grid.Column="1" Text="{Binding Badge}" FontSize="11" Opacity="0.75"
-                                       Foreground="#FF4C8BF5" />
+                                       Foreground="{DynamicResource LumaModeCinema}" />
                           </Grid>
                           <arc:Progress Height="4" Margin="0,4,0,0" CornerRadius="2"
                                         Minimum="0" Maximum="100" Value="{Binding Percent}"
@@ -313,7 +319,7 @@
                           <TextBlock Text="{Binding ReleaseDate}" Opacity="0.7"
                                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                           <TextBlock Text="{Binding Rating}" Opacity="0.7"
-                                     Foreground="#FF4C8BF5" />
+                                     Foreground="{DynamicResource LumaModeCinema}" />
                         </StackPanel>
                       </arc:Button>
                     </DataTemplate>

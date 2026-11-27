@@ -19,7 +19,7 @@
     <!-- 左:账号列表 + 紧凑表单 -->
     <Grid Grid.Column="0" RowDefinitions="Auto,1.2*,1.3*,Auto" RowSpacing="8">
       <DockPanel Grid.Row="0" LastChildFill="False">
-        <TextBlock Text="网盘账号" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+        <TextBlock Text="网盘账号" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <arc:Button DockPanel.Dock="Right" Content="＋ 新增" Size="Small"
                     Command="{Binding NewAccountCommand}" />
@@ -48,8 +48,10 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <Border Grid.Row="2" Padding="12" CornerRadius="12"
-              Background="{arc:ArcDesignTokenResource SurfaceMuted}">
+      <Border Grid.Row="2" Padding="12" CornerRadius="14"
+              BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+              Background="{arc:ArcDesignTokenResource SurfaceRaised}">
         <StackPanel Spacing="6">
           <TextBlock Text="账号表单" FontSize="12" FontWeight="SemiBold" Opacity="0.8"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />

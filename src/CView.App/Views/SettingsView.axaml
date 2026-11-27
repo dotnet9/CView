@@ -8,11 +8,11 @@
   <ScrollViewer Padding="24,20">
     <StackPanel Spacing="16" MaxWidth="640" HorizontalAlignment="Left">
 
-      <TextBlock Text="设置" FontSize="24" FontWeight="Bold"
+      <TextBlock Text="设置" FontSize="21" FontWeight="Bold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
 
       <!-- 图库 -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="图库" FontSize="15" FontWeight="SemiBold"
@@ -28,7 +28,7 @@
       </Border>
 
       <!-- 模块 -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="模块" FontSize="15" FontWeight="SemiBold"
@@ -44,7 +44,7 @@
       </Border>
 
       <!-- 缩略图档位 -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="缩略图档位" FontSize="15" FontWeight="SemiBold"
@@ -61,7 +61,7 @@
       </Border>
 
       <!-- 外观与刮削 -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="外观与刮削" FontSize="15" FontWeight="SemiBold"
@@ -78,7 +78,7 @@
       </Border>
 
       <!-- 端侧智能 -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="端侧智能(SigLIP2)" FontSize="15" FontWeight="SemiBold"
@@ -97,7 +97,7 @@
       </Border>
 
       <!-- 文字识别(PP-OCR) -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="文字识别(PP-OCR)" FontSize="15" FontWeight="SemiBold"
@@ -120,7 +120,7 @@
       </Border>
 
       <!-- 保险库备份 -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="保险库备份(SHA-256 清单增量)" FontSize="15" FontWeight="SemiBold"
@@ -136,7 +136,7 @@
       </Border>
 
       <!-- 人脸聚类(YuNet + SFace) -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="人脸聚类(YuNet 检测 + SFace 嵌入)" FontSize="15" FontWeight="SemiBold"
@@ -155,7 +155,7 @@
       </Border>
 
       <!-- AI 助手 -->
-      <Border Padding="16" CornerRadius="10" BorderThickness="1"
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource LumaPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
           <TextBlock Text="AI 助手(OpenAI 兼容接口)" FontSize="15" FontWeight="SemiBold"

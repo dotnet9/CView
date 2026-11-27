@@ -5,43 +5,46 @@
              x:DataType="vm:PhotoCellViewModel">
 
   <UserControl.Styles>
+    <!-- Luma PhotoCell:悬停 accent rim,选中 accent 2.5px -->
     <Style Selector="Border.cell.selected">
-      <Setter Property="BorderBrush" Value="#3B82F6" />
+      <Setter Property="BorderBrush" Value="#FFC46B" />
+      <Setter Property="BorderThickness" Value="2.5" />
     </Style>
   </UserControl.Styles>
 
   <Border Classes.cell="True"
           Classes.selected="{Binding IsSelected}"
-          CornerRadius="10"
+          CornerRadius="8"
           ClipToBounds="True"
-          BorderThickness="2"
-          BorderBrush="Transparent"
-          Background="#14808080">
+          BorderThickness="1"
+          BorderBrush="{DynamicResource LumaHairline}"
+          Background="{DynamicResource LumaGlassFill}">
 
     <Panel>
       <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
       <!-- 文件名浮层:壳层「文字浮层」开关控制(绑定窗口级 ShowCardText) -->
-      <Border x:CompileBindings="False" VerticalAlignment="Bottom" Padding="8,4" Background="#AA000000"
+      <Border x:CompileBindings="False" VerticalAlignment="Bottom" Padding="8,4"
+              Background="{DynamicResource LumaPosterScrim}"
               IsVisible="{Binding DataContext.ShowCardText, RelativeSource={RelativeSource AncestorType=Window}}">
         <TextBlock Text="{Binding Asset.FileName}"
                    FontSize="11"
-                   Foreground="White"
+                   Foreground="#EBFFFFFF"
                    TextTrimming="CharacterEllipsis" />
       </Border>
       <!-- 收藏星标 -->
-      <TextBlock Text="★" FontSize="16" Foreground="#FFD700" Margin="0,6,8,0"
+      <TextBlock Text="★" FontSize="16" Foreground="#FFC46B" Margin="0,6,8,0"
                  HorizontalAlignment="Right" VerticalAlignment="Top"
                  IsVisible="{Binding IsFavorite}" />
       <!-- 评分角标 -->
       <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="6,6,0,0"
-              Padding="5,1" CornerRadius="6" Background="#CC000000"
+              Padding="5,1" CornerRadius="6" Background="{DynamicResource LumaBadgeFill}"
               IsVisible="{Binding HasRating}">
-        <TextBlock Text="{Binding RatingText}" FontSize="11" Foreground="#FFD700" />
+        <TextBlock Text="{Binding RatingText}" FontSize="10.5" Foreground="#FFC46B" />
       </Border>
       <!-- 旗标 -->
       <Border Width="10" Height="10" CornerRadius="2" VerticalAlignment="Bottom"
               HorizontalAlignment="Right" Margin="0,0,8,26"
-              Background="#E8502C" IsVisible="{Binding HasFlag}" />
+              Background="#FF8F7A" IsVisible="{Binding HasFlag}" />
       <!-- 色标圆点 -->
       <Ellipse Width="10" Height="10" VerticalAlignment="Bottom" HorizontalAlignment="Left"
                Margin="8,0,0,26" Fill="{Binding LabelBrush}" IsVisible="{Binding HasLabel}" />
