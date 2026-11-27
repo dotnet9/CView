@@ -34,14 +34,18 @@ public sealed record ExternalSourcesFile(
 /// </summary>
 public static class SourcesFileCodec
 {
-    /// <summary>解析一份清单 JSON;坏 JSON 返回 null,format 宽松匹配 *.sources(上游若换标签仍可读)。</summary>
+    /// <summary>
+    /// 解析一份清单 JSON;坏 JSON / 根或条目形态不符 / 字段类型跑偏一律宽松回退
+    /// (根非对象、条目非对象、scope 非字符串等第三方影视 JSON 常见形态不能抛异常,只取能用的部分)。
+    /// </summary>
     public static ExternalSourcesFile? Parse(string json)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            if (!root.TryGetProperty("format", out var format)
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("format", out var format)
                 || format.ValueKind != JsonValueKind.String
                 || !format.GetString()!.EndsWith(".sources", StringComparison.Ordinal)
                 || !root.TryGetProperty("items", out var items)
@@ -50,11 +54,16 @@ public static class SourcesFileCodec
                 return null;
             }
 
-            var scope = root.TryGetProperty("scope", out var scopeEl) ? scopeEl.GetString() ?? string.Empty : string.Empty;
-            var exportedAt = root.TryGetProperty("exportedAt", out var atEl) ? atEl.GetString() ?? string.Empty : string.Empty;
+            var scope = Str(root, "scope") ?? string.Empty;
+            var exportedAt = Str(root, "exportedAt") ?? string.Empty;
             var list = new List<ExternalSourceItem>();
             foreach (var item in items.EnumerateArray())
             {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
                 list.Add(new ExternalSourceItem(
                     Str(item, "kind"),
                     Str(item, "name"),

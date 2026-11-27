@@ -3730,6 +3730,21 @@ void RunSourcesInteropChecks()
     Expect(SourcesFileCodec.Parse("{\"items\":[]}") is null, "缺 format 回退 null");
     Expect(SourcesFileCodec.Parse("{\"format\":\"cview.export\",\"items\":[]}") is null, "格式标签不符回退 null");
 
+    // 第三方影视清单形态(根是裸数组)曾抛 InvalidOperationException 崩库,必须回退 null。
+    Expect(SourcesFileCodec.Parse("""[{"name":"源A","url":"https://x.example.org/a.m3u"}]""") is null,
+        "根为裸数组的第三方影视 JSON 回退 null 不抛");
+
+    // 条目层面跑偏:非对象条目逐条跳过,好条目仍解析;scope 非字符串宽松取空。
+    var mixed = SourcesFileCodec.Parse($$"""
+{"format":"{{ExternalSourcesFile.WireFormatTag}}","scope":"networkCinema","items":["垃圾",null,{"kind":"iptv","urlString":"https://e.example.org/x.m3u"}]}
+""");
+    Expect(mixed is { Items.Count: 1 } && mixed.Items[0].Url == "https://e.example.org/x.m3u",
+        "非对象条目跳过,好条目仍解析");
+    var scopeNum = SourcesFileCodec.Parse($$"""
+{"format":"{{ExternalSourcesFile.WireFormatTag}}","scope":1,"items":[]}
+""");
+    Expect(scopeNum is { Items.Count: 0 } && scopeNum.Scope == string.Empty, "scope 非字符串宽松取空");
+
     // IPTV 形态判定边界:普通 url 无 EPG 非电视源。
     var plainUrl = new ExternalSourceItem("web", "普通链接", "https://x.example.org/", "https://x.example.org/play", null, null, true);
     Expect(!SourcesFileCodec.IsIptvSource(plainUrl) && !SourcesFileCodec.IsCmsApiSource(plainUrl), "普通网页链接两类都不是");

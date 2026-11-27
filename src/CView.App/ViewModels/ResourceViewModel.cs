@@ -418,6 +418,19 @@ public partial class ResourceViewModel : ObservableObject
     /// <summary>从外部资源清单 JSON 导入 CMS 接口源;电视源/网页适配器源计数回报。</summary>
     public async Task ImportSourcesFileAsync(string path)
     {
+        // 按钮处理器是 async void:任何异常逃逸都会整库崩溃(SIGABRT),统一在这里落状态栏。
+        try
+        {
+            await ImportSourcesFileCoreAsync(path);
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"清单导入失败:{ex.Message}";
+        }
+    }
+
+    private async Task ImportSourcesFileCoreAsync(string path)
+    {
         var file = SourcesFileCodec.Parse(await File.ReadAllTextAsync(path));
         if (file is null)
         {
@@ -457,11 +470,18 @@ public partial class ResourceViewModel : ObservableObject
     /// <summary>把站点清单导出为 catalogResource 资源清单 JSON。</summary>
     public async Task ExportSourcesFileAsync(string path)
     {
-        var items = _db.GetSources()
-            .Select(s => SourcesFileCodec.CmsApiItem(s.Name, s.ApiUrl))
-            .ToList();
-        await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeResource, items, DateTime.UtcNow.ToString("O")));
-        StatusLine = $"已导出 {items.Count} 个站点为资源源清单";
+        try
+        {
+            var items = _db.GetSources()
+                .Select(s => SourcesFileCodec.CmsApiItem(s.Name, s.ApiUrl))
+                .ToList();
+            await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeResource, items, DateTime.UtcNow.ToString("O")));
+            StatusLine = $"已导出 {items.Count} 个站点为资源源清单";
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"清单导出失败:{ex.Message}";
+        }
     }
 
     [RelayCommand]

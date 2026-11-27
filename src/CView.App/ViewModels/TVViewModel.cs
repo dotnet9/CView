@@ -454,6 +454,19 @@ public partial class TVViewModel : ObservableObject
     /// <summary>从外部资源清单 JSON 导入:电视源逐个拉 M3U 落库,其余条目计数回报。</summary>
     public async Task ImportSourcesFileAsync(string path)
     {
+        // 按钮处理器是 async void:任何异常逃逸都会整库崩溃(SIGABRT),统一在这里落状态栏。
+        try
+        {
+            await ImportSourcesFileCoreAsync(path);
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"清单导入失败:{ex.Message}";
+        }
+    }
+
+    private async Task ImportSourcesFileCoreAsync(string path)
+    {
         var file = SourcesFileCodec.Parse(await File.ReadAllTextAsync(path));
         if (file is null)
         {
@@ -498,11 +511,18 @@ public partial class TVViewModel : ObservableObject
     /// <summary>把播放列表(含各自 EPG 地址)导出为 television 资源清单 JSON。</summary>
     public async Task ExportSourcesFileAsync(string path)
     {
-        var items = _db.GetPlaylists()
-            .Select(p => SourcesFileCodec.TelevisionItem(p.Name, p.Source, string.IsNullOrEmpty(p.EpgUrl) ? null : p.EpgUrl))
-            .ToList();
-        await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeTelevision, items, DateTime.UtcNow.ToString("O")));
-        StatusLine = $"已导出 {items.Count} 个播放列表为电视源清单";
+        try
+        {
+            var items = _db.GetPlaylists()
+                .Select(p => SourcesFileCodec.TelevisionItem(p.Name, p.Source, string.IsNullOrEmpty(p.EpgUrl) ? null : p.EpgUrl))
+                .ToList();
+            await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeTelevision, items, DateTime.UtcNow.ToString("O")));
+            StatusLine = $"已导出 {items.Count} 个播放列表为电视源清单";
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"清单导出失败:{ex.Message}";
+        }
     }
 
     private static string ImportSummary(string scope, SourcesImportPlan plan, int imported, int failed)
