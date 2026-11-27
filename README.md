@@ -1,6 +1,6 @@
 # CView
 
-本地优先的照片与媒体库,C# + Avalonia + Semi.Avalonia + Ursa,目标 Windows / Linux / macOS 三端。
+本地优先的照片与媒体库,C# + Avalonia + Semi.Avalonia + Ursa,目标桌面(Windows / Linux / macOS)与移动端(Android / iOS / 平板)。
 
 
 ## 分层
@@ -11,7 +11,7 @@
 | `CView.Playback` | 播放内核:引擎抽象、ffmpeg 管道、字幕解析;不依赖 UI |
 | `CView.Content` | 内容契约:源 → 内容 → 播放目标、搜索、任务接口 |
 | `CView.Infrastructure` | 图库 SQLite、平台文件监听、Skia 缩略图渲染 |
-| `CView.App` | Avalonia 界面 + MVVM + DI 宿主 |
+| `CView.App` | Avalonia 界面 + MVVM + DI 宿主;单工程多目标(桌面 / Android / iOS) |
 | `CView.Checks` | 无 UI 断言自测 |
 
 ## 构建
@@ -19,10 +19,23 @@
 需要 .NET 11 SDK。
 
 ```sh
-dotnet build                                # 构建全部
+dotnet build                                # 构建全部(桌面)
 dotnet run --project src/CView.App          # 启动界面
 dotnet run --project tests/CView.Checks     # 逻辑自检
 ```
+
+### 移动端
+
+壳层是单工程多目标:桌面批(`net11.0`)与移动批(`net11.0-android` / `net11.0-ios`)按构建开关切换,窗口展示统一走 `AppDialogs`(桌面模态、移动端降级),移动端单视图生命周期直接挂 `ShellView`。
+
+```sh
+dotnet workload install android             # 首次:Android 工作负载
+dotnet build src/CView.App -p:CVIEW_MOBILE=true -f net11.0-android    # Android APK(Windows 可构建)
+dotnet workload install ios                 # iOS 工作负载(Windows 仅编译)
+dotnet build src/CView.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包须在 macOS
+```
+
+移动端现状(M27 脚手架):壳层/图库浏览/各模块 UI 可起;播放内核(libvlc 原生包、Arc.Video)、ffmpeg 管线、端侧 ONNX 原生资产尚未进移动批——相关入口运行时降级提示,M28 逐项补。
 
 ## 路线
 
@@ -41,7 +54,7 @@ dotnet run --project tests/CView.Checks     # 逻辑自检
 - [x] M12 SMB 接入:SMBLibrary(SMB2/3 纯托管)客户端、账号地址按 smb:// 或 UNC 自动归类、目录浏览/影院扫描/云缓存播放全管线与 WebDAV 共用(ICloudFileClient 抽象)
 - [x] M13 OCR 文字识别:PP-OCR det/rec 双 ONNX 端侧识别(用户自备模型导入,CTC 解码与 DBNet 取框纯逻辑离线可测)、识别文本入派生缓存并入关键词 → 截图文字可搜索;模型源全部不可达,下载由用户自备
 - [x] M14 AI 助手:OpenAI 兼容协议(DeepSeek/Kimi/GLM/Ollama 预设)、10 个库内工具(照片/影片/频道检索、统计、收藏、关键词、删除、播放、加相簿)、写操作默认对话内批准、执行轨迹全量可见(结果即事实,防假完成);接口地址/Key/模型存旁挂设置
-- [x] M15 AI 工具面:73 件工具对标 Luma 五模块划分(图库 36/影院 14/网络资源 10/网盘 6/电视 7),三档候选(快速 24/标准 40/深度 73,轮数预算 12/24/48),分级审批(逐项/仅高危/自动;高危=删除、凭据、外部站点 8 件),CMS 直连与体检/重扫走异步分发(10 秒超时);旧免审批开关自动迁移
+- [x] M15 AI 工具面:73 件工具按上游五模块划分(图库 36/影院 14/网络资源 10/网盘 6/电视 7),三档候选(快速 24/标准 40/深度 73,轮数预算 12/24/48),分级审批(逐项/仅高危/自动;高危=删除、凭据、外部站点 8 件),CMS 直连与体检/重扫走异步分发(10 秒超时);旧免审批开关自动迁移
 - [x] M16 人脸聚类:YuNet 检测 + SFace 嵌入端侧管线(用户自备模型导入,12 输出/3 输出双解码对齐 OpenCV 语义,Umeyama 五点对齐 112×112,余弦 0.363 贪心聚类);图库「人物」页分组浏览、命名/合并/忽略,重扫按簇内多数派回填命名,对齐小图落 CloudCache/Faces 缩略即点;解码/对齐/聚类/存储闭环离线可测
 - [x] M17 IPTV 深水区:多画面(同 libvlc 核心开多路 MediaPlayer,2×2 网格,HLS-only/上限 4/去重由纯规则把关,点格回全屏单路)、时移(直播 HLS 暂停缓冲、回退 30 秒、回到直播边缘,状态「● 直播/时移 −mm:ss」)、节目提醒(EPG 设提醒、到点横幅去播、过档 1 小时内补提醒、待提醒可取消)
 - [x] M18 阿里云盘:OpenAPI 客户端接入 ICloudFileClient(刷新令牌换 access,轮换令牌自动回存账号库;路径按段爬位找 file_id,列目录翻页聚合,下载走临时直链);aliyundrive:// 账号自动归类,云端键 aliyun:// 与 WebDAV/SMB 共享浏览/影院扫描/云缓存播放全管线;请求构造与响应解析离线可测,真实令牌链路用户自备

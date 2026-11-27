@@ -1,9 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
+    <!-- 桌面默认单目标;移动端按开关追加(需先装对应 workload):
+         dotnet build -p:CVIEW_MOBILE=true -f net11.0-android   (Windows 可构建可部署)
+         dotnet build -p:CVIEW_IOS=true    -f net11.0-ios       (Windows 仅编译;打包须 macOS) -->
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CVIEW_MOBILE)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CVIEW_IOS)' == 'true'">net11.0;net11.0-ios</TargetFrameworks>
     <AssemblyName>CView</AssemblyName>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <OutputType Condition="'$(TargetFramework)' == 'net11.0'">WinExe</OutputType>
+    <OutputType Condition="'$(TargetFramework)' != 'net11.0' and '$(TargetFramework)' != ''">Exe</OutputType>
+    <BuiltInComInteropSupport Condition="'$(TargetFramework)' == 'net11.0'">true</BuiltInComInteropSupport>
+    <!-- Android/iOS(平板同 TFM)支持的最低系统版本 -->
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net11.0-android'">24</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net11.0-ios'">13.0</SupportedOSPlatformVersion>
     <!-- 默认走编译绑定;x:DataType 必须标注 -->
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- 侧边栏/工具栏图标来自 Lucide;全量编译省去逐个登记 -->
@@ -17,17 +27,20 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
-    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Desktop" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageReference Include="Avalonia.Android" Condition="'$(TargetFramework)' == 'net11.0-android'" />
+    <PackageReference Include="Avalonia.iOS" Condition="'$(TargetFramework)' == 'net11.0-ios'" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- libvlc 桌面原生与直读内核仅桌面目标;移动端播放内核 M28 定(AVPlayer/Media3/libvlc),先起壳。 -->
     <PackageReference Include="LibVLCSharp.Avalonia" />
-    <PackageReference Include="VideoLAN.LibVLC.Windows" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Condition="'$(TargetFramework)' == 'net11.0'" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="TKCode.Arc" />
     <PackageReference Include="TKCode.Arc.Foundation" />
     <PackageReference Include="TKCode.Arc.Fonts" />
     <PackageReference Include="TKCode.Arc.Icons.Lucide" />
-    <PackageReference Include="TKCode.Arc.Video.Native" />
+    <PackageReference Include="TKCode.Arc.Video.Native" Condition="'$(TargetFramework)' == 'net11.0'" />
   </ItemGroup>
 
   <ItemGroup Condition="Exists('..\..\Vendor\ffmpeg\ffmpeg.exe')">
@@ -40,6 +53,21 @@
     <!-- 端侧智能资源:标签表 / 标签嵌入 / 分词器词表,随应用输出 -->
     <Content Include="..\..\Resources\Models\SigLIP2\**\*" CopyToOutputDirectory="PreserveNewest"
              Link="Resources\Models\SigLIP2\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 平台生命周期文件:默认批全部剔除,移动端批按平台显式收编 -->
+    <Compile Remove="Platforms\Android\**\*.cs" />
+    <Compile Remove="Platforms\iOS\**\*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
+    <Compile Include="Platforms\Android\**\*.cs" />
+    <AndroidResource Include="Platforms\Android\Resources\**\*" />
+    <None Include="Platforms\Android\AndroidManifest.xml" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
+    <Compile Include="Platforms\iOS\**\*.cs" />
+    <None Include="Platforms\iOS\Info.plist" />
   </ItemGroup>
 
   <ItemGroup>

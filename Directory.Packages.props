@@ -5,9 +5,11 @@
   <ItemGroup>
     <!-- Avalonia 12.2.x:Arc 1.3.2-preview.1 的依赖下限即 12.2.0 -->
     <PackageVersion Include="Avalonia" Version="12.2.0" />
+    <PackageVersion Include="Avalonia.Android" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Headless" Version="12.2.0" />
+    <PackageVersion Include="Avalonia.iOS" Version="12.2.0" />
     <!-- Arc 控件家族(全 Arc 包强制同版本;1.3.2-preview.5 依赖范围 [12.2.0,13.0.0)) -->
     <PackageVersion Include="TKCode.Arc" Version="1.3.2-preview.5" />
     <PackageVersion Include="TKCode.Arc.Foundation" Version="1.3.2-preview.5" />

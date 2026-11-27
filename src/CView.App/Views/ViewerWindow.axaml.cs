@@ -122,7 +122,7 @@ public partial class ViewerWindow : Window
 
         try
         {
-            new EditorWindow(new EditorViewModel(path)).Show(this);
+            AppDialogs.ShowModeless(this, new EditorWindow(new EditorViewModel(path)));
         }
         catch (InvalidDataException)
         {

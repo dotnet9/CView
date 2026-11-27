@@ -31,6 +31,14 @@ public partial class App : Application
             };
             desktop.ShutdownRequested += (_, _) => _ = AppHost.StopAsync(TimeSpan.FromSeconds(3));
         }
+        else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
+        {
+            // 移动端(Android/iOS/平板):单视图生命周期,壳层 UserControl 直接挂。
+            singleView.MainView = new ShellView
+            {
+                DataContext = AppHost.Services.GetRequiredService<MainWindowViewModel>(),
+            };
+        }
 
         base.OnFrameworkInitializationCompleted();
     }

@@ -60,6 +60,6 @@ public partial class CloudView : UserControl
     private async Task OpenPlayerAsync(string title, Uri source, Window window)
     {
         var player = await PlayerViewModel.CreateAsync(Vm!.PlayerFactory, title, source);
-        _ = new PlayerWindow(player).ShowDialog(window);
+        _ = AppDialogs.ShowModalAsync(window, new PlayerWindow(player));
     }
 }
