@@ -46,6 +46,11 @@ public partial class AiViewModel : ObservableObject
 
     public ObservableCollection<AiChatItemViewModel> Messages { get; } = new();
 
+    /// <summary>跟进建议 chips(每轮回复后刷新;点按即发送)。</summary>
+    public ObservableCollection<string> Suggestions { get; } = new();
+
+    public bool HasSuggestions => Suggestions.Count > 0;
+
     [ObservableProperty]
     public partial string Input { get; set; } = string.Empty;
 
@@ -56,9 +61,15 @@ public partial class AiViewModel : ObservableObject
     public partial bool IsBusy { get; set; }
 
     [RelayCommand]
-    private async Task SendAsync()
+    private async Task SendAsync() => await SendTextAsync(Input);
+
+    /// <summary>建议 chips 点按:直接以该文案发送。</summary>
+    [RelayCommand]
+    private async Task SendSuggestionAsync(string? text) => await SendTextAsync(text ?? string.Empty);
+
+    private async Task SendTextAsync(string raw)
     {
-        var text = Input.Trim();
+        var text = raw.Trim();
         if (text.Length == 0 || IsBusy)
         {
             return;
@@ -71,8 +82,49 @@ public partial class AiViewModel : ObservableObject
         }
 
         Input = string.Empty;
+        Suggestions.Clear();
+        OnPropertyChanged(nameof(HasSuggestions));
         Messages.Add(AiChatItemViewModel.User(text));
         _history.Add(AiMessage.User(text));
+        await RunLoopAsync();
+    }
+
+    /// <summary>重新生成:回滚到最后一条用户消息(历史与对话流同步截断)后重跑。</summary>
+    [RelayCommand]
+    private async Task RegenerateAsync()
+    {
+        if (IsBusy || _pendingCalls is not null)
+        {
+            return;
+        }
+
+        var cut = _history.FindLastIndex(m => m.Role == "user");
+        if (cut < 0)
+        {
+            return;
+        }
+
+        _history.RemoveRange(cut + 1, _history.Count - cut - 1);
+        var lastUserCard = -1;
+        for (var i = Messages.Count - 1; i >= 0; i--)
+        {
+            if (Messages[i].Kind == "user")
+            {
+                lastUserCard = i;
+                break;
+            }
+        }
+
+        if (lastUserCard >= 0)
+        {
+            for (var i = Messages.Count - 1; i > lastUserCard; i--)
+            {
+                Messages.RemoveAt(i);
+            }
+        }
+
+        Suggestions.Clear();
+        OnPropertyChanged(nameof(HasSuggestions));
         await RunLoopAsync();
     }
 
@@ -96,6 +148,10 @@ public partial class AiViewModel : ObservableObject
             var approvalMode = AiPolicy.NormalizeApprovalMode(app.AiApprovalMode, app.AiAutoApprove);
             var maxRounds = AiPolicy.MaxRounds(toolMode);
             var specs = _tools.Specs.Where(s => AiPolicy.InCandidates(s, toolMode)).ToList();
+            var turnStart = Messages.Count;
+            var toolLines = new List<string>();
+            var steps = 0;
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             for (var round = 0; round < maxRounds; round++)
             {
                 StatusLine = $"思考中…(第 {round + 1}/{maxRounds} 轮)";
@@ -104,7 +160,12 @@ public partial class AiViewModel : ObservableObject
 
                 if (!result.HasToolCalls)
                 {
-                    AddAssistant(string.IsNullOrWhiteSpace(result.Content) ? "(模型没有返回内容)" : result.Content);
+                    // 折叠本轮中间过程:工具卡片收进「执行轨迹」折叠卡,回复正文富文本呈现。
+                    CollapseTurn(turnStart);
+                    var reply = string.IsNullOrWhiteSpace(result.Content) ? "(模型没有返回内容)" : result.Content;
+                    Messages.Insert(turnStart, AiChatItemViewModel.Assistant(
+                        reply, toolLines, steps, stopwatch.Elapsed.TotalSeconds));
+                    RefreshSuggestions();
                     StatusLine = "就绪。";
                     return;
                 }
@@ -124,7 +185,8 @@ public partial class AiViewModel : ObservableObject
                     }
                     else
                     {
-                        await ExecuteAndRecordAsync(call);
+                        await ExecuteAndRecordAsync(call, toolLines);
+                        steps++;
                     }
                 }
 
@@ -181,7 +243,7 @@ public partial class AiViewModel : ObservableObject
         {
             foreach (var call in calls)
             {
-                await ExecuteAndRecordAsync(call);
+                await ExecuteAndRecordAsync(call, new List<string>());
             }
 
             await RunLoopAsync();
@@ -222,12 +284,37 @@ public partial class AiViewModel : ObservableObject
         }
     }
 
-    /// <summary>执行工具并把结果回喂历史与对话流(执行轨迹可见)。</summary>
-    private async Task ExecuteAndRecordAsync(AiToolCall call)
+    /// <summary>执行工具并把结果回喂历史与对话流(执行轨迹可见);摘要行收进轨迹列表。</summary>
+    private async Task ExecuteAndRecordAsync(AiToolCall call, List<string> toolLines)
     {
         var json = await _tools.DispatchAsync(call.Name, call.ArgumentsJson);
         _history.Add(AiMessage.ToolResult(call.Id, json));
-        Messages.Add(new AiChatItemViewModel("toolresult", SummarizeResult(json)) { ToolName = call.Name });
+        var summary = SummarizeResult(json);
+        Messages.Add(new AiChatItemViewModel("toolresult", summary) { ToolName = call.Name });
+        var flat = summary.Replace("\n", " ").Trim();
+        toolLines.Add($"{call.Name}:{(flat.Length > 46 ? flat[..46] + "…" : flat)}");
+    }
+
+    /// <summary>把本轮的中间工具卡片从对话流移除(收进回复项的轨迹折叠卡)。</summary>
+    private void CollapseTurn(int turnStart)
+    {
+        for (var i = Messages.Count - 1; i >= turnStart; i--)
+        {
+            if (Messages[i].Kind is "toolcall" or "toolresult")
+            {
+                Messages.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>跟进建议:固定三条高频动作(点按即发送)。</summary>
+    private void RefreshSuggestions()
+    {
+        Suggestions.Clear();
+        Suggestions.Add("搜一下今天的更新");
+        Suggestions.Add("播放第一条结果");
+        Suggestions.Add("把今天新片加入稍后看");
+        OnPropertyChanged(nameof(HasSuggestions));
     }
 
     /// <summary>工具结果摘要:解析 ok/payload 关键字段,坏 JSON 原样截断。</summary>

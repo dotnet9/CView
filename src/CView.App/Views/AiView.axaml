@@ -6,9 +6,9 @@
              x:Class="CView.App.Views.AiView"
              x:DataType="vm:AiViewModel">
 
-  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="12" RowSpacing="8">
+  <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" Margin="12" RowSpacing="8">
 
-    <!-- 顶栏:状态 + 审批模式指示 -->
+    <!-- 顶栏:状态 + 重新生成 -->
     <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
       <TextBlock Text="AI 助手" FontSize="16" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
@@ -17,9 +17,11 @@
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       <arc:ProgressRing Width="18" Height="18" IsIndeterminate="True"
                         IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+      <arc:Button Content="↻ 重新生成" Variant="Ghost" Command="{Binding RegenerateCommand}"
+                  HorizontalAlignment="Right" Margin="12,0,0,0" />
     </StackPanel>
 
-    <!-- 对话流:执行轨迹(工具调用与结果)全量可见 -->
+    <!-- 对话流:助手项 = 轨迹折叠卡 + Markdown 正文 + 复制;其余项保持轻卡片 -->
     <ScrollViewer Grid.Row="1" x:Name="ChatScroller" Padding="0,4">
       <ItemsControl ItemsSource="{Binding Messages}">
         <ItemsControl.ItemTemplate>
@@ -29,19 +31,43 @@
                     Background="#14808080"
                     BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
               <StackPanel Spacing="4">
-                <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.7"
-                           Foreground="{arc:ArcDesignTokenResource TextSecondary}">
-                  <TextBlock.Text>
-                    <MultiBinding Converter="{x:Static views:AiRoleConverter.Instance}">
-                      <Binding Path="Kind" />
-                      <Binding Path="ToolName" />
-                    </MultiBinding>
-                  </TextBlock.Text>
-                </TextBlock>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.7"
+                             Foreground="{arc:ArcDesignTokenResource TextSecondary}">
+                    <TextBlock.Text>
+                      <MultiBinding Converter="{x:Static views:AiRoleConverter.Instance}">
+                        <Binding Path="Kind" />
+                        <Binding Path="ToolName" />
+                      </MultiBinding>
+                    </TextBlock.Text>
+                  </TextBlock>
+                  <TextBlock Text="{Binding MetaLine}" FontSize="11" Opacity="0.55"
+                             VerticalAlignment="Center" IsVisible="{Binding HasTrajectory}"
+                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                  <Button Content="复制" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
+                          Margin="12,0,0,0" Click="OnCopyClicked" />
+                </StackPanel>
 
-                <!-- 正文(空文本不渲染) -->
+                <!-- 执行轨迹折叠卡(有轨迹才出现,默认收起) -->
+                <Expander IsVisible="{Binding HasTrajectory}" Margin="0,2,0,2"
+                          Header="{Binding Steps, StringFormat=执行轨迹 · {0} 步}"
+                          HorizontalContentAlignment="Stretch">
+                  <ItemsControl ItemsSource="{Binding ToolLines}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding}" FontSize="11" TextWrapping="Wrap"
+                                   Opacity="0.75" Margin="14,1,0,1"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Expander>
+
+                <!-- 正文:助手项走 Arc Markdown 富文本,其余项普通文本 -->
+                <arc:Markdown Text="{Binding Text}" IsVisible="{Binding IsAssistant}"
+                              HorizontalAlignment="Stretch" />
                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"
-                           IsVisible="{Binding HasText}"
+                           IsVisible="{Binding HasPlainText}"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
 
                 <!-- 工具调用参数 -->
@@ -62,14 +88,31 @@
       </ItemsControl>
     </ScrollViewer>
 
+    <!-- 跟进建议 chips -->
+    <ItemsControl Grid.Row="2" ItemsSource="{Binding Suggestions}"
+                  IsVisible="{Binding HasSuggestions}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" Spacing="6" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <arc:Button Content="{Binding}" Variant="Secondary"
+                      Command="{Binding $parent[UserControl].DataContext.SendSuggestionCommand}"
+                      CommandParameter="{Binding}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
     <!-- 输入 -->
-    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
       <arc:Input Grid.Column="0" PlaceholderText="问点什么,或让它干活(如「把去年的截图都加个资料关键词」)"
                  Text="{Binding Input}" />
       <arc:Button Grid.Column="1" Content="发送" Command="{Binding SendCommand}" />
     </Grid>
 
-    <TextBlock Grid.Row="3" Text="{Binding StatusLine}" FontSize="11" Opacity="0.6"
+    <TextBlock Grid.Row="4" Text="{Binding StatusLine}" FontSize="11" Opacity="0.6"
                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
   </Grid>
 </UserControl>

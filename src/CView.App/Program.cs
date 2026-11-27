@@ -27,6 +27,8 @@ public static class Program
             .WithArcFonts()
             .UseArc(arc => arc
                 .UseArcControls()
+                // AI 回复富文本:StreamMark 流式渲染(Arc 同门 Markdown 控件)。
+                .UseArcMarkdown()
 #if !ANDROID && !IOS
                 // 桌面直读内核:Windows=Media Foundation / macOS=AVFoundation / Linux=GStreamer;
                 // 原生库随包 runtimes/<rid>/native 分发,失败自动回落 simulated(路由层用 IsReal 门控)。

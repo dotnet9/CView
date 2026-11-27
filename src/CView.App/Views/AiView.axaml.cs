@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Interactivity;
 using CView.App.ViewModels;
 
 namespace CView.App.Views;
@@ -12,6 +13,21 @@ public partial class AiView : UserControl
     public AiView()
     {
         InitializeComponent();
+    }
+
+    /// <summary>复制该条正文原文(含 Markdown 标记)到剪贴板(Avalonia 12 DataTransfer 模型)。</summary>
+    private async void OnCopyClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button { DataContext: AiChatItemViewModel item }
+            && TopLevel.GetTopLevel(this) is { } topLevel
+            && topLevel.Clipboard is { } clipboard)
+        {
+            var transfer = new Avalonia.Input.DataTransfer();
+            var entry = new Avalonia.Input.DataTransferItem();
+            entry.SetText(item.Text);
+            transfer.Add(entry);
+            await clipboard.SetDataAsync(transfer);
+        }
     }
 }
 

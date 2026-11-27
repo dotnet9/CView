@@ -44,6 +44,7 @@
     <PackageReference Include="TKCode.Arc.Foundation" />
     <PackageReference Include="TKCode.Arc.Fonts" />
     <PackageReference Include="TKCode.Arc.Icons.Lucide" />
+    <PackageReference Include="TKCode.Arc.Markdown" />
     <PackageReference Include="TKCode.Arc.Video.Native" Condition="'$(TargetFramework)' == 'net11.0'" />
   </ItemGroup>
 
