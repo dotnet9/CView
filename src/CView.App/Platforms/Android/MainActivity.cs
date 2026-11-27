@@ -1,18 +1,11 @@
-using Android.App;
-using Avalonia;
 using Avalonia.Android;
 
 namespace CView.App.Platforms.Android;
 
-/// <summary>Android 入口:单视图生命周期由 App(ISingleViewApplicationLifetime)挂 ShellView。</summary>
-[Activity(
-    Label = "CView",
-    Theme = "@style/MyTheme.NoActionBar",
-    MainLauncher = true,
-    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize
-        | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
-public class MainActivity : AvaloniaMainActivity<App>
+/// <summary>
+/// Android 入口:非泛型壳(视图来自 Application 生命周期的 MainViewFactory;
+/// AppBuilder 在同目录 Application.cs 的 AvaloniaAndroidApplication 上)。
+/// </summary>
+public class MainActivity : AvaloniaMainActivity
 {
-    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
-        Program.ConfigureApp(builder).LogToTrace();
 }

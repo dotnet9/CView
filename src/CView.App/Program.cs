@@ -10,12 +10,12 @@ public static class Program
     [STAThread]
     public static void Main(string[] args) =>
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-#endif
 
     public static AppBuilder BuildAvaloniaApp() =>
         ConfigureApp(AppBuilder.Configure<App>())
             .UsePlatformDetect()
             .LogToTrace();
+#endif
 
     /// <summary>
     /// 应用级配置(Arc 控件家族 + 主题 + 字案 + 桌面直读内核),与平台无关;

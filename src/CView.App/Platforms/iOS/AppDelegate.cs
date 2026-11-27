@@ -9,5 +9,5 @@ namespace CView.App.Platforms.iOS;
 public partial class AppDelegate : AvaloniaAppDelegate<App>
 {
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
-        Program.ConfigureApp(builder).LogToTrace();
+        global::CView.App.Program.ConfigureApp(builder).LogToTrace();
 }

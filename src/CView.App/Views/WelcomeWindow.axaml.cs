@@ -56,7 +56,7 @@ public partial class WelcomeWindow : Window
 
     private void OnProfileClicked(object? sender, RoutedEventArgs e)
     {
-        if (Vm is null || sender is not Button button)
+        if (Vm is null || sender is not Avalonia.Controls.Button button)
         {
             return;
         }

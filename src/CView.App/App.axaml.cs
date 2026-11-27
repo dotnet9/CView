@@ -11,7 +11,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace CView.App;
 
-public partial class App : Application
+public partial class App : Avalonia.Application
 {
     /// <summary>应用级宿主:服务注册集中在 <see cref="BuildHost" />,界面只取用。</summary>
     public IHost AppHost { get; private set; } = null!;
@@ -31,9 +31,17 @@ public partial class App : Application
             };
             desktop.ShutdownRequested += (_, _) => _ = AppHost.StopAsync(TimeSpan.FromSeconds(3));
         }
+        else if (ApplicationLifetime is IActivityApplicationLifetime factoryLifetime)
+        {
+            // 移动端(Avalonia 12):活动生命周期用工厂供给壳层视图。
+            factoryLifetime.MainViewFactory = () => new ShellView
+            {
+                DataContext = AppHost.Services.GetRequiredService<MainWindowViewModel>(),
+            };
+        }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
-            // 移动端(Android/iOS/平板):单视图生命周期,壳层 UserControl 直接挂。
+            // 兜底:平台只提供单视图生命周期时直接挂壳层。
             singleView.MainView = new ShellView
             {
                 DataContext = AppHost.Services.GetRequiredService<MainWindowViewModel>(),

@@ -7,6 +7,8 @@
     <TargetFrameworks>net11.0</TargetFrameworks>
     <TargetFrameworks Condition="'$(CVIEW_MOBILE)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
     <TargetFrameworks Condition="'$(CVIEW_IOS)' == 'true'">net11.0;net11.0-ios</TargetFrameworks>
+    <!-- iOS RID 集(Windows 上仅编译;打包/跑模拟器须 macOS) -->
+    <RuntimeIdentifiers Condition="'$(CVIEW_IOS)' == 'true'">iossimulator-x64;ios-arm64</RuntimeIdentifiers>
     <AssemblyName>CView</AssemblyName>
     <OutputType Condition="'$(TargetFramework)' == 'net11.0'">WinExe</OutputType>
     <OutputType Condition="'$(TargetFramework)' != 'net11.0' and '$(TargetFramework)' != ''">Exe</OutputType>
@@ -14,6 +16,8 @@
     <!-- Android/iOS(平板同 TFM)支持的最低系统版本 -->
     <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net11.0-android'">24</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net11.0-ios'">13.0</SupportedOSPlatformVersion>
+    <!-- 单工程多目标下显式声明 RID,restore 才会展开 per-RID 资产(按移动开关,桌面批不受影响) -->
+    <RuntimeIdentifiers Condition="'$(CVIEW_MOBILE)' == 'true'">android-arm64;android-x64</RuntimeIdentifiers>
     <!-- 默认走编译绑定;x:DataType 必须标注 -->
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- 侧边栏/工具栏图标来自 Lucide;全量编译省去逐个登记 -->

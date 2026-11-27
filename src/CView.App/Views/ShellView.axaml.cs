@@ -160,7 +160,7 @@ public partial class ShellView : UserControl
             PlaceholderText = label,
             MinWidth = 260,
         };
-        var result = await Dialog.ShowAsync(this, title, content: input, actions:
+        var result = await TKCode.Arc.Dialog.ShowAsync(this, title, content: input, actions:
         [
             new DialogAction("取消", null, ButtonVariant.Ghost),
             new DialogAction("确定", true, ButtonVariant.Primary),
