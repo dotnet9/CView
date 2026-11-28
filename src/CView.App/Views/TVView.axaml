@@ -184,7 +184,7 @@
   </Grid>
 
   <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行);Luma amber 胶囊 + 深字 -->
-  <Border IsVisible="{Binding ReminderBanner, Converter={x:Static ObjectConverters.IsNotNull}}"
+  <Border IsVisible="{Binding HasReminderBanner}"
           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,100,0,0"
           Padding="14,8" CornerRadius="12"
           Background="{arc:ArcDesignTokenResource Accent}"

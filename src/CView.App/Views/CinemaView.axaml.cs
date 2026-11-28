@@ -56,6 +56,8 @@ public partial class CinemaView : UserControl
             : card.Overview;
         PlayButton.Content = card.PlayButtonText;
         FavButton.Content = card.FavoriteText;
+        WantButton.Content = card.WantText;
+        RateButton.Content = card.MyRatingText;
 
         DetailPoster.Source = null;
         DetailBackdrop.Source = null;
@@ -102,6 +104,46 @@ public partial class CinemaView : UserControl
             FavButton.Content = card.FavoriteText;
         }
     }
+
+    private void OnWantClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vm?.Selected is { } card)
+        {
+            _vm.ToggleWant(card);
+            WantButton.Content = card.WantText;
+        }
+    }
+
+    /// <summary>个人星级:Tag 携带 1-5;「我的 ★n」按钮 = 清除。</summary>
+    private void OnRateClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vm?.Selected is { } card && sender is Avalonia.Controls.Button { Tag: string text }
+            && int.TryParse(text, out var rating))
+        {
+            _vm.SetMyRating(card, rating);
+            RateButton.Content = card.MyRatingText;
+        }
+    }
+
+    private void OnClearRatingClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vm?.Selected is { } card && card.MyRating > 0)
+        {
+            _vm.SetMyRating(card, 0);
+            RateButton.Content = card.MyRatingText;
+        }
+    }
+
+    /// <summary>点演员头像:进 TA 的作品页。</summary>
+    private void OnCastClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is not null && sender is Avalonia.Controls.Button { DataContext: CView.Content.Cinema.TmdbCastMember member })
+        {
+            _vm.OpenActor(member.Name);
+        }
+    }
+
+    private void OnCloseActorClicked(object? sender, RoutedEventArgs e) => _vm?.CloseActor();
 
     private void OnCloseDetailClicked(object? sender, RoutedEventArgs e) => _vm!.Selected = null;
 

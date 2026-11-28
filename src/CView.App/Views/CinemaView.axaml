@@ -120,6 +120,40 @@
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                    IsVisible="{Binding !HasCards}" />
 
+        <!-- 演员作品覆盖层:点详情头像进入 -->
+        <Border IsVisible="{Binding InActorMode}" Padding="16" ZIndex="40"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                Background="{DynamicResource LumaPanelFill}">
+          <Grid RowDefinitions="Auto,*">
+            <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,10">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="{Binding ActorName}" FontSize="17" FontWeight="SemiBold"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <TextBlock Text="{Binding ActorWorks.Count, StringFormat='{}{0} 部作品'}"
+                           VerticalAlignment="Center"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              </StackPanel>
+              <arc:Button DockPanel.Dock="Right" Content="✕ 退出作品页" Variant="Ghost"
+                          Click="OnCloseActorClicked" />
+            </DockPanel>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding ActorWorks}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CinemaCardViewModel">
+                    <views:CinemaCardView Margin="8" Mode="1"
+                                          Host="{Binding $parent[ItemsControl].DataContext}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
         <!-- 海报墙(书架/海报/卡片三态共用一套模板) -->
         <ScrollViewer IsVisible="{Binding !IsListView}" Padding="2,4">
           <ItemsControl ItemsSource="{Binding VisibleCards}">
@@ -200,8 +234,18 @@
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <arc:Button x:Name="PlayButton" Click="OnPlayClicked" />
                     <arc:Button x:Name="FavButton" Variant="Secondary" Click="OnFavClicked" />
+                    <arc:Button x:Name="WantButton" Variant="Secondary" Click="OnWantClicked" />
                     <arc:Button Content="↺ 重新匹配" Variant="Ghost" Click="OnRematchClicked" />
                     <arc:Button Content="导出 NFO" Variant="Ghost" Click="OnExportNfoClicked" />
+                  </StackPanel>
+                  <!-- 个人星级:★1-★5 + 清除 -->
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <arc:Button x:Name="RateButton" Variant="Ghost" Size="Small" Click="OnClearRatingClicked" />
+                    <arc:Button Content="★1" Variant="Ghost" Size="Small" Tag="1" Click="OnRateClicked" />
+                    <arc:Button Content="★2" Variant="Ghost" Size="Small" Tag="2" Click="OnRateClicked" />
+                    <arc:Button Content="★3" Variant="Ghost" Size="Small" Tag="3" Click="OnRateClicked" />
+                    <arc:Button Content="★4" Variant="Ghost" Size="Small" Tag="4" Click="OnRateClicked" />
+                    <arc:Button Content="★5" Variant="Ghost" Size="Small" Tag="5" Click="OnRateClicked" />
                   </StackPanel>
                 </StackPanel>
               </Grid>
@@ -224,14 +268,18 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="content:TmdbCastMember">
                       <StackPanel Width="64" Spacing="3">
-                        <Border Width="44" Height="44" CornerRadius="22"
-                                Background="{DynamicResource LumaGlassFill}"
-                                HorizontalAlignment="Center">
-                          <TextBlock Text="{Binding Name, Converter={x:Static views:InitialConverter.Instance}}"
-                                     FontSize="18" FontWeight="SemiBold" Opacity="0.7"
-                                     TextAlignment="Center" VerticalAlignment="Center"
-                                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                        </Border>
+                        <Button Click="OnCastClicked" Padding="0" Background="Transparent"
+                                BorderThickness="0" HorizontalContentAlignment="Center"
+                                ToolTip.Tip="看 TA 的其他作品">
+                          <Border Width="44" Height="44" CornerRadius="22"
+                                  Background="{DynamicResource LumaGlassFill}"
+                                  HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding Name, Converter={x:Static views:InitialConverter.Instance}}"
+                                       FontSize="18" FontWeight="SemiBold" Opacity="0.7"
+                                       TextAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                          </Border>
+                        </Button>
                         <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis"
                                    TextAlignment="Center"
                                    Foreground="{arc:ArcDesignTokenResource Foreground}" />

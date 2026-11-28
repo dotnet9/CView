@@ -42,6 +42,8 @@ public partial class CinemaCardViewModel : ObservableObject
         Cast = head.Cast;
         Matched = head.TmdbId is not null;
         Favorite = head.Favorite;
+        Want = head.Want;
+        MyRating = head.MyRating;
         SeasonCount = Episodes.Select(e => e.Season ?? 1).Distinct().Count();
         InitSeason();
     }
@@ -71,6 +73,23 @@ public partial class CinemaCardViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool Favorite { get; private set; }
+
+    /// <summary>想看(个人片单)。</summary>
+    [ObservableProperty]
+    public partial bool Want { get; private set; }
+
+    /// <summary>个人星级 0-5(0 = 未评)。</summary>
+    [ObservableProperty]
+    public partial int MyRating { get; private set; }
+
+    /// <summary>最后观看时间(Unix 毫秒;0 = 没看过),足迹排序用。</summary>
+    public long LastWatchedAtMs { get; private set; }
+
+    /// <summary>想看按钮文案。</summary>
+    public string WantText => Want ? "♥ 已想看" : "♡ 想看";
+
+    /// <summary>个人星级按钮文案。</summary>
+    public string MyRatingText => MyRating > 0 ? $"我的 ★{MyRating}" : "☆ 评分";
 
     /// <summary>当前续播集(电影=本片;剧集=第一集未看完的分集)。</summary>
     public CinemaMovie? ResumeTarget { get; private set; }
@@ -127,6 +146,7 @@ public partial class CinemaCardViewModel : ObservableObject
         Resume = null;
         Watched = false;
         ProgressFraction = 0;
+        LastWatchedAtMs = 0;
 
         if (IsSeries)
         {
@@ -134,6 +154,11 @@ public partial class CinemaCardViewModel : ObservableObject
             {
                 if (progressMap.TryGetValue(episode.FilePath, out var pos))
                 {
+                    if (pos.UpdatedAtMs > LastWatchedAtMs)
+                    {
+                        LastWatchedAtMs = pos.UpdatedAtMs;
+                    }
+
                     if (IsFinished(pos))
                     {
                         WatchedCount++;
@@ -168,6 +193,7 @@ public partial class CinemaCardViewModel : ObservableObject
             ResumeTarget = Head;
             if (progressMap.TryGetValue(Head.FilePath, out var pos))
             {
+                LastWatchedAtMs = pos.UpdatedAtMs;
                 if (IsFinished(pos))
                 {
                     Watched = true;
@@ -203,7 +229,36 @@ public partial class CinemaCardViewModel : ObservableObject
     {
         Favorite = favorite;
         OnPropertyChanged(nameof(Favorite));
+        OnPropertyChanged(nameof(FavoriteText));
     }
+
+    /// <summary>想看/星级就位(库写回后由影院面板调用)。</summary>
+    public void SetWant(bool want)
+    {
+        Want = want;
+        OnPropertyChanged(nameof(Want));
+        OnPropertyChanged(nameof(WantText));
+    }
+
+    public void SetMyRating(int rating)
+    {
+        MyRating = rating;
+        OnPropertyChanged(nameof(MyRating));
+        OnPropertyChanged(nameof(MyRatingText));
+    }
+
+    /// <summary>足迹时间就位(重建进度时回填;取该卡全部集的最后观看时间最大值)。</summary>
+    public void SetLastWatched(long updatedAtMs)
+    {
+        LastWatchedAtMs = updatedAtMs;
+        OnPropertyChanged(nameof(LastWatchedLine));
+    }
+
+    /// <summary>足迹页的一行时间(如「昨天 20:31」);没看过为空。</summary>
+    public string LastWatchedLine => LastWatchedAtMs <= 0
+        ? string.Empty
+        : DateTimeOffset.FromUnixTimeMilliseconds(LastWatchedAtMs).ToLocalTime()
+            .ToString("MM-dd HH:mm");
 
     // —— 详情页与卡片角标用的展示字段 ——
 

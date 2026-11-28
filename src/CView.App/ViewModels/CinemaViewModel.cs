@@ -33,7 +33,7 @@ public partial class CinemaViewModel : ObservableObject
         _playback = playback;
         PlayerFactory = playerFactory;
         _playFile = playFile;
-        foreach (var name in new[] { "全部", "电影", "电视剧", "追剧", "未匹配", "网盘" })
+        foreach (var name in new[] { "全部", "电影", "电视剧", "追剧", "想看", "足迹", "未匹配", "网盘" })
         {
             CategoryChips.Add(new CinemaChipViewModel(name, name == "全部",
                 chip => SetCategory(chip.Name)));
@@ -521,6 +521,80 @@ public partial class CinemaViewModel : ObservableObject
         }
     }
 
+    /// <summary>想看开关(整系列同改;想看分类下取消即从墙上消失)。</summary>
+    public void ToggleWant(CinemaCardViewModel card)
+    {
+        var target = !card.Want;
+        foreach (var episode in card.Episodes)
+        {
+            _db.SetWant(episode.FilePath, target);
+        }
+
+        card.SetWant(target);
+        StatusLine = target ? $"已把「{card.Title}」加入想看" : $"已把「{card.Title}」移出想看";
+        if (Category == "想看")
+        {
+            ApplyFilters();
+        }
+    }
+
+    /// <summary>个人星级(整系列同分;0 = 清除)。</summary>
+    public void SetMyRating(CinemaCardViewModel card, int rating)
+    {
+        foreach (var episode in card.Episodes)
+        {
+            _db.SetMyRating(episode.FilePath, rating);
+        }
+
+        card.SetMyRating(rating);
+        StatusLine = rating == 0
+            ? $"已清除「{card.Title}」的评分"
+            : $"「{card.Title}」评 ★{rating}";
+    }
+
+    // —— 演员作品页:点详情侧栏的头像,列出该演员在本库的全部作品 ——
+
+    /// <summary>演员作品墙(演员覆盖层)。</summary>
+    public ObservableCollection<CinemaCardViewModel> ActorWorks { get; } = new();
+
+    [ObservableProperty]
+    public partial string ActorName { get; set; } = string.Empty;
+
+    /// <summary>演员覆盖层可见(优先级高于海报墙)。</summary>
+    public bool InActorMode => ActorWorks.Count > 0;
+
+    public bool HasActorWorks => ActorWorks.Count > 0;
+
+    /// <summary>打开某演员的作品页(按卡片 Cast 匹配)。</summary>
+    public void OpenActor(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        ActorName = name;
+        ActorWorks.Clear();
+        foreach (var card in Cards.Where(c => c.Cast.Any(a =>
+                     string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase))))
+        {
+            ActorWorks.Add(card);
+        }
+
+        OnPropertyChanged(nameof(InActorMode));
+        OnPropertyChanged(nameof(HasActorWorks));
+        StatusLine = ActorWorks.Count > 0
+            ? $"{name} · {ActorWorks.Count} 部作品"
+            : $"{name} · 库内暂无其他作品";
+    }
+
+    public void CloseActor()
+    {
+        ActorWorks.Clear();
+        OnPropertyChanged(nameof(InActorMode));
+        OnPropertyChanged(nameof(HasActorWorks));
+    }
+
     /// <summary>播放窗口关闭后刷新观看状态(重建卡片,保留选中)。</summary>
     public void RefreshProgress()
     {
@@ -681,6 +755,15 @@ public partial class CinemaViewModel : ObservableObject
             // 在看的剧集(看过≥1集且没看完);卡片级的看/没看口径由 CinemaCardViewModel 统一算。
             cards = cards.Where(c => c.IsSeries && c.IsWatching);
         }
+        else if (Category == "想看")
+        {
+            cards = cards.Where(c => c.Want);
+        }
+        else if (Category == "足迹")
+        {
+            // 看过(有观看记录)的影片,按最后观看时间倒序——这是足迹页的口径。
+            cards = cards.Where(c => c.LastWatchedAtMs > 0);
+        }
         else if (Category == "全部" && SearchText.Trim().Length == 0)
         {
             // 全部分类默认不夹带网盘行,网盘在专属分类里看;搜索时放行全库。
@@ -721,15 +804,17 @@ public partial class CinemaViewModel : ObservableObject
             cards = cards.Where(c => c.SearchText.Contains(q));
         }
 
-        cards = SortIndex switch
-        {
-            0 => cards.OrderByDescending(c => c.Head.AddedAt).ThenBy(c => c.Title),
-            1 => cards.OrderBy(c => c.Title, StringComparer.CurrentCulture),
-            2 => cards.OrderByDescending(c => c.Year ?? 0),
-            3 => cards.OrderByDescending(c => c.Rating ?? 0),
-            4 => cards.OrderByDescending(c => c.RuntimeMinutes ?? 0),
-            _ => cards,
-        };
+        cards = Category == "足迹"
+            ? cards.OrderByDescending(c => c.LastWatchedAtMs).ThenByDescending(c => c.Head.AddedAt)
+            : SortIndex switch
+            {
+                0 => cards.OrderByDescending(c => c.Head.AddedAt).ThenBy(c => c.Title),
+                1 => cards.OrderBy(c => c.Title, StringComparer.CurrentCulture),
+                2 => cards.OrderByDescending(c => c.Year ?? 0),
+                3 => cards.OrderByDescending(c => c.Rating ?? 0),
+                4 => cards.OrderByDescending(c => c.RuntimeMinutes ?? 0),
+                _ => cards,
+            };
 
         VisibleCards.Clear();
         foreach (var card in cards)

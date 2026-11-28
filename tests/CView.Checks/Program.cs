@@ -1125,6 +1125,22 @@ void RunCinemaChecks()
     Expect(db.GetAll().Single(m => m.FilePath == episodes[0].FilePath).Favorite,
         "收藏开关落库");
 
+    // M31:想看 / 个人星级 往返 + 批量读。
+    db.SetWant(episodes[0].FilePath, true);
+    db.SetMyRating(episodes[1].FilePath, 4);
+    var wantStates = db.GetWantStates(episodes.Select(e => e.FilePath).ToList());
+    var ratingStates = db.GetMyRatingStates(episodes.Select(e => e.FilePath).ToList());
+    Expect(wantStates[episodes[0].FilePath] && !wantStates[episodes[1].FilePath],
+        "想看开关按文件键落库");
+    Expect(ratingStates[episodes[1].FilePath] == 4 && ratingStates[episodes[2].FilePath] == 0,
+        "个人星级 0-5 落库,未评为 0");
+    db.SetMyRating(episodes[1].FilePath, 0);
+    Expect(db.GetMyRatingStates([episodes[1].FilePath])[episodes[1].FilePath] == 0,
+        "星级清零");
+    db.SetWant(episodes[0].FilePath, false);
+    Expect(!db.GetWantStates([episodes[0].FilePath])[episodes[0].FilePath],
+        "取消想看");
+
     // 旧库升级:按旧表结构建库再打开,新列自动补齐。
     var oldDbPath = Path.Combine(work, "Old.db");
     using (var old = new SqliteConnection($"Data Source={oldDbPath}"))

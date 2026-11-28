@@ -24,7 +24,9 @@ public sealed record CinemaMovie(
     string? CastJson = null,
     long AddedAt = 0,
     bool Favorite = false,
-    string Source = "local")
+    string Source = "local",
+    bool Want = false,
+    int MyRating = 0)
 {
     public bool IsSeries => Kind == "series";
 
@@ -258,7 +260,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating
             FROM movies
             WHERE tmdb_id IS NOT NULL AND (poster_path IS NULL OR poster_path = '')
             ORDER BY added_at
@@ -294,7 +296,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating
             FROM movies
             WHERE tmdb_id IS NULL
             ORDER BY CASE WHEN series_title IS NOT NULL THEN 1 ELSE 0 END, title, season, episode
@@ -329,7 +331,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating
             FROM movies
             ORDER BY COALESCE(series_title, title), season, episode, title
             """;
@@ -401,6 +403,82 @@ public sealed class CinemaDatabase
         command.Parameters.AddWithValue("$f", favorite ? "1" : "0");
         command.Parameters.AddWithValue("$p", filePath);
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>想看开关(剧集传首集键即整系列各集同改由调用方循环)。</summary>
+    public void SetWant(string filePath, bool want)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE movies SET want = $w WHERE file_path = $p";
+        command.Parameters.AddWithValue("$w", want ? "1" : "0");
+        command.Parameters.AddWithValue("$p", filePath);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>个人星级 0-5(0 = 清除)。</summary>
+    public void SetMyRating(string filePath, int rating)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE movies SET my_rating = $r WHERE file_path = $p";
+        command.Parameters.AddWithValue("$r", Math.Clamp(rating, 0, 5));
+        command.Parameters.AddWithValue("$p", filePath);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>读一批影片的想看态(file_path → want)。</summary>
+    public IReadOnlyDictionary<string, bool> GetWantStates(IReadOnlyList<string> paths)
+    {
+        var map = new Dictionary<string, bool>();
+        if (paths.Count == 0)
+        {
+            return map;
+        }
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            $"SELECT file_path, want FROM movies WHERE file_path IN ({string.Join(',', paths.Select((_, i) => $"$p{i}"))})";
+        for (var i = 0; i < paths.Count; i++)
+        {
+            command.Parameters.AddWithValue($"$p{i}", paths[i]);
+        }
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            map[reader.GetString(0)] = reader.GetString(1) == "1";
+        }
+
+        return map;
+    }
+
+    /// <summary>读一批影片的个人星级(file_path → 0-5)。</summary>
+    public IReadOnlyDictionary<string, int> GetMyRatingStates(IReadOnlyList<string> paths)
+    {
+        var map = new Dictionary<string, int>();
+        if (paths.Count == 0)
+        {
+            return map;
+        }
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            $"SELECT file_path, my_rating FROM movies WHERE file_path IN ({string.Join(',', paths.Select((_, i) => $"$p{i}"))})";
+        for (var i = 0; i < paths.Count; i++)
+        {
+            command.Parameters.AddWithValue($"$p{i}", paths[i]);
+        }
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            map[reader.GetString(0)] = (int)reader.GetInt64(1);
+        }
+
+        return map;
     }
 
     /// <summary>按文件键移除影片行(本地路径或网盘云端键);返回删除行数。不动文件本体。</summary>
@@ -520,6 +598,8 @@ public sealed class CinemaDatabase
         var rating = reader.IsDBNull(7) ? null : (double?)reader.GetDouble(7);
         var addedAt = reader.IsDBNull(16) ? 0L : reader.GetInt64(16);
         var source = reader.FieldCount > 18 && !reader.IsDBNull(18) ? reader.GetString(18) : "local";
+        var want = reader.FieldCount > 19 && !reader.IsDBNull(19) && reader.GetString(19) == "1";
+        var myRating = reader.FieldCount > 20 && !reader.IsDBNull(20) ? (int)reader.GetInt64(20) : 0;
         return new CinemaMovie(
             reader.GetString(0), reader.GetString(1),
             reader.IsDBNull(2) ? null : (int?)reader.GetInt32(2),
@@ -537,7 +617,9 @@ public sealed class CinemaDatabase
             reader.IsDBNull(15) ? null : reader.GetString(15),
             addedAt,
             reader.IsDBNull(17) ? false : reader.GetString(17) == "1",
-            source);
+            source,
+            want,
+            myRating);
     }
 
     private static long Count(SqliteConnection connection, SqliteTransaction transaction,
@@ -630,6 +712,8 @@ public sealed class CinemaDatabase
                      ("added_at", "ALTER TABLE movies ADD COLUMN added_at INTEGER"),
                      ("favorite", "ALTER TABLE movies ADD COLUMN favorite TEXT NOT NULL DEFAULT '0'"),
                      ("source", "ALTER TABLE movies ADD COLUMN source TEXT NOT NULL DEFAULT 'local'"),
+                     ("want", "ALTER TABLE movies ADD COLUMN want TEXT NOT NULL DEFAULT '0'"),
+                     ("my_rating", "ALTER TABLE movies ADD COLUMN my_rating INTEGER NOT NULL DEFAULT 0"),
                  })
         {
             if (!existing.Contains(column))

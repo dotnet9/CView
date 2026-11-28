@@ -877,6 +877,11 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial string ReminderBanner { get; set; } = string.Empty;
 
+    /// <summary>横幅可见性:字符串非空才算(IsNotNull 对 "" 也返回 true,会常驻空横幅)。</summary>
+    public bool HasReminderBanner => ReminderBanner.Length > 0;
+
+    partial void OnReminderBannerChanged(string value) => OnPropertyChanged(nameof(HasReminderBanner));
+
     /// <summary>横幅对应的提醒(供「去播」按钮)。</summary>
     public TVReminder? ReminderDue { get; private set; }
 
