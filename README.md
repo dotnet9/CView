@@ -71,3 +71,7 @@ dotnet build src/CView.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包�
 - [x] M29 跨端与清单互导:壳层抽为 ShellView(桌面窗口/移动单视图共用),窗口展示统一 AppDialogs;单工程多目标(桌面 net11.0 / `-p:CVIEW_MOBILE=true` 出 Android APK / `-p:CVIEW_IOS=true` iOS 编译),平台薄类按 Avalonia 12 官方模板(非泛型 MainActivity / AvaloniaAndroidApplication MainViewFactory / UIApplication.Main);
   外部清单互导:解析/生成上游导出 JSON(线格式标签兼容),电视条目(M3U+EPG)拉取入库,CMS 接口源进资源模块,网页适配器源明确跳过回报,双向互通
 - [x] M30 AI 助手效果界面:回复正文 Arc Markdown 富文本渲染(TKCode.Arc.Markdown,UseArcMarkdown);执行轨迹折叠卡(每轮工具调用摘要收进卡片,默认收起)+ 耗时步数元信息行;跟进建议 chips(搜更新/播放第一条/加入稍后看,点按即发送);重新生成(回滚到最后一条用户消息重跑)与复制原文
+- [x] M31 影院深水区一:想看(♡/♥,整系列同改,分类墙)与个人星级(★1-5+清除)入库(want/my_rating 列+批量读+撤销);分类加「想看」「足迹」(有观看记录的影片按最后观看时间倒序);详情侧栏演员头像点进「演员作品页」覆盖层(按 Cast 匹配全库);修复 TV 提醒横幅空串常驻
+- [x] M32 网络影院独立模块:NetworkCinema.db——CMS 影视源聚合(逐启用源拉电影/电视剧类目前 2 页),条目按「归一化标题+年份」跨源归并(「N 源」角标);海报墙 全部/电影/电视剧/关注/继续观看;详情选源芯片→分集网格(播放缓存优先,失败逐源重拉),TMDB 补全(剧/影分支,海报直写),关注,更新日历(近 14 天按天归组);播放进度键 nc:slug:group:ep 换源不丢;侧栏入口+设置开关;18 项 NC DB 离线断言
+- [x] M33 网络资源演员页/关注:详情的 vod_actor 拆芯片(☆/♥ 单独关注),点演员跨启用源 wd 搜索合并结果进「演员作品页」覆盖层;左栏「♥ 关注」入口列出已关注演员直达作品页;follows 表(去重 upsert/取关)
+- [x] M34 网络电视深水区:EPG 时间轴(GetTimeline 前后 6/12h 节目条,宽度=时长比例,正在播强调;点击过去的回看/未来的设提醒);分组维度切换「按分组/按地区」(RegionClassifier 关键词映射,group-title+频道名兜底,未命中落其他);录完整节目(按 EPG 估剩余时长,上限 4h)
