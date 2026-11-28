@@ -5,6 +5,7 @@
         x:Class="CView.App.Views.EditorWindow"
         x:DataType="vm:EditorViewModel"
         Title="{Binding Title}"
+        Icon="/Assets/logo.ico"
         Background="#141414" Width="1000" Height="720">
 
   <Grid RowDefinitions="*,Auto" Margin="12" RowSpacing="10">

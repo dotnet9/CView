@@ -4,7 +4,8 @@
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
         x:Class="CView.App.Views.WelcomeWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="CView · 欢迎拾起每一段时光"
+        Title="晰览 CView · 欢迎拾起每一段时光"
+        Icon="/Assets/logo.ico"
         Width="720" Height="560"
         CanResize="False"
         Background="{arc:ArcDesignTokenResource Background}"
@@ -13,8 +14,9 @@
   <ScrollViewer Padding="40,32">
     <StackPanel Spacing="18" HorizontalAlignment="Center" MaxWidth="560">
 
-      <StackPanel HorizontalAlignment="Center" Spacing="6">
-        <TextBlock Text="CView" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"
+      <StackPanel HorizontalAlignment="Center" Spacing="10">
+        <Image Source="/Assets/logo.png" Width="72" Height="72" HorizontalAlignment="Center" />
+        <TextBlock Text="晰览 CView" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <Border Height="3" Width="120" HorizontalAlignment="Center" CornerRadius="2"
                 Background="{DynamicResource LumaBrandGradient}" />

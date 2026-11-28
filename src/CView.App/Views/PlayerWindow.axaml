@@ -6,6 +6,7 @@
         x:Class="CView.App.Views.PlayerWindow"
         x:DataType="vm:PlayerViewModel"
         Title="{Binding Title}"
+        Icon="/Assets/logo.ico"
         Background="#0A0A0A"
         Width="1280" Height="720">
 

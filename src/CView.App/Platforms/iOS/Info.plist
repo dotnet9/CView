@@ -3,7 +3,7 @@
 <plist version="1.0">
   <dict>
     <key>CFBundleDisplayName</key>
-    <string>CView</string>
+    <string>晰览</string>
     <key>CFBundleIdentifier</key>
     <string>com.dotnet9.cview</string>
     <key>CFBundleShortVersionString</key>

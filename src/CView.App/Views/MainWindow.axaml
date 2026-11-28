@@ -3,8 +3,18 @@
                xmlns:views="using:CView.App.Views"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                x:Class="CView.App.Views.MainWindow"
-               Title="CView"
+               Title="晰览 CView"
+               Icon="/Assets/logo.ico"
                Width="1360" Height="860">
+
+  <!-- Arc 自绘标题栏不渲染窗口图标:替换宿主 TitleBar,logo 放 Icon 槽(模板顺序:图标 → 标题)。 -->
+  <arc:ArcWindow.TitleBar>
+    <arc:TitleBar Title="晰览 CView">
+      <arc:TitleBar.Icon>
+        <Image Source="/Assets/logo.png" />
+      </arc:TitleBar.Icon>
+    </arc:TitleBar>
+  </arc:ArcWindow.TitleBar>
 
   <!-- 全部壳层内容在 ShellView:桌面挂窗口,移动端单视图直接挂。 -->
   <views:ShellView />

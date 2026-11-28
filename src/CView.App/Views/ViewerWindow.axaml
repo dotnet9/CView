@@ -5,6 +5,7 @@
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
         x:DataType="vm:ViewerViewModel"
         Title="{Binding Current.FileName}"
+        Icon="/Assets/logo.ico"
         Background="#111111"
         WindowState="Maximized">
 

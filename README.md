@@ -1,4 +1,6 @@
-# CView
+# 晰览 CView
+
+中文名「晰览」:清晰之「晰」,一览之「览」——把照片与影片看得清楚、览得尽兴;「晰」音近字母 C,与 CView 同源。品牌标识见根目录 `logo.svg / logo.png / logo.ico`(白「C」取景弧 + 中心焦点圆点,Luma 品牌渐变底)。
 
 本地优先的照片与媒体库,C# + Avalonia + TKCode.Arc(视觉复刻拾光 Luma 2.0),目标桌面(Windows / Linux / macOS)与移动端(Android / iOS / 平板)。
 
