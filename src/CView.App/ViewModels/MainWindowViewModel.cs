@@ -1224,8 +1224,9 @@ public partial class MainWindowViewModel : ObservableObject
             .Select(a => a.CapturedAt);
         foreach (var (start, end, count) in CView.Core.Media.GalleryGrouping.TripClusters(captured, 2, 6))
         {
-            var startText = DateTimeOffset.FromUnixTimeMilliseconds(start).ToString("yyyy-MM-dd");
-            var endText = DateTimeOffset.FromUnixTimeMilliseconds(end).ToString("yyyy-MM-dd");
+            // CapturedAt 全库统一秒级(扫描入库 ToUnixTimeSeconds),渲染也按秒。
+            var startText = DateTimeOffset.FromUnixTimeSeconds(start).ToString("yyyy-MM-dd");
+            var endText = DateTimeOffset.FromUnixTimeSeconds(end).ToString("yyyy-MM-dd");
             TripGroups.Add(new TripGroupViewModel(
                 start == end ? startText : $"{startText} ~ {endText}", count, start, end));
         }
