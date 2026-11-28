@@ -95,10 +95,11 @@
         </ItemsControl>
       </Border>
 
-      <!-- 选中频道详情条(过窄时横向滚动,不越界) -->
+      <!-- 选中频道详情条(过窄时横向滚动,不越界);未选中整条隐藏,44px logo 槽不残留杂块 -->
       <Border Grid.Row="2" Padding="12,8" CornerRadius="14"
               BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-              Background="{arc:ArcDesignTokenResource SurfaceRaised}">
+              Background="{arc:ArcDesignTokenResource SurfaceRaised}"
+              IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
           <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10" MinWidth="520">
           <Image Grid.Column="0" Source="{Binding SelectedLogo}" Width="40" Height="40"
