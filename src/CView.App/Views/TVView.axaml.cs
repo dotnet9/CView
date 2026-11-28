@@ -29,12 +29,14 @@ public partial class TVView : UserControl
             if (_boundVm is not null)
             {
                 _boundVm.PropertyChanged -= OnVmPropertyChanged;
+                _boundVm.PlayRequestedEvent -= OnVmPlayRequested;
             }
 
             _boundVm = DataContext as TVViewModel;
             if (_boundVm is not null)
             {
                 _boundVm.PropertyChanged += OnVmPropertyChanged;
+                _boundVm.PlayRequestedEvent += OnVmPlayRequested;
             }
 
             BindMultiviewVideos();
@@ -42,6 +44,23 @@ public partial class TVView : UserControl
     }
 
     private TVViewModel? _boundVm;
+
+    /// <summary>时间轴回看的播放请求(非直播语境:catchup URL 交给路由)。</summary>
+    private void OnVmPlayRequested(object? sender, (string Title, Uri Url) request)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window || _boundVm is null)
+        {
+            return;
+        }
+
+        _ = OpenCatchupAsync(_boundVm, request.Title, request.Url, window);
+    }
+
+    private async Task OpenCatchupAsync(TVViewModel vm, string title, Uri url, Window window)
+    {
+        var player = await PlayerViewModel.CreateAsync(vm.PlayerFactory, title, url);
+        _ = AppDialogs.ShowModalAsync(window, new PlayerWindow(player));
+    }
 
     /// <summary>槽位或开关变化时重绑四路 VideoView(VideoView 靠代码后置挂 MediaPlayer)。</summary>
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -111,6 +130,16 @@ public partial class TVView : UserControl
         var player = await PlayerViewModel.CreateAsync(
             vm.PlayerFactory, channel.Name, new Uri(channel.Url), isLive: true);
         _ = AppDialogs.ShowModalAsync(window, new PlayerWindow(player));
+    }
+
+    /// <summary>点时间轴条目:过去的回看、未来的设提醒(口径在 VM)。</summary>
+    private void OnTimelineClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TVViewModel vm
+            && sender is Avalonia.Controls.Button { DataContext: TVViewModel.TVTimelineItem item })
+        {
+            vm.TimelineItemClicked(item);
+        }
     }
 
     /// <summary>数字键切台、↑↓ 换台、回车开播;输入框聚焦时不拦。</summary>

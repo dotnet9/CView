@@ -328,6 +328,35 @@ public sealed class TVDatabase
         return list;
     }
 
+    /// <summary>
+    /// 时间轴窗口:覆盖 [atMs − backMs, atMs + forwardMs] 的节目(至少含正在播的一档),
+    /// 按开播排序;EPG 缺失时返回空表。时间轴可视化与「录完整节目」取时长都用它。
+    /// </summary>
+    public IReadOnlyList<TVProgram> GetTimeline(string channelId, long atMs,
+        long backMs = 6 * 3600 * 1000, long forwardMs = 12 * 3600 * 1000)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT title, subtitle, overview, start_ms, end_ms FROM programs
+            WHERE channel_id = $id AND end_ms > $from AND start_ms < $to
+            ORDER BY start_ms
+            LIMIT 120
+            """;
+        command.Parameters.AddWithValue("$id", channelId);
+        command.Parameters.AddWithValue("$from", atMs - backMs);
+        command.Parameters.AddWithValue("$to", atMs + forwardMs);
+        using var reader = command.ExecuteReader();
+        var list = new List<TVProgram>();
+        while (reader.Read())
+        {
+            list.Add(ReadProgram(reader));
+        }
+
+        return list;
+    }
+
     // —— 节目提醒 ——
 
     /// <summary>设提醒:同一频道同一开播时间幂等(已存在直接返回其 ID)。</summary>

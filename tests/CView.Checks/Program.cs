@@ -848,6 +848,22 @@ void RunTVChecks()
         XmltvParser.ParseXmltvDate("20261125150000 +0800")!.Value);
     Expect(laterMap.Count == 0, "档期外一屏节目单为空");
 
+    // M34:时间轴窗口 + 地区分类。
+    var timeline = db.GetTimeline(first.Id, nowMs);
+    Expect(timeline.Count == 2 && timeline[0].Title == "新闻联播" && timeline[1].Title == "天气预报",
+        "时间轴取覆盖窗口的全部节目");
+    Expect(db.GetTimeline("no-such-channel", nowMs).Count == 0, "无节目频道时间轴为空");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify("CCTV-1 综合", null) == "中国大陆",
+        "央视归中国大陆");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify("TVB 資訊台", null) == "香港", "TVB 归香港");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify("广东体育", null) == "中国大陆", "省级归中国大陆");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify("凤凰中文", null) == "香港", "凤凰归香港");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify("NHK World", null) == "日本", "NHK 归日本");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify("Sky Sports", null) == "英国", "Sky 归英国");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify("некий канал", null) is null,
+        "未命中关键词落其他");
+    Expect(CView.Content.Iptv.RegionClassifier.Classify(null, "凤凰资讯") == "香港", "无分组时按频道名兜底");
+
     db.DeletePlaylist(playlistId);
     Expect(db.GetPlaylists().Count == 0 && db.GetChannels(playlistId).Count == 0,
         "删除列表级联清掉频道与节目");

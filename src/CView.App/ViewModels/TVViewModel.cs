@@ -174,6 +174,31 @@ public partial class TVViewModel : ObservableObject
     {
         GroupChips.Clear();
         GroupChips.Add(new CinemaChipViewModel("全部", true, chip => SelectGroup(chip), string.Empty));
+
+        if (DimensionIndex == 1)
+        {
+            // 地区维度:按 group-title + 频道名关键词归进地区组。
+            foreach (var region in CView.Content.Iptv.RegionClassifier.Regions)
+            {
+                var count = channels.Count(c =>
+                    CView.Content.Iptv.RegionClassifier.Classify(c.GroupTitle, c.Name) == region);
+                if (count > 0)
+                {
+                    GroupChips.Add(new CinemaChipViewModel($"{region} {count}", false,
+                        chip => SelectGroup(chip), $"r:{region}"));
+                }
+            }
+
+            var others = channels.Count(c => CView.Content.Iptv.RegionClassifier.Classify(c.GroupTitle, c.Name) is null);
+            if (others > 0)
+            {
+                GroupChips.Add(new CinemaChipViewModel($"其他 {others}", false,
+                    chip => SelectGroup(chip), "r:其他"));
+            }
+
+            return;
+        }
+
         foreach (var group in channels
                      .Select(c => c.GroupTitle?.Trim())
                      .Where(g => !string.IsNullOrEmpty(g))
@@ -182,9 +207,27 @@ public partial class TVViewModel : ObservableObject
                      .Take(24))
         {
             GroupChips.Add(new CinemaChipViewModel(
-                $"{group.Key} {group.Count()}", false, chip => SelectGroup(chip), group.Key));
+                $"{group.Key} {group.Count()}", false, chip => SelectGroup(chip), $"g:{group.Key}"));
         }
     }
+
+    /// <summary>分组维度循环:按分组 → 按地区 → 按分组(重建芯片与墙面)。</summary>
+    [RelayCommand]
+    public void CycleDimension()
+    {
+        DimensionIndex = (DimensionIndex + 1) % DimensionLabels.Count;
+        _selectedGroupChip = null;
+        RebuildGroups(_allItems.Select(i => i.Channel).ToList());
+        RebuildWall();
+        OnPropertyChanged(nameof(DimensionLabel));
+    }
+
+    public IReadOnlyList<string> DimensionLabels => ["按分组", "按地区"];
+
+    public string DimensionLabel => DimensionLabels[DimensionIndex];
+
+    [ObservableProperty]
+    public partial int DimensionIndex { get; set; }
 
     private CinemaChipViewModel? _selectedGroupChip;
 
@@ -209,7 +252,18 @@ public partial class TVViewModel : ObservableObject
 
         if (_selectedGroupChip is { Value.Length: > 0 } group)
         {
-            items = items.Where(i => i.GroupTitle == group.Value);
+            // 芯片值带维度前缀:g:分组名 / r:地区名(其他=分类不了的)。
+            if (group.Value.StartsWith("r:", StringComparison.Ordinal))
+            {
+                var region = group.Value[2..];
+                items = region == "其他"
+                    ? items.Where(i => CView.Content.Iptv.RegionClassifier.Classify(i.GroupTitle, i.Name) is null)
+                    : items.Where(i => CView.Content.Iptv.RegionClassifier.Classify(i.GroupTitle, i.Name) == region);
+            }
+            else
+            {
+                items = items.Where(i => i.GroupTitle == group.Value[2..]);
+            }
         }
 
         if (playlist is not null)
@@ -721,6 +775,67 @@ public partial class TVViewModel : ObservableObject
     [RelayCommand]
     private void CancelRecord() => _recordCts?.Cancel();
 
+    /// <summary>录完整节目(M34):当前节目播到结束(EPG 时长);上限 4 小时,需要 ffmpeg 与节目单。</summary>
+    [RelayCommand]
+    private async Task RecordFullProgramAsync()
+    {
+        if (SelectedItem is not { } item || IsRecording)
+        {
+            return;
+        }
+
+        if (NowProgram is not { } program)
+        {
+            StatusLine = "当前频道没有节目单,无法估节目时长;用「录 30 秒」或等 EPG。";
+            return;
+        }
+
+        var remaining = (program.EndMs - DateTimeOffset.Now.ToUnixTimeMilliseconds()) / 1000;
+        if (remaining <= 0)
+        {
+            StatusLine = "当前节目已到尾声;等下一档开播再录。";
+            return;
+        }
+
+        remaining = Math.Min(remaining, 4 * 3600);
+        var ffmpeg = FfmpegPaths.Resolve();
+        if (ffmpeg is null)
+        {
+            StatusLine = "未找到 ffmpeg,录制不可用。";
+            return;
+        }
+
+        var dir = Path.Combine(Path.GetDirectoryName(_db.DbPath) ?? ".", "Clips");
+        Directory.CreateDirectory(dir);
+        var safeName = string.Concat(item.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        var target = Path.Combine(dir, $"{safeName}-{DateTime.Now:yyyyMMdd-HHmmss}-full.ts");
+
+        IsRecording = true;
+        _recordCts = new CancellationTokenSource();
+        StatusLine = $"录制完整节目:{item.Name}「{program.Title}」约 {remaining / 60} 分钟 → Clips/";
+        try
+        {
+            var result = await TvClipRecorder.RecordAsync(ffmpeg, item.Channel.Url, target, (int)remaining,
+                _recordCts.Token);
+            StatusLine = result.Bytes > 0
+                ? $"录制完成:{Path.GetFileName(result.TargetFile)}({result.Bytes / 1024 / 1024} MB)"
+                : "录制失败:源不可达(流拷贝已退出)。";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusLine = "录制已取消(已录部分保留)。";
+        }
+        catch (Exception ex)
+        {
+            StatusLine = $"录制失败:{ex.Message}";
+        }
+        finally
+        {
+            IsRecording = false;
+            _recordCts = null;
+        }
+    }
+
     public void RefreshNowNext()
     {
         var channel = SelectedItem?.Channel;
@@ -742,7 +857,95 @@ public partial class TVViewModel : ObservableObject
         NextLine = NextProgram is null
             ? string.Empty
             : $"接下来 {HHmm(NextProgram.StartMs)} {NextProgram.Title}";
+        RebuildTimeline(channel.Id);
     }
+
+    // —— EPG 时间轴(M34):选中频道前后 6/12 小时的节目条,宽度按时长比例 ——
+
+    /// <summary>时间轴条目(现在播的强调,过去的可回看,未来的可设提醒)。</summary>
+    public sealed record TVTimelineItem(
+        TVProgram Program, string TimeText, double Width, bool IsNow, bool IsPast)
+    {
+        public string Title => Program.Title;
+    }
+
+    public ObservableCollection<TVTimelineItem> TimelineItems { get; } = new();
+
+    /// <summary>时间轴可见:有 EPG 数据。</summary>
+    public bool HasTimeline => TimelineItems.Count > 0;
+
+    private void RebuildTimeline(string channelId)
+    {
+        var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+        TimelineItems.Clear();
+        foreach (var program in _db.GetTimeline(channelId, now))
+        {
+            var minutes = Math.Max(1, (program.EndMs - program.StartMs) / 60000);
+            var width = Math.Clamp(minutes / 10.0, 46, 240);
+            TimelineItems.Add(new TVTimelineItem(
+                program,
+                $"{HHmm(program.StartMs)} {program.Title}",
+                width,
+                program.StartMs <= now && now < program.EndMs,
+                program.EndMs <= now));
+        }
+
+        OnPropertyChanged(nameof(HasTimeline));
+    }
+
+    /// <summary>点时间轴条目:过去的回看,未来的设提醒,当前忽略。</summary>
+    public void TimelineItemClicked(TVTimelineItem item)
+    {
+        if (SelectedItem is null)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+        if (item.IsPast)
+        {
+            _ = PlayCatchupAtAsync(item.Program);
+        }
+        else if (item.Program.StartMs > now)
+        {
+            _db.AddReminder(SelectedItem.Channel.Id, SelectedItem.Channel.Name,
+                item.Program.Title, item.Program.StartMs);
+            StatusLine = $"已设提醒:{HHmm(item.Program.StartMs)} {item.Program.Title}";
+        }
+    }
+
+    /// <summary>按节目窗口回看(时间轴用;节目单按钮走 catchup-now/next)。</summary>
+    private async Task PlayCatchupAtAsync(TVProgram program)
+    {
+        var channel = SelectedItem?.Channel;
+        if (channel is null || string.IsNullOrEmpty(channel.CatchUpSource))
+        {
+            StatusLine = "该频道不支持回看(无 catchup 模板)。";
+            return;
+        }
+
+        var url = CView.Content.Iptv.CatchupBuilder.Build(
+            channel.CatchUpSource, channel.Url,
+            new CView.Content.Iptv.CatchupWindow(program.StartMs, program.EndMs));
+        if (url is null)
+        {
+            StatusLine = "catchup 模板解析失败。";
+            return;
+        }
+
+        await PlayByRequest(channel.Name, url, $"{program.Title}(回看)");
+    }
+
+    /// <summary>经外壳播放(不落最近观看的时间戳细节,由外壳管线处理)。</summary>
+    private Task PlayByRequest(string title, string url, string note)
+    {
+        StatusLine = $"起播 {note}";
+        PlayRequestedEvent?.Invoke(this, (title, new Uri(url)));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>时间轴/更多菜单的播放请求(由视图转播放窗口)。</summary>
+    public event EventHandler<(string Title, Uri Url)>? PlayRequestedEvent;
 
     private static string HHmm(long ms) =>
         DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm");
