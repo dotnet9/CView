@@ -564,7 +564,8 @@
                      FontSize="{arc:ArcDesignTokenResource TypeLG}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                      IsVisible="{Binding !HasLibrary}" />
-          <ScrollViewer x:Name="GridScroller" Padding="12">
+          <ScrollViewer x:Name="GridScroller" Padding="12"
+                        IsVisible="{Binding ShowPhotoGrid}">
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

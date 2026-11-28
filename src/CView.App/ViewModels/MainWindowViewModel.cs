@@ -1182,6 +1182,13 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool InSceneMode { get; set; }
 
+    /// <summary>照片网格可见:人物/场景覆盖层激活时隐藏,避免月份表头透过覆盖层文字重叠。</summary>
+    public bool ShowPhotoGrid => !(InPeopleMode || InSceneMode);
+
+    partial void OnInPeopleModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+
+    partial void OnInSceneModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+
     public ObservableCollection<SceneGroupViewModel> SceneGroups { get; } = new();
 
     public ObservableCollection<TripGroupViewModel> TripGroups { get; } = new();
