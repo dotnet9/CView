@@ -78,7 +78,8 @@
       <Border Grid.Row="1" CornerRadius="20" Padding="10,6"
               Background="{arc:ArcDesignTokenResource SurfaceRaised}"
               BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-              HorizontalAlignment="Left">
+              HorizontalAlignment="Left"
+              IsVisible="{Binding HasGroupChips}">
         <ItemsControl ItemsSource="{Binding GroupChips}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>

@@ -56,6 +56,9 @@ public partial class TVViewModel : ObservableObject
 
     public ObservableCollection<CinemaChipViewModel> GroupChips { get; } = new();
 
+    /// <summary>分组芯片托盘可见:空列表时隐藏,避免渲染一个空胶囊白块。</summary>
+    public bool HasGroupChips => GroupChips.Count > 0;
+
     [ObservableProperty]
     public partial TVPlaylist? SelectedPlaylist { get; set; }
 
@@ -174,6 +177,7 @@ public partial class TVViewModel : ObservableObject
     {
         GroupChips.Clear();
         GroupChips.Add(new CinemaChipViewModel("全部", true, chip => SelectGroup(chip), string.Empty));
+        OnPropertyChanged(nameof(HasGroupChips));
 
         if (DimensionIndex == 1)
         {
