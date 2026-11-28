@@ -184,5 +184,63 @@ public sealed class ResourceDatabase
             );
             """;
         command.ExecuteNonQuery();
+        command.CommandText =
+            """
+            CREATE TABLE IF NOT EXISTS follows (
+                name     TEXT PRIMARY KEY NOT NULL,
+                added_at INTEGER NOT NULL
+            );
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>关注/取关演员(按名字;CMS 站内 wd 搜索可命中其作品)。</summary>
+    public void SetFollow(string name, bool follow)
+    {
+        using var connection = Open();
+        if (follow)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                INSERT INTO follows (name, added_at) VALUES ($n, $at)
+                ON CONFLICT(name) DO UPDATE SET added_at = $at
+                """;
+            command.Parameters.AddWithValue("$n", name);
+            command.Parameters.AddWithValue("$at", DateTimeOffset.Now.ToUnixTimeMilliseconds());
+            command.ExecuteNonQuery();
+        }
+        else
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM follows WHERE name = $n";
+            command.Parameters.AddWithValue("$n", name);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>全部关注的演员(按关注时间倒序)。</summary>
+    public IReadOnlyList<(string Name, long AddedAtMs)> GetFollows()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name, added_at FROM follows ORDER BY added_at DESC";
+        using var reader = command.ExecuteReader();
+        var list = new List<(string, long)>();
+        while (reader.Read())
+        {
+            list.Add((reader.GetString(0), reader.GetInt64(1)));
+        }
+
+        return list;
+    }
+
+    public bool IsFollowed(string name)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM follows WHERE name = $n";
+        command.Parameters.AddWithValue("$n", name);
+        return Convert.ToInt64(command.ExecuteScalar()) > 0;
     }
 }

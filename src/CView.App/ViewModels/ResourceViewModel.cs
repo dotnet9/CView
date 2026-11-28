@@ -81,6 +81,23 @@ public partial class ResourceCardViewModel : ObservableObject
 /// <summary>详情页一集。</summary>
 public sealed record ResourceEpisode(string Title, string Url);
 
+/// <summary>演员芯片:点名字进作品页;可单独关注。</summary>
+public sealed partial class ResourceActorViewModel(string name, bool followed, Action<string> openActor) : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool IsFollowed { get; set; } = followed;
+
+    partial void OnIsFollowedChanged(bool value) => OnPropertyChanged(nameof(FollowGlyph));
+
+    public string Name { get; } = name;
+
+    /// <summary>关注角标(☆ / ♥)。</summary>
+    public string FollowGlyph => IsFollowed ? "♥" : "☆";
+
+    [RelayCommand]
+    private void Open() => openActor(Name);
+}
+
 /// <summary>详情页一条线路。</summary>
 public sealed record ResourcePlayGroup(string Name, IReadOnlyList<ResourceEpisode> Episodes);
 
@@ -362,6 +379,16 @@ public partial class ResourceViewModel : ObservableObject
                 detail.Rating > 0 ? $"★{detail.Rating:0.0}" : null, detail.Remarks,
             }.Where(s => !string.IsNullOrEmpty(s)));
 
+            // M33:演员行 + 关注态(详情接口的 vod_actor 逗号分隔)。
+            Actors.Clear();
+            foreach (var name in detail.Actors
+                         .Split([',', '，', '/', '、'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                         .Take(12))
+            {
+                Actors.Add(new ResourceActorViewModel(name, _db.IsFollowed(name),
+                    actor => _ = OpenActorAsync(actor)));
+            }
+
             _db.AddBookmark(SelectedSource.Id, SelectedSource.Name,
                 detail.Id, detail.Name, detail.Pic, detail.Remarks);
             RefreshBookmarks();
@@ -378,6 +405,130 @@ public partial class ResourceViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseDetail() => SelectedCard = null;
+
+    // —— 演员作品页与关注(M33):详情侧栏点演员 → 跨源搜其作品;关注列表可回看 ——
+
+    /// <summary>当前详情的演员(头像芯片,可点进作品页)。</summary>
+    public ObservableCollection<ResourceActorViewModel> Actors { get; } = new();
+
+    /// <summary>演员作品页的结果墙。</summary>
+    public ObservableCollection<ResourceCardViewModel> ActorResults { get; } = new();
+
+    /// <summary>关注的演员(顶部入口)。</summary>
+    public ObservableCollection<ResourceActorViewModel> Follows { get; } = new();
+
+    [ObservableProperty]
+    public partial string ActorName { get; set; } = string.Empty;
+
+    /// <summary>演员作品页可见(优先于海报墙)。</summary>
+    public bool InActorMode => ActorResults.Count > 0;
+
+    public bool HasFollows => Follows.Count > 0;
+
+    /// <summary>打开某演员的作品页:逐启用源 wd 搜索,按名重合并在结果墙。</summary>
+    public async Task OpenActorAsync(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        ActorName = name;
+        ActorResults.Clear();
+        IsBusy = true;
+        try
+        {
+            var seen = new HashSet<int>();
+            foreach (var source in _db.GetSources())
+            {
+                try
+                {
+                    var client = new CmsClient(source.ApiUrl, _http);
+                    var found = await client.SearchAsync(name);
+                    foreach (var summary in found.Items)
+                    {
+                        if (seen.Add(summary.Id))
+                        {
+                            ActorResults.Add(new ResourceCardViewModel(summary, _posterGate, _http,
+                                card => OpenDetail(card)));
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // 单源失败不拦整体。
+                }
+            }
+
+            OnPropertyChanged(nameof(InActorMode));
+            StatusLine = ActorResults.Count > 0
+                ? $"{name} · 跨源 {ActorResults.Count} 条结果"
+                : $"{name} · 站点没有收录 TA 的作品";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public void CloseActor()
+    {
+        ActorResults.Clear();
+        OnPropertyChanged(nameof(InActorMode));
+    }
+
+    /// <summary>关注/取关(详情侧栏按钮作用于第一位主演,演员芯片上单独关注各自)。</summary>
+    [RelayCommand]
+    private void ToggleFollowActor()
+    {
+        if (Actors.Count == 0)
+        {
+            return;
+        }
+
+        ToggleActorFollow(Actors[0].Name);
+    }
+
+    /// <summary>按名字切换关注(演员芯片与详情按钮共用);刷新关注列表。</summary>
+    public void ToggleActorFollow(string name)
+    {
+        var target = !_db.IsFollowed(name);
+        _db.SetFollow(name, target);
+        var chip = Actors.FirstOrDefault(a => a.Name == name);
+        if (chip is not null)
+        {
+            chip.IsFollowed = target;
+        }
+
+        RefreshFollows();
+        StatusLine = target ? $"已关注「{name}」" : $"已取关「{name}」";
+    }
+
+    /// <summary>顶部「关注」入口:刷新关注列表并显示。</summary>
+    [RelayCommand]
+    private void ShowFollows()
+    {
+        RefreshFollows();
+        if (Follows.Count > 0)
+        {
+            StatusLine = $"{Follows.Count} 位关注的演员;点名字看 TA 的最新作品。";
+        }
+        else
+        {
+            StatusLine = "还没有关注的演员;在详情里点演员名旁的 ☆。";
+        }
+    }
+
+    private void RefreshFollows()
+    {
+        Follows.Clear();
+        foreach (var (name, _) in _db.GetFollows())
+        {
+            Follows.Add(new ResourceActorViewModel(name, true, actor => _ = OpenActorAsync(actor)));
+        }
+
+        OnPropertyChanged(nameof(HasFollows));
+    }
 
     /// <summary>播放一集;由视图转成播放会话。</summary>
     public event EventHandler<(string Title, Uri Url)>? PlayRequested;

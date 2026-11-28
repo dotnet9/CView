@@ -1318,6 +1318,16 @@ void RunResourceChecks()
     db.DeleteSource(sourceId);
     Expect(db.GetSources().Count == 1, "删除站点源");
 
+    // M33:演员关注往返。
+    db.SetFollow("杨洋", true);
+    db.SetFollow("金晨", true);
+    db.SetFollow("杨洋", true);
+    var follows = db.GetFollows();
+    Expect(follows.Count == 2 && follows.Any(f => f.Name == "杨洋"), "演员关注去重落库");
+    Expect(db.IsFollowed("金晨") && !db.IsFollowed("没有人"), "关注判定");
+    db.SetFollow("杨洋", false);
+    Expect(db.GetFollows().Count == 1 && db.GetFollows()[0].Name == "金晨", "取关生效");
+
     try
     {
         Directory.Delete(work, recursive: true);

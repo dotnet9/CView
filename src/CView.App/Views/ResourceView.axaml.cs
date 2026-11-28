@@ -43,6 +43,17 @@ public partial class ResourceView : UserControl
         }
     }
 
+    /// <summary>演员芯片的 ☆/♥:切换该演员关注。</summary>
+    private void OnActorFollowClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not null && sender is Avalonia.Controls.Button { DataContext: ResourceActorViewModel actor })
+        {
+            Vm.ToggleActorFollow(actor.Name);
+        }
+    }
+
+    private void OnCloseActorClicked(object? sender, RoutedEventArgs e) => Vm?.CloseActor();
+
     private async void OnSourcesImportClicked(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is not { } topLevel || Vm is null)
