@@ -156,7 +156,7 @@
         <Border Grid.Column="1" CornerRadius="18" Padding="14" BorderThickness="1"
                 BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 Background="{DynamicResource LumaPanelFill}"
-                IsVisible="{Binding SelectedCard}">
+                IsVisible="{Binding SelectedCard, Converter={x:Static ObjectConverters.IsNotNull}}">
           <DockPanel>
             <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"
                         HorizontalAlignment="Right" Command="{Binding CloseDetailCommand}" />

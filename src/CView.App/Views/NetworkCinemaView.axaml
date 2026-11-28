@@ -113,7 +113,7 @@
                 BorderThickness="1"
                 BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 Background="{DynamicResource LumaPanelFill}"
-                IsVisible="{Binding Selected}">
+                IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="10">
               <DockPanel LastChildFill="False">
