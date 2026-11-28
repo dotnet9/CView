@@ -35,6 +35,9 @@ public interface ILibrarySession
     /// <summary>网络资源库(站点源与稍后看)。</summary>
     ResourceDatabase Resources { get; }
 
+    /// <summary>网络影院库(CMS 影视源聚合条目与关注)。</summary>
+    NetworkCinema.NetworkCinemaDatabase NetworkCinema { get; }
+
     /// <summary>OCR 文本库(派生缓存,可随时重建)。</summary>
     Intelligence.OcrTextStore OcrTexts { get; }
 
@@ -59,6 +62,7 @@ public sealed class LibrarySession : ILibrarySession
         Playback = new PlaybackProgressStore(gallery.PlaybackPath);
         Cloud = new CloudDatabase(gallery.CloudPath);
         Resources = new ResourceDatabase(gallery.ResourcesPath);
+        NetworkCinema = new NetworkCinema.NetworkCinemaDatabase(gallery.NetworkCinemaPath);
         OcrTexts = new Intelligence.OcrTextStore(gallery.DerivedCachePath);
         Faces = new Intelligence.FaceStore(gallery.DerivedCachePath);
         Barcodes = new Intelligence.BarcodeStore(gallery.DerivedCachePath);
@@ -82,6 +86,8 @@ public sealed class LibrarySession : ILibrarySession
     public CloudDatabase Cloud { get; }
 
     public ResourceDatabase Resources { get; }
+
+    public NetworkCinema.NetworkCinemaDatabase NetworkCinema { get; }
 
     public Intelligence.OcrTextStore OcrTexts { get; }
 

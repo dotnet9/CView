@@ -41,6 +41,9 @@ public sealed class GalleryDatabase
     /// <summary>网络资源库:CMS 站点源与稍后看;换图库自动换库。</summary>
     public string ResourcesPath => Path.Combine(RootPath, "Resources.db");
 
+    /// <summary>网络影院库:CMS 影视源聚合条目、选源线路与关注;换图库自动换库。</summary>
+    public string NetworkCinemaPath => Path.Combine(RootPath, "NetworkCinema.db");
+
     /// <summary>台标缓存目录(电视库同级 Logos/)。</summary>
     public string LogoDir => Path.Combine(RootPath, "Logos");
 

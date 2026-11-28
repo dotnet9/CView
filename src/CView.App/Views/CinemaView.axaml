@@ -208,7 +208,7 @@
               BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
               Background="{DynamicResource LumaPanelFill}"
-              IsVisible="{Binding Selected}">
+              IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
         <DockPanel>
           <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"
                       HorizontalAlignment="Right" Click="OnCloseDetailClicked" />

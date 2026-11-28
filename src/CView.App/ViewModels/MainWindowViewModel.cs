@@ -107,6 +107,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>AI 助手模块(开库后创建,工具操作当前图库)。</summary>
     public AiViewModel? AiModule { get; private set; }
 
+    /// <summary>网络影院模块(开库后创建;CMS 源聚合海报墙)。</summary>
+    public NetworkCinemaViewModel? NetworkCinemaModule { get; private set; }
+
     [ObservableProperty]
     public partial string CurrentModule { get; set; } = "gallery";
 
@@ -283,6 +286,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool EnableResource { get; set; } = true;
 
+    /// <summary>网络影院模块开关(CMS 源聚合海报墙)。</summary>
+    [ObservableProperty]
+    public partial bool EnableNetworkCinema { get; set; } = true;
+
     [ObservableProperty]
     public partial bool EnableAi { get; set; } = true;
 
@@ -328,6 +335,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowCinema));
         OnPropertyChanged(nameof(ShowCloud));
         OnPropertyChanged(nameof(ShowResource));
+        OnPropertyChanged(nameof(ShowNetworkCinema));
         OnPropertyChanged(nameof(ShowAi));
         OnPropertyChanged(nameof(ShowSettings));
     }
@@ -339,6 +347,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool ShowCinema => CurrentModule == "cinema" && IsModuleEnabled("cinema");
     public bool ShowCloud => CurrentModule == "cloud" && IsModuleEnabled("cloud");
     public bool ShowResource => CurrentModule == "resources" && IsModuleEnabled("resources");
+    public bool ShowNetworkCinema => CurrentModule == "netcinema" && IsModuleEnabled("netcinema");
     public bool ShowAi => CurrentModule == "ai" && IsModuleEnabled("ai");
 
     /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
@@ -363,6 +372,11 @@ public partial class MainWindowViewModel : ObservableObject
         if (EnableResource)
         {
             modules.Add("resources");
+        }
+
+        if (EnableNetworkCinema)
+        {
+            modules.Add("netcinema");
         }
 
         if (EnableAi)
@@ -404,6 +418,7 @@ public partial class MainWindowViewModel : ObservableObject
         EnableCloud = _enabledModules.Contains("cloud");
         EnableCinema = _enabledModules.Contains("cinema");
         EnableResource = _enabledModules.Contains("resources");
+        EnableNetworkCinema = _enabledModules.Contains("netcinema");
         EnableAi = _enabledModules.Contains("ai");
         ThumbProfileIndex = app.ThumbProfile switch
         {
@@ -2264,6 +2279,13 @@ public partial class MainWindowViewModel : ObservableObject
             _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory,
             _session.Cinema, _settings);
         ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory);
+        NetworkCinemaModule = new NetworkCinemaViewModel(
+            _session.NetworkCinema, _session.Resources, _settings, _session.Playback)
+        {
+            PlayerFactory = _playerFactory,
+        };
+        NetworkCinemaModule.BuildCategories();
+        NetworkCinemaModule.Reload();
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             _session.Store, photoRoot, _session.Cinema, _session.TV,
             _session.Resources, _session.Cloud, _session.Playback, PlayFile);
@@ -2271,6 +2293,8 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
         OnPropertyChanged(nameof(CloudModule));
+        OnPropertyChanged(nameof(ResourceModule));
+        OnPropertyChanged(nameof(NetworkCinemaModule));
         OnPropertyChanged(nameof(ResourceModule));
         OnPropertyChanged(nameof(AiModule));
         OnPropertyChanged(nameof(Playback));

@@ -100,7 +100,7 @@ static async Task SnapAllAsync(string outDir)
 
     foreach (var (width, height) in new[] { (1360, 860), (1100, 700) })
     {
-        foreach (var module in new[] { "gallery", "cinema", "tv", "cloud", "resources", "ai", "settings" })
+        foreach (var module in new[] { "gallery", "cinema", "netcinema", "tv", "cloud", "resources", "ai", "settings" })
         {
             await vm.NavigateToAsync(module);
             await SettleAsync();
@@ -123,7 +123,7 @@ static async Task SnapAllAsync(string outDir)
     // 注意:外观切换必须走 ArcThemeManager(ThemeSwitcher 的正路)——直接设 Application 的
     // RequestedThemeVariant 只会翻 x:ThemeDictionaries 字典,Arc 令牌不会重算,两半各亮各的。
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));    await SettleAsync();
-    foreach (var module in new[] { "gallery", "cinema", "tv" })
+    foreach (var module in new[] { "gallery", "cinema", "netcinema", "tv" })
     {
         await vm.NavigateToAsync(module);
         await SettleAsync();

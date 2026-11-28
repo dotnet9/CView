@@ -91,6 +91,7 @@ RunTmdbChecks();
 RunCinemaChecks();
 RunWebDavChecks();
 RunResourceChecks();
+await RunNetworkCinemaChecks();
 RunQueryChecks();
 RunGalleryLoopChecks();
 RunAiLoopChecks();
@@ -1326,6 +1327,83 @@ void RunResourceChecks()
         // 临时目录清理失败不作为检查失败。
     }
 }
+
+async Task RunNetworkCinemaChecks()
+{
+    // 归一化与集数解析(跨源归并 key 的纯逻辑)。
+    Expect(Normalize("凡人修仙传 4K") == Normalize("凡人修仙传"), "画质词不参与归并");
+    Expect(Normalize("斗罗大陆（2024）") == Normalize("斗罗大陆2024"), "标点剔除后可比");
+    Expect(Normalize("庆余年 第二季 HD") == Normalize("庆余年第二季"), "大小写与空格无关");
+    Expect(CView.Infrastructure.NetworkCinema.NetworkCinemaDatabase.ParseEpisodeCount("更新至第12集") == 12,
+        "remarks 提取集数");
+    Expect(CView.Infrastructure.NetworkCinema.NetworkCinemaDatabase.ParseEpisodeCount("HD") == 1,
+        "无数字按 1 集");
+
+    var work = Path.Combine(Path.GetTempPath(), "cview-nc-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(work);
+    var db = new CView.Infrastructure.NetworkCinema.NetworkCinemaDatabase(Path.Combine(work, "NC.db"));
+    db.Initialize();
+
+    var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+    // 同源同片不同 vodId:引用替换不重复;跨源同名:归并成一行两个源。
+    var (i1, m1) = db.UpsertSummaries("s1", "站点A", "电视剧",
+        [(101, "凡人修仙传", "http://p/1.jpg", "更新至第12集", 2024)], now);
+    var (i2, m2) = db.UpsertSummaries("s1", "站点A", "电视剧",
+        [(205, "凡人修仙传 4K", "http://p/1.jpg", "更新至第20集", 2024)], now + 1);
+    var (i3, m3) = db.UpsertSummaries("s2", "站点B", "电视剧",
+        [(77, "凡人修仙传", null, "全30集", 2024)], now + 2);
+    Expect(i1 == 1 && m1 == 0, "首条摘要新增");
+    Expect(i2 == 0 && m2 == 1, "同源换 vodId 归并更新");
+    Expect(i3 == 0 && m3 == 1, "跨源同名归并");
+    var item = db.GetItem("凡人修仙传|2024");
+    Expect(item is not null && item.Sources.Count == 2 && item.MaxEpisodes == 30,
+        "两个源引用合并,集数取最大");
+    Expect(item!.SourceNames.Contains("站点A") && item.SourceNames.Contains("站点B"),
+        "来源名展开");
+
+    // 详情与播放缓存写回。
+    db.UpsertDetail(item.Slug, "韩立求仙问药。", 8.6, "奇幻/修仙", "杨洋,金晨", null, "中国大陆",
+        """{"s2":[{"sid":"s2","sname":"站点B","gi":0,"gn":"线路1","eps":[{"t":"第01集","u":"http://v/1","g":0,"i":0}]}]}""",
+        now + 3);
+    var fresh = db.GetItem(item.Slug);
+    Expect(fresh!.Overview == "韩立求仙问药。" && fresh.Rating == 8.6 && fresh.Actors == "杨洋,金晨",
+        "详情字段写回");
+
+    // 关注往返。
+    db.SetFollow(item.TitleNorm, item.Title, true);
+    Expect(db.IsFollowed(item.TitleNorm), "关注落库");
+    Expect(db.GetFollows().Single(f => f.TitleNorm == item.TitleNorm).Title == "凡人修仙传",
+        "关注列表带标题");
+    db.SetFollow(item.TitleNorm, item.Title, false);
+    Expect(!db.IsFollowed(item.TitleNorm), "取关");
+
+    // 删源:双源条目瘦身,单源条目整体删除。
+    db.UpsertSummaries("s3", "站点C", "电影",
+        [(9, "独行月球", null, null, 2022)], now + 4);
+    db.DeleteBySource("s2");
+    var afterDelete = db.GetItem("凡人修仙传|2024");
+    Expect(afterDelete is not null && afterDelete.Sources.Count == 1
+        && afterDelete.Sources[0].SourceId == "s1", "删源后条目瘦身保留另一源");
+    Expect(db.GetItem("独行月球|2022") is not null, "无关源的条目不受影响");
+    db.DeleteBySource("s3");
+    Expect(db.GetItem("独行月球|2022") is null, "单源条目随源删除");
+
+    // 更新日历窗口。
+    Expect(db.GetRecent(1, now + 10).Any(x => x.Slug == "凡人修仙传|2024"), "近 1 天窗口命中");
+    Expect(!db.GetRecent(1, now + 10 + 3L * 24 * 3600 * 1000).Any(), "窗口外不命中");
+
+    try
+    {
+        Directory.Delete(work, recursive: true);
+    }
+    catch (IOException)
+    {
+        // 临时目录清理失败不作为检查失败。
+    }
+}
+
+static string Normalize(string title) =>
+    CView.Infrastructure.NetworkCinema.NetworkCinemaDatabase.NormalizeTitle(title);
 
 void RunQueryChecks()
 {
