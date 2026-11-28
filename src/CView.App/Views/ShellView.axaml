@@ -56,6 +56,11 @@
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
     </Style>
 
+    <!-- 子页芯片:未激活压暗(激活的原亮度强调,参考 Luma 选中行对比) -->
+    <Style Selector="arc|Button.chipdim">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+
     <!-- ===== Luma 分区头:模式色竖胶囊 2.5×14 + 11px 半粗次级标题 ===== -->
     <Style Selector="StackPanel.sectionhead">
       <Setter Property="Orientation" Value="Horizontal" />
@@ -298,9 +303,12 @@
                             Command="{Binding CycleDensityCommand}" />
                 <Rectangle Width="1" Height="16" Fill="{DynamicResource LumaHairline}" Margin="2,0" />
                 <arc:Button Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
+                            Classes.chipdim="{Binding !InHealthMode}"
                             Click="OnHealthScanClicked" />
-                <arc:Button Content="人物" Variant="Secondary" Size="Small" Click="OnPeopleClicked" />
-                <arc:Button Content="场景" Variant="Secondary" Size="Small" Click="OnScenesClicked" />
+                <arc:Button Content="人物" Variant="Secondary" Size="Small"
+                            Classes.chipdim="{Binding !InPeopleMode}" Click="OnPeopleClicked" />
+                <arc:Button Content="场景" Variant="Secondary" Size="Small"
+                            Classes.chipdim="{Binding !InSceneMode}" Click="OnScenesClicked" />
               </StackPanel>
             </ScrollViewer>
           </DockPanel>
