@@ -22,6 +22,8 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- exe 内嵌图标(仅桌面 WinExe;移动批不适用) -->
     <ApplicationIcon Condition="'$(TargetFramework)' == 'net11.0'">..\..\logo.ico</ApplicationIcon>
+    <!-- 内嵌清单:supportedOS + PerMonitorV2(NativeControlHost 创建子窗口必需,缺了电视页即崩) -->
+    <ApplicationManifest Condition="'$(TargetFramework)' == 'net11.0'">app.manifest</ApplicationManifest>
     <!-- 侧边栏/工具栏图标来自 Lucide;全量编译省去逐个登记 -->
     <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
   </PropertyGroup>

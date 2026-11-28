@@ -242,7 +242,7 @@
         <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[0], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
-            <vlc:VideoView x:Name="MultiVideo0" />
+            <views:ResilientVideoView x:Name="MultiVideo0" />
             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[0].ChannelName}" Foreground="White" FontWeight="SemiBold"
@@ -255,7 +255,7 @@
         <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[1], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
-            <vlc:VideoView x:Name="MultiVideo1" />
+            <views:ResilientVideoView x:Name="MultiVideo1" />
             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[1].ChannelName}" Foreground="White" FontWeight="SemiBold"
@@ -268,7 +268,7 @@
         <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[2], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
-            <vlc:VideoView x:Name="MultiVideo2" />
+            <views:ResilientVideoView x:Name="MultiVideo2" />
             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[2].ChannelName}" Foreground="White" FontWeight="SemiBold"
@@ -281,7 +281,7 @@
         <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                 IsVisible="{Binding Slots[3], Converter={x:Static ObjectConverters.IsNotNull}}">
           <Panel>
-            <vlc:VideoView x:Name="MultiVideo3" />
+            <views:ResilientVideoView x:Name="MultiVideo3" />
             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left"
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[3].ChannelName}" Foreground="White" FontWeight="SemiBold"
