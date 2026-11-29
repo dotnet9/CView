@@ -351,7 +351,20 @@ internal static class AiToolCatalog
             foreach (var (name, type, description) in properties)
             {
                 writer.WriteStartObject(name);
-                writer.WriteString("type", type);
+                if (type.StartsWith("array of ", StringComparison.Ordinal))
+                {
+                    // 标准展开:{"type":"array","items":{"type":"…"}}。云端模型宽容,
+                    // Ollama 要把 schema 编译成语法树,非标准类型会让整个请求 400。
+                    writer.WriteString("type", "array");
+                    writer.WriteStartObject("items");
+                    writer.WriteString("type", type["array of ".Length..]);
+                    writer.WriteEndObject();
+                }
+                else
+                {
+                    writer.WriteString("type", type);
+                }
+
                 writer.WriteString("description", description);
                 writer.WriteEndObject();
             }
