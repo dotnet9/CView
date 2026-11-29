@@ -75,6 +75,9 @@
     <!-- MCP stdio 桥接脚本:只讲 stdio 的客户端经它连本机 HTTP MCP 服务 -->
     <Content Include="..\..\tools\mcp_stdio_bridge.py" CopyToOutputDirectory="PreserveNewest"
              Link="Vendor\mcp\mcp_stdio_bridge.py" />
+    <!-- 内置源清单:首次运行播种到数据目录(更新不覆盖),网页源/电视源开箱即用 -->
+    <Content Include="..\..\Resources\Sources\*.json" CopyToOutputDirectory="PreserveNewest"
+             Link="Resources\Sources\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

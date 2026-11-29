@@ -688,7 +688,7 @@ public partial class ResourceViewModel : ObservableObject
         }
     }
 
-    private void ReloadSources()
+    public void ReloadSources()
     {
         Sources.Clear();
         foreach (var source in _db.GetSources())

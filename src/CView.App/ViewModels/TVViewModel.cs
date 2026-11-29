@@ -971,7 +971,7 @@ public partial class TVViewModel : ObservableObject
     private static string HHmm(long ms) =>
         DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm");
 
-    private void ReloadPlaylists()
+    public void ReloadPlaylists()
     {
         Playlists.Clear();
         foreach (var playlist in _db.GetPlaylists())

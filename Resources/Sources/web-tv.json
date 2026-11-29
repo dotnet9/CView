@@ -1,0 +1,49 @@
+{
+  "exportedAt": "2026-11-27T15:20:27Z",
+  "format": "cview.sources",
+  "items": [
+    {
+      "epgURLString": "https://cdn.jsdelivr.net/gh/fanmingming/live@main/e.xml",
+      "id": "DA648E51-7F50-4348-9D32-9342894BB654",
+      "isEnabled": true,
+      "lastChannelCount": 119,
+      "lastCheckedAt": "2026-11-27T09:01:30Z",
+      "lastLatencyMilliseconds": 255,
+      "name": "APTV 公开源 · 直播 + 回看（直连）",
+      "region": "mainland",
+      "urlString": "https://gh-proxy.org/raw.githubusercontent.com/Kimentanm/aptv/master/m3u/iptv.m3u"
+    },
+    {
+      "epgURLString": "https://cdn.jsdelivr.net/gh/fanmingming/live@main/e.xml",
+      "id": "A924417D-3307-449B-8F26-9E3C14F830A9",
+      "isEnabled": true,
+      "lastChannelCount": 216,
+      "lastCheckedAt": "2026-11-27T09:01:30Z",
+      "lastLatencyMilliseconds": 312,
+      "name": "IPTV 组织 · 中文频道（需代理）",
+      "region": "mainland",
+      "urlString": "https://iptv-org.github.io/iptv/languages/zho.m3u"
+    },
+    {
+      "epgURLString": "https://cdn.jsdelivr.net/gh/fanmingming/live@main/e.xml",
+      "id": "58018E95-F8E7-41C2-B787-1FB7F70646F5",
+      "isEnabled": true,
+      "lastChannelCount": 77,
+      "lastCheckedAt": "2026-11-27T09:01:31Z",
+      "lastLatencyMilliseconds": 1027,
+      "name": "我的 IPTV · 国内频道（直连）",
+      "region": "mainland",
+      "urlString": "https://gitee.com/c939984606/My-IPTV/raw/master/IPTV.m3u8"
+    },
+    {
+      "id": "0F3885DD-D18F-4CD3-B421-C360824842A6",
+      "name": "凤凰卫视 · 高清源（公开源）",
+      "urlString": "https://gh-proxy.org/raw.githubusercontent.com/YipSzeho/PHTV/master/live.m3u",
+      "region": "mainland",
+      "isEnabled": true,
+      "epgURLString": "https://xinman939.github.io/my-epg/epg-m3u.xml"
+    }
+  ],
+  "scope": "television",
+  "version": 1
+}

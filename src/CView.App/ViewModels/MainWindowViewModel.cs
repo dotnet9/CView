@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CView.Core.Media;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Library;
+using CView.Infrastructure.Interop;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
 using CView.Playback.Engine;
@@ -1368,6 +1369,89 @@ public partial class MainWindowViewModel : ObservableObject
         CurrentModule = module;
     }
 
+    /// <summary>
+    /// 内置源播种:清单文件首次运行复制到数据目录(之后以数据目录为准,更新不覆盖);
+    /// 库里对应表为空时才导入 —— 用户手动删过的源不会复活。
+    /// </summary>
+    private async Task SeedBuiltinSourcesAsync()
+    {
+        try
+        {
+            var session = _session;
+            if (session is null)
+            {
+                return;
+            }
+
+            var (cinemaPath, tvPath) = SourceSeeder.EnsureSeedFiles();
+
+            // 网页源(fofo/ikanpp/iyf)与 CMS 接口源。
+            if (session.NetworkCinema.GetWebSources().Count == 0
+                && SourceSeeder.ParseSeed(cinemaPath) is { } cinema)
+            {
+                foreach (var (item, target) in SourcesImportPlanner.Plan(cinema).Items)
+                {
+                    switch (target)
+                    {
+                        case SourcesImportTarget.WebCatalog when item.BaseUrl is not null
+                            && CView.Content.WebCatalog.WebCatalogProviders.IsSupportedKind(item.Kind):
+                            var root = item.BaseUrl.Trim().TrimEnd('/');
+                            session.NetworkCinema.AddWebSource(
+                                item.Kind!.ToLowerInvariant(),
+                                item.Name ?? root,
+                                root,
+                                CView.Content.WebCatalog.WebCatalogSupport.DefaultUserAgent,
+                                root + "/");
+                            break;
+                        case SourcesImportTarget.CmsApi when item.BaseUrl is not null:
+                            var api = SourcesImportPlanner.CmsApiUrl(item);
+                            if (api.Length > 0)
+                            {
+                                session.Resources.AddSource(item.Name ?? "内置CMS源", api);
+                            }
+
+                            break;
+                    }
+                }
+
+                ResourceModule?.ReloadSources();
+            }
+
+            // 电视播放列表:逐条拉 M3U 入库;网络失败留给下次开库(表空仍会重试)。
+            if (session.TV is { } tv && tv.GetPlaylists().Count == 0
+                && SourceSeeder.ParseSeed(tvPath) is { } tvFile)
+            {
+                using var http = new System.Net.Http.HttpClient();
+                foreach (var (item, target) in SourcesImportPlanner.Plan(tvFile).Items)
+                {
+                    if (target == SourcesImportTarget.Television && item.Url is not null)
+                    {
+                        try
+                        {
+                            var text = await http.GetStringAsync(item.Url);
+                            tv.ImportPlaylist(item.Name ?? "内置电视源", item.Url, text);
+                        }
+                        catch (Exception)
+                        {
+                            // 单源网络失败跳过,其余继续。
+                        }
+                    }
+                }
+
+                TvModule?.ReloadPlaylists();
+            }
+
+            if (session.NetworkCinema.GetWebSources().Count > 0 || session.TV is { } tvAfter && tvAfter.GetPlaylists().Count > 0)
+            {
+                StatusLine = "已载入内置影视源(网页源/CMS/电视),可在网络影院与电视页直接使用。";
+            }
+        }
+        catch (Exception)
+        {
+            // 播种失败不阻塞开库;表空时下次开库自动重试。
+        }
+    }
+
     public async Task OpenLibraryAsync(string photoRoot)
     {
         IsBusy = true;
@@ -2334,6 +2418,8 @@ public partial class MainWindowViewModel : ObservableObject
             _session.Resources, _session.Cloud, _session.Playback, PlayFile);
         _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings);
+        // 内置源播种:数据目录缺就补(网页源/CMS 接口/电视播放列表),失败不影响开库。
+        _ = SeedBuiltinSourcesAsync();
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
         OnPropertyChanged(nameof(CloudModule));
