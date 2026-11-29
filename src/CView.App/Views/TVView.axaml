@@ -272,6 +272,13 @@
     </Panel>
   </Border>
 
+  <!-- 悬浮直播预览层:宿主常驻(不反复创建原生窗口),位置跟手移动 -->
+  <Border x:Name="PreviewLayer" IsVisible="False" Width="240" Height="140"
+          CornerRadius="10" ClipToBounds="True" BorderThickness="1"
+          BorderBrush="DimGray" Background="Black" ZIndex="45">
+    <views:ResilientVideoView x:Name="PreviewVideo" />
+  </Border>
+
   <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行);CView amber 胶囊 + 深字 -->
   <Border IsVisible="{Binding HasReminderBanner}"
           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,100,0,0"

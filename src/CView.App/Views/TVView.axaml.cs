@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -15,10 +16,8 @@ namespace CView.App.Views;
 public partial class TVView : UserControl
 {
     private DispatcherTimer? _ticker;
-    private Popup? _previewPopup;
     private VideoPlayerSession? _previewSession;
     private DispatcherTimer? _previewDelay;
-    private ResilientVideoView? _previewVideo;
 
     public TVView()
     {
@@ -391,55 +390,46 @@ public partial class TVView : UserControl
             return;
         }
 
+        var card = sender as Control;
         _previewDelay?.Stop();
         _previewDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background,
             (_, _) =>
             {
                 _previewDelay?.Stop();
-                ShowPreview(sender as Control, vm, item.Channel);
+                if (card is not null)
+                {
+                    ShowPreview(card, vm, item.Channel);
+                }
             });
         _previewDelay.Start();
     }
 
     private void OnCardPreviewClosed(object? sender, EventArgs e) => HidePreview();
 
-    private void ShowPreview(Control? anchor, TVViewModel vm, TVChannel channel)
+    private void ShowPreview(Control anchor, TVViewModel vm, TVChannel channel)
     {
         try
         {
-            if (anchor is null)
-            {
-                return;
-            }
-
-            _previewPopup ??= new Popup
-            {
-                Placement = PlacementMode.Top,
-                VerticalOffset = 6,
-            };
-            if (_previewPopup.Child is null)
-            {
-                _previewVideo = new ResilientVideoView { Width = 240, Height = 140 };
-                _previewPopup.Child = new Border
-                {
-                    Child = _previewVideo,
-                    CornerRadius = new Avalonia.CornerRadius(10),
-                    ClipToBounds = true,
-                    BorderThickness = new Avalonia.Thickness(1),
-                    BorderBrush = Avalonia.Media.Brushes.DimGray,
-                };
-            }
-
-            _previewPopup.PlacementTarget = anchor;
             _previewSession ??= vm.PreviewFactory?.Invoke();
             if (_previewSession is null)
             {
                 return;
             }
 
-            _previewVideo.MediaPlayer = _previewSession.Player;
+            // 定位:卡片上方 8px,横向以卡片中心对齐,钳制在面板内。
+            var matrix = anchor.TransformToVisual(this) ?? Avalonia.Matrix.Identity;
+            var center = new Point(anchor.Bounds.Width / 2, 0).Transform(matrix);
+            var left = Math.Clamp(center.X - 120, 8, Math.Max(8, Bounds.Width - 248));
+            var top = center.Y - 150;
+            if (top < 8)
+            {
+                top = center.Y + anchor.Bounds.Height + 8;
+            }
+
+            PreviewLayer.RenderTransform = new Avalonia.Media.TranslateTransform(left, top);
+            PreviewLayer.IsVisible = true;
+            PreviewVideo.MediaPlayer = _previewSession.Player;
             _previewSession.Player.Mute = true;
-            _previewPopup.IsOpen = true;
             _previewSession.Play(new Uri(channel.Url), channel.Headers, networkCachingMs: 1500);
         }
         catch (Exception)
@@ -451,18 +441,23 @@ public partial class TVView : UserControl
     private void HidePreview()
     {
         _previewDelay?.Stop();
-        if (_previewPopup is { IsOpen: true } popup)
+        PreviewLayer.IsVisible = false;
+        // 停播延后:与原生窗口解绑错峰,避开 libvlc 停止时对已拆宿主的访问崩溃。
+        var session = _previewSession;
+        if (session is not null)
         {
-            popup.IsOpen = false;
-        }
-
-        try
-        {
-            _previewSession?.Player.Stop();
-        }
-        catch (Exception)
-        {
-            // 会话可能已释放。
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(200);
+                    session.Player.Stop();
+                }
+                catch
+                {
+                    // 会话可能已释放。
+                }
+            });
         }
     }
 
