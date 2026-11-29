@@ -71,6 +71,14 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusLine { get; set; } = "导入 M3U 文件或在线地址开始。";
 
+    /// <summary>内嵌播放中(面板内视频区可见)。</summary>
+    [ObservableProperty]
+    public partial bool IsPlaying { get; set; }
+
+    /// <summary>当前内嵌播放的频道名。</summary>
+    [ObservableProperty]
+    public partial string PlayingTitle { get; set; } = string.Empty;
+
     [ObservableProperty]
     public partial string ImportUrl { get; set; } = string.Empty;
 
@@ -502,7 +510,7 @@ public partial class TVViewModel : ObservableObject
         StatusLine = "正在下载播放列表…";
         try
         {
-            using var http = new HttpClient();
+            var http = SharedHttp;
             var text = await http.GetStringAsync(url);
             var name = new Uri(url).Segments[^1].TrimEnd('/');
             _db.ImportPlaylist(name.Length > 0 ? name : url, url, text);
@@ -546,7 +554,7 @@ public partial class TVViewModel : ObservableObject
         }
 
         StatusLine = $"清单导入:正在拉取 {plan.TelevisionCount} 个播放列表…";
-        using var http = new HttpClient();
+        var http = SharedHttp;
         var imported = 0;
         var failed = 0;
         var importedPlaylists = new HashSet<string>();
@@ -647,7 +655,7 @@ public partial class TVViewModel : ObservableObject
         StatusLine = "正在下载节目单…";
         try
         {
-            using var http = new HttpClient();
+            var http = SharedHttp;
             var xml = await http.GetStreamAsync(epgUrl);
             var channels = _db.GetChannels(playlist.Id);
             var matched = _db.ImportEpg(xml, channels);
@@ -954,19 +962,30 @@ public partial class TVViewModel : ObservableObject
             return;
         }
 
-        await PlayByRequest(channel.Name, url, $"{program.Title}(回看)");
+        await PlayByRequest(channel.Name, url, $"{program.Title}(回看)", channel.Headers);
     }
 
     /// <summary>经外壳播放(不落最近观看的时间戳细节,由外壳管线处理)。</summary>
-    private Task PlayByRequest(string title, string url, string note)
+    /// <summary>最近一次播放请求要带的请求头(频道 UA/Referer 防盗链),视图取用。</summary>
+    public IReadOnlyDictionary<string, string>? PendingHeaders { get; private set; }
+
+    private Task PlayByRequest(string title, string url, string note,
+        IReadOnlyDictionary<string, string>? headers = null)
     {
         StatusLine = $"起播 {note}";
+        PendingHeaders = headers;
         PlayRequestedEvent?.Invoke(this, (title, new Uri(url)));
         return Task.CompletedTask;
     }
 
     /// <summary>时间轴/更多菜单的播放请求(由视图转播放窗口)。</summary>
-    public event EventHandler<(string Title, Uri Url)>? PlayRequestedEvent;
+    /// <summary>共享 HTTP 客户端:自动解压(gzip/deflate),epg.pw 与部分 m3u 托管是压缩响应。</summary>
+    private static readonly HttpClient SharedHttp = new(new System.Net.Http.SocketsHttpHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+    });
+
+        public event EventHandler<(string Title, Uri Url)>? PlayRequestedEvent;
 
     private static string HHmm(long ms) =>
         DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm");

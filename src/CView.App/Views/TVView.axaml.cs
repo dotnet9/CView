@@ -5,6 +5,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CView.App.ViewModels;
 using CView.Infrastructure.TV;
+using CView.Playback.Engine;
 
 namespace CView.App.Views;
 
@@ -23,7 +24,11 @@ public partial class TVView : UserControl
                 (_, _) => (DataContext as TVViewModel)?.RefreshNowNext());
             _ticker.Start();
         };
-        Unloaded += (_, _) => _ticker?.Stop();
+        Unloaded += (_, _) =>
+        {
+            _ticker?.Stop();
+            StopInline();
+        };
         DataContextChanged += (_, _) =>
         {
             if (_boundVm is not null)
@@ -45,22 +50,55 @@ public partial class TVView : UserControl
 
     private TVViewModel? _boundVm;
 
-    /// <summary>时间轴回看的播放请求(非直播语境:catchup URL 交给路由)。</summary>
+    /// <summary>内嵌播放会话(面板内视频区);换台/关闭时释放。</summary>
+    private VideoPlayerSession? _inlineSession;
+
+    /// <summary>播放请求(直播/回看)统一走面板内播放,不再弹窗。</summary>
     private void OnVmPlayRequested(object? sender, (string Title, Uri Url) request)
     {
-        if (TopLevel.GetTopLevel(this) is not Window window || _boundVm is null)
+        PlayInline(request.Title, request.Url, _boundVm?.PendingHeaders);
+    }
+
+    /// <summary>面板内起播:换会话、挂视频宿主、播放;源打不开时状态行报错。</summary>
+    private void PlayInline(string title, Uri url, IReadOnlyDictionary<string, string>? headers = null)
+    {
+        if (DataContext is not TVViewModel vm)
         {
             return;
         }
 
-        _ = OpenCatchupAsync(_boundVm, request.Title, request.Url, window);
+        StopInline();
+        _inlineSession = vm.PlayerFactory();
+        InlineVideo.MediaPlayer = _inlineSession.Player;
+        _inlineSession.Player.EncounteredError += (_, _) =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                vm.StatusLine = "播放失败:源可能已失效或需要代理。");
+        vm.PlayingTitle = title;
+        vm.IsPlaying = true;
+        if (headers is { Count: > 0 })
+        {
+            _inlineSession.Play(url, headers);
+        }
+        else
+        {
+            _inlineSession.Play(url);
+        }
+        vm.StatusLine = $"正在播 {title}(面板内)";
     }
 
-    private async Task OpenCatchupAsync(TVViewModel vm, string title, Uri url, Window window)
+    /// <summary>停止并释放内嵌播放。</summary>
+    private void StopInline()
     {
-        var player = await PlayerViewModel.CreateAsync(vm.PlayerFactory, title, url);
-        _ = AppDialogs.ShowModalAsync(window, new PlayerWindow(player));
+        InlineVideo.MediaPlayer = null;
+        _inlineSession?.Dispose();
+        _inlineSession = null;
+        if (DataContext is TVViewModel vm)
+        {
+            vm.IsPlaying = false;
+        }
     }
+
+    private void OnCloseInlineClicked(object? sender, RoutedEventArgs e) => StopInline();
 
     /// <summary>槽位或开关变化时重绑四路 VideoView(VideoView 靠代码后置挂 MediaPlayer)。</summary>
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -115,21 +153,14 @@ public partial class TVView : UserControl
 
     private void Play(TVChannel channel)
     {
-        if (TopLevel.GetTopLevel(this) is not Window window || DataContext is not TVViewModel vm)
+        if (DataContext is not TVViewModel vm)
         {
             return;
         }
 
         vm.TouchRecent(channel);
-        // 直播固定 libvlc(MF 不接 HLS;时移/多画面都在 libvlc 上)。
-        _ = OpenPlayerAsync(vm, channel, window);
-    }
-
-    private async Task OpenPlayerAsync(TVViewModel vm, TVChannel channel, Window window)
-    {
-        var player = await PlayerViewModel.CreateAsync(
-            vm.PlayerFactory, channel.Name, new Uri(channel.Url), isLive: true);
-        _ = AppDialogs.ShowModalAsync(window, new PlayerWindow(player));
+        // 直播固定 libvlc(MF 不接 HLS);面板内播放,不再弹窗;频道自带防盗链/UA 头透传。
+        PlayInline(channel.Name, new Uri(channel.Url), channel.Headers);
     }
 
     /// <summary>点时间轴条目:过去的回看、未来的设提醒(口径在 VM)。</summary>

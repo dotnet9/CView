@@ -43,6 +43,9 @@ public partial class TVChannelCardView : UserControl
         if (DataContext is TVChannelItemViewModel item && Host is TVViewModel vm)
         {
             vm.SelectedItem = item;
+            // 单击即播(面板内嵌,换台即点):IPTV 惯例;双击走同一路径幂等。
+            vm.PlayCommand.Execute(null);
+            e.Handled = true;
         }
     }
 
