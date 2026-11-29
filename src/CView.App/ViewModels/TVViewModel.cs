@@ -120,6 +120,12 @@ public partial class TVViewModel : ObservableObject
     partial void OnSelectedPlaylistChanged(TVPlaylist? value)
     {
         LoadChannels();
+        // 列表自带 EPG 且频道还没有节目单时自动挂一次(手动地址仍优先,走「刷新节目单」)。
+        if (value is not null && EpgOverride.Trim().Length == 0
+            && !string.IsNullOrEmpty(value.EpgUrl))
+        {
+            _ = RefreshEpgCommand.ExecuteAsync(null);
+        }
     }
 
     partial void OnSelectedItemChanged(TVChannelItemViewModel? value)
@@ -543,6 +549,7 @@ public partial class TVViewModel : ObservableObject
         using var http = new HttpClient();
         var imported = 0;
         var failed = 0;
+        var importedPlaylists = new HashSet<string>();
         foreach (var (item, target) in plan.Items)
         {
             if (target != SourcesImportTarget.Television || item.Url is null)
@@ -554,6 +561,7 @@ public partial class TVViewModel : ObservableObject
             {
                 var text = await http.GetStringAsync(item.Url);
                 _db.ImportPlaylist(item.Name ?? "清单电视源", item.Url, text);
+                importedPlaylists.Add(item.Url);
                 imported++;
             }
             catch (Exception)
@@ -564,6 +572,15 @@ public partial class TVViewModel : ObservableObject
 
         ReloadPlaylists();
         StatusLine = ImportSummary(file.Scope, plan, imported, failed);
+        // 自动选中带 EPG 的第一个新列表并挂节目单(OnSelectedPlaylistChanged 触发)。
+        var fresh = _db.GetPlaylists()
+            .Where(p => !string.IsNullOrEmpty(p.EpgUrl) && importedPlaylists.Contains(p.Source))
+            .OrderByDescending(p => p.Id)
+            .FirstOrDefault();
+        if (fresh is not null)
+        {
+            SelectedPlaylist = fresh;
+        }
     }
 
     /// <summary>把播放列表(含各自 EPG 地址)导出为 television 资源清单 JSON。</summary>
