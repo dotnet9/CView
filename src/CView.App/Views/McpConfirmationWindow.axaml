@@ -14,7 +14,7 @@
                Foreground="{arc:ArcDesignTokenResource Foreground}" />
     <TextBlock x:Name="TargetText" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-    <arc:Checkbox x:Name="RememberCheck" Content="本次运行对该工具不再询问" Margin="0,4,0,0" />
+    <CheckBox x:Name="RememberCheck" Content="本次运行对该工具不再询问" Margin="0,4,0,0" />
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
       <arc:Button Content="拒绝" Click="OnRejectClicked" />
       <arc:Button Content="允许" Variant="Primary" Click="OnAllowClicked" />
