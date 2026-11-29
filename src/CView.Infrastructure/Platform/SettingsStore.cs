@@ -16,7 +16,13 @@ public sealed record AppSettings(
     string? AiModel = null,
     bool AiAutoApprove = false,
     string? AiApprovalMode = null,
-    string? AiToolMode = null)
+    string? AiToolMode = null,
+    bool LocalLlmEnabled = false,
+    string? LocalLlmModel = null,
+    bool McpEnabled = false,
+    int? McpPort = null,
+    string? McpToken = null,
+    bool McpRequireConfirmation = true)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "cloud", "tv", "cinema", "resources", "netcinema", "ai"];

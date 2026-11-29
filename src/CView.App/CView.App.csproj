@@ -69,6 +69,12 @@
     <!-- 端侧智能资源:标签表 / 标签嵌入 / 分词器词表,随应用输出 -->
     <Content Include="..\..\Resources\Models\SigLIP2\**\*" CopyToOutputDirectory="PreserveNewest"
              Link="Resources\Models\SigLIP2\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- 本地语言模型下载源清单:换镜像 / 升级 Ollama / 增删档位只改这个文件 -->
+    <Content Include="..\..\Resources\Models\local-llm.json" CopyToOutputDirectory="PreserveNewest"
+             Link="Resources\Models\local-llm.json" />
+    <!-- MCP stdio 桥接脚本:只讲 stdio 的客户端经它连本机 HTTP MCP 服务 -->
+    <Content Include="..\..\tools\mcp_stdio_bridge.py" CopyToOutputDirectory="PreserveNewest"
+             Link="Vendor\mcp\mcp_stdio_bridge.py" />
   </ItemGroup>
 
   <ItemGroup>

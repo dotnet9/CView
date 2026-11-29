@@ -24,6 +24,8 @@
     <!-- MVVM 与宿主 -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <!-- MCP:官方 C# SDK,进程内 Kestrel 承载 Streamable HTTP,把助手工具暴露给外部 AI 客户端 -->
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <!-- 基础设施:数据与图像 -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />

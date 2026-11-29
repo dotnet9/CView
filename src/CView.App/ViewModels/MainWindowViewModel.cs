@@ -25,6 +25,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly SemaphoreSlim _loadGate = new(1, 1);
 
     private ILibrarySession? _session;
+    private CView.Infrastructure.Intelligence.AiTools? _aiTools;
     private int _offset;
     private long _totalVisible;
     private bool _reachedEnd;
@@ -61,6 +62,17 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionFactory = sessionFactory;
         _playerFactory = playerFactory;
         _settings = settings;
+        LocalLlm = new LocalLlmViewModel(new CView.Infrastructure.Intelligence.LocalLlmRuntime(), this);
+        var mcpAudit = new CView.Infrastructure.Mcp.McpOperationAuditService();
+        var mcpGate = new UiMcpConfirmationGate();
+        var mcpDispatcher = new CView.Infrastructure.Mcp.CViewMcpToolDispatcher(
+            () => _aiTools,
+            () => _session?.PhotoRoot,
+            () => Mcp.CommittedConfig.RequireConfirmation,
+            mcpGate,
+            mcpAudit);
+        var mcpHost = new CView.Infrastructure.Mcp.CViewMcpServerHost(() => Mcp.CommittedConfig, mcpDispatcher);
+        Mcp = new McpViewModel(settings, mcpHost, mcpGate);
     }
 
     public ObservableCollection<PhotoRowViewModel> Rows { get; } = new();
@@ -109,6 +121,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>网络影院模块(开库后创建;CMS 源聚合海报墙)。</summary>
     public NetworkCinemaViewModel? NetworkCinemaModule { get; private set; }
+
+    /// <summary>本地语言模型(一键装 Ollama 运行时 + Qwen,应用级,不随图库)。</summary>
+    public LocalLlmViewModel LocalLlm { get; }
+
+    /// <summary>MCP 服务(把助手工具暴露给外部 AI 客户端,应用级)。</summary>
+    public McpViewModel Mcp { get; }
 
     [ObservableProperty]
     public partial string CurrentModule { get; set; } = "gallery";
@@ -392,7 +410,15 @@ public partial class MainWindowViewModel : ObservableObject
             _ => "balanced",
         };
         _settings.Save(new AppSettings(LibraryPath, TmdbApiKeyForSettings(), modules, profile,
-            AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode));
+            AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode) with
+        {
+            LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
+            LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
+            McpEnabled = Mcp.CommittedConfig.Enabled,
+            McpPort = Mcp.CommittedConfig.Port,
+            McpToken = Mcp.CommittedConfig.Token,
+            McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
+        });
         if (CurrentModule is "tv" or "cinema" && !IsModuleEnabled(CurrentModule))
         {
             CurrentModule = "gallery";
@@ -432,6 +458,7 @@ public partial class MainWindowViewModel : ObservableObject
         AiApprovalMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeApprovalMode(
             app.AiApprovalMode, app.AiAutoApprove);
         AiToolMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeToolMode(app.AiToolMode);
+        LocalLlm.LoadFromSettings(app);
     }
 
     /// <summary>打开欢迎窗。</summary>
@@ -1351,7 +1378,15 @@ public partial class MainWindowViewModel : ObservableObject
             await LoadNextPageAsync();
             _settings.Save(new AppSettings(photoRoot, TmdbApiKeyForSettings(), _enabledModules,
                 ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" },
-                AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode));
+                AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode) with
+            {
+                LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
+                LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
+                McpEnabled = Mcp.CommittedConfig.Enabled,
+                McpPort = Mcp.CommittedConfig.Port,
+                McpToken = Mcp.CommittedConfig.Token,
+                McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
+            });
             LoadAppSettings();
             NotifyLibraryOpened();
         }
@@ -2297,6 +2332,7 @@ public partial class MainWindowViewModel : ObservableObject
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             _session.Store, photoRoot, _session.Cinema, _session.TV,
             _session.Resources, _session.Cloud, _session.Playback, PlayFile);
+        _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));

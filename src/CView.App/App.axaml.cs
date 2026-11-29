@@ -29,7 +29,18 @@ public partial class App : Avalonia.Application
             {
                 DataContext = AppHost.Services.GetRequiredService<MainWindowViewModel>(),
             };
-            desktop.ShutdownRequested += (_, _) => _ = AppHost.StopAsync(TimeSpan.FromSeconds(3));
+            var mainVm = (MainWindowViewModel)desktop.MainWindow.DataContext;
+            // MCP 服务随应用启动恢复(开关开着就监听);本地模型开关开着也顺手把服务拉起来,
+            // 助手不用等用户先去设置页。退出时两样一起收掉。
+            _ = mainVm.Mcp.InitializeAsync();
+            _ = mainVm.LocalLlm.RefreshAsync();
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                // 本地模型服务跟着应用走:退出即停,模型文件保留,下次启动再拉起。
+                mainVm.LocalLlm.Shutdown();
+                _ = mainVm.Mcp.ShutdownAsync();
+                _ = AppHost.StopAsync(TimeSpan.FromSeconds(3));
+            };
         }
         else if (ApplicationLifetime is IActivityApplicationLifetime factoryLifetime)
         {
