@@ -141,7 +141,8 @@
       <!-- 面板内播放:单路直播/回看,不再弹窗;✕ 停止 -->
       <Border Grid.Row="3" CornerRadius="12" ClipToBounds="True" Height="320"
               BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-              Background="Black" IsVisible="{Binding IsPlaying}">
+              Background="Black" IsVisible="{Binding IsPlaying}"
+              DoubleTapped="OnVideoDoubleTapped" Cursor="Hand">
         <Panel>
           <views:ResilientVideoView x:Name="InlineVideo" />
           <Border HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -239,6 +240,29 @@
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Grid>
+
+  <!-- 全屏播放覆盖层:双击进入/退出,Esc 同效;画面在同一 MediaPlayer 上搬运 -->
+  <Border IsVisible="{Binding IsFullscreen}" Background="Black" ZIndex="60">
+    <Panel>
+      <views:ResilientVideoView x:Name="FullVideo" DoubleTapped="OnVideoDoubleTapped" Cursor="Hand" />
+      <Border VerticalAlignment="Top" HorizontalAlignment="Stretch" Padding="12,8"
+              Background="#88000000">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0" Text="{Binding PlayingTitle}" Foreground="White"
+                     FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="700" />
+          <Button Grid.Column="1" Content="✕ 退出全屏" Padding="10,4" Click="OnExitFullscreenClicked" />
+        </Grid>
+      </Border>
+      <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+              Padding="14,8" CornerRadius="8" Background="#CC1A1A1E" IsVisible="{Binding HasPlayError}">
+        <TextBlock Text="{Binding PlayError}" Foreground="#FFC46B" FontSize="14"
+                   TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center" />
+      </Border>
+      <TextBlock Text="双击画面或按 Esc 退出全屏" FontSize="11" Opacity="0.45"
+                 HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14"
+                 Foreground="White" />
+    </Panel>
+  </Border>
 
   <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行);CView amber 胶囊 + 深字 -->
   <Border IsVisible="{Binding HasReminderBanner}"

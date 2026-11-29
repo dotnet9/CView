@@ -79,6 +79,10 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial string PlayingTitle { get; set; } = string.Empty;
 
+    /// <summary>系统全屏播放中(双击画面切换,Esc 同效)。</summary>
+    [ObservableProperty]
+    public partial bool IsFullscreen { get; set; }
+
     /// <summary>内嵌播放的信号中断提示(空 = 正常);libvlc 报错时显示在画面上而非纯黑屏。</summary>
     [ObservableProperty]
     public partial string PlayError { get; set; } = string.Empty;

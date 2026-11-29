@@ -28,6 +28,10 @@ public partial class TVView : UserControl
         {
             _ticker?.Stop();
             StopInline();
+            if (DataContext is TVViewModel fm && fm.IsFullscreen && TopLevel.GetTopLevel(this) is Window w)
+            {
+                w.WindowState = _preFullscreenState;
+            }
         };
         DataContextChanged += (_, _) =>
         {
@@ -91,15 +95,11 @@ public partial class TVView : UserControl
                 vm.StatusLine = "播放失败:源可能已失效或需要代理。";
             });
         vm.PlayingTitle = title;
+        vm.PlayError = string.Empty;
+        vm.IsFullscreen = false;
         vm.IsPlaying = true;
-        if (headers is { Count: > 0 })
-        {
-            _inlineSession.Play(url, headers);
-        }
-        else
-        {
-            _inlineSession.Play(url);
-        }
+        // 直播 HLS 加大缓冲(4s)抗抖动;网速波动时优先连续性。
+        _inlineSession.Play(url, headers, networkCachingMs: 4000);
         vm.StatusLine = $"正在播 {title}(面板内)";
     }
 
@@ -116,6 +116,52 @@ public partial class TVView : UserControl
     }
 
     private void OnCloseInlineClicked(object? sender, RoutedEventArgs e) => StopInline();
+
+    /// <summary>全屏前的窗口状态(退出时还原)。</summary>
+    private WindowState _preFullscreenState = WindowState.Normal;
+
+    /// <summary>双击视频:进入/退出系统全屏;画面在两个宿主间搬运(MediaPlayer 单实例)。</summary>
+    private void ToggleFullscreen()
+    {
+        if (DataContext is not TVViewModel vm || _inlineSession is null)
+        {
+            return;
+        }
+
+        var top = TopLevel.GetTopLevel(this) as Window;
+        if (!vm.IsFullscreen)
+        {
+            if (top is not null)
+            {
+                _preFullscreenState = top.WindowState;
+                top.WindowState = WindowState.FullScreen;
+            }
+
+            InlineVideo.MediaPlayer = null;
+            FullVideo.MediaPlayer = _inlineSession.Player;
+            vm.IsFullscreen = true;
+            vm.StatusLine = "双击画面或按 Esc 退出全屏。";
+        }
+        else
+        {
+            FullVideo.MediaPlayer = null;
+            if (top is not null)
+            {
+                top.WindowState = _preFullscreenState;
+            }
+
+            InlineVideo.MediaPlayer = _inlineSession.Player;
+            vm.IsFullscreen = false;
+        }
+    }
+
+    private void OnVideoDoubleTapped(object? sender, RoutedEventArgs e)
+    {
+        ToggleFullscreen();
+        e.Handled = true;
+    }
+
+    private void OnExitFullscreenClicked(object? sender, RoutedEventArgs e) => ToggleFullscreen();
 
     /// <summary>槽位或开关变化时重绑四路 VideoView(VideoView 靠代码后置挂 MediaPlayer)。</summary>
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -196,6 +242,13 @@ public partial class TVView : UserControl
         if (DataContext is not TVViewModel vm
             || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox)
         {
+            return;
+        }
+
+        if (e.Key == Key.Escape && vm.IsFullscreen)
+        {
+            ToggleFullscreen();
+            e.Handled = true;
             return;
         }
 

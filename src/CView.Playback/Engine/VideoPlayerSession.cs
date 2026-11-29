@@ -107,6 +107,33 @@ public sealed class VideoPlayerSession : IDisposable, IPlaybackSession
         Player.Play(media);
     }
 
+    /// <summary>
+    /// 带自定义请求头播放:网页影视源的 m3u8 常带 Referer/UA 防盗链,
+    /// 经 libvlc 的 http-user-agent / http-referrer 媒体选项下发;其余头映射成带前缀选项。
+    /// networkCachingMs 给直播流加大缓冲(HLS 抖动场景,建议 3000–5000)。
+    /// </summary>
+    public void Play(Uri source, IReadOnlyDictionary<string, string>? headers = null, int? networkCachingMs = null)
+    {
+        var media = new Media(_libVlc, source);
+        if (networkCachingMs is { } caching)
+        {
+            media.AddOption($":network-caching={caching}");
+            media.AddOption($":live-caching={caching}");
+        }
+
+        foreach (var (key, value) in headers ?? new Dictionary<string, string>())
+        {
+            media.AddOption(key.ToLowerInvariant() switch
+            {
+                "user-agent" => $":http-user-agent={value}",
+                "referer" => $":http-referrer={value}",
+                _ => $":http-{key.ToLowerInvariant()}={value}",
+            });
+        }
+
+        Player.Play(media);
+    }
+
     /// <summary>播放并显式挂载字幕 slave(多画面等不走路由的场景用)。</summary>
     public void Play(Uri source, IReadOnlyList<Uri>? subtitleSlaves)
     {
