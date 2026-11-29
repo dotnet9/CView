@@ -207,7 +207,7 @@
           <ItemsControl ItemsSource="{Binding ChannelItems}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:TVChannelItemViewModel">
-                <Border DoubleTapped="OnChannelDoubleTapped" Padding="8,4" Margin="0,1" CornerRadius="8"
+                <Border Tapped="OnChannelTapped" DoubleTapped="OnChannelDoubleTapped" Padding="8,4" Margin="0,1" CornerRadius="8"
                         Background="Transparent">
                   <Grid ColumnDefinitions="46,4*,*,90,70" VerticalAlignment="Center">
                     <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.5" />

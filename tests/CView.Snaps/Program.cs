@@ -1,5 +1,6 @@
 using System.Text;
 using Avalonia;
+using Avalonia.Input;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -34,12 +35,13 @@ CView.App.Program.ConfigureApp(appBuilder);
 appBuilder.SetupWithoutStarting();
 
 var exitCode = 0;
+var interactionFailures = 0;
 using var done = new CancellationTokenSource();
 Dispatcher.UIThread.Post(async () =>
 {
     try
     {
-        await SnapAllAsync(outDir);
+        interactionFailures = await SnapAllAsync(outDir);
     }
     catch (Exception ex)
     {
@@ -52,9 +54,14 @@ Dispatcher.UIThread.Post(async () =>
     }
 });
 Dispatcher.UIThread.MainLoop(done.Token);
+if (interactionFailures > 0)
+{
+    Console.WriteLine($"CView.Snaps:点击自动化 {interactionFailures} 项失败");
+    exitCode = 1;
+}
 return exitCode;
 
-static async Task SnapAllAsync(string outDir)
+static async Task<int> SnapAllAsync(string outDir)
 {
     var root = Path.Combine(Path.GetTempPath(), "cview-snaps-lib");
     if (Directory.Exists(root))
@@ -155,6 +162,41 @@ static async Task SnapAllAsync(string outDir)
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
     await SettleAsync();
 
+    // —— UI 自动化点击:电视频道卡单击即播(无头鼠标事件走真实输入管线) ——
+    var clickFailures = 0;
+    await vm.NavigateToAsync("tv");
+    await SettleAsync();
+    var tvCard = window.GetVisualDescendants().OfType<TVChannelCardView>().FirstOrDefault();
+    var tvView = window.GetVisualDescendants().OfType<TVView>().FirstOrDefault();
+    report.AppendLine($"## tv-diag: tvView={tvView is not null}, dc={tvView?.DataContext?.GetType().Name ?? "null"}, cards={window.GetVisualDescendants().OfType<TVChannelCardView>().Count()}");
+    if (tvCard is null)
+    {
+        clickFailures++;
+        report.AppendLine("## tv-click: 电视墙里找不到频道卡");
+    }
+    else
+    {
+        var matrix = tvCard.TransformToVisual(window) ?? Avalonia.Matrix.Identity;
+        var clickPoint = new Point(tvCard.Bounds.Width / 2, tvCard.Bounds.Height / 2).Transform(matrix);
+        window.MouseMove(clickPoint);
+        window.MouseDown(clickPoint, MouseButton.Left);
+        window.MouseUp(clickPoint, MouseButton.Left);
+        await SettleAsync();
+        var tv = vm.TvModule!;
+        var clickedName = tv.SelectedItem?.Name ?? string.Empty;
+        var playOk = tv.IsPlaying && tv.PlayingTitle == clickedName;
+        if (!playOk)
+        {
+            clickFailures++;
+        }
+
+        report.AppendLine(playOk
+            ? $"## tv-click: 单击即播 ✓ ({clickedName})"
+            : $"## tv-click: 单击后未进入播放态(selected={clickedName}, playing={tv.IsPlaying})");
+    }
+
+    await SettleAsync();
+
     // 独立窗口:欢迎页、查看器、编辑器、MCP 写操作确认弹窗。
     var welcome = new WelcomeWindow { DataContext = vm };
     welcome.Show();
@@ -187,9 +229,7 @@ static async Task SnapAllAsync(string outDir)
 
     File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
     Console.WriteLine(report.ToString());
-    Console.WriteLine(clippedTotal == 0
-        ? $"CView.Snaps:越界 0 项 ✓ 输出 {outDir}"
-        : $"CView.Snaps:越界/挤压 {clippedTotal} 项,见 {Path.Combine(outDir, "report.txt")}");
+    return clickFailures;
 }
 
 static async Task SettleAsync()

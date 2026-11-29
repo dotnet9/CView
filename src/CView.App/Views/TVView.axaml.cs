@@ -35,6 +35,7 @@ public partial class TVView : UserControl
             {
                 _boundVm.PropertyChanged -= OnVmPropertyChanged;
                 _boundVm.PlayRequestedEvent -= OnVmPlayRequested;
+                _boundVm.PlayRequested -= OnVmChannelPlayRequested;
             }
 
             _boundVm = DataContext as TVViewModel;
@@ -42,6 +43,7 @@ public partial class TVView : UserControl
             {
                 _boundVm.PropertyChanged += OnVmPropertyChanged;
                 _boundVm.PlayRequestedEvent += OnVmPlayRequested;
+                _boundVm.PlayRequested += OnVmChannelPlayRequested;
             }
 
             BindMultiviewVideos();
@@ -52,6 +54,18 @@ public partial class TVView : UserControl
 
     /// <summary>内嵌播放会话(面板内视频区);换台/关闭时释放。</summary>
     private VideoPlayerSession? _inlineSession;
+
+    /// <summary>频道级播放(卡片单击/回车/数字键/提醒):内嵌播放。</summary>
+    private void OnVmChannelPlayRequested(object? sender, TVChannel channel)
+    {
+        if (DataContext is TVViewModel vm)
+        {
+            vm.SelectedItem = vm.ChannelItems.FirstOrDefault(i => i.Channel.Id == channel.Id)
+                ?? vm.SelectedItem;
+        }
+
+        PlayInline(channel.Name, new Uri(channel.Url), channel.Headers);
+    }
 
     /// <summary>播放请求(直播/回看)统一走面板内播放,不再弹窗。</summary>
     private void OnVmPlayRequested(object? sender, (string Title, Uri Url) request)
@@ -279,6 +293,17 @@ public partial class TVView : UserControl
         if (file?.Path.LocalPath is { } path)
         {
             await vm.ExportSourcesFileAsync(path);
+        }
+    }
+
+    /// <summary>列表行单击即播(与卡片单击一致)。</summary>
+    private void OnChannelTapped(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TVViewModel vm && sender is Border { DataContext: TVChannelItemViewModel item })
+        {
+            vm.SelectedItem = item;
+            Play(item.Channel);
+            e.Handled = true;
         }
     }
 

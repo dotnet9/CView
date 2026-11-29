@@ -693,9 +693,9 @@ public partial class TVViewModel : ObservableObject
 
     public void PlayChannel(TVChannelItemViewModel item)
     {
-        PlayRequested?.Invoke(this, item.Channel);
         TouchRecent(item.Channel);
-        PlayLive(item.Name, item.Channel.Url);
+        PendingHeaders = item.Channel.Headers;
+        PlayRequested?.Invoke(this, item.Channel);
     }
 
     /// <summary>直播播放入口:走时移版播放器(带直播状态与回退),没接时退回普通管线。</summary>
@@ -746,7 +746,8 @@ public partial class TVViewModel : ObservableObject
         }
 
         TouchRecent(item.Channel);
-        _playFile($"{label} {program.Title}", url);
+        PendingHeaders = item.Channel.Headers;
+        PlayRequestedEvent?.Invoke(this, ($"{label} {program.Title}", new Uri(url)));
         StatusLine = $"{label}:{program.Title}";
         await Task.CompletedTask;
     }
@@ -1086,7 +1087,7 @@ public partial class TVViewModel : ObservableObject
 
         var session = _multiviewFactory();
         session.Play(new Uri(channel.Url));
-        MultiviewCells.Add(new MultiviewCellViewModel(session, channel.Id, channel.Name, channel.Url));
+        MultiviewCells.Add(new MultiviewCellViewModel(session, channel.Id, channel.Name, channel.Url, channel.Headers));
         OnPropertyChanged(nameof(Slots));
     }
 
@@ -1109,7 +1110,8 @@ public partial class TVViewModel : ObservableObject
         var name = cell.ChannelName;
         var url = cell.Url;
         ExitMultiview();
-        PlayLive(name, url);
+        PendingHeaders = cell.Headers;
+        PlayRequestedEvent?.Invoke(this, (name, new Uri(url)));
     }
 
     // —— 节目提醒 ——
@@ -1217,7 +1219,8 @@ public partial class TVViewModel : ObservableObject
         }
 
         ReminderBanner = string.Empty;
-        PlayLive(channel.Name, channel.Url);
+        PendingHeaders = channel.Headers;
+        PlayRequested?.Invoke(this, channel);
         StatusLine = $"去播 {channel.Name}。";
     }
 
@@ -1227,7 +1230,8 @@ public partial class TVViewModel : ObservableObject
 
 /// <summary>多画面一路:独立播放会话 + 频道信息(格子关闭/回全屏用)。</summary>
 public sealed class MultiviewCellViewModel(
-    VideoPlayerSession session, string channelId, string channelName, string url)
+    VideoPlayerSession session, string channelId, string channelName, string url,
+    IReadOnlyDictionary<string, string>? headers = null)
 {
     public VideoPlayerSession Session { get; } = session;
 
@@ -1236,4 +1240,6 @@ public sealed class MultiviewCellViewModel(
     public string ChannelName { get; } = channelName;
 
     public string Url { get; } = url;
+
+    public IReadOnlyDictionary<string, string>? Headers { get; } = headers;
 }
