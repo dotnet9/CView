@@ -23,14 +23,6 @@
       "name": "IPTV 组织 · 中文频道（需代理）",
       "region": "mainland",
       "urlString": "https://iptv-org.github.io/iptv/languages/zho.m3u"
-    },
-    {
-      "id": "0F3885DD-D18F-4CD3-B421-C360824842A6",
-      "name": "凤凰卫视 · 高清源（公开源）",
-      "urlString": "https://gh-proxy.org/raw.githubusercontent.com/YipSzeho/PHTV/master/live.m3u",
-      "region": "mainland",
-      "isEnabled": true,
-      "epgURLString": "https://xinman939.github.io/my-epg/epg-m3u.xml"
     }
   ],
   "scope": "television",

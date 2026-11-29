@@ -79,6 +79,14 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial string PlayingTitle { get; set; } = string.Empty;
 
+    /// <summary>内嵌播放的信号中断提示(空 = 正常);libvlc 报错时显示在画面上而非纯黑屏。</summary>
+    [ObservableProperty]
+    public partial string PlayError { get; set; } = string.Empty;
+
+    public bool HasPlayError => PlayError.Length > 0;
+
+    partial void OnPlayErrorChanged(string value) => OnPropertyChanged(nameof(HasPlayError));
+
     [ObservableProperty]
     public partial string ImportUrl { get; set; } = string.Empty;
 

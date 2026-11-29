@@ -86,7 +86,10 @@ public partial class TVView : UserControl
         InlineVideo.MediaPlayer = _inlineSession.Player;
         _inlineSession.Player.EncounteredError += (_, _) =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                vm.StatusLine = "播放失败:源可能已失效或需要代理。");
+            {
+                vm.PlayError = "信号中断:该频道源已失效或当前网络不可达";
+                vm.StatusLine = "播放失败:源可能已失效或需要代理。";
+            });
         vm.PlayingTitle = title;
         vm.IsPlaying = true;
         if (headers is { Count: > 0 })

@@ -144,6 +144,11 @@
               Background="Black" IsVisible="{Binding IsPlaying}">
         <Panel>
           <views:ResilientVideoView x:Name="InlineVideo" />
+          <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Padding="14,8" CornerRadius="8" Background="#CC1A1A1E" IsVisible="{Binding HasPlayError}">
+            <TextBlock Text="{Binding PlayError}" Foreground="#FFC46B" FontSize="13"
+                       TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
+          </Border>
           <Border VerticalAlignment="Top" HorizontalAlignment="Stretch" Padding="10,6"
                   Background="#99000000">
             <Grid ColumnDefinitions="*,Auto">
