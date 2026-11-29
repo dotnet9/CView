@@ -41,6 +41,16 @@ public partial class NetworkCinemaView : UserControl
                     LoadDetailPoster();
                 }
             };
+            // 网页源播放:直链带防盗链头,固定 libvlc,不走 Arc 路由。
+            vm.WebPlayRequested += (_, request) =>
+            {
+                if (TopLevel.GetTopLevel(this) is not Window window)
+                {
+                    return;
+                }
+
+                _ = OpenWebPlayerAsync(request.Title, request.Url, request.Headers, window);
+            };
         }
 
         // 播放事件 → 播放窗口(进度键直传,播放器落盘续看)。
@@ -53,6 +63,20 @@ public partial class NetworkCinemaView : UserControl
 
             _ = OpenPlayerAsync(request.Title, request.Url, request.ProgressKey, window);
         };
+    }
+
+    /// <summary>网页源播放窗口:带请求头起播(进度暂不落库,网页源键与 CMS 不同构)。</summary>
+    private async Task OpenWebPlayerAsync(string title, Uri source,
+        IReadOnlyDictionary<string, string> headers, Window window)
+    {
+        if (Vm is null)
+        {
+            return;
+        }
+
+        var player = await PlayerViewModel.CreateAsync(Vm.PlayerFactory, title, source,
+            persist: null, forceVlc: true, headers: headers);
+        _ = new PlayerWindow(player).ShowDialog(window);
     }
 
     /// <summary>卡片单击进详情(由 NCItemViewModel 回调)。</summary>
@@ -97,6 +121,36 @@ public partial class NetworkCinemaView : UserControl
 
         Vm.SearchText = field.Text ?? string.Empty;
         _ = Vm.ApplyFiltersCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>网页源搜索回车。</summary>
+    private void OnWebSearchSubmitted(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is null || sender is not TKCode.Arc.SearchField field)
+        {
+            return;
+        }
+
+        Vm.WebSearchText = field.Text ?? string.Empty;
+        _ = Vm.WebSearchCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>网页源卡片单击进详情。</summary>
+    private void OnWebCardTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (Vm is not null && sender is Avalonia.Controls.Border { DataContext: WebItemViewModel card })
+        {
+            _ = Vm.OpenWebItemCommand.ExecuteAsync(card);
+        }
+    }
+
+    /// <summary>网页源分集点击播放。</summary>
+    private void OnWebEpisodeClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not null && sender is Avalonia.Controls.Button { DataContext: WebEpisodeItem episode })
+        {
+            _ = Vm.PlayWebEpisodeCommand.ExecuteAsync(episode);
+        }
     }
 
     private async Task OpenPlayerAsync(string title, Uri source, string progressKey, Window window)

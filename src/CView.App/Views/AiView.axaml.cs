@@ -8,7 +8,7 @@ using CView.App.ViewModels;
 
 namespace CView.App.Views;
 
-/// <summary>AI 助手面板:Luma 版式对话流(右侧用户气泡 / 左侧助手行)+ 回车发送。</summary>
+/// <summary>AI 助手面板:CView 版式对话流(右侧用户气泡 / 左侧助手行)+ 回车发送。</summary>
 public partial class AiView : UserControl
 {
     private AiViewModel? Vm => DataContext as AiViewModel;

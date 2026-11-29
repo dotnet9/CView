@@ -5,6 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CView.Content.Cinema;
 using CView.Content.Resources;
+using CView.Content.WebCatalog;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.NetworkCinema;
 using CView.Infrastructure.Playback;
@@ -137,6 +138,9 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public partial bool IsCalendarMode { get; set; }
 
     public bool HasCards => Cards.Count > 0;
+
+    /// <summary>CMS 聚合面板可见:非日历且非网页源模式。</summary>
+    public bool IsCmsMode => !IsCalendarMode && !IsWebMode;
     public bool HasCalendar => CalendarDays.Count > 0;
 
     /// <summary>详情:选源芯片 + 当前源分集 + 关注。</summary>
@@ -779,6 +783,377 @@ public partial class NetworkCinemaViewModel : ObservableObject
 
     private List<NCPlayGroup> LoadPlayGroups(NCItem item) =>
         LoadPlayCache(item)?.SelectMany(kv => kv.Value).ToList() ?? [];
+
+    // ── 网页影视源(fofo/ikanpp/iyf)浏览 ──────────────────────────────────────
+
+    /// <summary>网页源播放请求(标题 + 直链 + 防盗链头);由视图转成播放会话。</summary>
+    public event EventHandler<(string Title, Uri Url, IReadOnlyDictionary<string, string> Headers)>? WebPlayRequested;
+
+    public ObservableCollection<CinemaChipViewModel> WebSourceChips { get; } = new();
+    public ObservableCollection<CinemaChipViewModel> WebCategoryChips { get; } = new();
+    public ObservableCollection<WebItemViewModel> WebCards { get; } = new();
+    public ObservableCollection<WebEpisodeItem> WebEpisodes { get; } = new();
+
+    [ObservableProperty]
+    public partial bool IsWebMode { get; set; }
+
+    [ObservableProperty]
+    public partial string WebStatusLine { get; set; } = "没有网页源:先在「网络资源 → 清单导入」导入 fofo/ikanpp/iyf 源。";
+
+    [ObservableProperty]
+    public partial string WebSearchText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsWebBusy { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasWebDetail { get; set; }
+
+    [ObservableProperty]
+    public partial string WebDetailTitle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WebDetailMeta { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WebDetailOverview { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsLoadingWebDetail { get; set; }
+
+    public bool HasWebCards => WebCards.Count > 0;
+
+    private readonly List<(WCSource Source, IWebCatalogProvider Provider)> _webCatalogs = [];
+    private List<CView.Infrastructure.NetworkCinema.NetworkCinemaDatabase.WebSource> _webSourceRows = [];
+    private WCSource? _selectedWebSource;
+    private IWebCatalogProvider? _selectedWebProvider;
+    private WCCategory? _selectedWebCategory;
+    private int _webPage = 1;
+    private bool _webHasMore;
+    private WebItemViewModel? _openedWebItem;
+
+    /// <summary>进入 / 退出网页源浏览模式;首次进入自动拉源清单。</summary>
+    [RelayCommand]
+    public async Task ToggleWebModeAsync()
+    {
+        IsWebMode = !IsWebMode;
+        HasWebDetail = false;
+        if (IsWebMode && WebSourceChips.Count == 0)
+        {
+            await LoadWebSourcesAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>拉网页源清单并生成源芯片。</summary>
+    [RelayCommand]
+    public async Task LoadWebSourcesAsync()
+    {
+        _webSourceRows = _db.GetWebSources().ToList();
+        WebSourceChips.Clear();
+        _webCatalogs.Clear();
+        foreach (var row in _webSourceRows)
+        {
+            if (CView.Content.WebCatalog.WebCatalogProviders.Create(row.Kind) is not { } provider)
+            {
+                continue;
+            }
+
+            var source = new WCSource(row.Kind, row.Name, row.BaseUrl, row.UserAgent, row.Referer);
+            _webCatalogs.Add((source, provider));
+            WebSourceChips.Add(new CinemaChipViewModel(row.Name, false, _ => SelectWebSourceAsync(row.Name)));
+        }
+
+        WebStatusLine = _webCatalogs.Count == 0
+            ? "没有可用的网页源:在「网络资源 → 清单导入」导入 fofo/ikanpp/iyf 源后回来。"
+            : $"网页源 {_webCatalogs.Count} 个:选一个源开始浏览。";
+        if (_webCatalogs.Count > 0 && _selectedWebSource is null)
+        {
+            await SelectWebSourceAsync(_webCatalogs[0].Source.Name).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>选源:拉分类骨架并加载第一屏。</summary>
+    public async Task SelectWebSourceAsync(string name)
+    {
+        var found = _webCatalogs.FirstOrDefault(t => t.Source.Name == name);
+        if (found.Source is null)
+        {
+            return;
+        }
+
+        _selectedWebSource = found.Source;
+        _selectedWebProvider = found.Provider;
+        _selectedWebCategory = null;
+        _openedWebItem = null;
+        HasWebDetail = false;
+        IsWebBusy = true;
+        WebStatusLine = $"载入 {name} 分类…";
+        try
+        {
+            var categories = await found.Provider.CategoriesAsync(found.Source).ConfigureAwait(true);
+            WebCategoryChips.Clear();
+            WebCategoryChips.Add(new CinemaChipViewModel("首页", true, _ => SelectWebCategoryAsync(null)));
+            string? currentGroup = null;
+            foreach (var category in categories)
+            {
+                if (category.IsGroup)
+                {
+                    currentGroup = category.Name;
+                    WebCategoryChips.Add(new CinemaChipViewModel(category.Name, false,
+                        _ => SelectWebCategoryAsync(new WCCategory(category.Id, category.Name))));
+                    continue;
+                }
+
+                var label = category.Group is null ? category.Name : $"{category.Group}·{category.Name}";
+                var target = category;
+                WebCategoryChips.Add(new CinemaChipViewModel(label, false,
+                    _ => SelectWebCategoryAsync(target)));
+            }
+
+            WebCategoryChips.Add(new CinemaChipViewModel("搜索", false,
+                _ => WebSearchAsync()));
+            await SelectWebCategoryAsync(null).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            WebStatusLine = $"{name} 分类载入失败:{ex.Message}";
+        }
+        finally
+        {
+            IsWebBusy = false;
+        }
+    }
+
+    /// <summary>选分类:首页 / 分类页,载入第一屏。</summary>
+    public async Task SelectWebCategoryAsync(WCCategory? category)
+    {
+        if (_selectedWebSource is null || _selectedWebProvider is null)
+        {
+            return;
+        }
+
+        _selectedWebCategory = category;
+        MarkWebChips(category);
+        WebCards.Clear();
+        OnPropertyChanged(nameof(HasWebCards));
+        HasWebDetail = false;
+        _webPage = 1;
+        IsWebBusy = true;
+        WebStatusLine = $"载入 {(category?.Name ?? "首页")}…";
+        try
+        {
+            var page = await _selectedWebProvider.ListAsync(_selectedWebSource, category, 1).ConfigureAwait(true);
+            AppendWebCards(page.Items);
+            _webHasMore = page.HasMore;
+            WebStatusLine = $"{_selectedWebSource.Name} · {WebCards.Count} 条{(_webHasMore ? ",可继续加载" : "")}";
+        }
+        catch (Exception ex)
+        {
+            WebStatusLine = $"{_selectedWebSource.Name} 载入失败:{ex.Message}";
+        }
+        finally
+        {
+            IsWebBusy = false;
+        }
+    }
+
+    /// <summary>网页源搜索(当前源,第一页)。</summary>
+    [RelayCommand]
+    public async Task WebSearchAsync()
+    {
+        if (_selectedWebSource is null || _selectedWebProvider is null)
+        {
+            return;
+        }
+
+        var keyword = WebSearchText.Trim();
+        if (keyword.Length == 0)
+        {
+            WebStatusLine = "输入片名再搜索。";
+            return;
+        }
+
+        MarkWebChips(null);
+        WebCards.Clear();
+        OnPropertyChanged(nameof(HasWebCards));
+        HasWebDetail = false;
+        IsWebBusy = true;
+        WebStatusLine = $"搜索「{keyword}」…";
+        try
+        {
+            var page = await _selectedWebProvider.SearchAsync(_selectedWebSource, keyword, 1).ConfigureAwait(true);
+            AppendWebCards(page.Items);
+            _webHasMore = false;
+            WebStatusLine = $"搜索到 {WebCards.Count} 条";
+        }
+        catch (Exception ex)
+        {
+            WebStatusLine = $"搜索失败:{ex.Message}";
+        }
+        finally
+        {
+            IsWebBusy = false;
+        }
+    }
+
+    /// <summary>翻页:追加下一页(仅分类页)。</summary>
+    [RelayCommand]
+    public async Task LoadMoreWebAsync()
+    {
+        if (!IsWebBusy && _webHasMore && _selectedWebSource is not null && _selectedWebProvider is not null)
+        {
+            _webPage++;
+            IsWebBusy = true;
+            try
+            {
+                var page = await _selectedWebProvider.ListAsync(
+                    _selectedWebSource, _selectedWebCategory, _webPage).ConfigureAwait(true);
+                AppendWebCards(page.Items);
+                _webHasMore = page.HasMore;
+                WebStatusLine = $"已载 {_webPage} 页 · {WebCards.Count} 条";
+            }
+            catch (Exception ex)
+            {
+                _webPage--;
+                WebStatusLine = $"翻页失败:{ex.Message}";
+            }
+            finally
+            {
+                IsWebBusy = false;
+            }
+        }
+    }
+
+    /// <summary>打开网页源条目详情:简介 + 分集。</summary>
+    [RelayCommand]
+    public async Task OpenWebItemAsync(WebItemViewModel card)
+    {
+        if (_selectedWebProvider is null || _selectedWebSource is null || IsLoadingWebDetail)
+        {
+            return;
+        }
+
+        _openedWebItem = card;
+        IsLoadingWebDetail = true;
+        HasWebDetail = true;
+        WebDetailTitle = card.Title;
+        WebDetailMeta = string.Empty;
+        WebDetailOverview = string.Empty;
+        WebEpisodes.Clear();
+        try
+        {
+            var detail = await _selectedWebProvider.DetailAsync(_selectedWebSource, card.Id).ConfigureAwait(true);
+            WebDetailTitle = detail.Item.Title;
+            WebDetailMeta = string.Join(" · ", detail.Facts.Select(f => $"{f.Label}:{f.Value}"));
+            WebDetailOverview = string.Join("\n", detail.Paragraphs);
+            WebEpisodes.Clear();
+            foreach (var episode in detail.Episodes)
+            {
+                WebEpisodes.Add(new WebEpisodeItem(episode));
+            }
+
+            WebStatusLine = $"{detail.Item.Title} · {detail.Episodes.Count} 集";
+        }
+        catch (Exception ex)
+        {
+            WebStatusLine = $"详情载入失败:{ex.Message}";
+            HasWebDetail = false;
+        }
+        finally
+        {
+            IsLoadingWebDetail = false;
+        }
+    }
+
+    /// <summary>点分集:解析播放地址并请求播放窗口(带防盗链头)。</summary>
+    [RelayCommand]
+    public async Task PlayWebEpisodeAsync(WebEpisodeItem item)
+    {
+        if (_selectedWebProvider is null || _selectedWebSource is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var stream = await _selectedWebProvider.StreamAsync(_selectedWebSource, item.Episode)
+                .ConfigureAwait(true);
+            var title = $"{WebDetailTitle} · {item.Label}";
+            WebPlayRequested?.Invoke(this, (title, new Uri(stream.Url), stream.Headers));
+        }
+        catch (Exception ex)
+        {
+            WebStatusLine = $"播放失败:{ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void CloseWebDetail() => HasWebDetail = false;
+
+    /// <summary>网页源封面懒加载(经适配器带防盗链头)。</summary>
+    public async Task LoadWebPosterAsync(WebItemViewModel card)
+    {
+        if (_selectedWebProvider is null || card.Poster is not null || card.Cover.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = await _selectedWebProvider.CoverBytesAsync(_selectedWebSource!, card.Cover)
+                .ConfigureAwait(false);
+            var bitmap = Dispatcher.UIThread.Invoke(() =>
+            {
+                try
+                {
+                    using var stream = new MemoryStream(bytes);
+                    return new Bitmap(stream);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            });
+            if (bitmap is not null)
+            {
+                card.SetPoster(bitmap);
+            }
+        }
+        catch (Exception)
+        {
+            // 封面失败保持占位,不打断浏览。
+        }
+    }
+
+    private void AppendWebCards(IEnumerable<WCItem> items)
+    {
+        foreach (var item in items)
+        {
+            WebCards.Add(new WebItemViewModel(item.Id, item.Title, item.CoverUrl, item.Remark, this));
+        }
+
+        OnPropertyChanged(nameof(HasWebCards));
+    }
+
+    /// <summary>芯片高亮:分类模式(首页/分类)互斥;搜索态全部熄灭。</summary>
+    private void MarkWebChips(WCCategory? category)
+    {
+        var selectedName = category is null ? "首页" : WebChipLabel(category);
+        foreach (var chip in WebCategoryChips)
+        {
+            chip.IsSelected = category is not null
+                && chip.Name == selectedName;
+        }
+
+        var homeChip = WebCategoryChips.FirstOrDefault(c => c.Name == "首页");
+        if (homeChip is not null)
+        {
+            homeChip.IsSelected = category is null;
+        }
+    }
+
+    private static string WebChipLabel(WCCategory category) =>
+        category.Group is null ? category.Name : $"{category.Group}·{category.Name}";
 }
 
 /// <summary>一个源的播放分组(缓存与分集行共用)。</summary>
@@ -796,3 +1171,32 @@ public sealed record NCEpisodeItem(NCEpisode Episode, string ProgressText)
 
 /// <summary>更新日历的一天。</summary>
 public sealed record CalendarDayGroup(string Day, IReadOnlyList<NCItemViewModel> Items);
+
+/// <summary>网页影视源(fofo/ikanpp/iyf)列表卡:封面经适配器带防盗链头拉取,懒加载。</summary>
+public sealed partial class WebItemViewModel(string id, string title, string cover, string remark,
+    NetworkCinemaViewModel host) : ObservableObject
+{
+    public string Id { get; } = id;
+
+    public string Title { get; } = title;
+
+    public string Cover { get; } = cover;
+
+    public string Remark { get; } = remark;
+
+    [ObservableProperty]
+    public partial Bitmap? Poster { get; private set; }
+
+    internal void SetPoster(Bitmap? bitmap) => Poster = bitmap;
+
+    public void RequestPoster() => _ = host.LoadWebPosterAsync(this);
+}
+
+/// <summary>网页源详情的一集。</summary>
+public sealed partial class WebEpisodeItem(WCEpisode episode) : ObservableObject
+{
+    public WCEpisode Episode { get; } = episode;
+
+    public string Label => Episode.Title;
+}
+

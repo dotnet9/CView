@@ -4,14 +4,14 @@
              RequestedThemeVariant="Default">
 
   <!--
-    Arc 的主题由 Program.cs 的 WithTheme(Luma 预设) 注册;
-    这里只挂 Luma 品牌色/画刷字典(ThemeDictionaries 区分深浅),不挂任何样式。
+    Arc 的主题由 Program.cs 的 WithTheme(CView 预设) 注册;
+    这里只挂 CView 品牌色/画刷字典(ThemeDictionaries 区分深浅),不挂任何样式。
   -->
 
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="Themes/LumaPalette.axaml" />
+        <ResourceInclude Source="Themes/CViewPalette.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

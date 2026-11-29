@@ -69,7 +69,7 @@ public static class LocalLlmCatalog
         AllowTrailingCommas = true,
     };
 
-    /// <summary>Luma 同款全局参数:助手上下文 + 几十个工具定义,一次请求常一两万 token,
+    /// <summary>CView 同款全局参数:助手上下文 + 几十个工具定义,一次请求常一两万 token,
     /// Ollama 默认 num_ctx 只有 4096,不改会直接报 context size 不够。</summary>
     public static IReadOnlyDictionary<string, double> DefaultParameters { get; } =
         new Dictionary<string, double>
@@ -177,7 +177,7 @@ public static class LocalLlmCatalog
                 continue;
             }
 
-            // 全局默认参数 + 单模型覆盖,与 Luma 的合并规则一致。
+            // 全局默认参数 + 单模型覆盖,与 CView 的合并规则一致。
             var parameters = new Dictionary<string, double>(root.Parameters ?? DefaultParameters);
             foreach (var (key, value) in model.Parameters ?? [])
             {
@@ -210,7 +210,7 @@ public static class LocalLlmCatalog
             defaultModel);
     }
 
-    /// <summary>资源缺失时的内置兜底:与 Luma 相同的思路,保底一个最小档。</summary>
+    /// <summary>资源缺失时的内置兜底:与 CView 相同的思路,保底一个最小档。</summary>
     public static LocalLlmCatalogData Fallback() => new(
         new LocalLlmRuntimeSpec(
             "v0.40.19",

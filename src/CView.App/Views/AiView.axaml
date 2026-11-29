@@ -21,30 +21,30 @@
                   HorizontalAlignment="Right" Margin="12,0,0,0" />
     </StackPanel>
 
-    <!-- 对话流:Luma 版式 —— 用户右侧强调色气泡,助手/动作/审批左侧头像行 -->
+    <!-- 对话流:CView 版式 —— 用户右侧强调色气泡,助手/动作/审批左侧头像行 -->
     <ScrollViewer Grid.Row="1" x:Name="ChatScroller" Padding="0,4">
       <ItemsControl ItemsSource="{Binding Messages}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:AiChatItemViewModel">
             <Panel>
 
-              <!-- 用户:右侧琥珀气泡(maxWidth 520,对齐 Luma userRow) -->
+              <!-- 用户:右侧琥珀气泡(maxWidth 520,对齐 CView userRow) -->
               <Grid IsVisible="{Binding IsUser}" Margin="2,4">
                 <Border HorizontalAlignment="Right" MaxWidth="520"
                         Padding="14,10" CornerRadius="14"
-                        Background="{DynamicResource LumaChatUserFill}"
-                        BorderThickness="1" BorderBrush="{DynamicResource LumaChatUserStroke}">
+                        Background="{DynamicResource CViewChatUserFill}"
+                        BorderThickness="1" BorderBrush="{DynamicResource CViewChatUserStroke}">
                   <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"
                              Foreground="{arc:ArcDesignTokenResource Foreground}" />
                 </Border>
               </Grid>
 
-              <!-- 助手/工具/审批:左侧头像行(Luma assistantRow / actionRow) -->
+              <!-- 助手/工具/审批:左侧头像行(CView assistantRow / actionRow) -->
               <Grid IsVisible="{Binding IsNotUser}" Margin="2,4">
               <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Stretch">
                 <!-- 头像块:助手琥珀 ✦ / 动作灰 ⌘ / 错误红 ! -->
                 <Border Width="30" Height="30" CornerRadius="9" VerticalAlignment="Top"
-                        Background="{DynamicResource LumaGlassFill}"
+                        Background="{DynamicResource CViewGlassFill}"
                         BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
                   <TextBlock x:Name="AvatarGlyph" FontSize="13" HorizontalAlignment="Center"
                              VerticalAlignment="Center"
@@ -53,7 +53,7 @@
                 </Border>
 
                 <Border Padding="10,8" CornerRadius="10" MaxWidth="760"
-                        HorizontalAlignment="Left" Background="{DynamicResource LumaGlassFill}"
+                        HorizontalAlignment="Left" Background="{DynamicResource CViewGlassFill}"
                         BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
                   <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="8">

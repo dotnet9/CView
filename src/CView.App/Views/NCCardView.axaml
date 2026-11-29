@@ -23,12 +23,12 @@
                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
           <Image Source="{Binding Poster}" Stretch="UniformToFill" />
           <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7"
-                  CornerRadius="5" Background="{DynamicResource LumaBadgeFill}" Padding="6,1"
+                  CornerRadius="5" Background="{DynamicResource CViewBadgeFill}" Padding="6,1"
                   IsVisible="{Binding HasRating}">
             <TextBlock Text="{Binding RatingText}" FontSize="9.5" Foreground="#EBFFFFFF" />
           </Border>
           <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="7"
-                  CornerRadius="5" Background="{DynamicResource LumaBadgeFill}" Padding="6,1"
+                  CornerRadius="5" Background="{DynamicResource CViewBadgeFill}" Padding="6,1"
                   IsVisible="{Binding HasBadge}">
             <TextBlock Text="{Binding BadgeText}" FontSize="9.5" Foreground="#EBFFFFFF" />
           </Border>

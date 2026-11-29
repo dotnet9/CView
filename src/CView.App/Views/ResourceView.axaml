@@ -121,7 +121,7 @@
           <!-- 演员作品页覆盖层:跨源搜索结果墙 -->
           <Border IsVisible="{Binding InActorMode}" Padding="16" ZIndex="40"
                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                  Background="{DynamicResource LumaPanelFill}">
+                  Background="{DynamicResource CViewPanelFill}">
             <Grid RowDefinitions="Auto,*">
               <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,10">
                 <StackPanel Orientation="Horizontal" Spacing="10">
@@ -152,10 +152,10 @@
           </Border>
         </Panel>
 
-        <!-- 详情侧栏:Luma 面板规格(圆角 18 + 面板填充) -->
+        <!-- 详情侧栏:CView 面板规格(圆角 18 + 面板填充) -->
         <Border Grid.Column="1" CornerRadius="18" Padding="14" BorderThickness="1"
                 BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-                Background="{DynamicResource LumaPanelFill}"
+                Background="{DynamicResource CViewPanelFill}"
                 IsVisible="{Binding SelectedCard, Converter={x:Static ObjectConverters.IsNotNull}}">
           <DockPanel>
             <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"

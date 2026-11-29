@@ -74,7 +74,7 @@
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </DockPanel>
 
-      <!-- 分组芯片:Luma 胶囊托盘 -->
+      <!-- 分组芯片:CView 胶囊托盘 -->
       <Border Grid.Row="1" CornerRadius="20" Padding="10,6"
               Background="{arc:ArcDesignTokenResource SurfaceRaised}"
               BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
@@ -218,7 +218,7 @@
     </Grid>
   </Grid>
 
-  <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行);Luma amber 胶囊 + 深字 -->
+  <!-- 待播提醒横幅:到点弹 90 秒(避开顶栏工具行与分类芯片行);CView amber 胶囊 + 深字 -->
   <Border IsVisible="{Binding HasReminderBanner}"
           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,100,0,0"
           Padding="14,8" CornerRadius="12"
@@ -233,7 +233,7 @@
   </Border>
 
   <!-- 多画面覆盖层:固定 2×2 四路 HLS(VideoView 由代码后置按槽位挂 MediaPlayer) -->
-  <Border IsVisible="{Binding IsMultiview}" Padding="12" Background="{DynamicResource LumaOverlayFill}" ZIndex="40">
+  <Border IsVisible="{Binding IsMultiview}" Padding="12" Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
     <Grid RowDefinitions="Auto,*,Auto">
       <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,8">
         <TextBlock Text="多画面(HLS)" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"

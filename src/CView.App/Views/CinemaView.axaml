@@ -51,7 +51,7 @@
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </DockPanel>
 
-    <!-- 分类导航 + 类型芯片:Luma 胶囊托盘(圆角 20 + 发丝描边) -->
+    <!-- 分类导航 + 类型芯片:CView 胶囊托盘(圆角 20 + 发丝描边) -->
     <Border Grid.Row="1" CornerRadius="20" Padding="10,6"
             Background="{arc:ArcDesignTokenResource SurfaceRaised}"
             BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
@@ -123,7 +123,7 @@
         <!-- 演员作品覆盖层:点详情头像进入 -->
         <Border IsVisible="{Binding InActorMode}" Padding="16" ZIndex="40"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                Background="{DynamicResource LumaPanelFill}">
+                Background="{DynamicResource CViewPanelFill}">
           <Grid RowDefinitions="Auto,*">
             <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,10">
               <StackPanel Orientation="Horizontal" Spacing="10">
@@ -203,11 +203,11 @@
         </ScrollViewer>
       </Panel>
 
-      <!-- 详情侧栏:Luma 面板规格(圆角 18 + 面板填充) -->
+      <!-- 详情侧栏:CView 面板规格(圆角 18 + 面板填充) -->
       <Border Grid.Column="1" CornerRadius="18" Padding="14"
               BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-              Background="{DynamicResource LumaPanelFill}"
+              Background="{DynamicResource CViewPanelFill}"
               IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
         <DockPanel>
           <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"
@@ -272,7 +272,7 @@
                                 BorderThickness="0" HorizontalContentAlignment="Center"
                                 ToolTip.Tip="看 TA 的其他作品">
                           <Border Width="44" Height="44" CornerRadius="22"
-                                  Background="{DynamicResource LumaGlassFill}"
+                                  Background="{DynamicResource CViewGlassFill}"
                                   HorizontalAlignment="Center">
                             <TextBlock Text="{Binding Name, Converter={x:Static views:InitialConverter.Instance}}"
                                        FontSize="18" FontWeight="SemiBold" Opacity="0.7"
@@ -332,7 +332,7 @@
                             <TextBlock Grid.Column="0" Text="{Binding Label}" FontWeight="SemiBold"
                                        Foreground="{arc:ArcDesignTokenResource Foreground}" />
                             <TextBlock Grid.Column="1" Text="{Binding Badge}" FontSize="11" Opacity="0.75"
-                                       Foreground="{DynamicResource LumaModeCinema}" />
+                                       Foreground="{DynamicResource CViewModeCinema}" />
                           </Grid>
                           <arc:Progress Height="4" Margin="0,4,0,0" CornerRadius="2"
                                         Minimum="0" Maximum="100" Value="{Binding Percent}"
@@ -367,7 +367,7 @@
                           <TextBlock Text="{Binding ReleaseDate}" Opacity="0.7"
                                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                           <TextBlock Text="{Binding Rating}" Opacity="0.7"
-                                     Foreground="{DynamicResource LumaModeCinema}" />
+                                     Foreground="{DynamicResource CViewModeCinema}" />
                         </StackPanel>
                       </arc:Button>
                     </DataTemplate>

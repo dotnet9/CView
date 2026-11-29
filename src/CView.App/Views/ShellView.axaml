@@ -9,7 +9,7 @@
                x:DataType="vm:MainWindowViewModel">
 
   <UserControl.Resources>
-    <!-- ===== Luma 侧栏行:27px 高、圆角 8、悬停白 5.5%、选中 accent 渐变 + inset 描边 ===== -->
+    <!-- ===== CView 侧栏行:27px 高、圆角 8、悬停白 5.5%、选中 accent 渐变 + inset 描边 ===== -->
     <ControlTheme x:Key="NavRow" TargetType="Button">
       <Setter Property="Height" Value="28" />
       <Setter Property="Padding" Value="8,2" />
@@ -29,14 +29,14 @@
         </ControlTemplate>
       </Setter>
       <Style Selector="^:pointerover /template/ Border#RowRoot">
-        <Setter Property="Background" Value="{DynamicResource LumaRowHover}" />
+        <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
       </Style>
       <Style Selector="^.pressed /template/ Border#RowRoot">
         <Setter Property="Opacity" Value="0.85" />
       </Style>
       <Style Selector="^.selected /template/ Border#RowRoot">
-        <Setter Property="Background" Value="{DynamicResource LumaRowSelectedFill}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource LumaRowSelectedStroke}" />
+        <Setter Property="Background" Value="{DynamicResource CViewRowSelectedFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CViewRowSelectedStroke}" />
       </Style>
     </ControlTheme>
   </UserControl.Resources>
@@ -56,12 +56,12 @@
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
     </Style>
 
-    <!-- 子页芯片:未激活压暗(激活的原亮度强调,参考 Luma 选中行对比) -->
+    <!-- 子页芯片:未激活压暗(激活的原亮度强调,参考 CView 选中行对比) -->
     <Style Selector="arc|Button.chipdim">
       <Setter Property="Opacity" Value="0.55" />
     </Style>
 
-    <!-- ===== Luma 分区头:模式色竖胶囊 2.5×14 + 11px 半粗次级标题 ===== -->
+    <!-- ===== CView 分区头:模式色竖胶囊 2.5×14 + 11px 半粗次级标题 ===== -->
     <Style Selector="StackPanel.sectionhead">
       <Setter Property="Orientation" Value="Horizontal" />
       <Setter Property="Spacing" Value="8" />
@@ -74,7 +74,7 @@
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
     </Style>
 
-    <!-- ===== 胶囊工具条容器(Luma ToolbarPill:胶囊底 + 发丝描边) ===== -->
+    <!-- ===== 胶囊工具条容器(CView ToolbarPill:胶囊底 + 发丝描边) ===== -->
     <Style Selector="Border.pill">
       <Setter Property="Background" Value="{arc:ArcDesignTokenResource SurfaceRaised}" />
       <Setter Property="BorderBrush" Value="{arc:ArcDesignTokenResource BorderSubtle}" />
@@ -92,11 +92,11 @@
 
   <Grid ColumnDefinitions="248,*">
 
-    <!-- ===== 侧栏:Luma 分区结构 — 当前图库卡 / 媒体 / 网络 / 更多 / 底部状态 ===== -->
+    <!-- ===== 侧栏:CView 分区结构 — 当前图库卡 / 媒体 / 网络 / 更多 / 底部状态 ===== -->
     <Border Grid.Column="0" Padding="10,10,10,10"
-            Background="{DynamicResource LumaSidebarFill}"
+            Background="{DynamicResource CViewSidebarFill}"
             BorderThickness="0,0,1,0"
-            BorderBrush="{DynamicResource LumaHairline}">
+            BorderBrush="{DynamicResource CViewHairline}">
       <Panel>
         <!-- 环境光晕(右上 amber / 左下 cyan) -->
         <Border CornerRadius="0">
@@ -123,11 +123,11 @@
                         VerticalScrollBarVisibility="Hidden">
             <StackPanel Spacing="2">
 
-              <!-- 当前图库卡(Luma SidebarView 963-1056 行语义) -->
+              <!-- 当前图库卡(CView SidebarView 963-1056 行语义) -->
               <Border Classes="panelcard" Padding="10,8" Margin="0,2,0,10">
                 <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                   <lucide:LucideIcon Grid.Row="0" Grid.Column="0" Kind="Images" Size="16"
-                                     Foreground="{DynamicResource LumaModeGallery}"
+                                     Foreground="{DynamicResource CViewModeGallery}"
                                      VerticalAlignment="Center" />
                   <TextBlock Grid.Row="0" Grid.Column="1" Margin="8,0,0,0"
                              Text="{Binding LibraryPath, TargetNullValue=未选择图库}"
@@ -155,7 +155,7 @@
               <!-- 分区:媒体 -->
               <StackPanel Classes="sectionhead">
                 <Border Width="2.5" Height="14" CornerRadius="2"
-                        Background="{DynamicResource LumaModeGallery}" />
+                        Background="{DynamicResource CViewModeGallery}" />
                 <TextBlock Text="媒体" />
               </StackPanel>
               <Button Classes="nav" Classes.selected="{Binding ShowGallery}"
@@ -181,7 +181,7 @@
               <!-- 分区:网络 -->
               <StackPanel Classes="sectionhead" Margin="4,10,0,3">
                 <Border Width="2.5" Height="14" CornerRadius="2"
-                        Background="{DynamicResource LumaModeCloud}" />
+                        Background="{DynamicResource CViewModeCloud}" />
                 <TextBlock Text="网络" />
               </StackPanel>
               <Button Classes="nav" Classes.selected="{Binding ShowCloud}"
@@ -223,7 +223,7 @@
               <!-- 分区:更多 -->
               <StackPanel Classes="sectionhead" Margin="4,10,0,3">
                 <Border Width="2.5" Height="14" CornerRadius="2"
-                        Background="{DynamicResource LumaModeCinema}" />
+                        Background="{DynamicResource CViewModeCinema}" />
                 <TextBlock Text="更多" />
               </StackPanel>
               <Button Classes="nav" Classes.selected="{Binding ShowAi}"
@@ -254,7 +254,7 @@
         <!-- 工具行:搜索/忙碌环固定最右,其余按钮在剩余空间内横向滚动(任何宽度不裁切) -->
         <Border Grid.Row="0" Height="46" Padding="10,0"
                 BorderThickness="0,0,1,0"
-                BorderBrush="{DynamicResource LumaHairline}">
+                BorderBrush="{DynamicResource CViewHairline}">
           <DockPanel LastChildFill="True">
             <arc:SearchField DockPanel.Dock="Right" Width="185" VerticalAlignment="Center"
                              Placeholder="搜索文件名 / 关键词"
@@ -301,7 +301,7 @@
                 </arc:DropdownMenu>
                 <arc:Button Content="{Binding DensityLabel}" Variant="Secondary" Size="Small"
                             Command="{Binding CycleDensityCommand}" />
-                <Rectangle Width="1" Height="16" Fill="{DynamicResource LumaHairline}" Margin="2,0" />
+                <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
                 <arc:Button Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
                             Classes.chipdim="{Binding !InHealthMode}"
                             Click="OnHealthScanClicked" />
@@ -317,7 +317,7 @@
         <!-- 相簿行:芯片区横向滚动,管理动作收进「管理」菜单,任何宽度不裁切 -->
         <Border Grid.Row="1" Height="40" Padding="10,0"
                 BorderThickness="0,0,1,0"
-                BorderBrush="{DynamicResource LumaHairline}">
+                BorderBrush="{DynamicResource CViewHairline}">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock Text="相簿" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -342,7 +342,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Rectangle Width="1" Height="16" Fill="{DynamicResource LumaHairline}" Margin="2,0" />
+                <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
                 <ItemsControl ItemsSource="{Binding SmartAlbums}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -382,7 +382,7 @@
         <!-- 体检 / 关键词 / 撤销行:体检芯片滚动,固定操作靠右 -->
         <Border Grid.Row="2" Height="40" Padding="10,0"
                 BorderThickness="0,0,1,0"
-                BorderBrush="{DynamicResource LumaHairline}">
+                BorderBrush="{DynamicResource CViewHairline}">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock Text="体检" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -417,7 +417,7 @@
                          Text="{Binding NewKeyword}" />
               <arc:Button Content="± 选中" Size="Small" Click="OnKeywordSelectedClicked" />
               <arc:Button Content="★ 选中" Size="Small" Click="OnFavoriteSelectedClicked" />
-              <Rectangle Width="1" Height="16" Fill="{DynamicResource LumaHairline}" Margin="2,0" />
+              <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
               <arc:Button Content="{Binding UndoLabel}" Variant="Ghost" Size="Small"
                           Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
               <arc:Button Content="{Binding RedoLabel}" Variant="Ghost" Size="Small"
@@ -461,7 +461,7 @@
           <!-- 人物覆盖层:聚类分组浏览;命名/合并/忽略;点脸小图进查看器。 -->
           <Border IsVisible="{Binding InPeopleMode}" Padding="16"
                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                  Background="{DynamicResource LumaOverlayFill}">
+                  Background="{DynamicResource CViewOverlayFill}">
             <Grid RowDefinitions="Auto,*,Auto">
               <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
                 <TextBlock Text="人物" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -478,7 +478,7 @@
                     <DataTemplate x:DataType="vm:PersonGroupViewModel">
                       <Border Padding="10" Margin="0,4" CornerRadius="10" BorderThickness="1"
                               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
-                              Background="{DynamicResource LumaGlassFill}">
+                              Background="{DynamicResource CViewGlassFill}">
                         <StackPanel Spacing="6">
                           <StackPanel Orientation="Horizontal" Spacing="10">
                             <Image Width="48" Height="48" Stretch="UniformToFill"
@@ -528,7 +528,7 @@
           <!-- 场景·时段覆盖层:端侧标签聚场景(点按进关键词墙),拍摄连续段聚出行 -->
           <Border IsVisible="{Binding InSceneMode}" Padding="16"
                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                  Background="{DynamicResource LumaOverlayFill}" ZIndex="40">
+                  Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
               <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,10">
                 <TextBlock Text="场景 · 时段" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"

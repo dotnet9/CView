@@ -24,7 +24,8 @@ public partial class PlayerViewModel : ObservableObject
 
     public PlayerViewModel(IPlaybackSession session, string title, Uri source,
         long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
-        Func<VideoPlayerSession>? vlcFactory = null)
+        Func<VideoPlayerSession>? vlcFactory = null,
+        IReadOnlyDictionary<string, string>? headers = null)
     {
         _session = session;
         _vlcFactory = vlcFactory;
@@ -33,17 +34,19 @@ public partial class PlayerViewModel : ObservableObject
         ResumeMs = resumeMs;
         Persist = persist;
         IsLive = isLive;
+        Headers = headers;
     }
 
-    /// <summary>静态工厂:按片源路由内核。直播与 forceVlc 固定 libvlc,其余走 PlaybackRouter。</summary>
+    /// <summary>静态工厂:按片源路由内核。直播/带请求头/forceVlc 固定 libvlc,其余走 PlaybackRouter。</summary>
     public static async Task<PlayerViewModel> CreateAsync(Func<VideoPlayerSession> vlcFactory, string title,
         Uri source, long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
-        bool forceVlc = false)
+        bool forceVlc = false, IReadOnlyDictionary<string, string>? headers = null)
     {
-        var session = forceVlc || isLive
+        var needsVlc = forceVlc || isLive || headers is { Count: > 0 };
+        var session = needsVlc
             ? vlcFactory()
             : await PlaybackRouter.OpenAsync(source, isLive, vlcFactory);
-        return new PlayerViewModel(session, title, source, resumeMs, persist, isLive, vlcFactory);
+        return new PlayerViewModel(session, title, source, resumeMs, persist, isLive, vlcFactory, headers);
     }
 
     public IPlaybackSession Session => _session;
@@ -181,7 +184,19 @@ public partial class PlayerViewModel : ObservableObject
 
     public event EventHandler? RequestClose;
 
-    public void Open(Uri source) => _session.Play(source);
+    /// <summary>防盗链请求头(网页影视源的 m3u8 常带 Referer/UA);libvlc 会话经媒体选项下发。</summary>
+    public IReadOnlyDictionary<string, string>? Headers { get; }
+
+    public void Open(Uri source)
+    {
+        if (Headers is { Count: > 0 } && _session is VideoPlayerSession vlc)
+        {
+            vlc.Play(source, Headers);
+            return;
+        }
+
+        _session.Play(source);
+    }
 
     [RelayCommand]
     private void Toggle()

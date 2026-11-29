@@ -6,7 +6,7 @@
         Width="460" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
-        Background="{DynamicResource LumaPanelFill}">
+        Background="{DynamicResource CViewPanelFill}">
   <StackPanel Margin="20" Spacing="10">
     <TextBlock Text="外部 AI 客户端请求写操作" FontSize="16" FontWeight="Bold"
                Foreground="{arc:ArcDesignTokenResource Foreground}" />

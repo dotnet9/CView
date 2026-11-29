@@ -3,19 +3,19 @@ using TKCode.Arc;
 namespace CView.App.Themes;
 
 /// <summary>
-/// Luma(拾光)2.0 视觉主题预设:按上游精确值覆盖 Arc 设计令牌,深浅双主题一次到位。
-/// 数值来源:luma/docs/luma-2.0-sidebar/index.html(CSS 原型 :root)、TVBrand.swift(浅色表)、
-/// LumaDesign.swift(品牌色)。只动令牌,不改控件行为;控件(Arc 全家族)自动跟随。
+/// CView(拾光)2.0 视觉主题预设:按上游精确值覆盖 Arc 设计令牌,深浅双主题一次到位。
+/// 数值来源:cview/docs/cview-2.0-sidebar/index.html(CSS 原型 :root)、TVBrand.swift(浅色表)、
+/// CViewDesign.swift(品牌色)。只动令牌,不改控件行为;控件(Arc 全家族)自动跟随。
 /// </summary>
-public static class LumaThemePreset
+public static class CViewThemePreset
 {
-    /// <summary>Luma 强调色(amber);同时作为 Accent 种子喂给 ArcThemeBuilder。</summary>
+    /// <summary>CView 强调色(amber);同时作为 Accent 种子喂给 ArcThemeBuilder。</summary>
     public const string AccentHex = "#FFC46B";
 
-    /// <summary>徽标 .current 的文字色:amber 底上永远用深字(Luma 惯例)。</summary>
+    /// <summary>徽标 .current 的文字色:amber 底上永远用深字(CView 惯例)。</summary>
     private const string AccentTextHex = "#2A1D06";
 
-    public static ArcThemePreset Create() => ArcThemePreset.Create("luma", b =>
+    public static ArcThemePreset Create() => ArcThemePreset.Create("cview", b =>
     {
         // —— 深色(默认外观):CSS 原型 :root 精确值 ——
         b.ForDark(x => x
@@ -53,12 +53,12 @@ public static class LumaThemePreset
             .Token("Series2", "#5ED9FF")
             .Token("Series3", "#A88CFF")
             .Token("Series4", "#FF7AC7")
-            // Luma 圆角阶:控件 8 / 卡 14 / 面板 18 / 胶囊 999。
+            // CView 圆角阶:控件 8 / 卡 14 / 面板 18 / 胶囊 999。
             .Token("RadiusControl", "8")
             .Token("RadiusSurface", "14")
             .Token("RadiusPanel", "18")
             .Token("RadiusPill", "999")
-            // Luma 字阶:行 13 / 工具条 11.5 / 帮助 10.5 / 空态标题 15 / 页标题 21。
+            // CView 字阶:行 13 / 工具条 11.5 / 帮助 10.5 / 空态标题 15 / 页标题 21。
             .Token("TypeXS", "10.5")
             .Token("TypeSM", "11.5")
             .Token("TypeBase", "13")
@@ -66,7 +66,7 @@ public static class LumaThemePreset
             .Token("TypeXL", "18")
             .Token("Type2XL", "21"));
 
-        // —— 浅色:TVBrand 浅色页底/卡底 + 深字反转,amber 强调保持 Luma 徽标惯例 ——
+        // —— 浅色:TVBrand 浅色页底/卡底 + 深字反转,amber 强调保持 CView 徽标惯例 ——
         b.ForLight(x => x
             .Token("Background", "#F7F8FB")
             .Token("Surface", "#FFFFFF")

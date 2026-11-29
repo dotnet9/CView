@@ -106,7 +106,7 @@ static async Task SnapAllAsync(string outDir)
             if (module == "ai")
             {
                 // 导航别的模块会经 SwitchLibrary 重建 AiModule:快照前原地种两条示例
-                // 对话(幂等),让 AI 快照覆盖 Luma 版式 —— 右侧用户气泡 / 左侧助手头像行。
+                // 对话(幂等),让 AI 快照覆盖 CView 版式 —— 右侧用户气泡 / 左侧助手头像行。
                 var ai = vm.AiModule!;
                 ai.Messages.Clear();
                 ai.Messages.Add(AiChatItemViewModel.User("把去年的截图整理成相簿"));

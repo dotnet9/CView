@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace CView.Infrastructure.Intelligence;
 
-/// <summary>管线阶段:与 Luma 的 LocalLLMRuntime.Stage 一一对应。</summary>
+/// <summary>管线阶段:与 CView 的 LocalLLMRuntime.Stage 一一对应。</summary>
 public enum LocalLlmStage
 {
     Idle,
@@ -716,7 +716,7 @@ public sealed class LocalLlmRuntime
             TimeSpan.FromSeconds(900), cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
-            // 错误取最后一行非空输出(截 320 字符,与 Luma 一致),避免整页日志刷屏。
+            // 错误取最后一行非空输出(截 320 字符,与 CView 一致),避免整页日志刷屏。
             var lastLine = result.Output
                 .Split('\n')
                 .Select(l => l.Trim())

@@ -20,7 +20,7 @@ public sealed record ExternalSourcesFile(
     IReadOnlyList<ExternalSourceItem> Items)
 {
     /// <summary>清单格式标签;取值沿用上游导出文件,保证两边文件互通(仓库中唯一字面量)。</summary>
-    public const string WireFormatTag = "luma.sources";
+    public const string WireFormatTag = "cview.sources";
 
     public const string ScopeResource = "catalogResource";
     public const string ScopeCinema = "networkCinema";
@@ -29,8 +29,8 @@ public sealed record ExternalSourcesFile(
 
 /// <summary>
 /// 外部资源清单 JSON 的解析与生成(纯逻辑,离线可测),让 CView 与上游资源清单互通:
-/// 电视条目是 M3U+EPG 地址,CView 直接可导;资源/影院条目多为上游内置网页适配器源
-/// (kind=knit/fofo/…),CView 资源模块只吃苹果 CMS 接口源,网页源明确跳过并回报。
+/// 电视条目是 M3U+EPG 地址(CView 直接可导),CMS 接口源进资源模块,
+/// 受支持的网页适配器源(fofo/ikanpp/iyf)进网络影院;其余(图集站/AV 站)跳过并回报。
 /// </summary>
 public static class SourcesFileCodec
 {
@@ -191,7 +191,10 @@ public enum SourcesImportTarget
     /// <summary>苹果 CMS 接口源 → 资源模块站点。</summary>
     CmsApi,
 
-    /// <summary>上游内置网页适配器源(knit/fofo/…爬虫型),CView 不支持,跳过。</summary>
+    /// <summary>网页适配器源(fofo/ikanpp/iyf 等) → 网络影院网页源。</summary>
+    WebCatalog,
+
+    /// <summary>不受支持的条目(图集站/AV 站等),跳过。</summary>
     Skipped,
 }
 
@@ -200,22 +203,37 @@ public sealed record SourcesImportPlan(
     IReadOnlyList<(ExternalSourceItem Item, SourcesImportTarget Target)> Items,
     int TelevisionCount,
     int CmsApiCount,
+    int WebCatalogCount,
     int SkippedCount);
 
-/// <summary>互导计划器(纯逻辑):清单 JSON → 逐条分类,CView 只吃电视源与 CMS 接口源。</summary>
+/// <summary>互导计划器(纯逻辑):清单 JSON → 逐条分类为电视源/CMS 接口源/网页源/跳过。</summary>
 public static class SourcesImportPlanner
 {
+    /// <summary>受支持的网页适配器 kind(正规影视站;图集站与 AV 站明确跳过)。</summary>
+    public static readonly string[] WebCatalogKinds = ["fofo", "ikanpp", "iyf"];
+
+    /// <summary>CMS 接口源补全 api 地址:清单里的 maccms 条目常只有站点根,接口路径由这里拼。</summary>
+    public static string CmsApiUrl(ExternalSourceItem item)
+    {
+        var baseText = (item.BaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        if (baseText.Contains("api.php", StringComparison.OrdinalIgnoreCase))
+        {
+            return baseText;
+        }
+
+        return baseText.Length == 0 ? string.Empty : baseText + "/api.php/provide/vod/";
+    }
+
     public static SourcesImportPlan Plan(ExternalSourcesFile file)
     {
         var items = new List<(ExternalSourceItem, SourcesImportTarget)>();
         var television = 0;
         var cms = 0;
+        var web = 0;
         var skipped = 0;
         foreach (var item in file.Items)
         {
-            var target = SourcesFileCodec.IsCmsApiSource(item) ? SourcesImportTarget.CmsApi
-                : SourcesFileCodec.IsIptvSource(item) ? SourcesImportTarget.Television
-                : SourcesImportTarget.Skipped;
+            var target = Classify(item);
             switch (target)
             {
                 case SourcesImportTarget.CmsApi:
@@ -223,6 +241,9 @@ public static class SourcesImportPlanner
                     break;
                 case SourcesImportTarget.Television:
                     television++;
+                    break;
+                case SourcesImportTarget.WebCatalog:
+                    web++;
                     break;
                 default:
                     skipped++;
@@ -232,6 +253,31 @@ public static class SourcesImportPlanner
             items.Add((item, target));
         }
 
-        return new SourcesImportPlan(items, television, cms, skipped);
+        return new SourcesImportPlan(items, television, cms, web, skipped);
+    }
+
+    private static SourcesImportTarget Classify(ExternalSourceItem item)
+    {
+        if (SourcesFileCodec.IsIptvSource(item))
+        {
+            return SourcesImportTarget.Television;
+        }
+
+        // maccms 也归 CMS 接口源(接口地址由 CmsApiUrl 补全);其余受支持 kind 走网页源。
+        if (item.Kind is not null)
+        {
+            var kind = item.Kind.ToLowerInvariant();
+            if (kind.Contains("maccms") || kind.Contains("cms"))
+            {
+                return SourcesImportTarget.CmsApi;
+            }
+
+            if (WebCatalogKinds.Contains(kind))
+            {
+                return SourcesImportTarget.WebCatalog;
+            }
+        }
+
+        return SourcesFileCodec.IsCmsApiSource(item) ? SourcesImportTarget.CmsApi : SourcesImportTarget.Skipped;
     }
 }

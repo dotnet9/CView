@@ -83,7 +83,60 @@ public sealed class NetworkCinemaDatabase
                 added_at   INTEGER NOT NULL
             );
             """);
+        Execute(connection,
+            """
+            CREATE TABLE IF NOT EXISTS nc_web_sources (
+                id         TEXT PRIMARY KEY NOT NULL,
+                kind       TEXT NOT NULL,
+                name       TEXT NOT NULL,
+                base_url   TEXT NOT NULL,
+                user_agent TEXT NOT NULL,
+                referer    TEXT NOT NULL,
+                added_at   INTEGER NOT NULL
+            );
+            """);
     }
+
+    /// <summary>一条网页影视源(清单导入的 fofo/ikanpp/iyf)。</summary>
+    public sealed record WebSource(string Id, string Kind, string Name, string BaseUrl, string UserAgent, string Referer, long AddedAt);
+
+    /// <summary>新增网页源;同地址已存在时返回已有 id。</summary>
+    public string AddWebSource(string kind, string name, string baseUrl, string userAgent, string referer)
+    {
+        using var connection = Open(_dbPath);
+        var existing = ReadRows(connection,
+            "SELECT id FROM nc_web_sources WHERE base_url = @base LIMIT 1",
+            ("@base", baseUrl));
+        if (existing.Count > 0)
+        {
+            return (string)existing[0][0]!;
+        }
+
+        var id = Guid.NewGuid().ToString("N");
+        Execute(connection,
+            "INSERT INTO nc_web_sources(id, kind, name, base_url, user_agent, referer, added_at) " +
+            "VALUES (@id, @kind, @name, @base, @ua, @referer, @now)",
+            ("@id", id), ("@kind", kind), ("@name", name), ("@base", baseUrl),
+            ("@ua", userAgent), ("@referer", referer), ("@now", DateTimeOffset.Now.ToUnixTimeMilliseconds()));
+        return id;
+    }
+
+    /// <summary>全部网页源,按导入时间倒序。</summary>
+    public IReadOnlyList<WebSource> GetWebSources()
+    {
+        using var connection = Open(_dbPath);
+        return ReadRows(connection,
+                "SELECT id, kind, name, base_url, user_agent, referer, added_at " +
+                "FROM nc_web_sources ORDER BY added_at DESC")
+            .Select(row => new WebSource(
+                (string)row[0]!, (string)row[1]!, (string)row[2]!,
+                (string)row[3]!, (string)row[4]!, (string)row[5]!, (long)row[6]!))
+            .ToList();
+    }
+
+    /// <summary>删除网页源。</summary>
+    public void DeleteWebSource(string id) =>
+        Execute(Open(_dbPath), "DELETE FROM nc_web_sources WHERE id = @id", ("@id", id));
 
     /// <summary>
     /// 摘要批量入库:按(归一化标题+年份)找已有行则合并来源数组,否则新插;
@@ -426,6 +479,33 @@ public sealed class NetworkCinemaDatabase
         }
 
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>通用读行:逐行返回整行值数组(供轻量查询,如网页源表)。</summary>
+    private static List<object?[]> ReadRows(
+        SqliteConnection connection, string text, params (string Name, object? Value)[] parameters)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = text;
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        }
+
+        using var reader = command.ExecuteReader();
+        var rows = new List<object?[]>();
+        while (reader.Read())
+        {
+            var row = new object?[reader.FieldCount];
+            for (var i = 0; i < reader.FieldCount; i++)
+            {
+                row[i] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+            }
+
+            rows.Add(row);
+        }
+
+        return rows;
     }
 
     private static void ExecuteTx(SqliteConnection connection, SqliteTransaction transaction,

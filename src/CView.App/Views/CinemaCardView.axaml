@@ -23,13 +23,13 @@
 
           <!-- 状态角标(未看/在看/已看/待识别) -->
           <Border x:Name="StateBadge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7"
-                  CornerRadius="5" Background="{DynamicResource LumaBadgeFill}" Padding="6,2">
+                  CornerRadius="5" Background="{DynamicResource CViewBadgeFill}" Padding="6,2">
             <TextBlock Text="{Binding StateText}" FontSize="10.5" Foreground="#EBFFFFFF" />
           </Border>
 
           <!-- 评分角标 -->
           <Border x:Name="RatingBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7"
-                  CornerRadius="5" Background="{DynamicResource LumaBadgeFill}" Padding="6,2">
+                  CornerRadius="5" Background="{DynamicResource CViewBadgeFill}" Padding="6,2">
             <TextBlock Text="{Binding RatingText}" FontSize="10.5" FontWeight="SemiBold"
                        Foreground="#FFC46B" />
           </Border>
@@ -41,7 +41,7 @@
 
           <!-- 迷你模式标题浮层 -->
           <Border x:Name="OverlayTitle" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
-                  Background="{DynamicResource LumaPosterScrim}" Padding="8,4" IsVisible="False">
+                  Background="{DynamicResource CViewPosterScrim}" Padding="8,4" IsVisible="False">
             <StackPanel>
               <TextBlock Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
                          Foreground="#EBFFFFFF" />

@@ -111,10 +111,15 @@ public partial class ResourceViewModel : ObservableObject
     private readonly HttpClient _http = new();
     private readonly SemaphoreSlim _posterGate = new(4, 4);
 
-    public ResourceViewModel(ResourceDatabase database, Func<VideoPlayerSession> playerFactory)
+    /// <summary>网页影视源库(清单导入的 fofo/ikanpp/iyf 落这里,网络影院浏览);可为 null(测试)。</summary>
+    private readonly CView.Infrastructure.NetworkCinema.NetworkCinemaDatabase? _webCatalogDatabase;
+
+    public ResourceViewModel(ResourceDatabase database, Func<VideoPlayerSession> playerFactory,
+        CView.Infrastructure.NetworkCinema.NetworkCinemaDatabase? webCatalogDatabase = null)
     {
         _db = database;
         PlayerFactory = playerFactory;
+        _webCatalogDatabase = webCatalogDatabase;
         ReloadSources();
     }
 
@@ -592,9 +597,27 @@ public partial class ResourceViewModel : ObservableObject
         var plan = SourcesImportPlanner.Plan(file);
         foreach (var (item, target) in plan.Items)
         {
-            if (target == SourcesImportTarget.CmsApi && item.BaseUrl is not null)
+            switch (target)
             {
-                _db.AddSource(item.Name ?? "清单资源源", item.BaseUrl);
+                case SourcesImportTarget.CmsApi when item.BaseUrl is not null:
+                    // maccms 条目常只有站点根:接口路径在这里补全(lzzy 等)。
+                    var apiUrl = SourcesImportPlanner.CmsApiUrl(item);
+                    if (apiUrl.Length > 0)
+                    {
+                        _db.AddSource(item.Name ?? "清单资源源", apiUrl);
+                    }
+
+                    break;
+                case SourcesImportTarget.WebCatalog when _webCatalogDatabase is not null
+                    && item.BaseUrl is not null && CView.Content.WebCatalog.WebCatalogProviders.IsSupportedKind(item.Kind):
+                    var root = item.BaseUrl.Trim().TrimEnd('/');
+                    _webCatalogDatabase.AddWebSource(
+                        item.Kind!.ToLowerInvariant(),
+                        item.Name ?? root,
+                        root,
+                        CView.Content.WebCatalog.WebCatalogSupport.DefaultUserAgent,
+                        root + "/");
+                    break;
             }
         }
 
@@ -605,6 +628,11 @@ public partial class ResourceViewModel : ObservableObject
             parts.Add($"CMS 接口源导入 {plan.CmsApiCount} 个");
         }
 
+        if (plan.WebCatalogCount > 0)
+        {
+            parts.Add($"网页源导入 {plan.WebCatalogCount} 个(到网络影院浏览)");
+        }
+
         if (plan.TelevisionCount > 0)
         {
             parts.Add($"{plan.TelevisionCount} 个电视源请到电视页导入");
@@ -612,7 +640,7 @@ public partial class ResourceViewModel : ObservableObject
 
         if (plan.SkippedCount > 0)
         {
-            parts.Add($"{plan.SkippedCount} 个网页适配器源跳过(CView 不支持)");
+            parts.Add($"{plan.SkippedCount} 个不受支持的条目跳过");
         }
 
         StatusLine = $"[清单/{file.Scope}] " + (parts.Count > 0 ? string.Join(";", parts) : "没有可导入的条目");

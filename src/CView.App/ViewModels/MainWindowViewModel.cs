@@ -2321,7 +2321,7 @@ public partial class MainWindowViewModel : ObservableObject
         CloudModule = new CloudViewModel(
             _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory,
             _session.Cinema, _settings);
-        ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory);
+        ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory, _session.NetworkCinema);
         NetworkCinemaModule = new NetworkCinemaViewModel(
             _session.NetworkCinema, _session.Resources, _settings, _session.Playback)
         {

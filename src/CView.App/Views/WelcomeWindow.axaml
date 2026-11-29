@@ -19,7 +19,7 @@
         <TextBlock Text="晰览 CView" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <Border Height="3" Width="120" HorizontalAlignment="Center" CornerRadius="2"
-                Background="{DynamicResource LumaBrandGradient}" />
+                Background="{DynamicResource CViewBrandGradient}" />
       </StackPanel>
       <TextBlock Text="本地优先的照片与媒体库 · 不迁移、不上传、不需要账号"
                  HorizontalAlignment="Center" Opacity="0.75"

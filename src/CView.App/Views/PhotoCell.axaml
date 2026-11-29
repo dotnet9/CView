@@ -5,7 +5,7 @@
              x:DataType="vm:PhotoCellViewModel">
 
   <UserControl.Styles>
-    <!-- Luma PhotoCell:悬停 accent rim,选中 accent 2.5px -->
+    <!-- CView PhotoCell:悬停 accent rim,选中 accent 2.5px -->
     <Style Selector="Border.cell.selected">
       <Setter Property="BorderBrush" Value="#FFC46B" />
       <Setter Property="BorderThickness" Value="2.5" />
@@ -17,14 +17,14 @@
           CornerRadius="8"
           ClipToBounds="True"
           BorderThickness="1"
-          BorderBrush="{DynamicResource LumaHairline}"
-          Background="{DynamicResource LumaGlassFill}">
+          BorderBrush="{DynamicResource CViewHairline}"
+          Background="{DynamicResource CViewGlassFill}">
 
     <Panel>
       <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
       <!-- 文件名浮层:壳层「文字浮层」开关控制(绑定窗口级 ShowCardText) -->
       <Border x:CompileBindings="False" VerticalAlignment="Bottom" Padding="8,4"
-              Background="{DynamicResource LumaPosterScrim}"
+              Background="{DynamicResource CViewPosterScrim}"
               IsVisible="{Binding DataContext.ShowCardText, RelativeSource={RelativeSource AncestorType=Window}}">
         <TextBlock Text="{Binding Asset.FileName}"
                    FontSize="11"
@@ -37,7 +37,7 @@
                  IsVisible="{Binding IsFavorite}" />
       <!-- 评分角标 -->
       <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="6,6,0,0"
-              Padding="5,1" CornerRadius="6" Background="{DynamicResource LumaBadgeFill}"
+              Padding="5,1" CornerRadius="6" Background="{DynamicResource CViewBadgeFill}"
               IsVisible="{Binding HasRating}">
         <TextBlock Text="{Binding RatingText}" FontSize="10.5" Foreground="#FFC46B" />
       </Border>

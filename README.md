@@ -1,8 +1,8 @@
 # 晰览 CView
 
-中文名「晰览」:清晰之「晰」,一览之「览」——把照片与影片看得清楚、览得尽兴;「晰」音近字母 C,与 CView 同源。品牌标识见根目录 `logo.svg / logo.png / logo.ico`(白「C」取景弧 + 中心焦点圆点,Luma 品牌渐变底)。
+中文名「晰览」:清晰之「晰」,一览之「览」——把照片与影片看得清楚、览得尽兴;「晰」音近字母 C,与 CView 同源。品牌标识见根目录 `logo.svg / logo.png / logo.ico`(白「C」取景弧 + 中心焦点圆点,CView 品牌渐变底)。
 
-本地优先的照片与媒体库,C# + Avalonia + TKCode.Arc(视觉复刻拾光 Luma 2.0),目标桌面(Windows / Linux / macOS)与移动端(Android / iOS / 平板)。
+本地优先的照片与媒体库,C# + Avalonia + TKCode.Arc(视觉复刻拾光 CView 2.0),目标桌面(Windows / Linux / macOS)与移动端(Android / iOS / 平板)。
 
 
 ## 分层
@@ -41,7 +41,7 @@ dotnet build src/CView.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包�
 
 ## 路线
 
-- [x] M0 骨架:分层 / Arc 主题(DI 宿主;M30 起视觉复刻拾光 Luma 2.0)
+- [x] M0 骨架:分层 / Arc 主题(DI 宿主;M30 起视觉复刻拾光 CView 2.0)
 - [x] M1 文件夹图库:扫描、缩略图、虚拟化网格、查看器、选择与回收站
 - [x] M2 播放内核:libvlc 引擎、ffmpeg 探针与直连判定、外挂字幕(srt/vtt/ass/ssa)
 - [x] M3 端侧智能:SigLIP2 ONNX 视觉编码 + Gemma 分词器 + 208 中文零样本标签 + dHash 相似(OCR 待后续)
