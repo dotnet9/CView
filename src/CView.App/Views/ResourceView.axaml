@@ -20,6 +20,11 @@
             <DataTemplate x:DataType="infra:ResourceSource">
               <arc:Button Variant="Ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                           Click="OnSourceClicked" Margin="0,2">
+                <arc:Button.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="删除站点" Click="OnDeleteSourceMenuItemClicked" />
+                  </ContextMenu>
+                </arc:Button.ContextMenu>
                 <arc:Button.Variant>
                   <MultiBinding Converter="{x:Static views:SelectedVariantConverter.Instance}" x:CompileBindings="False">
                     <Binding Path="." />

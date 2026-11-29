@@ -43,6 +43,19 @@ public partial class ResourceView : UserControl
         }
     }
 
+    /// <summary>站点右键菜单:先选中再删除(与底部删除按钮同一路径)。</summary>
+    private void OnDeleteSourceMenuItemClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not null && sender is Avalonia.Controls.MenuItem
+            {
+                Parent: ContextMenu { PlacementTarget: TKCode.Arc.Button { DataContext: CView.Infrastructure.Resources.ResourceSource source } },
+            })
+        {
+            Vm.SelectedSource = source;
+            Vm.DeleteSourceCommand.Execute(null);
+        }
+    }
+
     /// <summary>演员芯片的 ☆/♥:切换该演员关注。</summary>
     private void OnActorFollowClicked(object? sender, RoutedEventArgs e)
     {
