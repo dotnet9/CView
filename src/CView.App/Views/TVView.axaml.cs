@@ -33,6 +33,9 @@ public partial class TVView : UserControl
         {
             _ticker?.Stop();
             StopInline();
+            HidePreview();
+            _previewSession?.Dispose();
+            _previewSession = null;
             if (DataContext is TVViewModel fm && fm.IsFullscreen && TopLevel.GetTopLevel(this) is Window w)
             {
                 w.WindowState = _preFullscreenState;
@@ -114,6 +117,7 @@ public partial class TVView : UserControl
     /// <summary>停止并释放内嵌播放。</summary>
     private void StopInline()
     {
+        HidePreview();
         InlineVideo.MediaPlayer = null;
         _inlineSession?.Dispose();
         _inlineSession = null;
@@ -410,11 +414,8 @@ public partial class TVView : UserControl
     {
         try
         {
-            _previewSession ??= vm.PreviewFactory?.Invoke();
-            if (_previewSession is null)
-            {
-                return;
-            }
+            // 预览用独立核心:与主播放的共享核心完全隔离,杜绝并发建 Media 的原生竞态。
+            _previewSession ??= VideoPlayerSession.CreateStandalone();
 
             // 定位:卡片上方 8px,横向以卡片中心对齐,钳制在面板内。
             var matrix = anchor.TransformToVisual(this) ?? Avalonia.Matrix.Identity;

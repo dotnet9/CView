@@ -49,6 +49,13 @@ public sealed class VideoPlayerSession : IDisposable, IPlaybackSession
         return new VideoPlayerSession(Shared!._libVlc, ownsCore: false);
     }
 
+    /// <summary>
+    /// 独立核心会话:自带一个新 LibVLC 实例。悬浮预览这类与主播放并发起播的场景
+    /// 必须用它 —— 共享核心上并发创建 Media 会命中 libvlc 3 的内部竞态(原生崩溃)。
+    /// </summary>
+    public static VideoPlayerSession CreateStandalone() =>
+        new(new LibVLC("--no-video-title-show"), ownsCore: true);
+
     /// <summary>绑定到界面视频宿主后使用(LibVLCSharp VideoView)。</summary>
     public MediaPlayer Player { get; }
 
