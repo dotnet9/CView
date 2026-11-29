@@ -86,22 +86,35 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsFullscreen { get; set; }
 
-    /// <summary>起播提示(画面中央短暂显示,自动消失)。</summary>
+    /// <summary>面板中央提示(等待/异常/起播,2.6 秒自动消失);StatusLine 每次写入都会触达这里。</summary>
     [ObservableProperty]
-    public partial string PlayToast { get; set; } = string.Empty;
+    public partial string NoticeToast { get; set; } = string.Empty;
 
     private Avalonia.Threading.DispatcherTimer? _toastTimer;
 
-    /// <summary>画面中央显示「正在播 xxx」2.6 秒后自动消失。</summary>
-    public void ShowPlayToast(string title)
+    public bool HasNoticeToast => NoticeToast.Length > 0;
+
+    partial void OnNoticeToastChanged(string value) => OnPropertyChanged(nameof(HasNoticeToast));
+
+    /// <summary>所有状态文案(等待/异常/计数)写 StatusLine 时同步弹中央提示。</summary>
+    partial void OnStatusLineChanged(string value)
     {
-        PlayToast = $"正在播 {title}";
+        if (!string.IsNullOrEmpty(value))
+        {
+            ShowNotice(value);
+        }
+    }
+
+    /// <summary>画面中央显示提示 2.6 秒后自动消失。</summary>
+    public void ShowNotice(string message)
+    {
+        NoticeToast = message;
         _toastTimer?.Stop();
         _toastTimer = new Avalonia.Threading.DispatcherTimer(
             TimeSpan.FromMilliseconds(2600), Avalonia.Threading.DispatcherPriority.Background,
             (_, _) =>
             {
-                PlayToast = string.Empty;
+                NoticeToast = string.Empty;
                 _toastTimer?.Stop();
             });
         _toastTimer.Start();
@@ -114,10 +127,6 @@ public partial class TVViewModel : ObservableObject
     public bool HasPlayError => PlayError.Length > 0;
 
     partial void OnPlayErrorChanged(string value) => OnPropertyChanged(nameof(HasPlayError));
-
-    public bool HasPlayToast => PlayToast.Length > 0;
-
-    partial void OnPlayToastChanged(string value) => OnPropertyChanged(nameof(HasPlayToast));
 
     [ObservableProperty]
     public partial string ImportUrl { get; set; } = string.Empty;

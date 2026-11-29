@@ -105,7 +105,7 @@ public partial class TVView : UserControl
         vm.PlayingTitle = title;
         vm.PlayError = string.Empty;
         vm.IsFullscreen = false;
-        vm.ShowPlayToast(title);
+        vm.ShowNotice($"正在播 {title}");
         vm.IsPlaying = true;
         // 直播 HLS 加大缓冲(4s)抗抖动;网速波动时优先连续性。
         _inlineSession.Play(url, headers, networkCachingMs: 4000);

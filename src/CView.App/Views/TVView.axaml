@@ -69,9 +69,7 @@
           <arc:Button Content="{Binding ViewModeLabel}" Variant="Secondary" Command="{Binding CycleViewModeCommand}" />
           <arc:Button Content="{Binding DimensionLabel}" Variant="Secondary" Command="{Binding CycleDimensionCommand}" />
         </StackPanel>
-        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLine}" VerticalAlignment="Center" MaxWidth="230"
-                   TextTrimming="CharacterEllipsis"
-                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+  
       </DockPanel>
 
       <!-- 分组芯片:CView 胶囊托盘 -->
@@ -146,8 +144,9 @@
         <Panel>
           <views:ResilientVideoView x:Name="InlineVideo" />
           <Border HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Padding="16,10" Background="#AA101014" CornerRadius="10" IsVisible="{Binding HasPlayToast}">
-            <TextBlock Text="{Binding PlayToast}" Foreground="White" FontSize="16" FontWeight="SemiBold" />
+                  Padding="16,10" Background="#AA101014" CornerRadius="10" IsVisible="{Binding HasNoticeToast}">
+            <TextBlock Text="{Binding NoticeToast}" Foreground="White" FontSize="15" TextWrapping="Wrap" MaxWidth="480"
+                       TextAlignment="Center" />
           </Border>
           <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                   Padding="14,8" CornerRadius="8" Background="#CC1A1A1E" IsVisible="{Binding HasPlayError}">
@@ -250,8 +249,9 @@
     <Panel>
       <views:ResilientVideoView x:Name="FullVideo" DoubleTapped="OnVideoDoubleTapped" Cursor="Hand" />
       <Border HorizontalAlignment="Center" VerticalAlignment="Center"
-              Padding="16,10" Background="#AA101014" CornerRadius="10" IsVisible="{Binding HasPlayToast}">
-        <TextBlock Text="{Binding PlayToast}" Foreground="White" FontSize="18" FontWeight="SemiBold" />
+              Padding="16,10" Background="#AA101014" CornerRadius="10" IsVisible="{Binding HasNoticeToast}">
+        <TextBlock Text="{Binding NoticeToast}" Foreground="White" FontSize="17" TextWrapping="Wrap" MaxWidth="620"
+                   TextAlignment="Center" />
       </Border>
       <Border VerticalAlignment="Top" HorizontalAlignment="Stretch" Padding="12,8"
               Background="#88000000">
