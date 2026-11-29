@@ -42,14 +42,29 @@ public partial class AiViewModel : ObservableObject
             "我是晰览助手,工具箱 73 件,覆盖图库/影院/网络资源/网盘/电视五个模块:能检索、能统计," +
             "也能收藏、加关键词、建相簿、删片、起播(写操作默认先问你,审批档在设置页调)。" +
             "先在设置页填好接口地址与 Key。"));
+        // 欢迎页显隐与编辑可用性跟随消息集合变化(种子/清空/重生成都走这里)。
+        Messages.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ShowWelcome));
+            OnPropertyChanged(nameof(CanEdit));
+        };
     }
 
     public ObservableCollection<AiChatItemViewModel> Messages { get; } = new();
+
+    /// <summary>回复正文追加(流式)时触发,视图据此滚到底。</summary>
+    public event EventHandler? ChatAppended;
 
     /// <summary>跟进建议 chips(每轮回复后刷新;点按即发送)。</summary>
     public ObservableCollection<string> Suggestions { get; } = new();
 
     public bool HasSuggestions => Suggestions.Count > 0;
+
+    /// <summary>欢迎页:对话还没有真实往来(只有开场白)时展示案例卡。</summary>
+    public bool ShowWelcome => Messages.Count <= 1;
+
+    /// <summary>有没有可编辑的最后一条用户消息。</summary>
+    public bool CanEdit => Messages.Any(m => m.Kind == "user");
 
     [ObservableProperty]
     public partial string Input { get; set; } = string.Empty;
@@ -84,9 +99,89 @@ public partial class AiViewModel : ObservableObject
         Input = string.Empty;
         Suggestions.Clear();
         OnPropertyChanged(nameof(HasSuggestions));
+        OnPropertyChanged(nameof(ShowWelcome));
         Messages.Add(AiChatItemViewModel.User(text));
         _history.Add(AiMessage.User(text));
         await RunLoopAsync();
+    }
+
+    /// <summary>案例卡点按:把场景提示词填进输入框(用户可改后再发)。</summary>
+    [RelayCommand]
+    private void UseCase(string prompt) => Input = prompt;
+
+    /// <summary>欢迎页案例卡(覆盖五模块的高频动作)。</summary>
+    public IReadOnlyList<WelcomeCaseViewModel> WelcomeCases { get; } =
+    [
+        new("今天有什么新片", "影院/资源站今日更新", "列出最近更新的电影和电视剧"),
+        new("体检我的图库", "模糊片/重复文件/大视频", "给图库做一次体检,汇总问题清单"),
+        new("整理去年照片", "按月份/场景建智能相簿", "把去年拍的照片按月份整理成相簿"),
+        new("今晚看什么", "电视频道与节目单", "现在有哪些电视频道在播节目?"),
+        new("搜索一部片", "跨源找片并起播", "搜索《流浪地球》并告诉我有哪些源可以播放"),
+        new("清理重复照片", "回收站前的最后一道把关", "找出图库里的重复照片,先列出来不要删"),
+    ];
+
+    /// <summary>编辑最后一条用户消息:截断该轮(历史与对话流同步),文本回填输入框。</summary>
+    [RelayCommand]
+    private void EditLastUser()
+    {
+        if (IsBusy || _pendingCalls is not null)
+        {
+            return;
+        }
+
+        var cut = _history.FindLastIndex(m => m.Role == "user");
+        if (cut < 0)
+        {
+            return;
+        }
+
+        var text = _history[cut].Content ?? string.Empty;
+        _history.RemoveRange(cut, _history.Count - cut);
+        var lastUserCard = -1;
+        for (var i = Messages.Count - 1; i >= 0; i--)
+        {
+            if (Messages[i].Kind == "user")
+            {
+                lastUserCard = i;
+                break;
+            }
+        }
+
+        if (lastUserCard >= 0)
+        {
+            for (var i = Messages.Count - 1; i >= lastUserCard; i--)
+            {
+                Messages.RemoveAt(i);
+            }
+        }
+
+        Input = text;
+        OnPropertyChanged(nameof(ShowWelcome));
+        OnPropertyChanged(nameof(CanEdit));
+        StatusLine = "已载入原问题,改完回车重发。";
+    }
+
+    /// <summary>最新一条助手项标记 IsLast(悬停显示「重新生成」)。</summary>
+    private void MarkLastAssistant()
+    {
+        var marked = false;
+        for (var i = Messages.Count - 1; i >= 0; i--)
+        {
+            if (Messages[i].Kind != "assistant")
+            {
+                continue;
+            }
+
+            Messages[i].IsLast = !marked;
+            if (marked)
+            {
+                Messages[i].IsLast = false;
+            }
+            else
+            {
+                marked = true;
+            }
+        }
     }
 
     /// <summary>重新生成:回滚到最后一条用户消息(历史与对话流同步截断)后重跑。</summary>
@@ -148,6 +243,7 @@ public partial class AiViewModel : ObservableObject
             var approvalMode = AiPolicy.NormalizeApprovalMode(app.AiApprovalMode, app.AiAutoApprove);
             var maxRounds = AiPolicy.MaxRounds(toolMode);
             var specs = _tools.Specs.Where(s => AiPolicy.InCandidates(s, toolMode)).ToList();
+            var toolDefs = specs.Select(s => s.Def).ToList();
             var turnStart = Messages.Count;
             var toolLines = new List<string>();
             var steps = 0;
@@ -155,19 +251,38 @@ public partial class AiViewModel : ObservableObject
             for (var round = 0; round < maxRounds; round++)
             {
                 StatusLine = $"思考中…(第 {round + 1}/{maxRounds} 轮)";
-                var result = await _client.ChatAsync(baseUrl, apiKey, model, _history,
-                    specs.Select(s => s.Def).ToList());
+                // 流式:内容增量实时打进一张活卡;有工具调用时活卡撤掉走原路径。
+                var liveCard = (AiChatItemViewModel?)null;
+                var result = await _client.ChatStreamAsync(baseUrl, apiKey, model, _history, toolDefs,
+                    onDelta: accumulated =>
+                    {
+                        if (liveCard is null)
+                        {
+                            liveCard = AiChatItemViewModel.Streaming();
+                            Messages.Insert(turnStart, liveCard);
+                        }
+
+                        liveCard.Text = accumulated;
+                        ChatAppended?.Invoke(this, EventArgs.Empty);
+                    });
 
                 if (!result.HasToolCalls)
                 {
-                    // 折叠本轮中间过程:工具卡片收进「执行轨迹」折叠卡,回复正文富文本呈现。
                     CollapseTurn(turnStart);
                     var reply = string.IsNullOrWhiteSpace(result.Content) ? "(模型没有返回内容)" : result.Content;
                     Messages.Insert(turnStart, AiChatItemViewModel.Assistant(
                         reply, toolLines, steps, stopwatch.Elapsed.TotalSeconds));
+                    MarkLastAssistant();
+                    ExtractActionChoices(reply);
                     RefreshSuggestions();
                     StatusLine = "就绪。";
                     return;
+                }
+
+                liveCard?.Text = string.Empty;
+                if (liveCard is not null && Messages.IndexOf(liveCard) is >= 0 and var liveIndex)
+                {
+                    Messages.RemoveAt(liveIndex);
                 }
 
                 // 模型要调工具:先补助手消息,再逐个执行或挂审批。
@@ -307,6 +422,62 @@ public partial class AiViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 行动选择:回复里出现「选项A/B/…」或「A) B)」分叉时,把候选抽成可点 chips,
+    /// 点按即以该选项文本继续对话。
+    /// </summary>
+    public ObservableCollection<string> ActionChoices { get; } = new();
+
+    public bool HasActionChoices => ActionChoices.Count > 0;
+
+    /// <summary>有行动候选时隐藏跟进建议(两排 chips 共用一行)。</summary>
+    public bool NoActionChoices => !HasActionChoices;
+
+    [RelayCommand]
+    private async Task PickActionAsync(string? choice) => await SendTextAsync(choice ?? string.Empty);
+
+    /// <summary>从回复正文抽候选选项(A./B./… 或 选项A:/选项B: 或 A) B))。</summary>
+    private void ExtractActionChoices(string reply)
+    {
+        ActionChoices.Clear();
+        OnPropertyChanged(nameof(HasActionChoices));
+        OnPropertyChanged(nameof(NoActionChoices));
+        if (reply.Length == 0 || reply.Length > 4000)
+        {
+            return;
+        }
+
+        var seen = new HashSet<string>();
+        foreach (var line in reply.Split('\n'))
+        {
+            var trimmed = line.Trim();
+            string? choice = null;
+            if (trimmed.Length > 2 && trimmed[1] is '.' or '、' or ')' or '）'
+                && char.IsAsciiLetter(trimmed[0]))
+            {
+                choice = trimmed[2..].TrimStart(':', '：', ' ', '-');
+            }
+            else if (trimmed.StartsWith("选项", StringComparison.Ordinal) && trimmed.Length > 3)
+            {
+                choice = trimmed[3..].TrimStart('A', 'B', 'C', 'D', ':', '：', ' ', '.');
+            }
+
+            if (string.IsNullOrWhiteSpace(choice) || choice.Length < 2 || choice.Length > 60 || !seen.Add(choice))
+            {
+                continue;
+            }
+
+            ActionChoices.Add(choice.TrimEnd('。', '.'));
+            if (ActionChoices.Count >= 4)
+            {
+                break;
+            }
+        }
+
+        OnPropertyChanged(nameof(HasActionChoices));
+        OnPropertyChanged(nameof(NoActionChoices));
+    }
+
     /// <summary>跟进建议:固定三条高频动作(点按即发送)。</summary>
     private void RefreshSuggestions()
     {
@@ -367,3 +538,6 @@ public static class AiChatItemFactory
 
     public static AiChatItemViewModel Assistant(string text) => new("assistant", text);
 }
+
+/// <summary>欢迎页案例卡:标题 + 说明 + 提示词。</summary>
+public sealed record WelcomeCaseViewModel(string Title, string Detail, string Prompt);

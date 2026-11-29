@@ -14,9 +14,9 @@ public partial class AiChatItemViewModel : ObservableObject
 
     public string Kind { get; }
 
-    /// <summary>主体文本(回复内容 / 工具结果摘要 / 错误信息)。</summary>
+    /// <summary>主体文本(回复内容 / 工具结果摘要 / 错误信息;流式增量由宿主 VM 回写)。</summary>
     [ObservableProperty]
-    public partial string Text { get; private set; }
+    public partial string Text { get; internal set; }
 
     public string? ToolName { get; init; }
 
@@ -77,6 +77,9 @@ public partial class AiChatItemViewModel : ObservableObject
 
     public static AiChatItemViewModel User(string text) => new("user", text);
 
+    /// <summary>流式活卡:正文随增量变化。</summary>
+    public static AiChatItemViewModel Streaming() => new("assistant", string.Empty);
+
     /// <summary>助手回复项:正文 + 执行轨迹 + 耗时步数(效果界面对齐上游)。</summary>
     public static AiChatItemViewModel Assistant(string text,
         IReadOnlyList<string>? toolLines = null, int steps = 0, double seconds = 0) => new("assistant", text)
@@ -85,4 +88,12 @@ public partial class AiChatItemViewModel : ObservableObject
         Steps = steps,
         Seconds = seconds,
     };
+
+    /// <summary>鼠标悬停:复制/编辑按钮只在悬停时显示。</summary>
+    [ObservableProperty]
+    public partial bool IsHovered { get; set; }
+
+    /// <summary>最后一条助手回复:悬停时才显「重新生成」。</summary>
+    [ObservableProperty]
+    public partial bool IsLast { get; set; }
 }

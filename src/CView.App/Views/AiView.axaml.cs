@@ -41,8 +41,33 @@ public partial class AiView : UserControl
         }
 
         _hookedVm = Vm;
-        Vm.Messages.CollectionChanged += (_, _) =>
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => ChatScroller.ScrollToEnd());
+        Vm.Messages.CollectionChanged += (_, _) => ScrollToBottom();
+        // 流式增量也跟到底部。
+        Vm.ChatAppended += (_, _) => ScrollToBottom();
+    }
+
+    private void ScrollToBottom() =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ChatScroller.ScrollToEnd());
+
+    /// <summary>消息行悬停切换:按钮只在悬停时显示。</summary>
+    private void OnMessageHoverChanged(object? sender, PointerEventArgs e)
+    {
+        if (sender is Avalonia.Controls.StackPanel { DataContext: AiChatItemViewModel item })
+        {
+            item.IsHovered = e.RoutedEvent == Avalonia.Input.InputElement.PointerEnteredEvent;
+        }
+    }
+
+    /// <summary>编辑最后一条用户消息(回滚后回填输入框)。</summary>
+    private void OnEditUserClicked(object? sender, RoutedEventArgs e) => Vm?.EditLastUserCommand.Execute(null);
+
+    /// <summary>欢迎页案例卡点按:提示词填进输入框。</summary>
+    private void OnCaseTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (Vm is not null && sender is Avalonia.Controls.Border { DataContext: WelcomeCaseViewModel caseItem })
+        {
+            Vm.Input = caseItem.Prompt;
+        }
     }
 
     /// <summary>复制该条正文原文(含 Markdown 标记)到剪贴板(Avalonia 12 DataTransfer 模型)。</summary>
