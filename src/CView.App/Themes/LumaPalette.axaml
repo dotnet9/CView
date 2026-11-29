@@ -67,6 +67,9 @@
       <SolidColorBrush x:Key="LumaOverlayFill" Color="#E816181C" />
       <SolidColorBrush x:Key="LumaGlassFill" Color="#14808080" />
       <SolidColorBrush x:Key="LumaPanelFill" Color="#78191C23" />
+      <!-- AI 助手用户气泡:琥珀低透明度底 + 描边(对齐 Luma userRow 的强调色气泡) -->
+      <SolidColorBrush x:Key="LumaChatUserFill" Color="#2EFFC46B" />
+      <SolidColorBrush x:Key="LumaChatUserStroke" Color="#3DFFC46B" />
 
       <!-- accent 徽标渐变(#ffd88f→#ffb45e) -->
       <LinearGradientBrush x:Key="LumaAccentBadgeFill" StartPoint="0,0" EndPoint="1,1">
@@ -136,6 +139,8 @@
       <SolidColorBrush x:Key="LumaOverlayFill" Color="#F2FFFFFF" />
       <SolidColorBrush x:Key="LumaGlassFill" Color="#14616161" />
       <SolidColorBrush x:Key="LumaPanelFill" Color="#B3FFFFFF" />
+      <SolidColorBrush x:Key="LumaChatUserFill" Color="#2FE8A93D" />
+      <SolidColorBrush x:Key="LumaChatUserStroke" Color="#45E8A93D" />
 
       <LinearGradientBrush x:Key="LumaAccentBadgeFill" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#FFFFD88F" Offset="0" />

@@ -21,68 +21,96 @@
                   HorizontalAlignment="Right" Margin="12,0,0,0" />
     </StackPanel>
 
-    <!-- 对话流:助手项 = 轨迹折叠卡 + Markdown 正文 + 复制;其余项保持轻卡片 -->
+    <!-- 对话流:Luma 版式 —— 用户右侧强调色气泡,助手/动作/审批左侧头像行 -->
     <ScrollViewer Grid.Row="1" x:Name="ChatScroller" Padding="0,4">
       <ItemsControl ItemsSource="{Binding Messages}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:AiChatItemViewModel">
-            <Border Margin="2,4" Padding="10,7" CornerRadius="10" MaxWidth="760"
-                    HorizontalAlignment="Left"
-                    Background="{DynamicResource LumaGlassFill}"
-                    BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-              <StackPanel Spacing="4">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.7"
-                             Foreground="{arc:ArcDesignTokenResource TextSecondary}">
-                    <TextBlock.Text>
-                      <MultiBinding Converter="{x:Static views:AiRoleConverter.Instance}">
-                        <Binding Path="Kind" />
-                        <Binding Path="ToolName" />
-                      </MultiBinding>
-                    </TextBlock.Text>
-                  </TextBlock>
-                  <TextBlock Text="{Binding MetaLine}" FontSize="11" Opacity="0.55"
-                             VerticalAlignment="Center" IsVisible="{Binding HasTrajectory}"
-                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                  <Button Content="复制" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
-                          Margin="12,0,0,0" Click="OnCopyClicked" />
-                </StackPanel>
+            <Panel>
 
-                <!-- 执行轨迹折叠卡(有轨迹才出现,默认收起) -->
-                <Expander IsVisible="{Binding HasTrajectory}" Margin="0,2,0,2"
-                          Header="{Binding Steps, StringFormat=执行轨迹 · {0} 步}"
-                          HorizontalContentAlignment="Stretch">
-                  <ItemsControl ItemsSource="{Binding ToolLines}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding}" FontSize="11" TextWrapping="Wrap"
-                                   Opacity="0.75" Margin="14,1,0,1"
-                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Expander>
+              <!-- 用户:右侧琥珀气泡(maxWidth 520,对齐 Luma userRow) -->
+              <Grid IsVisible="{Binding IsUser}" Margin="2,4">
+                <Border HorizontalAlignment="Right" MaxWidth="520"
+                        Padding="14,10" CornerRadius="14"
+                        Background="{DynamicResource LumaChatUserFill}"
+                        BorderThickness="1" BorderBrush="{DynamicResource LumaChatUserStroke}">
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"
+                             Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                </Border>
+              </Grid>
 
-                <!-- 正文:助手项走 Arc Markdown 富文本,其余项普通文本 -->
-                <arc:Markdown Text="{Binding Text}" IsVisible="{Binding IsAssistant}"
-                              HorizontalAlignment="Stretch" />
-                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"
-                           IsVisible="{Binding HasPlainText}"
-                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+              <!-- 助手/工具/审批:左侧头像行(Luma assistantRow / actionRow) -->
+              <Grid IsVisible="{Binding IsNotUser}" Margin="2,4">
+              <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Stretch">
+                <!-- 头像块:助手琥珀 ✦ / 动作灰 ⌘ / 错误红 ! -->
+                <Border Width="30" Height="30" CornerRadius="9" VerticalAlignment="Top"
+                        Background="{DynamicResource LumaGlassFill}"
+                        BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+                  <TextBlock x:Name="AvatarGlyph" FontSize="13" HorizontalAlignment="Center"
+                             VerticalAlignment="Center"
+                             Foreground="{arc:ArcDesignTokenResource Foreground}"
+                             Text="{Binding Kind, Converter={x:Static views:AiAvatarConverter.Instance}}" />
+                </Border>
 
-                <!-- 工具调用参数 -->
-                <TextBlock Text="{Binding ArgsPreview}" TextWrapping="Wrap" FontSize="11" Opacity="0.65"
-                           IsVisible="{Binding ShowArgs}"
-                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                <Border Padding="10,8" CornerRadius="10" MaxWidth="760"
+                        HorizontalAlignment="Left" Background="{DynamicResource LumaGlassFill}"
+                        BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+                  <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.7"
+                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}">
+                        <TextBlock.Text>
+                          <MultiBinding Converter="{x:Static views:AiRoleConverter.Instance}">
+                            <Binding Path="Kind" />
+                            <Binding Path="ToolName" />
+                          </MultiBinding>
+                        </TextBlock.Text>
+                      </TextBlock>
+                      <TextBlock Text="{Binding MetaLine}" FontSize="11" Opacity="0.55"
+                                 VerticalAlignment="Center" IsVisible="{Binding HasTrajectory}"
+                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      <Button Content="复制" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
+                              Margin="12,0,0,0" Click="OnCopyClicked" />
+                    </StackPanel>
 
-                <!-- 审批卡片按钮 -->
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0"
-                            IsVisible="{Binding IsApproval}">
-                  <arc:Button Content="批准" Command="{Binding $parent[UserControl].DataContext.ApproveCommand}" />
-                  <arc:Button Content="拒绝" Variant="Secondary" Command="{Binding $parent[UserControl].DataContext.RejectCommand}" />
-                </StackPanel>
+                    <!-- 执行轨迹折叠卡(有轨迹才出现,默认收起) -->
+                    <Expander IsVisible="{Binding HasTrajectory}" Margin="0,2,0,2"
+                              Header="{Binding Steps, StringFormat=执行轨迹 · {0} 步}"
+                              HorizontalContentAlignment="Stretch">
+                      <ItemsControl ItemsSource="{Binding ToolLines}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <TextBlock Text="{Binding}" FontSize="11" TextWrapping="Wrap"
+                                       Opacity="0.75" Margin="14,1,0,1"
+                                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Expander>
+
+                    <!-- 正文:助手项走 Arc Markdown 富文本,其余项普通文本 -->
+                    <arc:Markdown Text="{Binding Text}" IsVisible="{Binding IsAssistant}"
+                                  HorizontalAlignment="Stretch" />
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"
+                               IsVisible="{Binding HasPlainText}"
+                               Foreground="{arc:ArcDesignTokenResource Foreground}" />
+
+                    <!-- 工具调用参数 -->
+                    <TextBlock Text="{Binding ArgsPreview}" TextWrapping="Wrap" FontSize="11" Opacity="0.65"
+                               IsVisible="{Binding ShowArgs}"
+                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+
+                    <!-- 审批卡片按钮 -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0"
+                                IsVisible="{Binding IsApproval}">
+                      <arc:Button Content="批准" Command="{Binding $parent[UserControl].DataContext.ApproveCommand}" />
+                      <arc:Button Content="拒绝" Variant="Secondary" Command="{Binding $parent[UserControl].DataContext.RejectCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
               </StackPanel>
-            </Border>
+              </Grid>
+            </Panel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
@@ -105,9 +133,10 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <!-- 输入 -->
+    <!-- 输入:回车发送(Shift+Enter 换行由输入框自身处理) -->
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <arc:Input Grid.Column="0" PlaceholderText="问点什么,或让它干活(如「把去年的截图都加个资料关键词」)"
+      <arc:Input Grid.Column="0" x:Name="ChatInput"
+                 PlaceholderText="问点什么,回车发送(如「把去年的截图都加个资料关键词」)"
                  Text="{Binding Input}" />
       <arc:Button Grid.Column="1" Content="发送" Command="{Binding SendCommand}" />
     </Grid>

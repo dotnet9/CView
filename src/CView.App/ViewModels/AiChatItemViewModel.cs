@@ -53,6 +53,12 @@ public partial class AiChatItemViewModel : ObservableObject
     /// <summary>助手项:正文走 Markdown 渲染。</summary>
     public bool IsAssistant => Kind == "assistant";
 
+    /// <summary>用户消息:右侧强调色气泡(与 Luma 对齐)。</summary>
+    public bool IsUser => Kind == "user";
+
+    /// <summary>非用户项:左侧助手/动作/审批布局。</summary>
+    public bool IsNotUser => Kind != "user";
+
     /// <summary>非助手项的普通文本块可见性(助手正文由 Markdown 块渲染)。</summary>
     public bool HasPlainText => HasText && !IsAssistant;
 

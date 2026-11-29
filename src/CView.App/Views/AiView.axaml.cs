@@ -1,18 +1,48 @@
-using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Globalization;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
-using Avalonia.Interactivity;
 using CView.App.ViewModels;
 
 namespace CView.App.Views;
 
-/// <summary>AI 助手面板:对话流 + 输入;审批按钮在审批卡片内。</summary>
+/// <summary>AI 助手面板:Luma 版式对话流(右侧用户气泡 / 左侧助手行)+ 回车发送。</summary>
 public partial class AiView : UserControl
 {
+    private AiViewModel? Vm => DataContext as AiViewModel;
+    private AiViewModel? _hookedVm;
+
     public AiView()
     {
         InitializeComponent();
+        // 回车发送:隧道阶段截获 —— 单行输入框会把 Enter 吞掉(handled),
+        // 隧道在它之前走,标记 Handled 阻止其处理;Shift+Enter 透传。
+        ChatInput.AddHandler(KeyDownEvent, OnChatInputKeyDown, RoutingStrategies.Tunnel);
+        DataContextChanged += (_, _) => HookAutoScroll();
+    }
+
+    private void OnChatInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            e.Handled = true;
+            _ = Vm?.SendCommand.ExecuteAsync(null);
+        }
+    }
+
+    /// <summary>新消息进流自动滚到底;助手模块随图库重建,换 VM 就重新挂。</summary>
+    private void HookAutoScroll()
+    {
+        if (Vm is null || ReferenceEquals(Vm, _hookedVm))
+        {
+            return;
+        }
+
+        _hookedVm = Vm;
+        Vm.Messages.CollectionChanged += (_, _) =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => ChatScroller.ScrollToEnd());
     }
 
     /// <summary>复制该条正文原文(含 Markdown 标记)到剪贴板(Avalonia 12 DataTransfer 模型)。</summary>
@@ -38,16 +68,32 @@ public sealed class AiRoleConverter : IMultiValueConverter
 
     public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {
-        var kind = values.Count > 0 && values[0] is string k ? k : "assistant";
-        var tool = values.Count > 1 && values[1] is string t ? t : null;
+        var kind = values.Count > 0 ? values[0] as string : null;
+        var tool = values.Count > 1 ? values[1] as string : null;
         return kind switch
         {
+            "assistant" => "智能助手",
             "user" => "我",
-            "toolcall" => $"🔧 调用 {tool}",
-            "toolresult" => $"📋 {tool} 结果",
-            "approval" => $"⏸ 待批准:{tool}",
-            "error" => "⚠ 出错",
-            _ => "助手",
+            "approval" => "待审批",
+            _ when tool is not null => $"工具 · {tool}",
+            _ => kind ?? string.Empty,
         };
     }
+}
+
+/// <summary>左侧头像块的字形:助手 ✦ / 错误 ! / 其余 ⌘(动作卡)。</summary>
+public sealed class AiAvatarConverter : IValueConverter
+{
+    public static readonly AiAvatarConverter Instance = new();
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value switch
+        {
+            "assistant" => "✦",
+            "error" => "!",
+            _ => "⌘",
+        };
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 }
