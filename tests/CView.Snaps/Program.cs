@@ -103,6 +103,20 @@ static async Task SnapAllAsync(string outDir)
         {
             await vm.NavigateToAsync(module);
             await SettleAsync();
+            if (module == "ai")
+            {
+                // 导航别的模块会经 SwitchLibrary 重建 AiModule:快照前原地种两条示例
+                // 对话(幂等),让 AI 快照覆盖 Luma 版式 —— 右侧用户气泡 / 左侧助手头像行。
+                var ai = vm.AiModule!;
+                ai.Messages.Clear();
+                ai.Messages.Add(AiChatItemViewModel.User("把去年的截图整理成相簿"));
+                ai.Messages.Add(AiChatItemViewModel.Assistant(
+                    "好的,我来处理。先按时间筛选,再建「去年截图」相簿并加入。",
+                    toolLines: ["search_photos(query=截图, 去年) → 12 张", "create_album(name=去年截图) → ok"],
+                    steps: 2, seconds: 4.6));
+                await SettleAsync();
+            }
+
             clippedTotal += await SnapAsync(window, $"{module}-{width}x{height}", outDir, width, height, report);
         }
     }
@@ -132,7 +146,16 @@ static async Task SnapAllAsync(string outDir)
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
     await SettleAsync();
 
-    // 独立窗口:欢迎页、查看器、编辑器。
+    // 设置页暗色态:本地语言模型与 MCP 卡片的暗色可读性。
+    await vm.NavigateToAsync("settings");
+    await SettleAsync();
+    TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));
+    await SettleAsync();
+    clippedTotal += await SnapAsync(window, "settings-dark-1360x860", outDir, 1360, 860, report);
+    TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
+    await SettleAsync();
+
+    // 独立窗口:欢迎页、查看器、编辑器、MCP 写操作确认弹窗。
     var welcome = new WelcomeWindow { DataContext = vm };
     welcome.Show();
     await SettleAsync();
@@ -152,6 +175,15 @@ static async Task SnapAllAsync(string outDir)
     await SettleAsync();
     clippedTotal += await SnapAsync(editor, "editor-1100x700", outDir, 1100, 700, report);
     editor.Close();
+
+    // MCP 写操作确认弹窗(预填示例工具与目标,验证真实文案下布局不越界)。
+    var mcpConfirm = new McpConfirmationWindow();
+    mcpConfirm.ToolText.Text = "工具:create_album";
+    mcpConfirm.TargetText.Text = "目标:外部相簿(来自 Claude Desktop)";
+    mcpConfirm.Show();
+    await SettleAsync();
+    clippedTotal += await SnapAsync(mcpConfirm, "mcp-confirm-460xauto", outDir, 460, 320, report);
+    mcpConfirm.Close();
 
     File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
     Console.WriteLine(report.ToString());

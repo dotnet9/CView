@@ -13,7 +13,10 @@ using CView.Infrastructure.Cinema;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Intelligence;
+using CView.Infrastructure.Mcp;
 using CView.Infrastructure.Platform;
+using ModelContextProtocol.Protocol;
+using System.Text.Json;
 using CView.Infrastructure.Interop;
 using CView.Infrastructure.Playback;
 using CView.Infrastructure.Resources;
@@ -25,6 +28,7 @@ using CView.Playback.Ffmpeg;
 using CView.Playback.Probe;
 using CView.Playback.TvClip;
 using CView.Playback.Subtitles;
+using System.IO.Compression;
 using TKCode.Arc;
 using LibVLCSharp.Shared;
 using Microsoft.Data.Sqlite;
@@ -120,6 +124,8 @@ RunEditorChecks();
 RunYoloChecks();
 RunCubeLutChecks();
 await RunPlaybackRouteChecks();
+RunLocalLlmChecks();
+await RunMcpChecks();
 
 if (failures.Count == 0)
 {
@@ -3610,6 +3616,7 @@ async Task RunAiChecks()
     Expect(names.Distinct().Count() == 73, "工具名无重复");
     Expect(specs.All(s => s.Def.Description.Length > 0), "每个工具都有描述");
     var schemaOk = true;
+    var knownTypes = new HashSet<string> { "string", "integer", "number", "boolean", "array", "object" };
     foreach (var spec in specs)
     {
         using var schema = System.Text.Json.JsonDocument.Parse(spec.Def.ParametersJson);
@@ -3625,9 +3632,34 @@ async Task RunAiChecks()
             schemaOk = required.EnumerateArray()
                 .All(r => properties.TryGetProperty(r.GetString() ?? "", out _));
         }
+
+        // 属性类型必须标准(JSON Schema 七类);Ollama 会把 schema 编译成语法树,
+        // 非标准写法(如 "array of string")让带工具的请求直接 400。
+        if (schemaOk)
+        {
+            foreach (var property in root.GetProperty("properties").EnumerateObject())
+            {
+                if (!property.Value.TryGetProperty("type", out var propertyType)
+                    || propertyType.GetString() is not { } typeName
+                    || !knownTypes.Contains(typeName))
+                {
+                    schemaOk = false;
+                    break;
+                }
+
+                if (typeName == "array"
+                    && (!property.Value.TryGetProperty("items", out var items)
+                        || items.TryGetProperty("type", out var itemType) != true
+                        || !knownTypes.Contains(itemType.GetString() ?? "")))
+                {
+                    schemaOk = false;
+                    break;
+                }
+            }
+        }
     }
 
-    Expect(schemaOk, "schema 全部是 object 且 required ⊆ properties");
+    Expect(schemaOk, "schema 全部是 object、required ⊆ properties、类型标准且 array 带 items");
     Expect(specs.Where(s => s.Kind == AiToolKind.Read).All(s => !s.NeedsApproval),
         "只读工具一律直通");
     var high = specs.Where(s => s.Risk == AiToolRisk.High).Select(s => s.Def.Name).ToHashSet();
@@ -3870,4 +3902,392 @@ void RunSourcesInteropChecks()
     Expect(!SourcesFileCodec.IsIptvSource(plainUrl) && !SourcesFileCodec.IsCmsApiSource(plainUrl), "普通网页链接两类都不是");
 
     Console.WriteLine("  资源清单互导:解析/分类/往返/坏输入 断言全过");
+}
+
+void RunLocalLlmChecks()
+{
+    // —— 清单解析:档位/模板映射/参数合并/默认档 ——
+    var manifest = """
+{
+  "version": 1,
+  "runtime": {"release": "v0.40.19", "bytes": 0, "urls": ["https://mirror.example/ollama.zip", "https://github.example/ollama.zip"]},
+  "parameters": {"num_ctx": 32768, "temperature": 0.7},
+  "defaultModel": "t-qwen3vl:4b",
+  "models": [
+    {"id": "t-qwen2.5:1.5b", "title": "Q2.5", "template": "chatml",
+     "files": [{"file": "a.gguf", "bytes": 1117320736, "urls": ["https://m/a.gguf"]}]},
+    {"id": "t-qwen3vl:4b", "title": "Q3VL", "template": "builtin", "parameters": {"num_ctx": 16384},
+     "files": [{"file": "b.gguf", "bytes": 2497281664, "urls": ["https://m/b.gguf"]},
+               {"file": "mm.gguf", "bytes": 836180256, "urls": ["https://m/mm.gguf"]}]}
+  ]
+}
+""";
+    var data = LocalLlmCatalog.Parse(manifest);
+    Expect(data is not null && data.Options.Count == 2, "清单解析出两档");
+    Expect(data!.Runtime.Urls.Count == 2 && data.Runtime.Release == "v0.40.19", "运行时双源");
+    Expect(data.DefaultModelId == "t-qwen3vl:4b", "默认档取 defaultModel");
+    var chatml = data.Options[0];
+    var builtin = data.Options[1];
+    Expect(!chatml.UsesBuiltinTemplate && builtin.UsesBuiltinTemplate, "模板映射:chatml 内置 / builtin 沿用 GGUF");
+    Expect(builtin.SupportsVision && !chatml.SupportsVision, "双文件档算视觉档");
+    Expect(builtin.Parameters["num_ctx"] == 16384 && builtin.Parameters["temperature"] == 0.7,
+        "单模型覆盖全局参数,其余继承");
+    Expect(chatml.Parameters["num_ctx"] == 32768, "未覆盖档用全局默认");
+
+    // —— Modelfile:FROM/模板/PARAMETER,整数值不带小数点 ——
+    var modelfileChatml = LocalLlmCatalog.BuildModelfile(chatml, ["/tmp/a.gguf"]);
+    Expect(modelfileChatml.Contains("FROM \"/tmp/a.gguf\""), "FROM 指向 GGUF 原件");
+    Expect(modelfileChatml.Contains("<|im_start|>system") && modelfileChatml.Contains("PARAMETER stop \"<|im_end|>\""),
+        "ChatML 模板进 Modelfile");
+    Expect(modelfileChatml.Contains("PARAMETER num_ctx 32768") && !modelfileChatml.Contains("PARAMETER num_ctx 32768.0"),
+        "整数值参数不带小数点");
+    var modelfileBuiltin = LocalLlmCatalog.BuildModelfile(builtin, ["/tmp/b.gguf", "/tmp/mm.gguf"]);
+    Expect(modelfileBuiltin.Contains("FROM \"/tmp/b.gguf\"") && modelfileBuiltin.Contains("FROM \"/tmp/mm.gguf\""),
+        "视觉档双 FROM(语言 + mmproj)");
+    Expect(!modelfileBuiltin.Contains("TEMPLATE"), "builtin 档不写模板(沿用 GGUF 自带)");
+    var rebuild = LocalLlmCatalog.BuildParameterModelfile(builtin);
+    Expect(rebuild.StartsWith("FROM t-qwen3vl:4b") && rebuild.Contains("PARAMETER num_ctx 16384"),
+        "参数重建模板 FROM 现有模型");
+
+    // —— 参数匹配:/api/show 文本多空格容忍 ——
+    Expect(LocalLlmCatalog.ParameterMatches("num_ctx              16384\ntemperature           0.7", "num_ctx", 16384),
+        "参数匹配容忍多空格");
+    Expect(!LocalLlmCatalog.ParameterMatches("num_ctx              4096", "num_ctx", 16384),
+        "参数值不符判不匹配");
+
+    // —— 文案工具 ——
+    Expect(LocalLlmCatalog.ParameterText(32768) == "32768" && LocalLlmCatalog.ParameterText(0.7) == "0.7",
+        "参数文本整数/小数");
+    Expect(LocalLlmCatalog.BytesText(2_497_281_664) == "2.3 GB", "字节转 GB 文案");
+
+    // —— 版本号提取 ——
+    Expect(LocalLlmRuntime.ExtractVersion("ollama version is 0.40.19") == "v0.40.19", "版本号统一 v 前缀");
+    Expect(LocalLlmRuntime.ExtractVersion("not-a-version") is null, "无版本返回 null");
+
+    // —— 兜底与随包清单:缺文件也能拿到可用档位;内置兜底单档;仓库清单 5 档 ——
+    var resilient = LocalLlmCatalog.Load(Path.Combine(Path.GetTempPath(),
+        "cview-llm-missing-" + Guid.NewGuid().ToString("N") + ".json"));
+    Expect(resilient.Options.Count >= 1 && resilient.DefaultModelId is not null,
+        "清单缺失也能返回可用档位(随包或内置)");
+    var fallback = LocalLlmCatalog.Fallback();
+    Expect(fallback.Options.Count == 1 && fallback.DefaultModelId == fallback.Options[0].Id,
+        "内置兜底单档可用");
+    var bundled = LocalLlmCatalog.Load();
+    Expect(bundled.Options.Count == 5 && bundled.DefaultModelId == "cview-qwen3vl:4b",
+        "随包清单 5 档,默认 Qwen3-VL 4B");
+
+    // —— zip 解压:正常条目落位;Zip Slip 条目必须被拒 ——
+    var work = Path.Combine(Path.GetTempPath(), "cview-llm-zip-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(work, "src", "nested"));
+    File.WriteAllText(Path.Combine(work, "src", "ollama.exe"), "bin");
+    File.WriteAllText(Path.Combine(work, "src", "nested", "lib.dll"), "lib");
+    var zipPath = Path.Combine(work, "rt.zip");
+    ZipFile.CreateFromDirectory(Path.Combine(work, "src"), zipPath);
+    var dest = Path.Combine(work, "runtime");
+    LocalLlmRuntime.ExtractZip(zipPath, dest);
+    Expect(File.Exists(Path.Combine(dest, "ollama.exe")) && File.Exists(Path.Combine(dest, "nested", "lib.dll")),
+        "zip 解压保留目录结构");
+    using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Update))
+    {
+        archive.CreateEntry("../../evil.txt");
+    }
+
+    try
+    {
+        LocalLlmRuntime.ExtractZip(zipPath, dest);
+        Expect(false, "Zip Slip 条目应被拒绝");
+    }
+    catch (LocalizedOperationException)
+    {
+        Expect(true, "Zip Slip 条目被拒绝");
+    }
+
+    Console.WriteLine("  本地语言模型:清单/Modelfile/参数匹配/兜底/zip 防护 断言全过");
+}
+
+async Task RunMcpChecks()
+{
+    // —— 令牌:64 位 hex ——
+    var token = McpTokenGenerator.Generate();
+    Expect(token.Length == 64 && token.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'),
+        "MCP 令牌为 64 字符 hex");
+    Expect(McpTokenGenerator.Generate() != token, "令牌每次随机");
+
+    // —— 客户端配置:HTTP 与 stdio 形态可解析、字段齐全 ——
+    var httpConfig = McpClientConfigBuilder.BuildHttpConfig("http://127.0.0.1:17900/mcp/", "tok");
+    using (var doc = System.Text.Json.JsonDocument.Parse(httpConfig))
+    {
+        var server = doc.RootElement.GetProperty("mcpServers").GetProperty("cview");
+        Expect(server.GetProperty("url").GetString() == "http://127.0.0.1:17900/mcp/"
+            && server.GetProperty("headers").GetProperty("Authorization").GetString() == "Bearer tok",
+            "HTTP 客户端配置带 url 与 Bearer 头");
+    }
+
+    using (var doc = System.Text.Json.JsonDocument.Parse(
+        McpClientConfigBuilder.BuildStdioConfig("http://127.0.0.1:17900/mcp/", "tok", @"C:\x\bridge.py")))
+    {
+        var server = doc.RootElement.GetProperty("mcpServers").GetProperty("cview");
+        Expect(server.GetProperty("command").GetString() == "python"
+            && server.GetProperty("args").EnumerateArray().Any(a => a.GetString() == @"C:\x\bridge.py")
+            && server.GetProperty("env").GetProperty("CVIEW_MCP_TOKEN").GetString() == "tok",
+            "stdio 客户端配置带命令/参数/环境变量");
+    }
+
+    // —— 审计:内存环容量 + JSONL 落盘 ——
+    var auditPath = Path.Combine(Path.GetTempPath(), $"cview-mcp-audit-{Guid.NewGuid():N}.jsonl");
+    var audit = new McpOperationAuditService(auditPath);
+    for (var i = 0; i < 103; i++)
+    {
+        audit.Record(new McpOperationRecord(DateTimeOffset.Now, $"tool_{i % 3}", $"目标{i}", "read",
+            RequiresConfirmation: false, Confirmed: true, Succeeded: true));
+    }
+
+    Expect(audit.GetRecent().Count == 100, $"审计内存环封顶 100 条(实际 {audit.GetRecent().Count})");
+    Expect(audit.GetRecent().First().Tool == "tool_0", "环淘汰最旧记录(记录 3 的工具名)");
+    var auditLines = File.ReadAllLines(auditPath);
+    Expect(auditLines.Length == 103, "审计 JSONL 全量落盘");
+    using (var doc = System.Text.Json.JsonDocument.Parse(auditLines[^1]))
+    {
+        Expect(doc.RootElement.GetProperty("tool").GetString() == "tool_0", "审计 JSONL 可回读(末条 camelCase)");
+    }
+
+    // —— 目标摘要:取首个字符串参数(数组跳过),超长截断 ——
+    var targetElement = System.Text.Json.JsonSerializer.SerializeToElement(
+        new Dictionary<string, object?> { ["ids"] = new[] { "p1", "p2" }, ["note"] = "备注" });
+    Expect(CViewMcpToolDispatcher.DescribeTarget(targetElement) == "备注", "目标摘要取首个字符串参数");
+    var longTarget = System.Text.Json.JsonSerializer.SerializeToElement(
+        new Dictionary<string, object?> { ["text"] = new string('长', 200) });
+    Expect(CViewMcpToolDispatcher.DescribeTarget(longTarget).Length == 81
+        && CViewMcpToolDispatcher.DescribeTarget(longTarget).EndsWith("…"),
+        "目标摘要超长截 80 字符加省略号");
+
+    // —— 分发器:真库 + 真工具,确认门与审计闭环 ——
+    var dir = Path.Combine(Path.GetTempPath(), "cview-mcp-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var gallery = new GalleryDatabase(dir);
+    var store = new MetadataStore(gallery);
+    store.Initialize();
+    File.WriteAllBytes(Path.Combine(dir, "a.png"), McpEncodePng(16, 12));
+    new LibraryScanner().ScanAsync(dir, store).GetAwaiter().GetResult();
+    var aiTools = new AiTools(store, dir, null, null, null, null, null, null);
+    var dispatcherAudit = new McpOperationAuditService(
+        Path.Combine(dir, "audit.jsonl"));
+
+    // 图库未打开:管理工具可用,业务工具报错。
+    var closedDispatcher = new CViewMcpToolDispatcher(
+        () => null, () => null, () => false, AllowAllConfirmationGate.Instance, dispatcherAudit);
+    var closedCall = await closedDispatcher.CallToolAsync("cview_get_app_status", null);
+    Expect(closedCall.IsError != true, "图库未开时状态工具可用");
+    var closedBiz = await closedDispatcher.CallToolAsync("search_photos", null);
+    var closedBizText = (closedBiz.Content[0] as TextContentBlock)?.Text ?? string.Empty;
+    Expect(closedBiz.IsError == true && closedBizText.Contains("图库未打开"),
+        "图库未开时业务工具明确报错");
+
+    var openDispatcher = new CViewMcpToolDispatcher(
+        () => aiTools, () => dir, () => false, AllowAllConfirmationGate.Instance, dispatcherAudit);
+
+    // 工具清单:73 件助手工具 + 2 件管理工具,schema 可解析。
+    var toolList = openDispatcher.ListTools();
+    Expect(toolList.Tools.Count == 75, $"工具清单 75 件(实际 {toolList.Tools.Count})");
+    Expect(toolList.Tools.Any(t => t.Name == "search_photos")
+        && toolList.Tools.Any(t => t.Name == "cview_get_operation_audit"),
+        "清单含助手工具与管理工具");
+    var listSchemaOk = toolList.Tools.All(t => t.InputSchema.ValueKind == JsonValueKind.Object);
+    Expect(listSchemaOk, "清单 schema 全部为 object");
+
+    // 管理工具直调。
+    var statusCall = await openDispatcher.CallToolAsync("cview_get_app_status", null);
+    using (var doc = System.Text.Json.JsonDocument.Parse((statusCall.Content[0] as TextContentBlock)!.Text))
+    {
+        Expect(doc.RootElement.GetProperty("app").GetString() == "cview"
+            && doc.RootElement.GetProperty("libraryOpen").GetBoolean()
+            && doc.RootElement.GetProperty("toolCount").GetInt32() == 75,
+            "状态工具返回库与工具信息");
+    }
+
+    // 业务只读工具真跑一轮。
+    var searchCall = await openDispatcher.CallToolAsync("search_photos",
+        System.Text.Json.JsonSerializer.SerializeToElement(new { query = "", limit = 5 }));
+    Expect(searchCall.IsError != true, "只读工具 search_photos 直通执行");
+
+    // 未知工具与旧点分名归一。
+    var unknown = await openDispatcher.CallToolAsync("no_such_tool", null);
+    Expect(unknown.IsError == true, "未知工具报错不抛");
+    var dotted = await openDispatcher.CallToolAsync("cview.get.app.status", null);
+    Expect(dotted.IsError != true, "旧点分工具名归一后可调");
+
+    // 写操作:确认开启 + 拒绝门 → 拒绝并审计;确认关闭 → 直通。
+    var writeArgs = System.Text.Json.JsonSerializer.SerializeToElement(
+        new Dictionary<string, object?> { ["name"] = "外部相簿" });
+    var denyingDispatcher = new CViewMcpToolDispatcher(
+        () => aiTools, () => dir, () => true, DenyAllConfirmationGate.Instance, dispatcherAudit);
+    var denied = await denyingDispatcher.CallToolAsync("create_album", writeArgs);
+    Expect(denied.IsError == true, "拒绝门挡下写操作");
+    var allowedWrite = await openDispatcher.CallToolAsync("create_album", writeArgs);
+    Expect(allowedWrite.IsError != true, "确认关闭时写操作直通");
+
+    // 审计闭环:拒绝与成功都有痕,确认标记正确。
+    var recent = dispatcherAudit.GetRecent();
+    var deniedRecord = recent.FirstOrDefault(r => r.Tool == "create_album" && !r.Succeeded);
+    var allowedRecord = recent.FirstOrDefault(r => r.Tool == "create_album" && r.Succeeded);
+    Expect(deniedRecord is { RequiresConfirmation: true, Confirmed: false }, "拒绝记录带未确认标记");
+    Expect(allowedRecord is { RequiresConfirmation: true, Confirmed: true }, "放行记录带已确认标记");
+
+    // —— 资源:状态资源可读,未知 URI 拒绝 ——
+    var resources = await openDispatcher.ListResourcesAsync();
+    Expect(resources.Resources.Any(r => r.Uri == "cview://library/status"), "资源清单含库状态");
+    var resourceText = openDispatcher.ReadResource("cview://library/status");
+    Expect(resourceText.Contents[0] is TextResourceContents { MimeType: "application/json" },
+        "状态资源 JSON 形态");
+    try
+    {
+        openDispatcher.ReadResource("cview://other");
+        Expect(false, "未知资源应被拒绝");
+    }
+    catch (InvalidOperationException)
+    {
+        Expect(true, "未知资源被拒绝");
+    }
+
+    // —— 主机端到端:真 Kestrel + 真 SDK Streamable HTTP ——
+    var port = FreePort();
+    var hostConfig = new McpServerConfig(true, "127.0.0.1", port, "cview_mcp_test_token_0123456789abcdef", true);
+    var host = new CViewMcpServerHost(() => hostConfig, openDispatcher);
+    await host.ApplySettingsAsync();
+    Expect(host.IsRunning && host.StatusText.Contains($":{port}"), $"服务运行并监听 {port}");
+
+    using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/") };
+    var (initStatus, initBody, session) = await McpPostAsync(http, hostConfig.Token!, "initialize", new Dictionary<string, object?>
+    {
+        ["protocolVersion"] = "2024-11-05",
+        ["capabilities"] = new Dictionary<string, object?>(),
+        ["clientInfo"] = new Dictionary<string, object?> { ["name"] = "Checks", ["version"] = "1.0" },
+    });
+    Expect(initStatus == 200 && session is { Length: > 0 }, "initialize 握手成功并分配会话");
+    Expect(initBody.Contains("cview") && initBody.Contains("serverInfo"), "握手回 serverInfo.name=cview");
+
+    var (listStatus, listBody, _) = await McpPostAsync(http, hostConfig.Token!, "tools/list", null, session);
+    using (var doc = System.Text.Json.JsonDocument.Parse(ExtractSseJson(listBody)))
+    {
+        var tools = doc.RootElement.GetProperty("result").GetProperty("tools");
+        Expect(listStatus == 200 && tools.EnumerateArray().Count() == 75, "tools/list 全量 75 件");
+    }
+
+    var (callStatus, callBody, _) = await McpPostAsync(http, hostConfig.Token!, "tools/call", new Dictionary<string, object?>
+    {
+        ["name"] = "cview_get_app_status",
+        ["arguments"] = new Dictionary<string, object?>(),
+    }, session);
+    using (var doc = System.Text.Json.JsonDocument.Parse(ExtractSseJson(callBody)))
+    {
+        Expect(callStatus == 200
+            && !doc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean()
+            && doc.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text")
+                .GetString()!.Contains("cview"),
+            "tools/call 往返带出状态 JSON");
+    }
+
+    var (resListStatus, resListBody, _) = await McpPostAsync(http, hostConfig.Token!, "resources/list", null, session);
+    Expect(resListStatus == 200 && resListBody.Contains("cview://library/status"), "resources/list 含库状态");
+
+    var (resReadStatus, resReadBody, _) = await McpPostAsync(http, hostConfig.Token!, "resources/read",
+        new Dictionary<string, object?> { ["uri"] = "cview://library/status" }, session);
+    Expect(resReadStatus == 200 && resReadBody.Contains("libraryOpen"), "resources/read 回库状态 JSON");
+
+    // 鉴权:错令牌 401;规范要求的缺双 Accept 头 406。
+    var (badStatus, _, _) = await McpPostAsync(http, "wrong_token_000000000000", "tools/list", null, session);
+    Expect(badStatus == 401, "错令牌 401");
+    var noAccept = new HttpRequestMessage(HttpMethod.Post, "/mcp/")
+    {
+        Content = new StringContent(
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"X","version":"1"}}}""",
+            Encoding.UTF8, "application/json"),
+    };
+    noAccept.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", hostConfig.Token);
+    var noAcceptResponse = await http.SendAsync(noAccept);
+    Expect((int)noAcceptResponse.StatusCode == 406, "缺双 Accept 头 406");
+
+    await host.StopAsync();
+    Expect(!host.IsRunning, "停用后服务不再监听");
+
+    var disabledHost = new CViewMcpServerHost(
+        () => new McpServerConfig(false, "127.0.0.1", FreePort(), "tok_tok_tok_tok_tok_tok_tok", true),
+        openDispatcher);
+    await disabledHost.ApplySettingsAsync();
+    Expect(disabledHost.State == McpServerState.Stopped, "开关关闭保持已停止");
+
+    Console.WriteLine("  MCP 服务:配置/审计/分发/确认门/主机端到端 断言全过");
+}
+
+/// <summary>找一个空闲回环端口(绑定后释放,存在极小竞态,测试场景足够)。</summary>
+static int FreePort()
+{
+    var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    listener.Start();
+    try
+    {
+        return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+    }
+    finally
+    {
+        listener.Stop();
+    }
+}
+
+/// <summary>造一张最小 PNG(纯色),供扫描器识别为图片资产。</summary>
+static byte[] McpEncodePng(int width, int height)
+{
+    using var bitmap = new SkiaSharp.SKBitmap(width, height);
+    bitmap.Erase(SkiaSharp.SKColors.CornflowerBlue);
+    using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+    using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 80);
+    return data.ToArray();
+}
+
+/// <summary>POST 一条 JSON-RPC;带双 Accept 头与可选令牌/会话,回状态码、正文与会话 id。</summary>
+static async Task<(int Status, string Body, string? Session)> McpPostAsync(
+    HttpClient http, string token, string method, Dictionary<string, object?>? parameters, string? session = null)
+{
+    using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp/");
+    request.Headers.TryAddWithoutValidation("Accept", "application/json");
+    request.Headers.TryAddWithoutValidation("Accept", "text/event-stream");
+    request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+    if (session is not null)
+    {
+        request.Headers.TryAddWithoutValidation("Mcp-Session-Id", session);
+    }
+
+    var payload = new Dictionary<string, object?>
+    {
+        ["jsonrpc"] = "2.0",
+        ["id"] = Guid.NewGuid().ToString("N"),
+        ["method"] = method,
+    };
+    if (parameters is not null)
+    {
+        payload["params"] = parameters;
+    }
+
+    request.Content = new StringContent(
+        System.Text.Json.JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+    using var response = await http.SendAsync(request);
+    var body = await response.Content.ReadAsStringAsync();
+    return ((int)response.StatusCode, body, response.Headers.TryGetValues("Mcp-Session-Id", out var values)
+        ? values.FirstOrDefault()
+        : null);
+}
+
+/// <summary>Streamable HTTP 以 SSE 帧回包时提取 data 行 JSON;纯 JSON 原样返回。</summary>
+static string ExtractSseJson(string body)
+{
+    foreach (var line in body.Split('\n'))
+    {
+        var trimmed = line.TrimEnd('\r');
+        if (trimmed.StartsWith("data:", StringComparison.Ordinal))
+        {
+            return trimmed["data:".Length..].Trim();
+        }
+    }
+
+    return body;
 }
