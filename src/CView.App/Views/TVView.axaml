@@ -146,6 +146,10 @@
         <Panel>
           <views:ResilientVideoView x:Name="InlineVideo" />
           <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Padding="16,10" Background="#AA101014" CornerRadius="10" IsVisible="{Binding HasPlayToast}">
+            <TextBlock Text="{Binding PlayToast}" Foreground="White" FontSize="16" FontWeight="SemiBold" />
+          </Border>
+          <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                   Padding="14,8" CornerRadius="8" Background="#CC1A1A1E" IsVisible="{Binding HasPlayError}">
             <TextBlock Text="{Binding PlayError}" Foreground="#FFC46B" FontSize="13"
                        TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
@@ -245,6 +249,10 @@
   <Border IsVisible="{Binding IsFullscreen}" Background="Black" ZIndex="60">
     <Panel>
       <views:ResilientVideoView x:Name="FullVideo" DoubleTapped="OnVideoDoubleTapped" Cursor="Hand" />
+      <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+              Padding="16,10" Background="#AA101014" CornerRadius="10" IsVisible="{Binding HasPlayToast}">
+        <TextBlock Text="{Binding PlayToast}" Foreground="White" FontSize="18" FontWeight="SemiBold" />
+      </Border>
       <Border VerticalAlignment="Top" HorizontalAlignment="Stretch" Padding="12,8"
               Background="#88000000">
         <Grid ColumnDefinitions="*,Auto">

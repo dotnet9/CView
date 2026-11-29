@@ -1,8 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CView.App.ViewModels;
 using CView.Infrastructure.TV;
 using CView.Playback.Engine;
@@ -13,6 +15,10 @@ namespace CView.App.Views;
 public partial class TVView : UserControl
 {
     private DispatcherTimer? _ticker;
+    private Popup? _previewPopup;
+    private VideoPlayerSession? _previewSession;
+    private DispatcherTimer? _previewDelay;
+    private ResilientVideoView? _previewVideo;
 
     public TVView()
     {
@@ -48,6 +54,8 @@ public partial class TVView : UserControl
                 _boundVm.PropertyChanged += OnVmPropertyChanged;
                 _boundVm.PlayRequestedEvent += OnVmPlayRequested;
                 _boundVm.PlayRequested += OnVmChannelPlayRequested;
+                _boundVm.ChannelItems.CollectionChanged += (_, _) =>
+                    Avalonia.Threading.Dispatcher.UIThread.Post(WireCardPreviews);
             }
 
             BindMultiviewVideos();
@@ -94,13 +102,14 @@ public partial class TVView : UserControl
                 vm.PlayError = "信号中断:该频道源已失效或当前网络不可达";
                 vm.StatusLine = "播放失败:源可能已失效或需要代理。";
             });
+        HidePreview();
         vm.PlayingTitle = title;
         vm.PlayError = string.Empty;
         vm.IsFullscreen = false;
+        vm.ShowPlayToast(title);
         vm.IsPlaying = true;
         // 直播 HLS 加大缓冲(4s)抗抖动;网速波动时优先连续性。
         _inlineSession.Play(url, headers, networkCachingMs: 4000);
-        vm.StatusLine = $"正在播 {title}(面板内)";
     }
 
     /// <summary>停止并释放内嵌播放。</summary>
@@ -169,6 +178,7 @@ public partial class TVView : UserControl
         if (e.PropertyName is nameof(TVViewModel.Slots) or nameof(TVViewModel.IsMultiview))
         {
             BindMultiviewVideos();
+            Avalonia.Threading.Dispatcher.UIThread.Post(WireCardPreviews);
         }
     }
 
@@ -349,6 +359,110 @@ public partial class TVView : UserControl
         if (file?.Path.LocalPath is { } path)
         {
             await vm.ExportSourcesFileAsync(path);
+        }
+    }
+
+    // —— 悬浮直播预览:单会话静音小窗,贴在卡片上方;0.5s 延迟防误触 ——
+
+    private void WireCardPreviews()
+    {
+        if (_boundVm is null)
+        {
+            return;
+        }
+
+        foreach (var card in this.GetVisualDescendants().OfType<TVChannelCardView>())
+        {
+            card.EnsurePreviewWired(OnCardPreviewRequested, OnCardPreviewClosed);
+        }
+    }
+
+    private void OnCardPreviewRequested(object? sender, TVChannelItemViewModel item)
+    {
+        if (DataContext is not TVViewModel vm || vm.PreviewFactory is null)
+        {
+            return;
+        }
+
+        // 正在内嵌播的频道不再弹预览(避免同流双解码)。
+        if (vm.IsPlaying && vm.PlayingTitle == item.Channel.Name)
+        {
+            HidePreview();
+            return;
+        }
+
+        _previewDelay?.Stop();
+        _previewDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background,
+            (_, _) =>
+            {
+                _previewDelay?.Stop();
+                ShowPreview(sender as Control, vm, item.Channel);
+            });
+        _previewDelay.Start();
+    }
+
+    private void OnCardPreviewClosed(object? sender, EventArgs e) => HidePreview();
+
+    private void ShowPreview(Control? anchor, TVViewModel vm, TVChannel channel)
+    {
+        try
+        {
+            if (anchor is null)
+            {
+                return;
+            }
+
+            _previewPopup ??= new Popup
+            {
+                Placement = PlacementMode.Top,
+                VerticalOffset = 6,
+            };
+            if (_previewPopup.Child is null)
+            {
+                _previewVideo = new ResilientVideoView { Width = 240, Height = 140 };
+                _previewPopup.Child = new Border
+                {
+                    Child = _previewVideo,
+                    CornerRadius = new Avalonia.CornerRadius(10),
+                    ClipToBounds = true,
+                    BorderThickness = new Avalonia.Thickness(1),
+                    BorderBrush = Avalonia.Media.Brushes.DimGray,
+                };
+            }
+
+            _previewPopup.PlacementTarget = anchor;
+            _previewSession ??= vm.PreviewFactory?.Invoke();
+            if (_previewSession is null)
+            {
+                return;
+            }
+
+            _previewVideo.MediaPlayer = _previewSession.Player;
+            _previewSession.Player.Mute = true;
+            _previewPopup.IsOpen = true;
+            _previewSession.Play(new Uri(channel.Url), channel.Headers, networkCachingMs: 1500);
+        }
+        catch (Exception)
+        {
+            HidePreview();
+        }
+    }
+
+    private void HidePreview()
+    {
+        _previewDelay?.Stop();
+        if (_previewPopup is { IsOpen: true } popup)
+        {
+            popup.IsOpen = false;
+        }
+
+        try
+        {
+            _previewSession?.Player.Stop();
+        }
+        catch (Exception)
+        {
+            // 会话可能已释放。
         }
     }
 

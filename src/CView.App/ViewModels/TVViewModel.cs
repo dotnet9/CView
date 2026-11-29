@@ -50,6 +50,9 @@ public partial class TVViewModel : ObservableObject
 
     public Func<VideoPlayerSession> PlayerFactory { get; }
 
+    /// <summary>悬浮预览用轻会话工厂(独立核心,不与主播放互抢);可能为 null(测试)。</summary>
+    public Func<VideoPlayerSession>? PreviewFactory => _multiviewFactory;
+
     public ObservableCollection<TVPlaylist> Playlists { get; } = new();
 
     public ObservableCollection<TVChannelItemViewModel> ChannelItems { get; } = new();
@@ -83,6 +86,27 @@ public partial class TVViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsFullscreen { get; set; }
 
+    /// <summary>起播提示(画面中央短暂显示,自动消失)。</summary>
+    [ObservableProperty]
+    public partial string PlayToast { get; set; } = string.Empty;
+
+    private Avalonia.Threading.DispatcherTimer? _toastTimer;
+
+    /// <summary>画面中央显示「正在播 xxx」2.6 秒后自动消失。</summary>
+    public void ShowPlayToast(string title)
+    {
+        PlayToast = $"正在播 {title}";
+        _toastTimer?.Stop();
+        _toastTimer = new Avalonia.Threading.DispatcherTimer(
+            TimeSpan.FromMilliseconds(2600), Avalonia.Threading.DispatcherPriority.Background,
+            (_, _) =>
+            {
+                PlayToast = string.Empty;
+                _toastTimer?.Stop();
+            });
+        _toastTimer.Start();
+    }
+
     /// <summary>内嵌播放的信号中断提示(空 = 正常);libvlc 报错时显示在画面上而非纯黑屏。</summary>
     [ObservableProperty]
     public partial string PlayError { get; set; } = string.Empty;
@@ -90,6 +114,10 @@ public partial class TVViewModel : ObservableObject
     public bool HasPlayError => PlayError.Length > 0;
 
     partial void OnPlayErrorChanged(string value) => OnPropertyChanged(nameof(HasPlayError));
+
+    public bool HasPlayToast => PlayToast.Length > 0;
+
+    partial void OnPlayToastChanged(string value) => OnPropertyChanged(nameof(HasPlayToast));
 
     [ObservableProperty]
     public partial string ImportUrl { get; set; } = string.Empty;

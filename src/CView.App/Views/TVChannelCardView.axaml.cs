@@ -26,6 +26,40 @@ public partial class TVChannelCardView : UserControl
         set => SetValue(HostProperty, value);
     }
 
+    /// <summary>悬浮进入:请求弹出静音直播预览。</summary>
+    public event EventHandler<TVChannelItemViewModel>? PreviewRequested;
+
+    /// <summary>悬浮离开:收起预览。</summary>
+    public event EventHandler? PreviewClosed;
+
+    private void OnPreviewPointerEntered(object? sender, PointerEventArgs e)
+    {
+        if (DataContext is TVChannelItemViewModel item)
+        {
+            PreviewRequested?.Invoke(this, item);
+        }
+    }
+
+    private void OnPreviewPointerExited(object? sender, PointerEventArgs e)
+    {
+        PreviewClosed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool _previewWired;
+
+    /// <summary>宿主面板挂接预览事件(幂等,由面板在卡片就绪后调用)。</summary>
+    public void EnsurePreviewWired(EventHandler<TVChannelItemViewModel> requested, EventHandler closed)
+    {
+        if (_previewWired)
+        {
+            return;
+        }
+
+        _previewWired = true;
+        PreviewRequested += requested;
+        PreviewClosed += closed;
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);

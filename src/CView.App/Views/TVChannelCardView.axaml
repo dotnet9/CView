@@ -13,6 +13,7 @@
           Width="200" CornerRadius="14" Padding="0" ClipToBounds="True"
           BorderThickness="1" Cursor="Hand"
           Tapped="OnTapped" DoubleTapped="OnDoubleTapped"
+          PointerEntered="OnPreviewPointerEntered" PointerExited="OnPreviewPointerExited"
           BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
           Background="{arc:ArcDesignTokenResource SurfaceRaised}">
     <StackPanel Margin="8" Spacing="6">
