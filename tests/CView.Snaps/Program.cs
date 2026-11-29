@@ -88,7 +88,6 @@ static async Task SnapAllAsync(string outDir)
 
     SeedTv(vm.TV!, photoRoot);
     SeedCloud(vm.Cloud!);
-    SeedResources(vm.Resources!);
     await vm.CinemaModule!.ScanFolderAsync(movies);
 
     var report = new StringBuilder();
@@ -369,12 +368,4 @@ static void SeedCloud(CView.Infrastructure.Cloud.CloudDatabase db)
     db.AddAccount("阿里云盘", "aliyundrive://demo", "", "refresh-token");
     // 故意留一个坏账号:验证坏数据不会拖垮打开图库,界面上给出可读提示。
     db.AddAccount("地址失效的旧账号", "", "", "");
-}
-
-static void SeedResources(CView.Infrastructure.Resources.ResourceDatabase db)
-{
-    foreach (var name in new[] { "XSZAV", "91吃瓜", "黄果短视频", "Avgle", "木瓜视频" })
-    {
-        db.AddSource(name, "http://127.0.0.1:9/api.php/provide/vod/");
-    }
 }
