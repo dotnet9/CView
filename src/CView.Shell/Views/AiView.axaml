@@ -17,6 +17,8 @@
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       <arc:ProgressRing Width="18" Height="18" IsIndeterminate="True"
                         IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+      <arc:Button Content="■ 停止" Variant="Ghost" Command="{Binding StopGenerationCommand}"
+                  IsVisible="{Binding CanStop}" />
       <arc:Button Content="↻ 重新生成" Variant="Ghost" Command="{Binding RegenerateCommand}"
                   HorizontalAlignment="Right" Margin="12,0,0,0" />
     </StackPanel>
@@ -154,6 +156,27 @@
                                 IsVisible="{Binding IsApproval}">
                       <arc:Button Content="批准" Command="{Binding $parent[UserControl].DataContext.ApproveCommand}" />
                       <arc:Button Content="拒绝" Variant="Secondary" Command="{Binding $parent[UserControl].DataContext.RejectCommand}" />
+                    </StackPanel>
+
+                    <!-- 问卡(ask_user):选项点选即回答;自由输入也走回答通道 -->
+                    <StackPanel Spacing="4" Margin="0,2,0,0"
+                                IsVisible="{Binding HasOptions}">
+                      <ItemsControl ItemsSource="{Binding Options}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <arc:Button Content="{Binding}" Variant="Secondary"
+                                        Command="{Binding $parent[UserControl].DataContext.AnswerAskCommand}"
+                                        CommandParameter="{Binding}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Text="点选项回答,或在下面输入框自由回答。" FontSize="11" Opacity="0.6"
+                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                     </StackPanel>
                   </StackPanel>
                 </Border>

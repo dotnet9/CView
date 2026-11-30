@@ -36,7 +36,7 @@ public partial class VideoAppViewModel : ShellViewModel
     public NetworkCinemaViewModel? NetworkCinemaModule { get; private set; }
 
     /// <summary>AI 助手模块(开库后创建,工具面 = 影院/资源/电视)。</summary>
-    public AiViewModel? AiModule { get; private set; }
+    public override AiViewModel? AiModule { get; set; }
 
     /// <summary>CVideo 工具箱:影院 + 网络资源 + 电视(网络影院暂无独立工具)。</summary>
     public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>

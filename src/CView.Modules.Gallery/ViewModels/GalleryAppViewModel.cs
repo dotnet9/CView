@@ -81,7 +81,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     public event EventHandler<ViewerViewModel>? ViewerReady;
 
     /// <summary>AI 助手模块(开库后创建,工具操作当前图库)。</summary>
-    public AiViewModel? AiModule { get; private set; }
+    public override AiViewModel? AiModule { get; set; }
 
     [ObservableProperty]
     public partial string SortLabel { get; set; } = "排序:拍摄时间 ↓";

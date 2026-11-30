@@ -3,6 +3,7 @@
   <PropertyGroup>
     <!-- 共享 UI 层:壳架/侧栏/播放窗/AI 面板/设置核心/主题;产品外壳(图库/影视/音乐)引用它组装 -->
     <TargetFramework>net11.0</TargetFramework>
+    <!-- 出完整程序集(禁 ref 件):宿主 XAML 编译要跨程序集解析 avares://CView.Shell 资源引用 -->
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
   </PropertyGroup>

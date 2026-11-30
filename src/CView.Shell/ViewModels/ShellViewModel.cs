@@ -240,6 +240,10 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial string AiToolMode { get; set; } = "standard";
 
+    /// <summary>角色提示词(≤800 字;空 = 默认)。</summary>
+    [ObservableProperty]
+    public partial string AiRolePrompt { get; set; } = string.Empty;
+
     /// <summary>缩略图档位:0 省空间 / 1 均衡 / 2 大空间(随建库记录,后续单元接线渲染)。</summary>
     [ObservableProperty]
     public partial int ThumbProfileIndex { get; set; } = 1;
@@ -268,6 +272,42 @@ public partial class ShellViewModel : ObservableObject
 
     /// <summary>产品的 AI/MCP 工具模块集;产品外壳按需收窄(默认 null = 全目录)。</summary>
     public virtual IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() => null;
+
+    /// <summary>
+    /// 能力边界:设置页模块开关的运行时交集推给助手(关掉的模块,工具/提示词一起消失)。
+    /// </summary>
+    public void PushAiRuntimeBoundary()
+    {
+        if (AiModule is null)
+        {
+            return;
+        }
+
+        var set = new HashSet<CView.Infrastructure.Intelligence.AiToolModule>();
+        foreach (var (key, module) in new[]
+                 {
+                     ("gallery", CView.Infrastructure.Intelligence.AiToolModule.Gallery),
+                     ("cinema", CView.Infrastructure.Intelligence.AiToolModule.Cinema),
+                     ("netcinema", CView.Infrastructure.Intelligence.AiToolModule.NetCinema),
+                     ("resources", CView.Infrastructure.Intelligence.AiToolModule.Resource),
+                     ("tv", CView.Infrastructure.Intelligence.AiToolModule.Tv),
+                     ("music", CView.Infrastructure.Intelligence.AiToolModule.Music),
+                 })
+        {
+            if (_enabledModules.Contains(key))
+            {
+                set.Add(module);
+            }
+        }
+
+        var product = ProductToolModules();
+        if (product is not null)
+        {
+            set.IntersectWith(product);
+        }
+
+        AiModule.ApplyRuntimeModules(set);
+    }
 
     private void RebuildWizardOptions()
     {
@@ -419,8 +459,10 @@ public partial class ShellViewModel : ObservableObject
         AiApprovalMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeApprovalMode(
             app.AiApprovalMode, app.AiAutoApprove);
         AiToolMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeToolMode(app.AiToolMode);
+        AiRolePrompt = app.AiRolePrompt ?? string.Empty;
         LocalLlm.LoadFromSettings(app);
         RebuildNavItems();
+        PushAiRuntimeBoundary();
     }
 
     /// <summary>打开欢迎窗。</summary>
@@ -473,6 +515,9 @@ public partial class ShellViewModel : ObservableObject
                 ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" },
                 AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode) with
             {
+                AiRolePrompt = string.IsNullOrWhiteSpace(AiRolePrompt)
+                    ? null
+                    : AiRolePrompt.Trim()[..Math.Min(800, AiRolePrompt.Trim().Length)],
                 LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
                 LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
                 McpEnabled = Mcp.CommittedConfig.Enabled,
@@ -510,6 +555,9 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(Resources));
         OnPropertyChanged(nameof(TV));
     }
+
+    /// <summary>AI 助手模块(产品外壳覆写;能力边界推送经此)。</summary>
+    public virtual AiViewModel? AiModule { get; set; }
 
     /// <summary>产品装配点:开库后构建自家模块视图模型(电视/影院/AI 等)。</summary>
     protected virtual void ConstructModules()

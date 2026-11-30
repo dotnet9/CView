@@ -16,6 +16,8 @@ using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.Views;
 using CView.Modules.Video.ViewModels;
 using CView.Modules.Video.Views;
+using CView.Infrastructure.Data;
+using CView.Infrastructure.Intelligence;
 using CView.Shell;
 using CView.Shell.ViewModels;
 using CView.Shell.Views;
@@ -484,9 +486,10 @@ static async Task<int> SnapAllAsync(string outDir)
     clippedTotal += await SnapAsync(mcpConfirm, "mcp-confirm-460xauto", outDir, 460, 320, report);
     mcpConfirm.Close();
 
+    var boundaryFailures = RunBoundaryChecks(report);
     File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
     Console.WriteLine(report.ToString());
-    return clickFailures + interactionTotal;
+    return clickFailures + interactionTotal + boundaryFailures;
 }
 
 static async Task SettleAsync()
@@ -721,4 +724,57 @@ static void GenerateMusic(string root)
             writer.Write((short)(short.MaxValue * Math.Sin(2 * Math.PI * 440 * j / sampleRate)));
         }
     }
+}
+
+
+static int RunBoundaryChecks(StringBuilder report)
+{
+    // 能力边界 + ask_user 目录断言(复用已构建的三产品依赖,不需要模型与 Key)。
+    var failures = 0;
+
+    void Check(bool ok, string name)
+    {
+        if (!ok)
+        {
+            failures++;
+        }
+
+        report.AppendLine(ok ? $"## boundary: {name} ✓" : $"## boundary: {name} ✗");
+    }
+
+    var names = AiToolCatalog.Build().Select(t => t.Def.Name).ToList();
+    Check(names.Contains("ask_user"), "ask_user 已进目录");
+
+    var dir = Path.Combine(Path.GetTempPath(), "cview-boundary-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var settings = new SettingsStore(Path.Combine(dir, "settings.json"));
+    var aiTools = new AiTools(new MetadataStore(new GalleryDatabase(dir)), dir);
+
+    var all = new HashSet<AiToolModule> { AiToolModule.Gallery, AiToolModule.Cinema, AiToolModule.Resource, AiToolModule.Tv };
+    var vm = new AiViewModel(aiTools, settings, all);
+    var full = vm.CandidateSpecs("deep", all).Select(t => t.Def.Name).ToList();
+    Check(full.Contains("ask_user") && full.Contains("search_movies"), "全模块集候选含 ask_user 与影院工具");
+
+    var galleryOnly = new HashSet<AiToolModule> { AiToolModule.Gallery };
+    var narrow = vm.CandidateSpecs("deep", galleryOnly).Select(t => t.Def.Name).ToList();
+    Check(narrow.Contains("ask_user") && narrow.Contains("search_photos") && !narrow.Contains("search_movies"),
+        "能力边界收窄到图库+ask_user");
+    Check(narrow.Count == 37, $"图库 36 + ask_user = 37(实际 {narrow.Count})");
+
+    vm.ApplyRuntimeModules(galleryOnly);
+    var prompt = vm.CurrentSystemPrompt();
+    Check(prompt.Contains("已开启模块:图库"), "提示词能力边界只列已开启模块");
+
+    vm.ApplyRuntimeModules(all);
+    settings.Save(settings.Load() with { AiRolePrompt = "你是细致的影像管家;先汇报再行动。" });
+    Check(vm.CurrentSystemPrompt().StartsWith("你是细致的影像管家"), "角色提示词组装在前");
+
+    var miss = aiTools.DispatchAsync("ask_user", "{}").GetAwaiter().GetResult();
+    Check(miss.Contains("question 不能为空"), "ask_user 坏参数可读报错");
+    var hitAsk = aiTools.DispatchAsync("ask_user",
+        "{\"question\":\"删哪些?\",\"options\":[\"全部\",\"仅重复\"] }").GetAwaiter().GetResult();
+    Check(hitAsk.Contains("删哪些?") && hitAsk.Contains("仅重复"), "ask_user 直通回执");
+
+    Console.WriteLine($"## boundary: 能力边界/ask_user 断言完成,失败 {failures}");
+    return failures;
 }

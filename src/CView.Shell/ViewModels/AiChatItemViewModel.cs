@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CView.Shell.ViewModels;
@@ -5,7 +6,7 @@ namespace CView.Shell.ViewModels;
 /// <summary>对话流里的一条展示项。</summary>
 public partial class AiChatItemViewModel : ObservableObject
 {
-    /// <summary>user / assistant / toolcall / toolresult / approval / error。</summary>
+    /// <summary>user / assistant / toolcall / toolresult / approval / question / error。</summary>
     public AiChatItemViewModel(string kind, string text)
     {
         Kind = kind;
@@ -13,6 +14,14 @@ public partial class AiChatItemViewModel : ObservableObject
     }
 
     public string Kind { get; }
+
+    /// <summary>问卡(ask_user)的候选选项;点选即回答。</summary>
+    public ObservableCollection<string> Options { get; } = new();
+
+    /// <summary>问卡:有正文 + 选项才渲染选项区。</summary>
+    public bool IsQuestion => Kind == "question";
+
+    public bool HasOptions => IsQuestion && Options.Count > 0;
 
     /// <summary>主体文本(回复内容 / 工具结果摘要 / 错误信息;流式增量由宿主 VM 回写)。</summary>
     [ObservableProperty]

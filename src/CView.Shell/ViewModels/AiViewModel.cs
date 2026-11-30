@@ -18,16 +18,34 @@ namespace CView.Shell.ViewModels;
 /// </summary>
 public partial class AiViewModel : ObservableObject
 {
-    /// <summary>默认系统提示词;产品外壳可注入自家模块说明。</summary>
-    private const string DefaultSystemPrompt =
-        "你是本地优先的照片与媒体库应用的助手。回答用中文,简洁。" +
-        "工具按模块划分(图库/影院/网络资源/电视等,以实际工具清单为准)。" +
-        "工具返回的 JSON 是唯一事实来源:只报告工具实际返回的结果,绝不虚构执行结果;" +
-        "写操作的工具调用会按审批档先经过用户批准。路径用返回值里的 file/id 字段。";
+    /// <summary>基础工具规则(角色提示词之后拼接)。</summary>
+    private const string ToolRulesPrompt =
+        "回答用中文,简洁。工具返回的 JSON 是唯一事实来源:只报告工具实际返回的结果,绝不虚构执行结果;" +
+        "写操作的工具调用会按审批档先经过用户批准。路径用返回值里的 file/id 字段。" +
+        "信息不足时用 ask_user 带选项追问,不要瞎猜。";
 
     private readonly AiTools _tools;
     private readonly SettingsStore _settings;
     private readonly IReadOnlySet<AiToolModule>? _modules;
+
+    /// <summary>运行时能力边界:设置页模块开关的即时交集(空 = 不再收窄)。</summary>
+    private IReadOnlySet<AiToolModule>? _runtimeModules;
+
+    /// <summary>控制工具:任何模块集下都保留(过滤豁免)。</summary>
+    public const string AskUserTool = "ask_user";
+
+    /// <summary>ask_user 挂起:等用户点选项或自由输入,TCS 结果即工具回执。</summary>
+    private TaskCompletionSource<string>? _pendingAsk;
+    private AiChatItemViewModel? _pendingAskCard;
+    private AiToolCall? _pendingAskCall;
+
+    /// <summary>输入历史(最多 50 条,↑↓ 翻查)。</summary>
+    private readonly List<string> _inputHistory = [];
+    private int _historyIndex = -1;
+    private string _draftBeforeBrowsing = string.Empty;
+
+    /// <summary>生成循环的取消源(停止生成)。</summary>
+    private CancellationTokenSource? _loopCts;
 
     /// <summary>模块中文名(欢迎语与提示词拼装)。</summary>
     private static readonly IReadOnlyDictionary<AiToolModule, string> ModuleNames =
@@ -48,18 +66,15 @@ public partial class AiViewModel : ObservableObject
     private AiChatItemViewModel? _pendingCard;
 
     public AiViewModel(AiTools tools, SettingsStore settings,
-        IReadOnlySet<AiToolModule>? modules = null, string? systemPrompt = null)
+        IReadOnlySet<AiToolModule>? modules = null)
     {
         _tools = tools;
         _settings = settings;
         _modules = modules;
-        _history = [AiMessage.System(systemPrompt ?? DefaultSystemPrompt)];
-        var coverage = modules is null
-            ? "图库/影院/网络资源/电视"
-            : modules.Select(m => ModuleNames.GetValueOrDefault(m, m.ToString())).Aggregate((a, b) => $"{a}/{b}");
+        _history = [AiMessage.System(CurrentSystemPrompt())];
         var count = tools.Specs.Count.ToString();
         Messages.Add(new AiChatItemViewModel("assistant",
-            $"我是{coverage}模块的助手,工具箱 {count} 件:能检索、能统计," +
+            $"我是模块化助手,工具箱 {count} 件:能检索、能统计," +
             "也能收藏、加关键词、建相簿、删片、起播(写操作默认先问你,审批档在设置页调)。" +
             "先在设置页填好接口地址与 Key。"));
         // 欢迎页显隐与编辑可用性跟随消息集合变化(种子/清空/重生成都走这里)。
@@ -105,15 +120,31 @@ public partial class AiViewModel : ObservableObject
     private async Task SendTextAsync(string raw)
     {
         var text = raw.Trim();
-        if (text.Length == 0 || IsBusy)
+        if (text.Length == 0)
         {
             return;
         }
 
-        if (_pendingCalls is not null)
+        // ask_user 挂起:自由输入即回答(不需要暂停等待别的动作)。
+        if (_pendingAsk is not null)
         {
-            StatusLine = "有写操作等待批准;先点批准或拒绝。";
+            Input = string.Empty;
+            await AnswerAskAsync(text);
             return;
+        }
+
+        if (IsBusy || _pendingCalls is not null)
+        {
+            StatusLine = IsBusy ? "正在生成;可点停止。" : "有写操作等待批准;先点批准或拒绝。";
+            return;
+        }
+
+        _historyIndex = -1;
+        _draftBeforeBrowsing = string.Empty;
+        _inputHistory.Add(text);
+        if (_inputHistory.Count > 50)
+        {
+            _inputHistory.RemoveAt(0);
         }
 
         Input = string.Empty;
@@ -128,6 +159,42 @@ public partial class AiViewModel : ObservableObject
     /// <summary>案例卡点按:把场景提示词填进输入框(用户可改后再发)。</summary>
     [RelayCommand]
     private void UseCase(string prompt) => Input = prompt;
+
+    /// <summary>输入历史翻查:↑ 逐条向更早,↓ 回向更新;首次 ↑ 暂存当前草稿,手动改字退出翻查。</summary>
+    public void BrowseInputHistory(int direction)
+    {
+        if (_inputHistory.Count == 0)
+        {
+            return;
+        }
+
+        if (_historyIndex < 0)
+        {
+            if (direction >= 0)
+            {
+                return;
+            }
+
+            _draftBeforeBrowsing = Input;
+            _historyIndex = _inputHistory.Count - 1;
+        }
+        else
+        {
+            _historyIndex += direction;
+            if (_historyIndex < 0)
+            {
+                _historyIndex = 0;
+            }
+            else if (_historyIndex >= _inputHistory.Count)
+            {
+                _historyIndex = -1;
+                Input = _draftBeforeBrowsing;
+                return;
+            }
+        }
+
+        Input = _inputHistory[_historyIndex];
+    }
 
     /// <summary>欢迎页案例卡(覆盖五模块的高频动作)。</summary>
     public IReadOnlyList<WelcomeCaseViewModel> WelcomeCases { get; } =
@@ -243,10 +310,70 @@ public partial class AiViewModel : ObservableObject
         await RunLoopAsync();
     }
 
+    /// <summary>有效模块集 = 产品静态集 ∩ 运行时开关集(ask_user 恒可用,不走模块)。</summary>
+    private IReadOnlySet<AiToolModule>? EffectiveModules()
+    {
+        if (_modules is null)
+        {
+            return _runtimeModules;
+        }
+
+        if (_runtimeModules is null)
+        {
+            return _modules;
+        }
+
+        var both = new HashSet<AiToolModule>(_modules);
+        both.IntersectWith(_runtimeModules);
+        return both;
+    }
+
+    /// <summary>系统提示词组装:角色提示词(设置,≤800)在前,身份+能力边界+工具规则在后。</summary>
+    /// <summary>当前系统提示词(检查与诊断可读)。</summary>
+    public string CurrentSystemPrompt()
+    {
+        var app = _settings.Load();
+        var role = app.AiRolePrompt?.Trim();
+        var modules = EffectiveModules();
+        var coverage = modules is null || modules.Count == 0
+            ? string.Empty
+            : "你是" + modules.Select(m => ModuleNames.GetValueOrDefault(m, m.ToString()))
+                .Aggregate((a, b) => $"{a}/{b}") + "模块的助手。";
+        var boundary = modules is null
+            ? string.Empty
+            : $"工具只覆盖已开启模块:{modules.Select(m => ModuleNames.GetValueOrDefault(m, m.ToString()))
+                .Aggregate((a, b) => $"{a}/{b}")};未开启模块的工具调用会被拒绝,不要尝试。";
+        return (string.IsNullOrEmpty(role) ? string.Empty : role + "\n")
+            + coverage
+            + (boundary.Length == 0 ? string.Empty : boundary)
+            + ToolRulesPrompt;
+    }
+
+    /// <summary>Shell 推送运行时模块开关交集(设置页开关变化即生效)。</summary>
+    public void ApplyRuntimeModules(IReadOnlySet<AiToolModule>? runtime)
+    {
+        _runtimeModules = runtime;
+        _history[0] = AiMessage.System(CurrentSystemPrompt());
+    }
+
+    /// <summary>候选工具(能力边界 + 档位过滤;ask_user 恒在;检查台直接断言这条链)。</summary>
+    public IReadOnlyList<AiToolSpec> CandidateSpecs(string toolMode, IReadOnlySet<AiToolModule>? effective)
+    {
+        var set = effective ?? EffectiveModules();
+        return _tools.Specs
+            .Where(s => s.Def.Name == AskUserTool
+                || set is null || set.Contains(s.Module))
+            .Where(s => AiPolicy.InCandidates(s, toolMode))
+            .ToList();
+    }
+
     /// <summary>代理循环:调模型 → 有工具调用就执行并回喂,直到给出文本回复或轮数用尽。</summary>
     private async Task RunLoopAsync()
     {
+        _loopCts?.Dispose();
+        _loopCts = new CancellationTokenSource();
         IsBusy = true;
+        OnPropertyChanged(nameof(CanStop));
         try
         {
             var app = _settings.Load();
@@ -262,9 +389,9 @@ public partial class AiViewModel : ObservableObject
             var toolMode = AiPolicy.NormalizeToolMode(app.AiToolMode);
             var approvalMode = AiPolicy.NormalizeApprovalMode(app.AiApprovalMode, app.AiAutoApprove);
             var maxRounds = AiPolicy.MaxRounds(toolMode);
-            var specs = _tools.Specs
-                .Where(s => _modules is null || _modules.Contains(s.Module))
-                .Where(s => AiPolicy.InCandidates(s, toolMode)).ToList();
+            var effective = EffectiveModules();
+            _history[0] = AiMessage.System(CurrentSystemPrompt());
+            var specs = CandidateSpecs(toolMode, effective).ToList();
             var toolDefs = specs.Select(s => s.Def).ToList();
             var turnStart = Messages.Count;
             var toolLines = new List<string>();
@@ -276,6 +403,7 @@ public partial class AiViewModel : ObservableObject
                 // 流式:内容增量实时打进一张活卡;有工具调用时活卡撤掉走原路径。
                 var liveCard = (AiChatItemViewModel?)null;
                 var result = await _client.ChatStreamAsync(baseUrl, apiKey, model, _history, toolDefs,
+                    cancellationToken: _loopCts!.Token,
                     onDelta: accumulated =>
                     {
                         if (liveCard is null)
@@ -315,6 +443,29 @@ public partial class AiViewModel : ObservableObject
                     var spec = specs.FirstOrDefault(s => s.Def.Name == call.Name)
                         ?? _tools.Specs.FirstOrDefault(s => s.Def.Name == call.Name);
                     AddToolCall(call);
+
+                    // ask_user:暂停循环,等用户点选项或自由输入再回执续跑。
+                    if (call.Name == AskUserTool)
+                    {
+                        await PauseForAskAsync(call, toolLines);
+                        return;
+                    }
+
+                    // 能力边界:模块被运行时关掉的工具直接拒绝并给开启路径。
+                    if (spec is { } gated && effective is not null && !effective.Contains(gated.Module))
+                    {
+                        _history.Add(AiMessage.ToolResult(call.Id,
+                            JsonSerializer.Serialize(new
+                            {
+                                ok = false,
+                                error = $"该模块已在设置里放下,工具不可用;到设置页重新开启「{ModuleNames.GetValueOrDefault(gated.Module, gated.Module.ToString())}」后重试。",
+                            })));
+                        Messages.Add(new AiChatItemViewModel("toolresult",
+                            "该模块已放下;到设置页开启后重试") { ToolName = call.Name });
+                        toolLines.Add($"{call.Name}:模块已放下,已拒绝");
+                        continue;
+                    }
+
                     if (spec is { } found
                         && AiPolicy.ShouldAsk(found.Kind, found.Risk, approvalMode))
                     {
@@ -352,6 +503,23 @@ public partial class AiViewModel : ObservableObject
             AddAssistant("工具调用轮数已达上限,先到这里;你可以继续问。");
             StatusLine = "就绪。";
         }
+        catch (OperationCanceledException)
+        {
+            // 停止生成:半截回答已留在对话流,原提问放回输入框;历史保留截断文本保持上下文连贯。
+            var lastUser = _history.FindLast(m => m.Role == "user");
+            if (lastUser is not null)
+            {
+                Input = lastUser.Content ?? string.Empty;
+            }
+
+            var partial = Messages.LastOrDefault(m => m.Kind == "assistant" && m.HasText);
+            if (partial is not null && !string.IsNullOrWhiteSpace(partial.Text))
+            {
+                _history.Add(AiMessage.Assistant(partial.Text));
+            }
+
+            StatusLine = "已停止;半截回答保留,原提问已放回输入框。";
+        }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
             or System.Net.Sockets.SocketException or TaskCanceledException or JsonException)
         {
@@ -361,8 +529,100 @@ public partial class AiViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+            OnPropertyChanged(nameof(CanStop));
         }
     }
+
+    /// <summary>正在生成时可点「停止」。</summary>
+    public bool CanStop => IsBusy;
+
+    /// <summary>停止生成:取消循环,保留已流出的半截回答。</summary>
+    [RelayCommand]
+    private void StopGeneration()
+    {
+        if (IsBusy)
+        {
+            _loopCts?.Cancel();
+            StatusLine = "停止中…";
+        }
+    }
+
+    /// <summary>ask_user 暂停:问题卡 + 选项 chips;TCS 等用户点选或自由输入。</summary>
+    private Task PauseForAskAsync(AiToolCall call, List<string> toolLines)
+    {
+        string question = call.Name;
+        var options = new List<string>();
+        try
+        {
+            using var doc = JsonDocument.Parse(call.ArgumentsJson);
+            if (doc.RootElement.TryGetProperty("question", out var q))
+            {
+                question = q.GetString() ?? question;
+            }
+
+            if (doc.RootElement.TryGetProperty("options", out var opts)
+                && opts.ValueKind == JsonValueKind.Array)
+            {
+                options = opts.EnumerateArray()
+                    .Select(o => o.GetString() ?? string.Empty)
+                    .Where(o => o.Length > 0)
+                    .Take(4)
+                    .ToList();
+            }
+        }
+        catch (JsonException)
+        {
+            // 坏参数也照常暂停:只问不给选项,用户可自由回答。
+        }
+
+        _pendingAskCall = call;
+        _pendingAsk = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingAskCard = new AiChatItemViewModel("question", question);
+        foreach (var option in options)
+        {
+            _pendingAskCard.Options.Add(option);
+        }
+
+        Messages.Add(_pendingAskCard);
+        toolLines.Add($"ask_user:{(question.Length > 30 ? question[..30] + "…" : question)}");
+        StatusLine = "助手在等你回答。";
+        return _pendingAsk.Task;
+    }
+
+    /// <summary>问卡选项点选(问卡 AnswerAskCommand)。</summary>
+    [RelayCommand]
+    private Task AnswerAsk(string? option) => AnswerAskAsync(option ?? string.Empty);
+
+    /// <summary>点选项或自由输入回答 ask_user:回执进历史,续跑循环。</summary>
+    public async Task AnswerAskAsync(string answer)
+    {
+        if (_pendingAsk is null || _pendingAskCall is null)
+        {
+            return;
+        }
+
+        var call = _pendingAskCall;
+        _pendingAskCall = null;
+        _pendingAskCard?.Resolve($"已回答:{answer}");
+        _pendingAskCard = null;
+        _pendingAsk.TrySetResult(answer);
+        _pendingAsk = null;
+
+        IsBusy = true;
+        try
+        {
+            var json = JsonSerializer.Serialize(new { ok = true, answer });
+            _history.Add(AiMessage.ToolResult(call.Id, json));
+            await RunLoopAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>ask_user 是否挂起(问卡选项/自由输入都可回答)。</summary>
+    public bool PendingAsk => _pendingAsk is not null;
 
     [RelayCommand]
     private async Task ApproveAsync()

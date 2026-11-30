@@ -55,6 +55,13 @@
                      VerticalAlignment="Center" Opacity="0.6"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Text="角色提示词(≤800 字;空 = 默认;请求组装时角色在前)" FontSize="11" Opacity="0.7"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <TextBox MinHeight="60" MaxHeight="120" Text="{Binding AiRolePrompt}"
+                   AcceptsReturn="True" TextWrapping="Wrap" MaxLength="800"
+                   Watermark="例如:你是细致的中文影像管家;先汇报再行动;绝不删除原片…" />
+        </StackPanel>
         <TextBlock Text="接口走 OpenAI 兼容 chat/completions;Key 只存本机旁挂设置文件。工具调用与结果全程在对话流可见。"
                    Opacity="0.6" FontSize="11"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />

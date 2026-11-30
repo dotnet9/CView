@@ -102,13 +102,15 @@ public static class AiPolicy
 /// 图库 36 + 影院 14 + 网络资源 10 + 网盘 6 + 电视 7。
 /// 核心档 24 / 扩展档 40 / 全量 73;高危 8 件集中在删除、凭据与外部端点。
 /// </summary>
-internal static class AiToolCatalog
+public static class AiToolCatalog
 {
     /// <summary>图库根录下的完整目录;顺序即五模块分组。</summary>
     /// <summary>工具名 → 归属模块(目录里按分组排列,这里集中登记;新工具漏登记会直接抛错暴露)。</summary>
     private static readonly IReadOnlyDictionary<string, AiToolModule> ToolModules =
         new Dictionary<string, AiToolModule>
         {
+            // 控制
+            ["ask_user"] = AiToolModule.Gallery,
             // 图库
             ["get_stats"] = AiToolModule.Gallery,
             ["search_photos"] = AiToolModule.Gallery,
@@ -212,7 +214,13 @@ internal static class AiToolCatalog
 
     private static IReadOnlyList<AiToolSpec> BuildCore() =>
     [
-        // —— 图库·只读(21) ——
+        // —— 控制(1):ask_user 恒在候选(任何模块集都保留) ——
+        W("ask_user", AiToolKind.Read, 1,
+            "信息不足时向用户追问:提出问题并给 2-4 个候选选项,用户会点选或自由回答",
+            Json([("question", "string", "要问的问题"),
+                    ("options", "array of string", "2-4 个候选选项字符串")],
+                ["question", "options"])),
+
         W("get_stats", AiToolKind.Read, 1,
             "图库总览:照片/视频/收藏/相簿/回收站/影片/频道数量与根目录",
             Json([], [])),

@@ -434,6 +434,7 @@ void RunHslMixerChecks()
     Expect(plain.GetPixel(1, 1) == new SKColor(220, 20, 20), "无 HSL 时管线原样");
 }
 
+
 void RunCropChecks()
 {
     // 8×8 渐变图:裁中下 1/4(归一化 0.25,0.5,0.5,0.5)→ 输出 4×4,首像素取源(2,4)。
@@ -3529,8 +3530,8 @@ async Task RunAiChecks()
 
     var specs = aiTools.Specs;
     var names = specs.Select(s => s.Def.Name).ToList();
-    Expect(names.Count == 77, $"工具共 77 件(实际 {names.Count})");
-    Expect(names.Distinct().Count() == 77, "工具名无重复");
+    Expect(names.Count == 78, $"工具共 78 件(实际 {names.Count})");
+    Expect(names.Distinct().Count() == 78, "工具名无重复");
     Expect(specs.All(s => s.Def.Description.Length > 0), "每个工具都有描述");
     var schemaOk = true;
     var knownTypes = new HashSet<string> { "string", "integer", "number", "boolean", "array", "object" };
@@ -3586,9 +3587,9 @@ async Task RunAiChecks()
         $"高危 7 件集中在删除/外部端点(实际 {high.Count})");
 
     int Candidates(string mode) => specs.Count(s => AiPolicy.InCandidates(s, mode));
-    Expect(Candidates("fast") == 27, $"快速档 27 件(实际 {Candidates("fast")})");
-    Expect(Candidates("standard") == 45, $"标准档 45 件(实际 {Candidates("standard")})");
-    Expect(Candidates("deep") == 77, "深度档全量 77 件");
+    Expect(Candidates("fast") == 28, $"快速档 28 件(实际 {Candidates("fast")})");
+    Expect(Candidates("standard") == 46, $"标准档 46 件(实际 {Candidates("standard")})");
+    Expect(Candidates("deep") == 78, "深度档全量 78 件");
     var fastNames = specs.Where(s => AiPolicy.InCandidates(s, "fast")).Select(s => s.Def.Name).ToHashSet();
     var standardNames = specs.Where(s => AiPolicy.InCandidates(s, "standard")).Select(s => s.Def.Name).ToHashSet();
     Expect(fastNames.IsSubsetOf(standardNames) && standardNames.IsSubsetOf(names.ToHashSet()),
@@ -3985,7 +3986,7 @@ async Task RunMcpChecks()
 
     // 工具清单:77 件助手工具 + 2 件管理工具,schema 可解析。
     var toolList = openDispatcher.ListTools();
-    Expect(toolList.Tools.Count == 79, $"工具清单 79 件(实际 {toolList.Tools.Count})");
+    Expect(toolList.Tools.Count == 80, $"工具清单 80 件(实际 {toolList.Tools.Count})");
     Expect(toolList.Tools.Any(t => t.Name == "search_photos")
         && toolList.Tools.Any(t => t.Name == "cview_get_operation_audit"),
         "清单含助手工具与管理工具");
@@ -3998,7 +3999,7 @@ async Task RunMcpChecks()
     {
         Expect(doc.RootElement.GetProperty("app").GetString() == "cview"
             && doc.RootElement.GetProperty("libraryOpen").GetBoolean()
-            && doc.RootElement.GetProperty("toolCount").GetInt32() == 79,
+            && doc.RootElement.GetProperty("toolCount").GetInt32() == 80,
             "状态工具返回库与工具信息");
     }
 
@@ -4067,7 +4068,7 @@ async Task RunMcpChecks()
     using (var doc = System.Text.Json.JsonDocument.Parse(ExtractSseJson(listBody)))
     {
         var tools = doc.RootElement.GetProperty("result").GetProperty("tools");
-        Expect(listStatus == 200 && tools.EnumerateArray().Count() == 79, "tools/list 全量 79 件");
+        Expect(listStatus == 200 && tools.EnumerateArray().Count() == 80, "tools/list 全量 80 件");
     }
 
     var (callStatus, callBody, _) = await McpPostAsync(http, hostConfig.Token!, "tools/call", new Dictionary<string, object?>

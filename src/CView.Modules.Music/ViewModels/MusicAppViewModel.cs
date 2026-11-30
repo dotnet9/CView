@@ -24,7 +24,7 @@ public partial class MusicAppViewModel : ShellViewModel
     public MusicViewModel? MusicModule { get; private set; }
 
     /// <summary>AI 助手模块(开库后创建,工具面 = 音乐)。</summary>
-    public AiViewModel? AiModule { get; private set; }
+    public override AiViewModel? AiModule { get; set; }
 
     /// <summary>CMusic 工具箱:只暴露音乐模块。</summary>
     public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>

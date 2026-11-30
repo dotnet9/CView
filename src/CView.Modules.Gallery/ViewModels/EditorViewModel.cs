@@ -142,7 +142,7 @@ public partial class EditorViewModel : ObservableObject
         CropY = Math.Clamp(y, 0f, 1f);
         CropW = Math.Clamp(w, 0f, 1f);
         CropH = Math.Clamp(h, 0f, 1f);
-        StatusHint = $"已框选裁剪 {CropW * 100:F0}% × {CropH * 100:F0}%;另存副本生效。";
+        StatusHint = "已框选裁剪;另存副本生效。";
     }
 
     /// <summary>清除裁剪。</summary>

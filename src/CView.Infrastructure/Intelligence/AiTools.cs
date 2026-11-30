@@ -147,6 +147,7 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         "remove_bookmark" => RemoveBookmark(args),
         "add_resource_source" => AddResourceSource(args),
         "delete_resource_source" => DeleteResourceSource(args),
+        "ask_user" => AskUser(args),
         "search_music" => SearchMusic(args),
         "list_radio_stations" => ListRadioStations(args),
         "music_stats" => MusicStats(),
@@ -1294,6 +1295,26 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
         resources.DeleteSource(source.Id);
         return Ok(new { deleted = source.Name });
+    }
+
+    // —— 控制:ask_user 直通(助手循环会在派发前拦截并暂停问卡;MCP 直调给可读回执) ——
+
+    private string AskUser(JsonElement args)
+    {
+        var question = Str(args, "question");
+        if (question.Length == 0)
+        {
+            return Err("question 不能为空。");
+        }
+
+        var options = new List<string>();
+        if (args.TryGetProperty("options", out var opts) && opts.ValueKind == JsonValueKind.Array)
+        {
+            options = opts.EnumerateArray().Select(o => o.GetString() ?? string.Empty)
+                .Where(o => o.Length > 0).Take(4).ToList();
+        }
+
+        return Ok(new { asked = question, options, hint = "等待用户点选或自由回答" });
     }
 
     // —— 音乐 ——

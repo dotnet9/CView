@@ -29,6 +29,19 @@ public partial class AiView : UserControl
         {
             e.Handled = true;
             _ = Vm?.SendCommand.ExecuteAsync(null);
+            return;
+        }
+
+        // 空输入时 ↑ 载入最近一条提问、继续 ↑ 往更早;↓ 回到更新一条并还原草稿。
+        if (e.Key is Key.Up && string.IsNullOrEmpty(Vm?.Input))
+        {
+            e.Handled = true;
+            Vm?.BrowseInputHistory(-1);
+        }
+        else if (e.Key is Key.Down && !string.IsNullOrEmpty(Vm?.Input))
+        {
+            e.Handled = true;
+            Vm?.BrowseInputHistory(1);
         }
     }
 
