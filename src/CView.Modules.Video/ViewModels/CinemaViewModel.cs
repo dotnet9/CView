@@ -10,11 +10,22 @@ using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.ViewModels;
 
 /// <summary>影院面板:海报墙浏览(书架/海报/卡片/列表),电影与剧集分组,继续观看,筛选排序搜索与播放。</summary>
 public partial class CinemaViewModel : ObservableObject
 {
+    public const string CategoryAll = "all";
+    public const string CategoryMovies = "movies";
+    public const string CategorySeries = "series";
+    public const string CategoryBinge = "binge";
+    public const string CategoryWant = "want";
+    public const string CategoryFootprint = "footprint";
+    public const string CategoryUnmatched = "unmatched";
+
     private readonly CinemaDatabase _db;
     private readonly SettingsStore _settings;
     private readonly PlaybackProgressStore _playback;
@@ -33,10 +44,19 @@ public partial class CinemaViewModel : ObservableObject
         _playback = playback;
         PlayerFactory = playerFactory;
         _playFile = playFile;
-        foreach (var name in new[] { "全部", "电影", "电视剧", "追剧", "想看", "足迹", "未匹配" })
+        foreach (var (key, name) in new[]
         {
-            CategoryChips.Add(new CinemaChipViewModel(name, name == "全部",
-                chip => SetCategory(chip.Name)));
+            (CategoryAll, Tr.R(Lang.Vm.CinemaCategoryAll)),
+            (CategoryMovies, Tr.R(Lang.Vm.CinemaCategoryMovies)),
+            (CategorySeries, Tr.R(Lang.Vm.CinemaCategorySeries)),
+            (CategoryBinge, Tr.R(Lang.Vm.CinemaCategoryBinge)),
+            (CategoryWant, Tr.R(Lang.Vm.CinemaCategoryWant)),
+            (CategoryFootprint, Tr.R(Lang.Vm.CinemaCategoryFootprint)),
+            (CategoryUnmatched, Tr.R(Lang.Vm.CinemaCategoryUnmatched)),
+        })
+        {
+            CategoryChips.Add(new CinemaChipViewModel(name, key == CategoryAll,
+                chip => SetCategory(chip.Value), key));
         }
 
         Reload();
@@ -65,14 +85,14 @@ public partial class CinemaViewModel : ObservableObject
     public partial CinemaCardViewModel? Selected { get; set; }
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "选择影片文件夹建立影院。";
+    public partial string StatusLine { get; set; } = Tr.R(Lang.Vm.CinemaPickFolderHint);
 
     [ObservableProperty]
     public partial string TmdbApiKey { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CategoryLabel))]
-    public partial string Category { get; set; } = "全部";
+    public partial string Category { get; set; } = CategoryAll;
 
     [ObservableProperty]
     public partial string? SelectedGenre { get; set; }
@@ -100,9 +120,9 @@ public partial class CinemaViewModel : ObservableObject
     public string ViewModeLabel => ViewModeLabels[ViewModeIndex];
     public string CategoryLabel => Category;
 
-    public IReadOnlyList<string> SortLabels => ["最近添加", "标题", "年份", "评分", "片长"];
-    public IReadOnlyList<string> FilterLabels => ["全部状态", "未看", "在看", "已看", "收藏", "本周入库"];
-    public IReadOnlyList<string> ViewModeLabels => ["书架", "海报墙", "卡片", "列表"];
+    public IReadOnlyList<string> SortLabels => [Tr.R(Lang.Vm.SortRecent), Tr.R(Lang.Vm.SortTitle), Tr.R(Lang.Vm.SortYear), Tr.R(Lang.Vm.SortRating), Tr.R(Lang.Vm.SortRuntime)];
+    public IReadOnlyList<string> FilterLabels => [Tr.R(Lang.Vm.FilterAllStates), Tr.R(Lang.Vm.StateUnwatched), Tr.R(Lang.Vm.StateWatching), Tr.R(Lang.Vm.StateWatched), Tr.R(Lang.Vm.FilterFavorites), Tr.R(Lang.Vm.FilterThisWeek)];
+    public IReadOnlyList<string> ViewModeLabels => [Tr.R(Lang.Vm.ViewShelf), Tr.R(Lang.Vm.ViewPosters), Tr.R(Lang.Vm.ViewCards), Tr.R(Lang.Vm.ViewList)];
 
     /// <summary>详情变化(收藏/进度)通知外壳刷新。</summary>
     public event EventHandler? LibraryChanged;
@@ -113,10 +133,10 @@ public partial class CinemaViewModel : ObservableObject
     public async Task ScanFolderAsync(string folder)
     {
         MoviesRoot = folder;
-        StatusLine = "扫描影片中…";
+        StatusLine = Tr.R(Lang.Vm.CinemaScanning);
         var count = await Task.Run(() => _db.ImportFolder(folder));
         Reload();
-        StatusLine = $"新入库 {count} 部,共 {_db.GetAll().Count} 项";
+        StatusLine = Tr.F(Lang.Vm.CinemaScanDoneFormat, count, _db.GetAll().Count);
         LibraryChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -126,7 +146,7 @@ public partial class CinemaViewModel : ObservableObject
         var key = TmdbApiKey.Trim();
         if (key.Length == 0)
         {
-            StatusLine = "先填 TMDB API Key(设置里保存过则自动带出)。";
+            StatusLine = Tr.R(Lang.Vm.TmdbKeyAutoHint);
             return;
         }
 
@@ -139,8 +159,8 @@ public partial class CinemaViewModel : ObservableObject
         foreach (var item in withIds)
         {
             StatusLine = item.IsSeries
-                ? $"补详情:{item.SeriesTitle ?? item.Title}(剧集)"
-                : $"补详情:{item.Title}";
+                ? Tr.F(Lang.Vm.FillDetailsSeriesFormat, item.SeriesTitle ?? item.Title)
+                : Tr.F(Lang.Vm.FillDetailsFormat, item.Title);
             try
             {
                 if (item.IsSeries)
@@ -173,8 +193,8 @@ public partial class CinemaViewModel : ObservableObject
         foreach (var item in pending)
         {
             StatusLine = item.IsSeries
-                ? $"刮削中:{item.SeriesTitle}(剧集)"
-                : $"刮削中:{item.Title}";
+                ? Tr.F(Lang.Vm.ScrapingSeriesFormat, item.SeriesTitle)
+                : Tr.F(Lang.Vm.ScrapingFormat, item.Title);
             try
             {
                 if (item.IsSeries)
@@ -218,7 +238,7 @@ public partial class CinemaViewModel : ObservableObject
         }
 
         Reload();
-        StatusLine = $"刮削完成:命中 {hit} / {withIds.Count + pending.Count} 项";
+        StatusLine = Tr.F(Lang.Vm.ScrapeDoneFormat, hit, withIds.Count + pending.Count);
         LibraryChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -238,7 +258,7 @@ public partial class CinemaViewModel : ObservableObject
         var key = TmdbApiKey.Trim();
         if (key.Length == 0)
         {
-            throw new InvalidOperationException("先填 TMDB API Key。");
+            throw new InvalidOperationException(Tr.R(Lang.Vm.TmdbKeyMissing));
         }
 
         return new TmdbClient(key);
@@ -250,7 +270,7 @@ public partial class CinemaViewModel : ObservableObject
     {
         if (Selected is null)
         {
-            StatusLine = "先点选一张卡片再重新匹配。";
+            StatusLine = Tr.R(Lang.Vm.SelectCardForRematch);
             return;
         }
 
@@ -285,13 +305,13 @@ public partial class CinemaViewModel : ObservableObject
             }
 
             StatusLine = RematchCandidates.Count > 0
-                ? $"「{query}」找到 {RematchCandidates.Count} 个候选,点选写回。"
-                : $"「{query}」没有候选;试试只填关键词或换个译名。";
+                ? Tr.F(Lang.Vm.RematchFoundFormat, query, RematchCandidates.Count)
+                : Tr.F(Lang.Vm.RematchNoneFormat, query);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
             or System.Net.Sockets.SocketException or TaskCanceledException)
         {
-            StatusLine = $"搜索失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.SearchFailedFormat, ex.Message);
         }
     }
 
@@ -313,7 +333,7 @@ public partial class CinemaViewModel : ObservableObject
                 var detail = await client.GetTvAsync(candidate.Id);
                 if (detail is null)
                 {
-                    StatusLine = "详情拉取失败,未写回。";
+                    StatusLine = Tr.R(Lang.Vm.DetailFetchFailed);
                     return;
                 }
 
@@ -325,7 +345,7 @@ public partial class CinemaViewModel : ObservableObject
                 var detail = await client.GetMovieAsync(candidate.Id);
                 if (detail is null)
                 {
-                    StatusLine = "详情拉取失败,未写回。";
+                    StatusLine = Tr.R(Lang.Vm.DetailFetchFailed);
                     return;
                 }
 
@@ -336,13 +356,13 @@ public partial class CinemaViewModel : ObservableObject
             RematchCandidates.Clear();
             Reload();
             Selected = Cards.FirstOrDefault(c => c.Head.FilePath == card.Head.FilePath);
-            StatusLine = $"已重配为「{candidate.Title}」";
+            StatusLine = Tr.F(Lang.Vm.RematchedFormat, candidate.Title);
             LibraryChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
             or System.Net.Sockets.SocketException or TaskCanceledException)
         {
-            StatusLine = $"重配失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.RematchFailedFormat, ex.Message);
         }
     }
 
@@ -353,13 +373,13 @@ public partial class CinemaViewModel : ObservableObject
         var card = Selected;
         if (card is null)
         {
-            StatusLine = "先点选一张卡片再导出。";
+            StatusLine = Tr.R(Lang.Vm.SelectCardForExport);
             return;
         }
 
         if (card.IsCloud)
         {
-            StatusLine = "网盘影片不在本地,不导出 NFO;要收藏到 Kodi 可在网盘上放 NFO 再扫描。";
+            StatusLine = Tr.R(Lang.Vm.CloudNoNfoHint);
             return;
         }
 
@@ -395,12 +415,12 @@ public partial class CinemaViewModel : ObservableObject
 
                 return count;
             });
-            StatusLine = $"已导出 {written} 个 NFO 到影片旁。";
+            StatusLine = Tr.F(Lang.Vm.NfoExportedFormat, written);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
             or System.Text.Json.JsonException)
         {
-            StatusLine = $"导出失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.ExportFailedFormat, ex.Message);
         }
     }
 
@@ -483,7 +503,7 @@ public partial class CinemaViewModel : ObservableObject
             Category = category;
             foreach (var chip in CategoryChips)
             {
-                chip.SetSelected(chip.Name == Category);
+                chip.SetSelected(chip.Value == Category);
             }
 
             ApplyFilters();
@@ -531,8 +551,8 @@ public partial class CinemaViewModel : ObservableObject
         }
 
         card.SetWant(target);
-        StatusLine = target ? $"已把「{card.Title}」加入想看" : $"已把「{card.Title}」移出想看";
-        if (Category == "想看")
+        StatusLine = Tr.F(target ? Lang.Vm.WantAddedFormat : Lang.Vm.WantRemovedFormat, card.Title);
+        if (Category == CategoryWant)
         {
             ApplyFilters();
         }
@@ -548,8 +568,8 @@ public partial class CinemaViewModel : ObservableObject
 
         card.SetMyRating(rating);
         StatusLine = rating == 0
-            ? $"已清除「{card.Title}」的评分"
-            : $"「{card.Title}」评 ★{rating}";
+            ? Tr.F(Lang.Vm.RatingClearedFormat, card.Title)
+            : Tr.F(Lang.Vm.RatingSetFormat, card.Title, rating);
     }
 
     // —— 演员作品页:点详情侧栏的头像,列出该演员在本库的全部作品 ——
@@ -584,8 +604,8 @@ public partial class CinemaViewModel : ObservableObject
         OnPropertyChanged(nameof(InActorMode));
         OnPropertyChanged(nameof(HasActorWorks));
         StatusLine = ActorWorks.Count > 0
-            ? $"{name} · {ActorWorks.Count} 部作品"
-            : $"{name} · 库内暂无其他作品";
+            ? Tr.F(Lang.Vm.ActorStatusFormat, name, ActorWorks.Count)
+            : Tr.F(Lang.Vm.ActorNoWorksFormat, name);
     }
 
     public void CloseActor()
@@ -734,33 +754,33 @@ public partial class CinemaViewModel : ObservableObject
         var query = SearchText.Trim();
         IEnumerable<CinemaCardViewModel> cards = Cards;
 
-        if (Category == "电影")
+        if (Category == CategoryMovies)
         {
             cards = cards.Where(c => !c.IsSeries);
         }
-        else if (Category == "电视剧")
+        else if (Category == CategorySeries)
         {
             cards = cards.Where(c => c.IsSeries);
         }
-        else if (Category == "未匹配")
+        else if (Category == CategoryUnmatched)
         {
             cards = cards.Where(c => !c.Matched);
         }
-        else if (Category == "追剧")
+        else if (Category == CategoryBinge)
         {
             // 在看的剧集(看过≥1集且没看完);卡片级的看/没看口径由 CinemaCardViewModel 统一算。
             cards = cards.Where(c => c.IsSeries && c.IsWatching);
         }
-        else if (Category == "想看")
+        else if (Category == CategoryWant)
         {
             cards = cards.Where(c => c.Want);
         }
-        else if (Category == "足迹")
+        else if (Category == CategoryFootprint)
         {
             // 看过(有观看记录)的影片,按最后观看时间倒序——这是足迹页的口径。
             cards = cards.Where(c => c.LastWatchedAtMs > 0);
         }
-        else if (Category == "全部" && SearchText.Trim().Length == 0)
+        else if (Category == CategoryAll && SearchText.Trim().Length == 0)
         {
             // 全部分类默认不夹带网盘行,网盘在专属分类里看;搜索时放行全库。
             cards = cards.Where(c => !c.IsCloud);
@@ -800,7 +820,7 @@ public partial class CinemaViewModel : ObservableObject
             cards = cards.Where(c => c.SearchText.Contains(q));
         }
 
-        cards = Category == "足迹"
+        cards = Category == CategoryFootprint
             ? cards.OrderByDescending(c => c.LastWatchedAtMs).ThenByDescending(c => c.Head.AddedAt)
             : SortIndex switch
             {
@@ -818,6 +838,6 @@ public partial class CinemaViewModel : ObservableObject
             VisibleCards.Add(card);
         }
 
-        StatusLine = $"{VisibleCards.Count} 张卡片 · {Cards.Count} 项入库";
+        StatusLine = Tr.F(Lang.Vm.CardsCountFormat, VisibleCards.Count, Cards.Count);
     }
 }

@@ -5,6 +5,8 @@ using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 using ShellLang = CView.Shell.Localization.Language;
 using ShellTr = CView.Shell.Localization.Tr;
 
@@ -83,7 +85,7 @@ public partial class VideoAppViewModel : ShellViewModel
             module0.Reload();
             if (count > 0)
             {
-                module0.StatusLine = $"新入库 {count} 部";
+                module0.StatusLine = Tr.F(Lang.Vm.AppNewImportsFormat, count);
             }
         }
     }
@@ -167,7 +169,7 @@ public partial class VideoAppViewModel : ShellViewModel
                             var api = SourcesImportPlanner.CmsApiUrl(item);
                             if (api.Length > 0)
                             {
-                                session.Resources.AddSource(item.Name ?? "内置CMS源", api);
+                                session.Resources.AddSource(item.Name ?? Tr.R(Lang.Vm.AppBuiltinCmsSource), api);
                             }
 
                             break;
@@ -189,7 +191,7 @@ public partial class VideoAppViewModel : ShellViewModel
                         try
                         {
                             var text = await http.GetStringAsync(item.Url);
-                            tv.ImportPlaylist(item.Name ?? "内置电视源", item.Url, text);
+                            tv.ImportPlaylist(item.Name ?? Tr.R(Lang.Vm.AppBuiltinTvSource), item.Url, text);
                         }
                         catch (Exception)
                         {
@@ -203,7 +205,7 @@ public partial class VideoAppViewModel : ShellViewModel
 
             if (session.NetworkCinema.GetWebSources().Count > 0 || session.TV is { } tvAfter && tvAfter.GetPlaylists().Count > 0)
             {
-                StatusLine = "已载入内置影视源(网页源/CMS/电视),可在网络影院与电视页直接使用。";
+                StatusLine = Tr.R(Lang.Vm.AppBuiltinLoaded);
             }
         }
         catch (Exception)

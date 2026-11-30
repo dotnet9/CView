@@ -75,7 +75,7 @@ public partial class TVViewModel : ObservableObject
     public partial IImage? SelectedLogo { get; private set; }
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "导入 M3U 文件或在线地址开始。";
+    public partial string StatusLine { get; set; } = Tr.R(Lang.Vm.TvInitStatus);
 
     /// <summary>内嵌播放中(面板内视频区可见)。</summary>
     [ObservableProperty]
@@ -171,8 +171,8 @@ public partial class TVViewModel : ObservableObject
     public bool IsListView => ViewModeIndex == 1;
     public string FilterLabel => FilterLabels[FilterIndex];
     public string ViewModeLabel => ViewModeLabels[ViewModeIndex];
-    public IReadOnlyList<string> FilterLabels => ["全部频道", "★ 收藏", "⏱ 最近"];
-    public IReadOnlyList<string> ViewModeLabels => ["卡片墙", "列表"];
+    public IReadOnlyList<string> FilterLabels => [Tr.R(Lang.Vm.TvFilterAll), Tr.R(Lang.Vm.TvFilterFavorites), Tr.R(Lang.Vm.TvFilterRecent)];
+    public IReadOnlyList<string> ViewModeLabels => [Tr.R(Lang.Vm.TvViewCards), Tr.R(Lang.Vm.TvViewList)];
 
     /// <summary>双击/回车频道请求播放;由视图转成播放会话。</summary>
     public event EventHandler<TVChannel>? PlayRequested;
@@ -217,7 +217,7 @@ public partial class TVViewModel : ObservableObject
         var playlist = SelectedPlaylist;
         if (playlist is null)
         {
-            StatusLine = "导入 M3U 文件或在线地址开始。";
+            StatusLine = Tr.R(Lang.Vm.TvInitStatus);
             return;
         }
 
@@ -228,21 +228,21 @@ public partial class TVViewModel : ObservableObject
         {
             number++;
             var now = nowMap.TryGetValue(channel.Id, out var program)
-                ? $"正在播 {HHmm(program.StartMs)} {program.Title}"
-                : "暂无节目单";
+                ? Tr.F(Lang.Vm.TvPlayingNowFormat, HHmm(program.StartMs), program.Title)
+                : Tr.R(Lang.Vm.TvNoSchedule);
             _allItems.Add(new TVChannelItemViewModel(channel, number, now));
         }
 
         RebuildGroups(channels);
         RebuildWall();
-        StatusLine = $"{playlist.Name}:{channels.Count} 个频道";
+        StatusLine = Tr.F(Lang.Vm.TvPlaylistStatusFormat, playlist.Name, channels.Count);
         SelectedItem = ChannelItems.FirstOrDefault();
     }
 
     private void RebuildGroups(IReadOnlyList<TVChannel> channels)
     {
         GroupChips.Clear();
-        GroupChips.Add(new CinemaChipViewModel("全部", true, chip => SelectGroup(chip), string.Empty));
+        GroupChips.Add(new CinemaChipViewModel(Tr.R(Lang.Vm.TvGroupAll), true, chip => SelectGroup(chip), string.Empty));
         OnPropertyChanged(nameof(HasGroupChips));
 
         if (DimensionIndex == 1)
@@ -262,7 +262,7 @@ public partial class TVViewModel : ObservableObject
             var others = channels.Count(c => CView.Content.Iptv.RegionClassifier.Classify(c.GroupTitle, c.Name) is null);
             if (others > 0)
             {
-                GroupChips.Add(new CinemaChipViewModel($"其他 {others}", false,
+                GroupChips.Add(new CinemaChipViewModel(Tr.F(Lang.Vm.TvRegionOthersFormat, others), false,
                     chip => SelectGroup(chip), "r:其他"));
             }
 
@@ -292,7 +292,7 @@ public partial class TVViewModel : ObservableObject
         OnPropertyChanged(nameof(DimensionLabel));
     }
 
-    public IReadOnlyList<string> DimensionLabels => ["按分组", "按地区"];
+    public IReadOnlyList<string> DimensionLabels => [Tr.R(Lang.Vm.TvDimensionByGroup), Tr.R(Lang.Vm.TvDimensionByRegion)];
 
     public string DimensionLabel => DimensionLabels[DimensionIndex];
 
@@ -373,7 +373,7 @@ public partial class TVViewModel : ObservableObject
         }
     }
 
-    public string ChannelCountLine => $"{ChannelItems.Count} / {_allItems.Count} 个频道";
+    public string ChannelCountLine => Tr.F(Lang.Vm.TvChannelCountStatusFormat, ChannelItems.Count, _allItems.Count);
 
 /// <summary>底部操作提示行(本地化;跟随频道计数刷新)。</summary>
 public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
@@ -471,7 +471,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
             RebuildWall();
         }
 
-        StatusLine = target ? $"已收藏 {item.Name}" : $"已取消收藏 {item.Name}";
+        StatusLine = Tr.F(target ? Lang.Vm.TvFavAddedFormat : Lang.Vm.TvFavRemovedFormat, item.Name);
     }
 
     public void TouchRecent(TVChannel channel)
@@ -551,7 +551,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var text = await File.ReadAllTextAsync(path);
         _db.ImportPlaylist(Path.GetFileNameWithoutExtension(path), path, text);
         ReloadPlaylists();
-        StatusLine = $"已导入 {Path.GetFileName(path)}";
+        StatusLine = Tr.F(Lang.Vm.ImportedFormat, Path.GetFileName(path));
     }
 
     [RelayCommand]
@@ -563,7 +563,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
             return;
         }
 
-        StatusLine = "正在下载播放列表…";
+        StatusLine = Tr.R(Lang.Vm.TvDownloadingPlaylist);
         try
         {
             var http = SharedHttp;
@@ -571,11 +571,11 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
             var name = new Uri(url).Segments[^1].TrimEnd('/');
             _db.ImportPlaylist(name.Length > 0 ? name : url, url, text);
             ReloadPlaylists();
-            StatusLine = $"已导入 {name}";
+            StatusLine = Tr.F(Lang.Vm.ImportedFormat, name);
         }
         catch (Exception ex)
         {
-            StatusLine = $"导入失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.TvImportFailedFormat, ex.Message);
         }
     }
 
@@ -589,7 +589,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         }
         catch (Exception ex)
         {
-            StatusLine = $"清单导入失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.CatalogImportFailedFormat, ex.Message);
         }
     }
 
@@ -598,7 +598,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var file = SourcesFileCodec.Parse(await File.ReadAllTextAsync(path));
         if (file is null)
         {
-            StatusLine = "不是资源清单 JSON(format=*.sources)。";
+            StatusLine = Tr.R(Lang.Vm.NotSourcesFile);
             return;
         }
 
@@ -609,7 +609,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
             return;
         }
 
-        StatusLine = $"清单导入:正在拉取 {plan.TelevisionCount} 个播放列表…";
+        StatusLine = Tr.F(Lang.Vm.TvImportPullingFormat, plan.TelevisionCount);
         var http = SharedHttp;
         var imported = 0;
         var failed = 0;
@@ -624,7 +624,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
             try
             {
                 var text = await http.GetStringAsync(item.Url);
-                _db.ImportPlaylist(item.Name ?? "清单电视源", item.Url, text);
+                _db.ImportPlaylist(item.Name ?? Tr.R(Lang.Vm.TvDefaultPlaylistName), item.Url, text);
                 importedPlaylists.Add(item.Url);
                 imported++;
             }
@@ -656,11 +656,11 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
                 .Select(p => SourcesFileCodec.TelevisionItem(p.Name, p.Source, string.IsNullOrEmpty(p.EpgUrl) ? null : p.EpgUrl))
                 .ToList();
             await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeTelevision, items, DateTime.UtcNow.ToString("O")));
-            StatusLine = $"已导出 {items.Count} 个播放列表为电视源清单";
+            StatusLine = Tr.F(Lang.Vm.TvExportedFormat, items.Count);
         }
         catch (Exception ex)
         {
-            StatusLine = $"清单导出失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.CatalogExportFailedFormat, ex.Message);
         }
     }
 
@@ -669,21 +669,21 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var parts = new List<string>();
         if (imported > 0 || failed > 0)
         {
-            parts.Add($"电视源导入 {imported} 个" + (failed > 0 ? $"(失败 {failed})" : string.Empty));
+            parts.Add(Tr.F(Lang.Vm.TvImportedCountFormat, imported) + (failed > 0 ? Tr.F(Lang.Vm.FailedCountSuffixFormat, failed) : string.Empty));
         }
 
         if (plan.CmsApiCount > 0)
         {
-            parts.Add($"{plan.CmsApiCount} 个 CMS 接口源请到资源页导入");
+            parts.Add(Tr.F(Lang.Vm.TvCmsToResourceFormat, plan.CmsApiCount));
         }
 
         if (plan.SkippedCount > 0)
         {
-            parts.Add($"{plan.SkippedCount} 个网页适配器源跳过(CView 不支持)");
+            parts.Add(Tr.F(Lang.Vm.TvWebSkippedFormat, plan.SkippedCount));
         }
 
-        var head = parts.Count > 0 ? string.Join(";", parts) : "没有可导入的条目";
-        return $"[清单/{scope}] {head}";
+        var head = parts.Count > 0 ? string.Join(";", parts) : Tr.R(Lang.Vm.NothingToImport);
+        return Tr.F(Lang.Vm.CatalogScopeHeadFormat, scope) + head;
     }
 
     [RelayCommand]
@@ -704,23 +704,23 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
 
         if (epgUrl.Length == 0)
         {
-            StatusLine = "该列表没带 EPG 地址;可在左侧填一个 XMLTV 地址(如 epg.pw)。";
+            StatusLine = Tr.R(Lang.Vm.TvEpgMissingHint);
             return;
         }
 
-        StatusLine = "正在下载节目单…";
+        StatusLine = Tr.R(Lang.Vm.TvDownloadingEpg);
         try
         {
             var http = SharedHttp;
             var xml = await http.GetStreamAsync(epgUrl);
             var channels = _db.GetChannels(playlist.Id);
             var matched = _db.ImportEpg(xml, channels);
-            StatusLine = $"节目单挂上 {matched} / {channels.Count} 个频道";
+            StatusLine = Tr.F(Lang.Vm.TvEpgMatchedFormat, matched, channels.Count);
             LoadChannels();
         }
         catch (Exception ex)
         {
-            StatusLine = $"EPG 失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.TvEpgFailedFormat, ex.Message);
         }
     }
 
@@ -735,7 +735,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         _db.DeletePlaylist(SelectedPlaylist.Id);
         ChannelItems.Clear();
         ReloadPlaylists();
-        StatusLine = "已删除播放列表。";
+        StatusLine = Tr.R(Lang.Vm.TvPlaylistDeleted);
     }
 
     [RelayCommand]
@@ -770,13 +770,13 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
     [RelayCommand]
     public async Task PlayCatchupNowAsync()
     {
-        await PlayCatchupAsync(NowProgram, "回看:正在播档");
+        await PlayCatchupAsync(NowProgram, Tr.R(Lang.Vm.TvCatchupNowLabel));
     }
 
     [RelayCommand]
     public async Task PlayCatchupNextAsync()
     {
-        await PlayCatchupAsync(NextProgram, "回看:下一档");
+        await PlayCatchupAsync(NextProgram, Tr.R(Lang.Vm.TvCatchupNextLabel));
     }
 
     private async Task PlayCatchupAsync(TVProgram? program, string label)
@@ -790,14 +790,14 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var template = item.Channel.CatchUpSource;
         if (string.IsNullOrWhiteSpace(template))
         {
-            StatusLine = "该频道未声明回看模板。";
+            StatusLine = Tr.R(Lang.Vm.TvNoCatchupTemplate);
             return;
         }
 
         var url = CatchupBuilder.Build(template, item.Channel.Url, new CatchupWindow(program.StartMs, program.EndMs));
         if (url is null)
         {
-            StatusLine = "回看地址构建失败。";
+            StatusLine = Tr.R(Lang.Vm.TvCatchupBuildFailed);
             return;
         }
 
@@ -822,7 +822,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var ffmpeg = FfmpegPaths.Resolve();
         if (ffmpeg is null)
         {
-            StatusLine = "未找到 ffmpeg,录制不可用。";
+            StatusLine = Tr.R(Lang.Vm.TvFfmpegMissing);
             return;
         }
 
@@ -833,22 +833,22 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
 
         IsRecording = true;
         _recordCts = new CancellationTokenSource();
-        StatusLine = $"录制中:{item.Name} 30 秒 → Clips/";
+        StatusLine = Tr.F(Lang.Vm.TvRecording30Format, item.Name);
         try
         {
             var result = await TvClipRecorder.RecordAsync(ffmpeg, item.Channel.Url, target, 30,
                 _recordCts.Token);
             StatusLine = result.Bytes > 0
-                ? $"录制完成:{Path.GetFileName(result.TargetFile)}({result.Bytes / 1024} KB)"
-                : "录制失败:源不可达(流拷贝已退出)。";
+                ? Tr.F(Lang.Vm.TvRecordDoneKbFormat, Path.GetFileName(result.TargetFile), result.Bytes / 1024)
+                : Tr.R(Lang.Vm.TvRecordSourceUnreachable);
         }
         catch (OperationCanceledException)
         {
-            StatusLine = "录制已取消。";
+            StatusLine = Tr.R(Lang.Vm.TvRecordCanceled);
         }
         catch (Exception ex)
         {
-            StatusLine = $"录制失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.TvRecordFailedFormat, ex.Message);
         }
         finally
         {
@@ -872,14 +872,14 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
 
         if (NowProgram is not { } program)
         {
-            StatusLine = "当前频道没有节目单,无法估节目时长;用「录 30 秒」或等 EPG。";
+            StatusLine = Tr.R(Lang.Vm.TvRecordNeedsSchedule);
             return;
         }
 
         var remaining = (program.EndMs - DateTimeOffset.Now.ToUnixTimeMilliseconds()) / 1000;
         if (remaining <= 0)
         {
-            StatusLine = "当前节目已到尾声;等下一档开播再录。";
+            StatusLine = Tr.R(Lang.Vm.TvProgramEnding);
             return;
         }
 
@@ -887,7 +887,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var ffmpeg = FfmpegPaths.Resolve();
         if (ffmpeg is null)
         {
-            StatusLine = "未找到 ffmpeg,录制不可用。";
+            StatusLine = Tr.R(Lang.Vm.TvFfmpegMissing);
             return;
         }
 
@@ -898,22 +898,22 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
 
         IsRecording = true;
         _recordCts = new CancellationTokenSource();
-        StatusLine = $"录制完整节目:{item.Name}「{program.Title}」约 {remaining / 60} 分钟 → Clips/";
+        StatusLine = Tr.F(Lang.Vm.TvRecordFullStartFormat, item.Name, program.Title, remaining / 60);
         try
         {
             var result = await TvClipRecorder.RecordAsync(ffmpeg, item.Channel.Url, target, (int)remaining,
                 _recordCts.Token);
             StatusLine = result.Bytes > 0
-                ? $"录制完成:{Path.GetFileName(result.TargetFile)}({result.Bytes / 1024 / 1024} MB)"
-                : "录制失败:源不可达(流拷贝已退出)。";
+                ? Tr.F(Lang.Vm.TvRecordDoneMbFormat, Path.GetFileName(result.TargetFile), result.Bytes / 1024 / 1024)
+                : Tr.R(Lang.Vm.TvRecordSourceUnreachable);
         }
         catch (OperationCanceledException)
         {
-            StatusLine = "录制已取消(已录部分保留)。";
+            StatusLine = Tr.R(Lang.Vm.TvRecordCanceledKeep);
         }
         catch (Exception ex)
         {
-            StatusLine = $"录制失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.TvRecordFailedFormat, ex.Message);
         }
         finally
         {
@@ -938,11 +938,11 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         NowProgram = around.Count > 0 ? around[0] : null;
         NextProgram = around.Count > 1 ? around[1] : null;
         NowLine = NowProgram is null
-            ? "现在:暂无节目单"
-            : $"正在播:{NowProgram.Title} {HHmm(NowProgram.StartMs)}-{HHmm(NowProgram.EndMs)}";
+            ? Tr.R(Lang.Vm.TvNowEmpty)
+            : Tr.F(Lang.Vm.TvNowPlayingFormat, NowProgram.Title, HHmm(NowProgram.StartMs), HHmm(NowProgram.EndMs));
         NextLine = NextProgram is null
             ? string.Empty
-            : $"接下来 {HHmm(NextProgram.StartMs)} {NextProgram.Title}";
+            : Tr.F(Lang.Vm.TvNextFormat, HHmm(NextProgram.StartMs), NextProgram.Title);
         RebuildTimeline(channel.Id);
     }
 
@@ -996,7 +996,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         {
             _db.AddReminder(SelectedItem.Channel.Id, SelectedItem.Channel.Name,
                 item.Program.Title, item.Program.StartMs);
-            StatusLine = $"已设提醒:{HHmm(item.Program.StartMs)} {item.Program.Title}";
+            StatusLine = Tr.F(Lang.Vm.TvReminderSetFormat, HHmm(item.Program.StartMs), item.Program.Title);
         }
     }
 
@@ -1006,7 +1006,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var channel = SelectedItem?.Channel;
         if (channel is null || string.IsNullOrEmpty(channel.CatchUpSource))
         {
-            StatusLine = "该频道不支持回看(无 catchup 模板)。";
+            StatusLine = Tr.R(Lang.Vm.TvNoCatchupSupport);
             return;
         }
 
@@ -1015,11 +1015,11 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
             new CView.Content.Iptv.CatchupWindow(program.StartMs, program.EndMs));
         if (url is null)
         {
-            StatusLine = "catchup 模板解析失败。";
+            StatusLine = Tr.R(Lang.Vm.TvCatchupParseFailed);
             return;
         }
 
-        await PlayByRequest(channel.Name, url, $"{program.Title}(回看)", channel.Headers);
+        await PlayByRequest(channel.Name, url, Tr.F(Lang.Vm.TvCatchupTitleFormat, program.Title), channel.Headers);
     }
 
     /// <summary>经外壳播放(不落最近观看的时间戳细节,由外壳管线处理)。</summary>
@@ -1029,7 +1029,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
     private Task PlayByRequest(string title, string url, string note,
         IReadOnlyDictionary<string, string>? headers = null)
     {
-        StatusLine = $"起播 {note}";
+        StatusLine = Tr.F(Lang.Vm.TvStartPlayFormat, note);
         PendingHeaders = headers;
         PlayRequestedEvent?.Invoke(this, (title, new Uri(url)));
         return Task.CompletedTask;
@@ -1087,7 +1087,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
 
         if (_multiviewFactory is null)
         {
-            StatusLine = "播放内核未开多画面;需 libvlc 共享核心支持。";
+            StatusLine = Tr.R(Lang.Vm.TvMultiviewCoreMissing);
             return;
         }
 
@@ -1099,8 +1099,8 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         }
 
         StatusLine = MultiviewCells.Count == 0
-            ? "多画面开着:当前频道没有 HLS 流;从墙面选 HLS 频道「加入多画面」。"
-            : $"多画面 {MultiviewCells.Count} 路;点格子回到全屏,× 关掉那一路。";
+            ? Tr.R(Lang.Vm.TvMultiviewNoHls)
+            : Tr.F(Lang.Vm.TvMultiviewCountFormat, MultiviewCells.Count);
     }
 
     private void ExitMultiview()
@@ -1131,7 +1131,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
 
         AddCell(channel!);
         OnPropertyChanged(nameof(Slots));
-        StatusLine = $"多画面 {MultiviewCells.Count}/{MultiviewPolicy.MaxCells} 路:+{channel!.Name}";
+        StatusLine = Tr.F(Lang.Vm.TvMultiviewAddedFormat, MultiviewCells.Count, MultiviewPolicy.MaxCells, channel!.Name);
     }
 
     private void AddCell(TVChannel channel)
@@ -1194,13 +1194,13 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         var program = NextProgram;
         if (item is null || program is null)
         {
-            StatusLine = "没有「下一档」节目单;先刷新 EPG。";
+            StatusLine = Tr.R(Lang.Vm.TvNoNextProgram);
             return;
         }
 
         _db.AddReminder(item.Channel.Id, item.Name, program.Title, program.StartMs);
         RefreshReminders();
-        StatusLine = $"已设提醒:{HHmm(program.StartMs)} {program.Title}({item.Name})。";
+        StatusLine = Tr.F(Lang.Vm.TvReminderSetChannelFormat, HHmm(program.StartMs), program.Title, item.Name);
     }
 
     [RelayCommand]
@@ -1244,7 +1244,7 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
     {
         ReminderDue = reminder;
         OnPropertyChanged(nameof(ReminderDue));
-        ReminderBanner = $"{HHmm(reminder.StartMs)} {reminder.ChannelName} · {reminder.Title} 该播了!";
+        ReminderBanner = Tr.F(Lang.Vm.TvReminderDueFormat, HHmm(reminder.StartMs), reminder.ChannelName, reminder.Title);
         _bannerTimer?.Stop();
         _bannerTimer = new DispatcherTimer(TimeSpan.FromSeconds(90), DispatcherPriority.Background,
             (_, _) =>
@@ -1270,14 +1270,14 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
             .FirstOrDefault(c => c.Id == reminder.ChannelId);
         if (channel is null)
         {
-            StatusLine = "该频道已不在任何播放列表里。";
+            StatusLine = Tr.R(Lang.Vm.TvChannelGone);
             return;
         }
 
         ReminderBanner = string.Empty;
         PendingHeaders = channel.Headers;
         PlayRequested?.Invoke(this, channel);
-        StatusLine = $"去播 {channel.Name}。";
+        StatusLine = Tr.F(Lang.Vm.TvGoPlayFormat, channel.Name);
     }
 
     [RelayCommand]

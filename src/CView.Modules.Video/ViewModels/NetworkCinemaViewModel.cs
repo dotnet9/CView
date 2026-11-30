@@ -15,6 +15,9 @@ using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.ViewModels;
 
 /// <summary>网络影院海报墙上的一张卡:跨源归并条目,海报懒加载。</summary>
@@ -35,7 +38,7 @@ public sealed partial class NCItemViewModel(NCItem item, NetworkCinemaViewModel 
     public int SourceCount => Item.Sources.Count;
 
     public string SourceLine =>
-        $"{Item.SourceNames}{(Item.MaxEpisodes > 1 ? $" · {Item.MaxEpisodes} 集" : string.Empty)}";
+        $"{Item.SourceNames}{(Item.MaxEpisodes > 1 ? Tr.F(Lang.Vm.NcSourceEpisodesSuffixFormat, Item.MaxEpisodes) : string.Empty)}";
 
     public string RatingText => Item.Rating is null or 0 ? string.Empty : $"★{Item.Rating:0.0}";
 
@@ -43,8 +46,8 @@ public sealed partial class NCItemViewModel(NCItem item, NetworkCinemaViewModel 
 
     /// <summary>右上角标:多源显「N 源」,否则多集显「N 集」。</summary>
     public string BadgeText => SourceCount > 1
-        ? $"{SourceCount}源"
-        : Item.MaxEpisodes > 1 ? $"{Item.MaxEpisodes}集" : string.Empty;
+        ? Tr.F(Lang.Vm.NcSourceBadgeFormat, SourceCount)
+        : Item.MaxEpisodes > 1 ? Tr.F(Lang.Vm.NcEpisodesBadgeFormat, Item.MaxEpisodes) : string.Empty;
 
     public bool HasBadge => BadgeText.Length > 0;
 
@@ -92,6 +95,12 @@ public sealed partial class NCItemViewModel(NCItem item, NetworkCinemaViewModel 
 /// </summary>
 public partial class NetworkCinemaViewModel : ObservableObject
 {
+    public const string CategoryAll = "all";
+    public const string CategoryMovies = "movies";
+    public const string CategorySeries = "series";
+    public const string CategoryFollows = "follows";
+    public const string CategoryContinue = "continue";
+
     private readonly NetworkCinemaDatabase _db;
     private readonly ResourceDatabase _sources;
     private readonly SettingsStore _settings;
@@ -109,7 +118,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         _db.Initialize();
     }
 
-    public Func<VideoPlayerSession> PlayerFactory { get; set; } = () => throw new InvalidOperationException("播放工厂未注入");
+    public Func<VideoPlayerSession> PlayerFactory { get; set; } = () => throw new InvalidOperationException(Tr.R(Lang.Vm.NcPlayerFactoryMissing));
 
     /// <summary>分集请求播放(标题 + 直链 + 进度键);由视图转成播放会话。</summary>
     public event EventHandler<(string Title, Uri Url, string ProgressKey)>? PlayRequested;
@@ -123,7 +132,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public partial NCItemViewModel? Selected { get; set; }
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "点「刷新聚合」抓取全部已启用站点;源管理在网络资源模块。";
+    public partial string StatusLine { get; set; } = Tr.R(Lang.Vm.NcInitStatus);
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -132,7 +141,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Category { get; set; } = "全部";
+    public partial string Category { get; set; } = CategoryAll;
 
     [ObservableProperty]
     public partial bool IsCalendarMode { get; set; }
@@ -154,7 +163,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public partial string DetailMeta { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string FollowLabel { get; set; } = "☆ 关注";
+    public partial string FollowLabel { get; set; } = Tr.R(Lang.Vm.NcFollowOff);
 
     [ObservableProperty]
     public partial bool IsLoadingDetail { get; set; }
@@ -164,10 +173,17 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public NetworkCinemaViewModel BuildCategories()
     {
         CategoryChips.Clear();
-        foreach (var name in new[] { "全部", "电影", "电视剧", "关注", "继续观看" })
+        foreach (var (key, name) in new[]
         {
-            CategoryChips.Add(new CinemaChipViewModel(name, name == "全部",
-                chip => SetCategory(chip.Name)));
+            (CategoryAll, Tr.R(Lang.Vm.NcCategoryAll)),
+            (CategoryMovies, Tr.R(Lang.Vm.NcCategoryMovies)),
+            (CategorySeries, Tr.R(Lang.Vm.NcCategorySeries)),
+            (CategoryFollows, Tr.R(Lang.Vm.NcCategoryFollows)),
+            (CategoryContinue, Tr.R(Lang.Vm.NcCategoryContinue)),
+        })
+        {
+            CategoryChips.Add(new CinemaChipViewModel(name, key == CategoryAll,
+                chip => SetCategory(chip.Value), key));
         }
 
         return this;
@@ -176,7 +192,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public void SetCategory(string category)
     {
         Category = category;
-        if (category == "继续观看")
+        if (category == CategoryContinue)
         {
             RebuildContinueWatching();
         }
@@ -191,7 +207,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         var sources = _sources.GetSources();
         if (sources.Count == 0)
         {
-            StatusLine = "还没有站点源;先到「网络资源」添加 CMS 接口站点。";
+            StatusLine = Tr.R(Lang.Vm.NcNoSourcesHint);
             return;
         }
 
@@ -232,12 +248,12 @@ public partial class NetworkCinemaViewModel : ObservableObject
                     }
                     catch (Exception ex)
                     {
-                        StatusLine = $"{source.Name} 抓取失败:{ex.Message}";
+                        StatusLine = Tr.F(Lang.Vm.NcSourceFailedFormat, source.Name, ex.Message);
                     }
                 }
 
                 Reload();
-                StatusLine = $"聚合完成:新增 {totalInserted},归并更新 {totalMerged};共 {Cards.Count} 部";
+                StatusLine = Tr.F(Lang.Vm.NcAggregateDoneFormat, totalInserted, totalMerged, Cards.Count);
             }
             finally
             {
@@ -301,19 +317,19 @@ public partial class NetworkCinemaViewModel : ObservableObject
     private void RebuildVisible()
     {
         IEnumerable<NCItemViewModel> cards = Cards;
-        if (Category == "电影")
+        if (Category == CategoryMovies)
         {
             cards = cards.Where(c => !c.IsSeries);
         }
-        else if (Category == "电视剧")
+        else if (Category == CategorySeries)
         {
             cards = cards.Where(c => c.IsSeries);
         }
-        else if (Category == "关注")
+        else if (Category == CategoryFollows)
         {
             cards = cards.Where(c => c.IsFollowed);
         }
-        else if (Category == "继续观看")
+        else if (Category == CategoryContinue)
         {
             cards = cards.Where(HasContinueProgress);
         }
@@ -331,7 +347,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
             VisibleCards.Add(card);
         }
 
-        StatusLine = $"{VisibleCards.Count} 部 · 库内 {Cards.Count}";
+        StatusLine = Tr.F(Lang.Vm.NcVisibleCountFormat, VisibleCards.Count, Cards.Count);
     }
 
     /// <summary>继续观看口径:该条目任一分集有可续播进度。</summary>
@@ -367,7 +383,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         Selected = card;
         _currentSlug = card.Slug;
         DetailMeta = BuildMetaLine(card.Item);
-        FollowLabel = card.IsFollowed ? "♥ 已关注" : "☆ 关注";
+        FollowLabel = Tr.R(card.IsFollowed ? Lang.Vm.NcFollowOn : Lang.Vm.NcFollowOff);
         RebuildSourceChips(card.Item);
         Episodes.Clear();
         IsLoadingDetail = true;
@@ -483,7 +499,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
             }
         }
 
-        StatusLine = "该条目所有源都拉不到详情;稍后重试或换源。";
+        StatusLine = Tr.R(Lang.Vm.NcAllSourcesFailed);
     }
 
     /// <summary>TMDB 补全:标题(+年份)搜索,电影/剧各试一次,命中即补海报/简介/评分/类型。</summary>
@@ -498,7 +514,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         var key = _settings.Load().TmdbApiKey;
         if (string.IsNullOrWhiteSpace(key))
         {
-            StatusLine = "先在设置页填 TMDB API Key 再补全。";
+            StatusLine = Tr.R(Lang.Vm.NcTmdbKeyMissing);
             return;
         }
 
@@ -518,7 +534,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
                 var hit = search.FirstOrDefault();
                 if (hit is null)
                 {
-                    StatusLine = $"TMDB 没找到「{item.Title}」。";
+                    StatusLine = Tr.F(Lang.Vm.NcTmdbNotFoundFormat, item.Title);
                     return;
                 }
 
@@ -538,7 +554,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
                 var hit = search.FirstOrDefault();
                 if (hit is null)
                 {
-                    StatusLine = $"TMDB 没找到「{item.Title}」。";
+                    StatusLine = Tr.F(Lang.Vm.NcTmdbNotFoundFormat, item.Title);
                     return;
                 }
 
@@ -566,11 +582,11 @@ public partial class NetworkCinemaViewModel : ObservableObject
                 DetailMeta = BuildMetaLine(fresh);
             }
 
-            StatusLine = $"已按 TMDB 补全「{item.Title}」。";
+            StatusLine = Tr.F(Lang.Vm.NcTmdbFilledFormat, item.Title);
         }
         catch (Exception ex)
         {
-            StatusLine = $"TMDB 补全失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.NcTmdbFailedFormat, ex.Message);
         }
         finally
         {
@@ -601,7 +617,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         {
             var captured = source;
             SourceChips.Add(new CinemaChipViewModel(
-                $"{source.SourceName}({source.EpisodeCount}集)", first,
+                Tr.F(Lang.Vm.NcSourceChipFormat, source.SourceName, source.EpisodeCount), first,
                 chip => _ = SelectSourceAsync(chip), captured.SourceId));
             first = false;
         }
@@ -624,7 +640,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
     {
         if (Selected is null || SelectedSource is null || string.IsNullOrEmpty(episode.Episode.Url))
         {
-            StatusLine = "该分集没有可用播放地址;换源试试。";
+            StatusLine = Tr.R(Lang.Vm.NcEpisodeNoUrl);
             return;
         }
 
@@ -644,8 +660,8 @@ public partial class NetworkCinemaViewModel : ObservableObject
         var target = !Selected.IsFollowed;
         _db.SetFollow(Selected.Item.TitleNorm, Selected.Title, target);
         Selected.IsFollowed = target;
-        FollowLabel = target ? "♥ 已关注" : "☆ 关注";
-        if (Category == "关注")
+        FollowLabel = Tr.R(target ? Lang.Vm.NcFollowOn : Lang.Vm.NcFollowOff);
+        if (Category == CategoryFollows)
         {
             RebuildVisible();
         }
@@ -798,7 +814,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public partial bool IsWebMode { get; set; }
 
     [ObservableProperty]
-    public partial string WebStatusLine { get; set; } = "没有网页源:先在「网络资源 → 清单导入」导入 fofo/ikanpp/iyf 源。";
+    public partial string WebStatusLine { get; set; } = Tr.R(Lang.Vm.NcNoWebSources);
 
     [ObservableProperty]
     public partial string WebSearchText { get; set; } = string.Empty;
@@ -864,8 +880,8 @@ public partial class NetworkCinemaViewModel : ObservableObject
         }
 
         WebStatusLine = _webCatalogs.Count == 0
-            ? "没有可用的网页源:在「网络资源 → 清单导入」导入 fofo/ikanpp/iyf 源后回来。"
-            : $"网页源 {_webCatalogs.Count} 个:选一个源开始浏览。";
+            ? Tr.R(Lang.Vm.NcNoWebSourcesAvailable)
+            : Tr.F(Lang.Vm.NcWebSourcesReadyFormat, _webCatalogs.Count);
         if (_webCatalogs.Count > 0 && _selectedWebSource is null)
         {
             await SelectWebSourceAsync(_webCatalogs[0].Source.Name).ConfigureAwait(true);
@@ -887,12 +903,12 @@ public partial class NetworkCinemaViewModel : ObservableObject
         _openedWebItem = null;
         HasWebDetail = false;
         IsWebBusy = true;
-        WebStatusLine = $"载入 {name} 分类…";
+        WebStatusLine = Tr.F(Lang.Vm.NcWebLoadingFormat, name);
         try
         {
             var categories = await found.Provider.CategoriesAsync(found.Source).ConfigureAwait(true);
             WebCategoryChips.Clear();
-            WebCategoryChips.Add(new CinemaChipViewModel("首页", true, _ => SelectWebCategoryAsync(null)));
+            WebCategoryChips.Add(new CinemaChipViewModel(Tr.R(Lang.Vm.NcWebHome), true, _ => SelectWebCategoryAsync(null)));
             string? currentGroup = null;
             foreach (var category in categories)
             {
@@ -910,13 +926,13 @@ public partial class NetworkCinemaViewModel : ObservableObject
                     _ => SelectWebCategoryAsync(target)));
             }
 
-            WebCategoryChips.Add(new CinemaChipViewModel("搜索", false,
+            WebCategoryChips.Add(new CinemaChipViewModel(Tr.R(Lang.Vm.NcWebSearchChip), false,
                 _ => WebSearchAsync()));
             await SelectWebCategoryAsync(null).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            WebStatusLine = $"{name} 分类载入失败:{ex.Message}";
+            WebStatusLine = Tr.F(Lang.Vm.NcWebCategoryFailedFormat, name, ex.Message);
         }
         finally
         {
@@ -939,17 +955,17 @@ public partial class NetworkCinemaViewModel : ObservableObject
         HasWebDetail = false;
         _webPage = 1;
         IsWebBusy = true;
-        WebStatusLine = $"载入 {(category?.Name ?? "首页")}…";
+        WebStatusLine = Tr.F(Lang.Vm.NcWebLoadCategoryFormat, category?.Name ?? Tr.R(Lang.Vm.NcWebHome));
         try
         {
             var page = await _selectedWebProvider.ListAsync(_selectedWebSource, category, 1).ConfigureAwait(true);
             AppendWebCards(page.Items);
             _webHasMore = page.HasMore;
-            WebStatusLine = $"{_selectedWebSource.Name} · {WebCards.Count} 条{(_webHasMore ? ",可继续加载" : "")}";
+            WebStatusLine = Tr.F(Lang.Vm.NcWebLoadedFormat, _selectedWebSource.Name, WebCards.Count, _webHasMore ? Tr.R(Lang.Vm.NcWebHasMoreSuffix) : string.Empty);
         }
         catch (Exception ex)
         {
-            WebStatusLine = $"{_selectedWebSource.Name} 载入失败:{ex.Message}";
+            WebStatusLine = Tr.F(Lang.Vm.NcWebLoadFailedFormat, _selectedWebSource.Name, ex.Message);
         }
         finally
         {
@@ -969,7 +985,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         var keyword = WebSearchText.Trim();
         if (keyword.Length == 0)
         {
-            WebStatusLine = "输入片名再搜索。";
+            WebStatusLine = Tr.R(Lang.Vm.NcWebEnterKeyword);
             return;
         }
 
@@ -978,17 +994,17 @@ public partial class NetworkCinemaViewModel : ObservableObject
         OnPropertyChanged(nameof(HasWebCards));
         HasWebDetail = false;
         IsWebBusy = true;
-        WebStatusLine = $"搜索「{keyword}」…";
+        WebStatusLine = Tr.F(Lang.Vm.NcWebSearchingFormat, keyword);
         try
         {
             var page = await _selectedWebProvider.SearchAsync(_selectedWebSource, keyword, 1).ConfigureAwait(true);
             AppendWebCards(page.Items);
             _webHasMore = false;
-            WebStatusLine = $"搜索到 {WebCards.Count} 条";
+            WebStatusLine = Tr.F(Lang.Vm.NcWebSearchDoneFormat, WebCards.Count);
         }
         catch (Exception ex)
         {
-            WebStatusLine = $"搜索失败:{ex.Message}";
+            WebStatusLine = Tr.F(Lang.Vm.SearchFailedFormat, ex.Message);
         }
         finally
         {
@@ -1010,12 +1026,12 @@ public partial class NetworkCinemaViewModel : ObservableObject
                     _selectedWebSource, _selectedWebCategory, _webPage).ConfigureAwait(true);
                 AppendWebCards(page.Items);
                 _webHasMore = page.HasMore;
-                WebStatusLine = $"已载 {_webPage} 页 · {WebCards.Count} 条";
+                WebStatusLine = Tr.F(Lang.Vm.NcWebPageLoadedFormat, _webPage, WebCards.Count);
             }
             catch (Exception ex)
             {
                 _webPage--;
-                WebStatusLine = $"翻页失败:{ex.Message}";
+                WebStatusLine = Tr.F(Lang.Vm.NcWebPageFailedFormat, ex.Message);
             }
             finally
             {
@@ -1052,11 +1068,11 @@ public partial class NetworkCinemaViewModel : ObservableObject
                 WebEpisodes.Add(new WebEpisodeItem(episode));
             }
 
-            WebStatusLine = $"{detail.Item.Title} · {detail.Episodes.Count} 集";
+            WebStatusLine = Tr.F(Lang.Vm.NcWebDetailStatusFormat, detail.Item.Title, detail.Episodes.Count);
         }
         catch (Exception ex)
         {
-            WebStatusLine = $"详情载入失败:{ex.Message}";
+            WebStatusLine = Tr.F(Lang.Vm.NcWebDetailFailedFormat, ex.Message);
             HasWebDetail = false;
         }
         finally
@@ -1083,7 +1099,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            WebStatusLine = $"播放失败:{ex.Message}";
+            WebStatusLine = Tr.F(Lang.Vm.NcWebPlayFailedFormat, ex.Message);
         }
     }
 
@@ -1138,14 +1154,14 @@ public partial class NetworkCinemaViewModel : ObservableObject
     /// <summary>芯片高亮:分类模式(首页/分类)互斥;搜索态全部熄灭。</summary>
     private void MarkWebChips(WCCategory? category)
     {
-        var selectedName = category is null ? "首页" : WebChipLabel(category);
+        var selectedName = category is null ? Tr.R(Lang.Vm.NcWebHome) : WebChipLabel(category);
         foreach (var chip in WebCategoryChips)
         {
             chip.IsSelected = category is not null
                 && chip.Name == selectedName;
         }
 
-        var homeChip = WebCategoryChips.FirstOrDefault(c => c.Name == "首页");
+        var homeChip = WebCategoryChips.FirstOrDefault(c => c.Name == Tr.R(Lang.Vm.NcWebHome));
         if (homeChip is not null)
         {
             homeChip.IsSelected = category is null;

@@ -8,6 +8,9 @@ using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.ViewModels;
 
 /// <summary>海报墙卡片:站点条目摘要 + 海报懒加载。</summary>
@@ -148,7 +151,7 @@ public partial class ResourceViewModel : ObservableObject
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "添加一个苹果 CMS 接口站点开始。";
+    public partial string StatusLine { get; set; } = Tr.R(Lang.Vm.ResInitStatus);
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -198,7 +201,7 @@ public partial class ResourceViewModel : ObservableObject
             var categories = await WithFailoverAsync(source =>
                 new CmsClient(source.ApiUrl, _http).GetCategoriesAsync());
             Categories.Clear();
-            Categories.Add(new CmsCategory(0, "全部"));
+            Categories.Add(new CmsCategory(0, Tr.R(Lang.Vm.ResAllCategories)));
             foreach (var category in categories)
             {
                 Categories.Add(category);
@@ -210,7 +213,7 @@ public partial class ResourceViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusLine = $"站点接口失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.ResSiteApiFailedFormat, ex.Message);
         }
         finally
         {
@@ -234,7 +237,7 @@ public partial class ResourceViewModel : ObservableObject
                 var result = await action(source);
                 if (SelectedSource is { } preferred && source.Id != preferred.Id)
                 {
-                    StatusLine = $"源「{preferred.Name}」失败,已切换「{source.Name}」完成本次请求。";
+                    StatusLine = Tr.F(Lang.Vm.ResFailoverFormat, preferred.Name, source.Name);
                 }
 
                 return result;
@@ -246,7 +249,7 @@ public partial class ResourceViewModel : ObservableObject
             }
         }
 
-        throw last ?? new InvalidOperationException("没有可用的站点源。");
+        throw last ?? new InvalidOperationException(Tr.R(Lang.Vm.ResNoSourcesError));
     }
 
     /// <summary>按分类/页码拉海报墙;搜索模式走 wd。</summary>
@@ -276,11 +279,11 @@ public partial class ResourceViewModel : ObservableObject
                 Cards.Add(new ResourceCardViewModel(item, _posterGate, _http, OpenDetail));
             }
 
-            StatusLine = $"第 {PageIndex}/{PageCount} 页 · {page.Total} 条";
+            StatusLine = Tr.F(Lang.Vm.ResPageStatusFormat, PageIndex, PageCount, page.Total);
         }
         catch (Exception ex)
         {
-            StatusLine = $"拉取失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.ResFetchFailedFormat, ex.Message);
         }
         finally
         {
@@ -357,17 +360,17 @@ public partial class ResourceViewModel : ObservableObject
                 var match = SourceFailover.PickMatch(found.Items, card.Name);
                 if (match is null)
                 {
-                    throw new InvalidOperationException($"源「{source.Name}」没有同名条目。");
+                    throw new InvalidOperationException(Tr.F(Lang.Vm.ResNoSameNameFormat, source.Name));
                 }
 
                 var redetails = await client.GetDetailAsync([match.Id]);
                 return redetails.FirstOrDefault()
-                    ?? throw new InvalidOperationException($"源「{source.Name}」详情为空。");
+                    ?? throw new InvalidOperationException(Tr.F(Lang.Vm.ResSourceDetailEmptyFormat, source.Name));
             }, card.Name);
             PlayGroups.Clear();
             if (detail is null)
             {
-                DetailLine = "详情拉取为空。";
+                DetailLine = Tr.R(Lang.Vm.ResDetailEmpty);
                 return;
             }
 
@@ -400,7 +403,7 @@ public partial class ResourceViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            DetailLine = $"详情失败:{ex.Message}";
+            DetailLine = Tr.F(Lang.Vm.ResDetailFailedFormat, ex.Message);
         }
         finally
         {
@@ -467,8 +470,8 @@ public partial class ResourceViewModel : ObservableObject
 
             OnPropertyChanged(nameof(InActorMode));
             StatusLine = ActorResults.Count > 0
-                ? $"{name} · 跨源 {ActorResults.Count} 条结果"
-                : $"{name} · 站点没有收录 TA 的作品";
+                ? Tr.F(Lang.Vm.ResActorResultsFormat, name, ActorResults.Count)
+                : Tr.F(Lang.Vm.ResActorNoResultsFormat, name);
         }
         finally
         {
@@ -506,7 +509,7 @@ public partial class ResourceViewModel : ObservableObject
         }
 
         RefreshFollows();
-        StatusLine = target ? $"已关注「{name}」" : $"已取关「{name}」";
+        StatusLine = Tr.F(target ? Lang.Vm.ResFollowedFormat : Lang.Vm.ResUnfollowedFormat, name);
     }
 
     /// <summary>顶部「关注」入口:刷新关注列表并显示。</summary>
@@ -516,11 +519,11 @@ public partial class ResourceViewModel : ObservableObject
         RefreshFollows();
         if (Follows.Count > 0)
         {
-            StatusLine = $"{Follows.Count} 位关注的演员;点名字看 TA 的最新作品。";
+            StatusLine = Tr.F(Lang.Vm.ResFollowsCountHint, Follows.Count);
         }
         else
         {
-            StatusLine = "还没有关注的演员;在详情里点演员名旁的 ☆。";
+            StatusLine = Tr.R(Lang.Vm.ResNoFollowsHint);
         }
     }
 
@@ -549,13 +552,13 @@ public partial class ResourceViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(NewName) || string.IsNullOrWhiteSpace(NewUrl))
         {
-            StatusLine = "名称与接口地址必填。";
+            StatusLine = Tr.R(Lang.Vm.ResNameUrlRequired);
             return;
         }
 
         _db.AddSource(NewName.Trim(), NewUrl.Trim());
         ReloadSources();
-        StatusLine = $"已添加站点「{NewName}」";
+        StatusLine = Tr.F(Lang.Vm.ResSiteAddedFormat, NewName);
     }
 
     [RelayCommand]
@@ -568,7 +571,7 @@ public partial class ResourceViewModel : ObservableObject
 
         _db.DeleteSource(SelectedSource.Id);
         ReloadSources();
-        StatusLine = "已删除站点。";
+        StatusLine = Tr.R(Lang.Vm.ResSiteDeleted);
     }
 
     /// <summary>从外部资源清单 JSON 导入 CMS 接口源;电视源/网页适配器源计数回报。</summary>
@@ -581,7 +584,7 @@ public partial class ResourceViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusLine = $"清单导入失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.CatalogImportFailedFormat, ex.Message);
         }
     }
 
@@ -590,7 +593,7 @@ public partial class ResourceViewModel : ObservableObject
         var file = SourcesFileCodec.Parse(await File.ReadAllTextAsync(path));
         if (file is null)
         {
-            StatusLine = "不是资源清单 JSON(format=*.sources)。";
+            StatusLine = Tr.R(Lang.Vm.NotSourcesFile);
             return;
         }
 
@@ -604,7 +607,7 @@ public partial class ResourceViewModel : ObservableObject
                     var apiUrl = SourcesImportPlanner.CmsApiUrl(item);
                     if (apiUrl.Length > 0)
                     {
-                        _db.AddSource(item.Name ?? "清单资源源", apiUrl);
+                        _db.AddSource(item.Name ?? Tr.R(Lang.Vm.ResDefaultSourceName), apiUrl);
                     }
 
                     break;
@@ -625,25 +628,25 @@ public partial class ResourceViewModel : ObservableObject
         var parts = new List<string>();
         if (plan.CmsApiCount > 0)
         {
-            parts.Add($"CMS 接口源导入 {plan.CmsApiCount} 个");
+            parts.Add(Tr.F(Lang.Vm.ResCmsImportedFormat, plan.CmsApiCount));
         }
 
         if (plan.WebCatalogCount > 0)
         {
-            parts.Add($"网页源导入 {plan.WebCatalogCount} 个(到网络影院浏览)");
+            parts.Add(Tr.F(Lang.Vm.ResWebImportedFormat, plan.WebCatalogCount));
         }
 
         if (plan.TelevisionCount > 0)
         {
-            parts.Add($"{plan.TelevisionCount} 个电视源请到电视页导入");
+            parts.Add(Tr.F(Lang.Vm.ResTvToTvPageFormat, plan.TelevisionCount));
         }
 
         if (plan.SkippedCount > 0)
         {
-            parts.Add($"{plan.SkippedCount} 个不受支持的条目跳过");
+            parts.Add(Tr.F(Lang.Vm.ResSkippedFormat, plan.SkippedCount));
         }
 
-        StatusLine = $"[清单/{file.Scope}] " + (parts.Count > 0 ? string.Join(";", parts) : "没有可导入的条目");
+        StatusLine = Tr.F(Lang.Vm.CatalogScopeHeadFormat, file.Scope) + (parts.Count > 0 ? string.Join(";", parts) : Tr.R(Lang.Vm.NothingToImport));
     }
 
     /// <summary>把站点清单导出为 catalogResource 资源清单 JSON。</summary>
@@ -655,11 +658,11 @@ public partial class ResourceViewModel : ObservableObject
                 .Select(s => SourcesFileCodec.CmsApiItem(s.Name, s.ApiUrl))
                 .ToList();
             await File.WriteAllTextAsync(path, SourcesFileCodec.Build(ExternalSourcesFile.ScopeResource, items, DateTime.UtcNow.ToString("O")));
-            StatusLine = $"已导出 {items.Count} 个站点为资源源清单";
+            StatusLine = Tr.F(Lang.Vm.ResExportedFormat, items.Count);
         }
         catch (Exception ex)
         {
-            StatusLine = $"清单导出失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.CatalogExportFailedFormat, ex.Message);
         }
     }
 
@@ -674,7 +677,7 @@ public partial class ResourceViewModel : ObservableObject
                 _posterGate, _http, OpenDetail));
         }
 
-        StatusLine = $"稍后看 {Cards.Count} 条";
+        StatusLine = Tr.F(Lang.Vm.ResWatchLaterFormat, Cards.Count);
     }
 
     private void RefreshBookmarks()

@@ -5,6 +5,9 @@ using CView.Infrastructure.Playback;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.ViewModels;
 
 /// <summary>海报墙上的一张卡:电影=单片,剧集=整个系列聚合。</summary>
@@ -86,10 +89,10 @@ public partial class CinemaCardViewModel : ObservableObject
     public long LastWatchedAtMs { get; private set; }
 
     /// <summary>想看按钮文案。</summary>
-    public string WantText => Want ? "♥ 已想看" : "♡ 想看";
+    public string WantText => Tr.R(Want ? Lang.Vm.WantOn : Lang.Vm.WantOff);
 
     /// <summary>个人星级按钮文案。</summary>
-    public string MyRatingText => MyRating > 0 ? $"我的 ★{MyRating}" : "☆ 评分";
+    public string MyRatingText => MyRating > 0 ? Tr.F(Lang.Vm.MyRatingFormat, MyRating) : Tr.R(Lang.Vm.RateLabel);
 
     /// <summary>当前续播集(电影=本片;剧集=第一集未看完的分集)。</summary>
     public CinemaMovie? ResumeTarget { get; private set; }
@@ -110,7 +113,7 @@ public partial class CinemaCardViewModel : ObservableObject
     private bool Watched { get; set; }
 
     /// <summary>角标文本:评分星级旁的观看状态。</summary>
-    public string StateText => IsWatched ? "已看" : IsWatching ? "在看" : Matched ? "未看" : "待识别";
+    public string StateText => IsWatched ? Tr.R(Lang.Vm.StateWatched) : IsWatching ? Tr.R(Lang.Vm.StateWatching) : Matched ? Tr.R(Lang.Vm.StateUnwatched) : Tr.R(Lang.Vm.StateUnrecognized);
 
     /// <summary>卡片下的进度条是否可见。</summary>
     public bool HasProgress => ProgressFraction > 0.01 && !IsWatched;
@@ -122,18 +125,18 @@ public partial class CinemaCardViewModel : ObservableObject
         {
             if (IsWatched)
             {
-                return IsSeries ? $"全 {EpisodeCount} 集已看" : "已看完";
+                return IsSeries ? Tr.F(Lang.Vm.EpisodesAllWatchedFormat, EpisodeCount) : Tr.R(Lang.Vm.WatchedDone);
             }
 
             if (Resume is not null)
             {
                 var percent = (int)Math.Round(ProgressFraction * 100);
                 return IsSeries && ResumeTarget is { } ep
-                    ? $"看到 S{ep.Season ?? 1:E2}E{ep.Episode:00} · {percent}%"
-                    : $"剩 {Math.Max(1, (int)((Resume.DurationMs - Resume.PositionMs) / 60000))} 分钟 · {percent}%";
+                    ? Tr.F(Lang.Vm.SeeingEpisodeFormat, $"S{ep.Season ?? 1:E2}E{ep.Episode:00}", percent)
+                    : Tr.F(Lang.Vm.RemainingMinutesFormat, Math.Max(1, (int)((Resume.DurationMs - Resume.PositionMs) / 60000)), percent);
             }
 
-            return IsSeries ? $"{EpisodeCount} 集" : Year is null ? "" : $"{Year}";
+            return IsSeries ? Tr.F(Lang.Vm.EpisodesCountShortFormat, EpisodeCount) : Year is null ? "" : $"{Year}";
         }
     }
 
@@ -279,12 +282,12 @@ public partial class CinemaCardViewModel : ObservableObject
 
             if (!IsSeries && RuntimeMinutes is > 0)
             {
-                parts.Add($"{RuntimeMinutes} 分钟");
+                parts.Add(Tr.F(Lang.Vm.RuntimeMinutesFormat, RuntimeMinutes));
             }
 
             if (IsSeries)
             {
-                parts.Add($"{SeasonCount} 季 {EpisodeCount} 集");
+                parts.Add(Tr.F(Lang.Vm.SeasonEpisodesFormat, SeasonCount, EpisodeCount));
             }
 
             if (!string.IsNullOrEmpty(GenresText))
@@ -299,9 +302,9 @@ public partial class CinemaCardViewModel : ObservableObject
     public double ProgressPercent => Math.Round(ProgressFraction * 100);
 
     public string PlayButtonText =>
-        Resume is not null ? $"▶ 续播 {ProgressPercent}%" : "▶ 播放";
+        Resume is not null ? Tr.F(Lang.Vm.ResumePlayFormat, ProgressPercent) : Tr.R(Lang.Vm.PlayLabel);
 
-    public string FavoriteText => Favorite ? "★ 已收藏" : "☆ 收藏";
+    public string FavoriteText => Tr.R(Favorite ? Lang.Vm.FavoritedLabel : Lang.Vm.FavoriteLabel);
 
     /// <summary>剧集:全部季号;电影为空。</summary>
     public IReadOnlyList<int> Seasons => IsSeries
@@ -358,8 +361,8 @@ public partial class CinemaCardViewModel : ObservableObject
             var percent = (int)Math.Round(fraction * 100);
             SeasonEpisodes.Add(new CinemaEpisodeItem(
                 episode,
-                $"第{episode.Episode ?? 0}集",
-                watched ? "已看" : fraction > 0.01 ? $"{percent}%" : string.Empty,
+                Tr.F(Lang.Vm.EpisodeLabelFormat, episode.Episode ?? 0),
+                watched ? Tr.R(Lang.Vm.StateWatched) : fraction > 0.01 ? $"{percent}%" : string.Empty,
                 fraction,
                 watched));
         }

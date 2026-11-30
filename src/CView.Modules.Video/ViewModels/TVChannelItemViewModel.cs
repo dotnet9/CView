@@ -2,6 +2,9 @@ using Avalonia.Media;
 using CView.Infrastructure.TV;
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.ViewModels;
 
 /// <summary>频道墙卡片:一行频道数据 + 台标位图与节目单提示,由面板懒加载填充。</summary>
@@ -40,7 +43,7 @@ public partial class TVChannelItemViewModel : ObservableObject
     public partial bool IsSelected { get; set; }
 
     /// <summary>角标文本:HLS/回看能力。</summary>
-    public string BadgeText => HasCatchup ? "回看" : IsHls ? "HLS" : string.Empty;
+    public string BadgeText => HasCatchup ? Tr.R(Lang.Vm.TvCatchupBadge) : IsHls ? "HLS" : string.Empty;
 
     public void SetLogo(IImage? logo)
     {
