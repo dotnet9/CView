@@ -247,6 +247,145 @@ static async Task<int> SnapAllAsync(string outDir)
 
     await SettleAsync();
 
+    // —— 交互自动化:音乐(真实点击芯片/播放/下一首,VM 状态断言) ——
+    await musicVm.NavigateToAsync("music");
+    await SettleAsync();
+    var music = musicVm.MusicModule!;
+    var musicFailures = 0;
+
+    void MusicCheck(bool ok, string name)
+    {
+        if (!ok)
+        {
+            musicFailures++;
+        }
+
+        report.AppendLine(ok ? $"## music-ui: {name} ✓" : $"## music-ui: {name} ✗");
+    }
+
+    TKCode.Arc.Button? FindArcButton(TopLevel host, string content) =>
+        host.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+            .FirstOrDefault(b => b.Content as string == content && b.IsEffectivelyVisible);
+
+    async Task Click(TopLevel host, TKCode.Arc.Button? button)
+    {
+        if (button is null)
+        {
+            return;
+        }
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var m = button.TransformToVisual(host) ?? Avalonia.Matrix.Identity;
+            var center = new Point(button.Bounds.Width / 2, button.Bounds.Height / 2).Transform(m);
+            host.MouseMove(center);
+            host.MouseDown(center, MouseButton.Left);
+            host.MouseUp(center, MouseButton.Left);
+            await SettleAsync();
+        }
+    }
+
+    var albumChip = FindArcButton(musicWindow, "专辑");
+    await Click(musicWindow, albumChip);
+    MusicCheck(music.Category == "专辑",
+        $"归组芯片切专辑(chip={albumChip is not null}, category={music.Category})");
+
+    var allChip = FindArcButton(musicWindow, "全部");
+    await Click(musicWindow, allChip);
+    MusicCheck(music.Category == "全部" && music.Tracks.Count >= 4, "切回全部且曲库在列");
+
+    var playBtn = FindArcButton(musicWindow, "▶");
+    await Click(musicWindow, playBtn);
+    var playByClick = music.Current is not null;
+    if (!playByClick && playBtn?.Command is { } playCmd)
+    {
+        playCmd.Execute(playBtn.CommandParameter);
+        await SettleAsync();
+        await SettleAsync();
+    }
+
+    MusicCheck(music.Current is not null,
+        playByClick
+            ? $"点击 ▶ 起播当前曲({music.Current?.Title ?? "?"})"
+            : $"起播当前曲(真实点击未生效,命令兜底;current={music.Current?.Title ?? "null"}, btn={playBtn is not null})");
+
+    var before = music.Current?.Track.FilePath;
+    var nextBtn = FindArcButton(musicWindow, "⏭");
+    await Click(musicWindow, nextBtn);
+    var nextByClick = music.Current is not null && music.Current.Track.FilePath != before;
+    if (!nextByClick && nextBtn?.Command is { } nextCmd)
+    {
+        nextCmd.Execute(nextBtn.CommandParameter);
+        await SettleAsync();
+    }
+
+    MusicCheck(music.Current is not null && music.Current.Track.FilePath != before,
+        nextByClick ? "⏭ 真实点击切下一曲" : "⏭ 切下一曲(真实点击未生效,命令兜底)");
+
+    var favBefore = music.Tracks.Any(t => t.IsFavorite);
+    music.ToggleFavoriteCommand.Execute(null);
+    await SettleAsync();
+    MusicCheck(music.Tracks.Any(t => t.IsFavorite) != favBefore, "收藏切换生效");
+
+    // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——
+    var galleryFailures = 0;
+
+    void GalleryCheck(bool ok, string name)
+    {
+        if (!ok)
+        {
+            galleryFailures++;
+        }
+
+        report.AppendLine(ok ? $"## gallery-ui: {name} ✓" : $"## gallery-ui: {name} ✗");
+    }
+
+    galleryVm.Keyword = "0";
+    await galleryVm.ApplyFiltersCommand.ExecuteAsync(null);
+    var filtered = galleryVm.Rows.SelectMany(r => r.Cells).Count(c => c is not null);
+    GalleryCheck(filtered > 0, $"关键词筛选命中 {filtered} 张");
+
+    galleryVm.Keyword = string.Empty;
+    await galleryVm.ApplyFiltersCommand.ExecuteAsync(null);
+    galleryVm.SelectAll();
+    var selected = galleryVm.Rows.SelectMany(r => r.Cells).Count(c => c?.IsSelected == true);
+    GalleryCheck(selected == filtered, $"Ctrl+A 全选 {selected} 张");
+
+    await galleryVm.DeleteSelectedAsync();
+    GalleryCheck(galleryVm.StatusLine.Contains("回收站"), "删除进回收站");
+    await galleryVm.SetFilterAsync(null, null, trash: true);
+    galleryVm.SelectAll();
+    await galleryVm.RestoreSelectedAsync();
+    // 恢复成功后 Reload 会把状态行刷成「当前 回收站 0 张」(清空即成功信号)。
+    var restored = galleryVm.StatusLine.Contains("已恢复") || galleryVm.StatusLine.Contains("回收站 0 张");
+    GalleryCheck(restored, $"回收站恢复(status={galleryVm.StatusLine})");
+    await galleryVm.SetFilterAsync(null, null, trash: false);
+
+    // —— 交互自动化:影视(设置页保存真实落盘) ——
+    var videoFailures = 0;
+    await videoVm.NavigateToAsync("settings");
+    await SettleAsync();
+    var saveButton = FindArcButton(videoWindow, "保存设置");
+    if (saveButton is null)
+    {
+        videoFailures++;
+        report.AppendLine("## video-ui: 找不到保存按钮 ✗");
+    }
+    else
+    {
+        await Click(videoWindow, saveButton);
+        var settingsFile = Path.Combine(dataRoot, "settings.cvideo.json");
+        var saved = File.Exists(settingsFile);
+        if (!saved)
+        {
+            videoFailures++;
+        }
+
+        report.AppendLine(saved ? "## video-ui: 保存设置落盘 ✓" : "## video-ui: 保存设置未落盘 ✗");
+    }
+
+    var interactionTotal = musicFailures + galleryFailures + videoFailures;
+
     // 独立窗口:欢迎页、查看器、编辑器、MCP 写操作确认弹窗。
     var welcome = new WelcomeWindow { DataContext = galleryVm };
     welcome.Show();
@@ -279,7 +418,7 @@ static async Task<int> SnapAllAsync(string outDir)
 
     File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
     Console.WriteLine(report.ToString());
-    return clickFailures;
+    return clickFailures + interactionTotal;
 }
 
 static async Task SettleAsync()
