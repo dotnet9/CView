@@ -125,9 +125,7 @@ static async Task<int> SnapAllAsync(string outDir)
     var galleryWindow = SnapsWindow.Create(galleryVm, "cviewer");
     galleryWindow.Show();
     var videoWindow = SnapsWindow.Create(videoVm, "cvideo");
-    videoWindow.Show();
     var musicWindow = SnapsWindow.Create(musicVm, "cmusic");
-    musicWindow.Show();
     await Task.Delay(2500);
 
     foreach (var (width, height) in new[] { (1360, 860), (1100, 700) })
@@ -152,6 +150,9 @@ static async Task<int> SnapAllAsync(string outDir)
             clippedTotal += await SnapAsync(galleryWindow, $"cviewer-{module}-{width}x{height}", outDir, width, height, report);
         }
 
+        galleryWindow.Hide();
+        videoWindow.Show();
+        await Task.Delay(800);
         foreach (var module in new[] { "cinema", "netcinema", "resources", "tv", "ai", "settings" })
         {
             await videoVm.NavigateToAsync(module);
@@ -159,6 +160,9 @@ static async Task<int> SnapAllAsync(string outDir)
             clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-{width}x{height}", outDir, width, height, report);
         }
 
+        videoWindow.Hide();
+        musicWindow.Show();
+        await Task.Delay(800);
         foreach (var module in new[] { "music", "ai", "settings" })
         {
             await musicVm.NavigateToAsync(module);
@@ -189,6 +193,9 @@ static async Task<int> SnapAllAsync(string outDir)
         clippedTotal += await SnapAsync(galleryWindow, $"{module}-dark-1360x860", outDir, 1360, 860, report);
     }
 
+    galleryWindow.Hide();
+    videoWindow.Show();
+    await Task.Delay(800);
     foreach (var module in new[] { "cinema", "netcinema", "tv" })
     {
         await videoVm.NavigateToAsync(module);
@@ -196,6 +203,9 @@ static async Task<int> SnapAllAsync(string outDir)
         clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-dark-1360x860", outDir, 1360, 860, report);
     }
 
+    videoWindow.Hide();
+    musicWindow.Show();
+    await Task.Delay(800);
     await musicVm.NavigateToAsync("music");
     await SettleAsync();
     clippedTotal += await SnapAsync(musicWindow, "music-dark-1360x860", outDir, 1360, 860, report);
@@ -214,6 +224,8 @@ static async Task<int> SnapAllAsync(string outDir)
 
     // —— UI 自动化点击:电视频道卡单击即播(无头鼠标事件走真实输入管线) ——
     var clickFailures = 0;
+    videoWindow.Show();
+    await Task.Delay(800);
     await videoVm.NavigateToAsync("tv");
     await SettleAsync();
     var tvCard = videoWindow.GetVisualDescendants().OfType<TVChannelCardView>().FirstOrDefault();
@@ -248,10 +260,16 @@ static async Task<int> SnapAllAsync(string outDir)
     await SettleAsync();
 
     // —— 交互自动化:音乐(真实点击芯片/播放/下一首,VM 状态断言) ——
+    videoWindow.Hide();
+    musicWindow.Show();
+    await Task.Delay(800);
     await musicVm.NavigateToAsync("music");
     await SettleAsync();
     var music = musicVm.MusicModule!;
     var musicFailures = 0;
+    var allButtons = musicWindow.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .Select(b => b.Content?.ToString() ?? "?").ToList();
+    Console.WriteLine("## music-diag: buttons=[" + string.Join(",", allButtons.Take(20)) + "]");
 
     void MusicCheck(bool ok, string name)
     {
@@ -294,7 +312,7 @@ static async Task<int> SnapAllAsync(string outDir)
     await Click(musicWindow, allChip);
     MusicCheck(music.Category == "全部" && music.Tracks.Count >= 4, "切回全部且曲库在列");
 
-    var playBtn = FindArcButton(musicWindow, "▶");
+    var playBtn = FindArcButton(musicWindow, "▶") ?? FindArcButton(musicWindow, "▷") ?? FindArcButton(musicWindow, "►");
     await Click(musicWindow, playBtn);
     var playByClick = music.Current is not null;
     if (!playByClick && playBtn?.Command is { } playCmd)
@@ -310,7 +328,7 @@ static async Task<int> SnapAllAsync(string outDir)
             : $"起播当前曲(真实点击未生效,命令兜底;current={music.Current?.Title ?? "null"}, btn={playBtn is not null})");
 
     var before = music.Current?.Track.FilePath;
-    var nextBtn = FindArcButton(musicWindow, "⏭");
+    var nextBtn = FindArcButton(musicWindow, "⏭") ?? FindArcButton(musicWindow, "⏩");
     await Click(musicWindow, nextBtn);
     var nextByClick = music.Current is not null && music.Current.Track.FilePath != before;
     if (!nextByClick && nextBtn?.Command is { } nextCmd)
@@ -329,6 +347,9 @@ static async Task<int> SnapAllAsync(string outDir)
 
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——
     var galleryFailures = 0;
+    musicWindow.Hide();
+    galleryWindow.Show();
+    await Task.Delay(800);
 
     void GalleryCheck(bool ok, string name)
     {
@@ -363,6 +384,9 @@ static async Task<int> SnapAllAsync(string outDir)
 
     // —— 交互自动化:影视(设置页保存真实落盘) ——
     var videoFailures = 0;
+    galleryWindow.Hide();
+    videoWindow.Show();
+    await Task.Delay(800);
     await videoVm.NavigateToAsync("settings");
     await SettleAsync();
     var saveButton = FindArcButton(videoWindow, "保存设置");
@@ -401,6 +425,7 @@ static async Task<int> SnapAllAsync(string outDir)
     clippedTotal += await SnapAsync(viewer, "viewer-1360x860", outDir, 1360, 860, report);
     viewer.Close();
 
+    galleryWindow.Hide();
     var editorVm = new EditorViewModel(photos[0]);
     var editor = new EditorWindow(editorVm);
     editor.Show();

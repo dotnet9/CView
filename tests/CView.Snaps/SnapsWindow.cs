@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
 using CView.Modules.Gallery.ViewModels;
 using CView.Modules.Gallery.Views;
 using CView.Modules.Music.ViewModels;
@@ -12,10 +11,9 @@ using CView.Shell.Views;
 
 namespace CView.Snaps;
 
-/// <summary>Snaps 测试窗口:直接在窗口内容区放侧栏+模块视图,不依赖产品 App 工程。</summary>
+/// <summary>Snaps 测试窗口:侧栏 + 各产品模块面板(含模块 DataContext),不依赖产品 App 工程。</summary>
 public static class SnapsWindow
 {
-
     private static Avalonia.Controls.GridLength MakeGridLength(double v) => new(v, Avalonia.Controls.GridUnitType.Pixel);
     private static Avalonia.Controls.GridLength MakeGridLength(double v, Avalonia.Controls.GridUnitType u) => new(v, u);
 
@@ -41,34 +39,39 @@ public static class SnapsWindow
         Grid.SetColumn(content, 1);
         root.Children.Add(content);
 
-        var productNameLower = productName.ToLowerInvariant();
-
-        void AddView(Control view, string moduleKey)
+        // 模块面板:DataContext 绑到各自模块 VM;IsVisible 绑定 Show* 属性(与产品壳一致)。
+        void AddModule(Control view, Avalonia.Data.Binding isVisibleBinding, object? moduleVm)
         {
-            var panel = new Panel { IsVisible = vm.IsModuleEnabled(moduleKey) && vm.CurrentModule == moduleKey };
-            view.DataContext = vm;
+            view.DataContext = moduleVm ?? vm;
+            var panel = new Panel();
+            panel.Bind(Panel.IsVisibleProperty, isVisibleBinding);
             panel.Children.Add(view);
             content.Children.Add(panel);
         }
 
-        switch (productNameLower)
+        switch (productName.ToLowerInvariant())
         {
-            case "cviewer":
-                AddView(new GalleryView(), "gallery");
+            case "cviewer" when vm is GalleryAppViewModel gallery:
+                AddModule(new GalleryView(), new Avalonia.Data.Binding("ShowGallery") { Source = vm }, gallery);
                 break;
-            case "cvideo":
-                AddView(new CinemaView(), "cinema");
-                AddView(new NetworkCinemaView(), "netcinema");
-                AddView(new ResourceView(), "resources");
-                AddView(new TVView(), "tv");
+
+            case "cvideo" when vm is VideoAppViewModel video:
+                AddModule(new CinemaView(), new Avalonia.Data.Binding("ShowCinema") { Source = vm }, video.CinemaModule);
+                AddModule(new NetworkCinemaView(), new Avalonia.Data.Binding("ShowNetworkCinema") { Source = vm }, video.NetworkCinemaModule);
+                AddModule(new ResourceView(), new Avalonia.Data.Binding("ShowResource") { Source = vm }, video.ResourceModule);
+                AddModule(new TVView(), new Avalonia.Data.Binding("ShowTV") { Source = vm }, video.TvModule);
                 break;
-            case "cmusic":
-                AddView(new MusicView(), "music");
+
+            case "cmusic" when vm is MusicAppViewModel music:
+                AddModule(new MusicView(), new Avalonia.Data.Binding("ShowMusic") { Source = vm }, music.MusicModule);
                 break;
         }
 
-        // 设置面板(三产品共用)
-        var settingsPanel = new Panel { IsVisible = vm.CurrentModule == "settings" };
+        // 设置面板(三产品共用,DataContext = 壳)
+        var settingsPanel = new Panel();
+        settingsPanel.Bind(Panel.IsVisibleProperty, new Avalonia.Data.Binding("ShowSettings") { Source = vm });
+        var settingsView = new SettingsCoreView { DataContext = vm };
+        settingsPanel.Children.Add(settingsView);
         content.Children.Add(settingsPanel);
 
         window.Content = root;

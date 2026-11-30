@@ -515,6 +515,10 @@ public partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void CloseAiDock() => IsAiDockOpen = false;
 
+    /// <summary>打开 AI 浮窗(FAB 点击)。</summary>
+    [RelayCommand]
+    private void OpenAiDock() => IsAiDockOpen = true;
+
     /// <summary>标题栏搜索:回车走产品功能搜索(快、准、落点跳转)。</summary>
     [RelayCommand]
     private async Task SubmitTitleSearchAsync()
