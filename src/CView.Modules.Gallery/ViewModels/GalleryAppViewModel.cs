@@ -10,6 +10,8 @@ using CView.Shell.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Data.Sqlite;
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 using ShellLang = CView.Shell.Localization.Language;
 using ShellTr = CView.Shell.Localization.Tr;
 
@@ -86,25 +88,25 @@ public partial class GalleryAppViewModel : ShellViewModel
     public override AiViewModel? AiModule { get; set; }
 
     [ObservableProperty]
-    public partial string SortLabel { get; set; } = "排序:拍摄时间 ↓";
+    public partial string SortLabel { get; set; } = Tr.R(Lang.Vm.SortCapturedDesc);
 
     [ObservableProperty]
-    public partial string FilterLabel { get; set; } = "筛选:全部";
+    public partial string FilterLabel { get; set; } = Tr.R(Lang.Vm.FilterAllLabel);
 
     [ObservableProperty]
     public partial string Keyword { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string MonthLabel { get; set; } = "时间:全部";
+    public partial string MonthLabel { get; set; } = Tr.R(Lang.Vm.TimeAll);
 
     [ObservableProperty]
-    public partial string GridModeLabel { get; set; } = "网格:方形";
+    public partial string GridModeLabel { get; set; } = Tr.R(Lang.Vm.GridSquareLabel);
 
     [ObservableProperty]
-    public partial string UndoLabel { get; set; } = "撤销";
+    public partial string UndoLabel { get; set; } = Tr.R(Lang.Vm.Undo);
 
     [ObservableProperty]
-    public partial string RedoLabel { get; set; } = "重做";
+    public partial string RedoLabel { get; set; } = Tr.R(Lang.Vm.Redo);
 
     public bool CanUndo => _undoStack.Count > 0;
     public bool CanRedo => _redoStack.Count > 0;
@@ -133,8 +135,8 @@ public partial class GalleryAppViewModel : ShellViewModel
 
     private void RefreshUndoLabels()
     {
-        UndoLabel = _undoStack.Count > 0 ? $"撤销:{_undoStack[^1].Description}" : "撤销";
-        RedoLabel = _redoStack.Count > 0 ? $"重做:{_redoStack[^1].Description}" : "重做";
+        UndoLabel = _undoStack.Count > 0 ? Tr.F(Lang.Vm.UndoFormat, _undoStack[^1].Description) : Tr.R(Lang.Vm.Undo);
+        RedoLabel = _redoStack.Count > 0 ? Tr.F(Lang.Vm.RedoFormat, _redoStack[^1].Description) : Tr.R(Lang.Vm.Redo);
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
     }
@@ -153,7 +155,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _redoStack.Add(entry);
         RefreshUndoLabels();
         await ReloadAfterMutationAsync();
-        StatusLine = $"已撤销:{entry.Description}";
+        StatusLine = Tr.F(Lang.Vm.UndoneFormat, entry.Description);
     }
 
     [RelayCommand]
@@ -170,7 +172,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _undoStack.Add(entry);
         RefreshUndoLabels();
         await ReloadAfterMutationAsync();
-        StatusLine = $"已重做:{entry.Description}";
+        StatusLine = Tr.F(Lang.Vm.RedoneFormat, entry.Description);
     }
 
     /// <summary>增删改后的窗口重载(月份条也随可见集刷新);体检浏览时刷新体检窗口。</summary>
@@ -194,7 +196,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _totalVisible = _trashMode
             ? _session.Store.CountDeleted()
             : _session.Store.CountVisibleAssets();
-        StatusLine = $"当前 {(_trashMode ? "回收站 " : "")}{_totalVisible} 张";
+        StatusLine = Tr.F(_trashMode ? Lang.Vm.CountInTrashFormat : Lang.Vm.CountFormat, _totalVisible);
     }
 
     private GridMode _gridMode = GridMode.Square;
@@ -238,7 +240,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     public partial string NewAlbumName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string AlbumLabel { get; set; } = "相簿:全部";
+    public partial string AlbumLabel { get; set; } = Tr.R(Lang.Vm.AlbumAllLabel);
 
     // —— AI:模型安装与端侧识别 ——
 
@@ -270,13 +272,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库再识别。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstAnalyze);
             return;
         }
 
         if (!_models.IsInstalled)
         {
-            StatusLine = "先在设置里导入 SigLIP2 ONNX 模型。";
+            StatusLine = Tr.R(Lang.Vm.ImportSiglipFirst);
             return;
         }
 
@@ -286,7 +288,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             var embedder = CView.Infrastructure.Intelligence.ImageEmbedder.TryCreate(_models.ModelPath);
             if (embedder is null)
             {
-                StatusLine = "模型加载失败:文件不是有效的 ONNX?重新导入一次。";
+                StatusLine = Tr.R(Lang.Vm.ModelLoadFailed);
                 return;
             }
 
@@ -297,16 +299,16 @@ public partial class GalleryAppViewModel : ShellViewModel
                     File.OpenRead(Path.Combine(assetsDir, "tags.json")),
                     File.OpenRead(Path.Combine(assetsDir, "tag_embeddings.bin")));
                 var pending = await Task.Run(() => session.Store.GetUnanalyzedAssets(200));
-                StatusLine = $"识别中:待补 {pending.Count} 张…";
+                StatusLine = Tr.F(Lang.Vm.AnalyzePendingFormat, pending.Count);
                 var done = await Task.Run(() =>
                     CView.Infrastructure.Intelligence.AssetAnalyzer.AnalyzeBatch(
                         embedder, tagIndex, session.Store, session.PhotoRoot, pending.Count));
-                StatusLine = $"识别完成:{done} 张,已分析累计 {session.Store.CountAnalyzedAssets()} 张";
+                StatusLine = Tr.F(Lang.Vm.AnalyzeDoneFormat, done, session.Store.CountAnalyzedAssets());
             }
         }
         catch (Exception ex)
         {
-            StatusLine = $"识别失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.FailedFormat, ex.Message);
         }
         finally
         {
@@ -347,13 +349,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库再识别文字。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstOcr);
             return;
         }
 
         if (!_ocrModels.IsInstalled)
         {
-            StatusLine = "先在设置里导入 OCR 模型(两个 ONNX + 字典)。";
+            StatusLine = Tr.R(Lang.Vm.ImportOcrFirst);
             return;
         }
 
@@ -369,7 +371,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                 _ocrModels.DetModelPath, _ocrModels.RecModelPath, _ocrModels.DictPath);
             if (engine is null)
             {
-                StatusLine = "OCR 模型加载失败:确认 ONNX 与字典是同版本 PP-OCR。";
+                StatusLine = Tr.R(Lang.Vm.OcrModelLoadFailed);
                 return;
             }
 
@@ -382,11 +384,11 @@ public partial class GalleryAppViewModel : ShellViewModel
                     .ToList();
                 if (images.Count == 0)
                 {
-                    StatusLine = $"没有待识别的图片;已完成 {session.OcrTexts.CountAll()} 张。";
+                    StatusLine = Tr.F(Lang.Vm.OcrNothingPendingFormat, session.OcrTexts.CountAll());
                     return;
                 }
 
-                StatusLine = $"文字识别中:待处理 {images.Count} 张…";
+                StatusLine = Tr.F(Lang.Vm.OcrStartingFormat, images.Count);
                 var processed = 0;
                 foreach (var asset in images)
                 {
@@ -428,17 +430,17 @@ public partial class GalleryAppViewModel : ShellViewModel
                     processed++;
                     if (processed % 5 == 0 || processed == images.Count)
                     {
-                        StatusLine = $"文字识别中:{processed}/{images.Count}…";
+                        StatusLine = Tr.F(Lang.Vm.OcrProgressFormat, processed, images.Count);
                     }
                 }
 
-                StatusLine = $"识别完成:{processed} 张,累计 {session.OcrTexts.CountAll()} 张已入库;文字已可搜索。";
+                StatusLine = Tr.F(Lang.Vm.OcrDoneFormat, processed, session.OcrTexts.CountAll());
             }
         }
         catch (Exception ex) when (ex is IOException
             or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or InvalidOperationException)
         {
-            StatusLine = $"识别失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.FailedFormat, ex.Message);
         }
         finally
         {
@@ -489,13 +491,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库再识别人脸。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstFace);
             return;
         }
 
         if (!_faceModels.IsInstalled)
         {
-            StatusLine = "先在设置里导入人脸模型(YuNet 检测 + SFace 识别两个 ONNX)。";
+            StatusLine = Tr.R(Lang.Vm.ImportFaceFirst);
             return;
         }
 
@@ -511,7 +513,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                 _faceModels.DetModelPath, _faceModels.RecModelPath);
             if (engine is null)
             {
-                StatusLine = "人脸模型加载失败:确认两个 ONNX 是 OpenCV Zoo 的 YuNet/SFace。";
+                StatusLine = Tr.R(Lang.Vm.FaceModelLoadFailed);
                 return;
             }
 
@@ -560,7 +562,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                     processed++;
                     if (processed % 5 == 0 || processed == images.Count)
                     {
-                        StatusLine = $"人脸识别中:{processed}/{images.Count}…";
+                        StatusLine = Tr.F(Lang.Vm.FaceProgressFormat, processed, images.Count);
                     }
                 }
 
@@ -572,8 +574,8 @@ public partial class GalleryAppViewModel : ShellViewModel
                 faces.SetClusters(embeddings.Zip(labels).Select(p => (p.First.Id, (int)p.Second)).ToList());
                 faces.RelinkPersons();
                 var named = faces.GetPeople().Count;
-                StatusLine = $"人脸就绪:本次 {processed} 张,库内 {embeddings.Count} 张脸,{named} 位命名人物;"
-                    + (images.Count == 0 ? "全部已扫。" : "还有更多,再点一次继续。");
+                StatusLine = Tr.F(Lang.Vm.FaceReadyFormat, processed, embeddings.Count, named)
+                    + (images.Count == 0 ? Tr.R(Lang.Vm.FaceAllScanned) : Tr.R(Lang.Vm.FaceMoreRemaining));
             }
 
             if (InPeopleMode)
@@ -584,7 +586,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         catch (Exception ex) when (ex is IOException
             or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or InvalidOperationException)
         {
-            StatusLine = $"人脸识别失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.FaceFailedFormat, ex.Message);
         }
         finally
         {
@@ -599,7 +601,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirst);
             return;
         }
 
@@ -608,7 +610,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             InPeopleMode = true;
             PeopleGroups.Clear();
             OnPropertyChanged(nameof(HasPeopleGroups));
-            StatusLine = "还没有人脸数据:先在设置页导入模型,点「扫描并聚类」。";
+            StatusLine = Tr.R(Lang.Vm.NoFacesYet);
             return;
         }
 
@@ -627,7 +629,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         foreach (var (cluster, count, cover) in session.Faces.GetUnnamedClusters())
         {
             var group = new CView.Modules.Gallery.ViewModels.PersonGroupViewModel(
-                null, cluster, $"未命名 #{cluster}", count,
+                null, cluster, Tr.F(Lang.Vm.UnnamedClusterFormat, cluster), count,
                 g => _ = RenamePersonAsync(g), g => MergeStep(g), g => _ = RemovePersonAsync(g));
             FillFaces(group, session.Faces.GetFacesByCluster(cluster));
             PeopleGroups.Add(group);
@@ -635,8 +637,8 @@ public partial class GalleryAppViewModel : ShellViewModel
 
         OnPropertyChanged(nameof(HasPeopleGroups));
         StatusLine = PeopleGroups.Count == 0
-            ? "人脸都扫过了;还没聚出 ≥2 张的组,阈值内单张不立组。"
-            : $"{PeopleGroups.Count} 个分组;未命名组填名字回车命名,合并 = 先点 A 的「合并」再点 B 的。";
+            ? Tr.R(Lang.Vm.FaceNoGroups)
+            : Tr.F(Lang.Vm.FaceGroupsHintFormat, PeopleGroups.Count);
     }
 
     public bool HasPeopleGroups => PeopleGroups.Count > 0;
@@ -661,7 +663,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             : group.Name.Trim());
         if (name.Length == 0)
         {
-            StatusLine = "先在输入框填名字。";
+            StatusLine = Tr.R(Lang.Vm.EnterNameFirst);
             return;
         }
 
@@ -675,7 +677,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         await OpenPeopleAsync();
-        StatusLine = $"已命名「{name}」。";
+        StatusLine = Tr.F(Lang.Vm.NamedFormat, name);
     }
 
     /// <summary>合并两步:第一次记住来源,第二次落到目标。</summary>
@@ -683,27 +685,27 @@ public partial class GalleryAppViewModel : ShellViewModel
     {
         if (!group.IsNamed)
         {
-            StatusLine = "未命名组先命名,再参与合并。";
+            StatusLine = Tr.R(Lang.Vm.NameBeforeMerge);
             return;
         }
 
         if (PendingMerge is null)
         {
             PendingMerge = group;
-            StatusLine = $"合并:已选「{group.Name}」,再点另一组的「合并」完成。";
+            StatusLine = Tr.F(Lang.Vm.MergeSelectedFormat, group.Name);
             return;
         }
 
         if (PendingMerge.PersonId == group.PersonId)
         {
             PendingMerge = null;
-            StatusLine = "合并取消(同一组)。";
+            StatusLine = Tr.R(Lang.Vm.MergeCancelled);
             return;
         }
 
         _session?.Faces.MergePersons(PendingMerge.PersonId!.Value, group.PersonId!.Value);
         PendingMerge = null;
-        StatusLine = "已合并;同名不同簇的脸并进了一组。";
+        StatusLine = Tr.R(Lang.Vm.Merged);
         _ = OpenPeopleAsync();
     }
 
@@ -727,7 +729,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         await OpenPeopleAsync();
-        StatusLine = group.IsNamed ? $"已移除人物「{group.Name}」;脸回到未命名池。" : "已忽略该簇。";
+        StatusLine = group.IsNamed ? Tr.F(Lang.Vm.RemovedPersonFormat, group.Name) : Tr.R(Lang.Vm.ClusterIgnored);
     }
 
     private void FillFaces(
@@ -765,7 +767,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     public partial string MergeHint { get; set; } = string.Empty;
 
     private void RefreshMergeLabels() =>
-        MergeHint = PendingMerge is null ? string.Empty : $"合并来源「{PendingMerge.Name}」:再点另一组的「合并」完成,重点同组取消。";
+        MergeHint = PendingMerge is null ? string.Empty : Tr.F(Lang.Vm.MergeHintFormat, PendingMerge.Name);
 
     // —— 保险库备份:照片原件 SHA-256 清单增量拷贝(不加密,清单可校验) ——
 
@@ -779,7 +781,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库再识别码。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstBarcode);
             return;
         }
 
@@ -836,15 +838,15 @@ public partial class GalleryAppViewModel : ShellViewModel
                 hits++;
                 if (hits % 10 == 0)
                 {
-                    StatusLine = $"码识别中:{processed}/{images.Count},已命中 {hits}…";
+                    StatusLine = Tr.F(Lang.Vm.BarcodeProgressFormat, processed, images.Count, hits);
                 }
             }
 
-            StatusLine = $"码识别完成:本次 {processed} 张,{hits} 张含码;累计 {session.Barcodes.CountAll()} 张入库,内容已可搜索。";
+            StatusLine = Tr.F(Lang.Vm.BarcodeDoneFormat, processed, hits, session.Barcodes.CountAll());
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
-            StatusLine = $"码识别失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.BarcodeFailedFormat, ex.Message);
         }
         finally
         {
@@ -879,13 +881,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库再检测物体。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstYolo);
             return;
         }
 
         if (!_yoloModels.IsInstalled)
         {
-            StatusLine = "先在设置里导入 YOLO 检测模型(单 ONNX,yolov8n / yolo11n)。";
+            StatusLine = Tr.R(Lang.Vm.ImportYoloFirst);
             return;
         }
 
@@ -900,7 +902,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             var engine = CView.Infrastructure.Intelligence.YoloEngine.TryCreate(_yoloModels.ModelPath);
             if (engine is null)
             {
-                StatusLine = "YOLO 模型加载失败:确认 ONNX 是 v8/v11 检测导出。";
+                StatusLine = Tr.R(Lang.Vm.YoloModelLoadFailed);
                 return;
             }
 
@@ -943,7 +945,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                     var changed = false;
                     foreach (var name in found.Select(f => f.Class).Distinct())
                     {
-                        var token = $"物体-{name}";
+                        var token = Tr.F(Lang.Vm.ObjectTagFormat, name);
                         if (!keywords.Contains(token, StringComparer.OrdinalIgnoreCase))
                         {
                             keywords.Add(token);
@@ -959,17 +961,17 @@ public partial class GalleryAppViewModel : ShellViewModel
                     hitCount++;
                     if (hitCount % 10 == 0)
                     {
-                        StatusLine = $"物体检测中:{processed}/{images.Count},{hitCount} 张有货…";
+                        StatusLine = Tr.F(Lang.Vm.YoloProgressFormat, processed, images.Count, hitCount);
                     }
                 }
 
-                StatusLine = $"物体检测完成:本次 {processed} 张,{hitCount} 张检出;「物体-人/车/猫…」已可搜索;再点一次扫下一批。";
+                StatusLine = Tr.F(Lang.Vm.YoloDoneFormat, processed, hitCount);
             }
         }
         catch (Exception ex) when (ex is IOException
             or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or InvalidOperationException)
         {
-            StatusLine = $"物体检测失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.YoloFailedFormat, ex.Message);
         }
         finally
         {
@@ -999,7 +1001,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirst);
             return Task.CompletedTask;
         }
 
@@ -1031,8 +1033,8 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         StatusLine = SceneGroups.Count == 0 && TripGroups.Count == 0
-            ? "还没有分组:场景分组要先把照片跑一遍端侧识别,时段要照片带拍摄时间且成段。"
-            : $"{SceneGroups.Count} 个场景组、{TripGroups.Count} 个时段;点场景组按关键词进墙浏览。";
+            ? Tr.R(Lang.Vm.NoGroupsYet)
+            : Tr.F(Lang.Vm.SceneGroupsHintFormat, SceneGroups.Count, TripGroups.Count);
         return Task.CompletedTask;
     }
 
@@ -1042,7 +1044,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         InSceneMode = false;
         Keyword = tag;
         ApplyFiltersCommand.Execute(null);
-        StatusLine = $"场景「{tag}」:{SceneGroups.FirstOrDefault(g => g.Tag == tag)?.Count} 张,已按关键词进墙。";
+        StatusLine = Tr.F(Lang.Vm.SceneEnteredFormat, tag, SceneGroups.FirstOrDefault(g => g.Tag == tag)?.Count);
     }
 
     public void CloseScenes() => InSceneMode = false;
@@ -1053,7 +1055,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            throw new InvalidOperationException("先打开一个图库再备份。");
+            throw new InvalidOperationException(Tr.R(Lang.Vm.OpenGalleryFirstBackup));
         }
 
         var (copied, total) = await Task.Run(() =>
@@ -1062,7 +1064,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             var copiedCount = vault.BackupTo(backupRoot);
             return (copiedCount, vault.Scan().Count);
         });
-        StatusLine = $"备份完成:新拷贝 {copied} 个文件,清单共 {total} 条 → {backupRoot}";
+        StatusLine = Tr.F(Lang.Vm.BackupDoneFormat, copied, total, backupRoot);
         return (copied, total);
     }
 
@@ -1072,14 +1074,14 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            throw new InvalidOperationException("先打开一个图库再校验。");
+            throw new InvalidOperationException(Tr.R(Lang.Vm.OpenGalleryFirstVerify));
         }
 
         var report = await Task.Run(() =>
             new CView.Infrastructure.Backup.VaultBackup(session.PhotoRoot).Verify(backupRoot));
         StatusLine = report.Missing == 0 && report.SizeMismatch == 0
-            ? $"备份完好:{report.Total} 条全部在位。"
-            : $"备份有异常:共 {report.Total} 条,丢失 {report.Missing}、体积不符 {report.SizeMismatch};建议重新备份。";
+            ? Tr.F(Lang.Vm.BackupOkFormat, report.Total)
+            : Tr.F(Lang.Vm.BackupIssuesFormat, report.Total, report.Missing, report.SizeMismatch);
         return report;
     }
 
@@ -1104,7 +1106,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException("找不到 Resources/Models/SigLIP2 标签资源。");
+        throw new DirectoryNotFoundException(Tr.R(Lang.Vm.TagAssetsMissing));
     }
 
     /// <summary>开库首扫:扫一遍入库 + 装首页窗口。</summary>
@@ -1217,7 +1219,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0)
         {
-            StatusLine = "先勾选资产,再收藏。";
+            StatusLine = Tr.R(Lang.Vm.FavSelectFirst);
             return;
         }
 
@@ -1229,7 +1231,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         PushUndo(new UndoEntry(
-            makeFavorite ? $"收藏 {ids.Count} 张" : $"取消收藏 {ids.Count} 张",
+            makeFavorite ? Tr.F(Lang.Vm.FavOnFormat, ids.Count) : Tr.F(Lang.Vm.FavOffFormat, ids.Count),
             () =>
             {
                 foreach (var (id, state) in before)
@@ -1253,7 +1255,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             }
         }
 
-        StatusLine = makeFavorite ? $"已收藏 {ids.Count} 张" : $"已取消收藏 {ids.Count} 张";
+        StatusLine = Tr.F(makeFavorite ? Lang.Vm.FavDoneFormat : Lang.Vm.FavUndoneFormat, ids.Count);
     }
 
     /// <summary>批量设评分(0-5);可撤销,网格角标就地刷新。</summary>
@@ -1263,13 +1265,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0)
         {
-            StatusLine = "先勾选资产,再打分(键盘 0-5)。";
+            StatusLine = Tr.R(Lang.Vm.RatingSelectFirst);
             return;
         }
 
         var before = session.Store.SetRatings(ids, rating);
         PushUndo(new UndoEntry(
-            $"评分 ★{rating} × {ids.Count}",
+            Tr.F(Lang.Vm.RatingEntryFormat, rating, ids.Count),
             () =>
             {
                 foreach (var (id, state) in before)
@@ -1287,7 +1289,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             }
         }
 
-        StatusLine = rating == 0 ? $"已清除 {ids.Count} 张评分" : $"已评 ★{rating} × {ids.Count} 张";
+        StatusLine = Tr.F(rating == 0 ? Lang.Vm.RatingClearedFormat : Lang.Vm.RatingDoneFormat, rating == 0 ? ids.Count : rating, ids.Count);
     }
 
     /// <summary>旗标批量切换:全有标则清,否则标红;可撤销。</summary>
@@ -1297,7 +1299,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0)
         {
-            StatusLine = "先勾选资产,再打旗标(键盘 F)。";
+            StatusLine = Tr.R(Lang.Vm.FlagSelectFirst);
             return;
         }
 
@@ -1306,7 +1308,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var value = setFlag ? 1 : 0;
         session.Store.SetFlags(ids, value);
         PushUndo(new UndoEntry(
-            value == 1 ? $"旗标 {ids.Count} 张" : $"清除旗标 {ids.Count} 张",
+            value == 1 ? Tr.F(Lang.Vm.FlagOnFormat, ids.Count) : Tr.F(Lang.Vm.FlagOffFormat, ids.Count),
             () => session.Store.SetFlags(ids, value),
             () =>
             {
@@ -1324,7 +1326,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             }
         }
 
-        StatusLine = value == 1 ? $"已标旗 {ids.Count} 张" : $"已清旗 {ids.Count} 张";
+        StatusLine = Tr.F(value == 1 ? Lang.Vm.FlagDoneFormat : Lang.Vm.FlagClearedFormat, ids.Count);
     }
 
     /// <summary>批量设色标(空串清除);可撤销。色名:red/orange/green/blue/purple/gray。</summary>
@@ -1334,13 +1336,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0)
         {
-            StatusLine = "先勾选资产,再打色标。";
+            StatusLine = Tr.R(Lang.Vm.LabelSelectFirst);
             return;
         }
 
         var before = session.Store.SetLabels(ids, label);
         PushUndo(new UndoEntry(
-            string.IsNullOrEmpty(label) ? $"清除色标 × {ids.Count}" : $"色标 {label} × {ids.Count}",
+            string.IsNullOrEmpty(label) ? Tr.F(Lang.Vm.LabelClearEntryFormat, ids.Count) : Tr.F(Lang.Vm.LabelSetEntryFormat, label, ids.Count),
             () =>
             {
                 foreach (var (id, state) in before)
@@ -1358,7 +1360,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             }
         }
 
-        StatusLine = string.IsNullOrEmpty(label) ? $"已清除 {ids.Count} 张色标" : $"已设色标 {label} × {ids.Count} 张";
+        StatusLine = Tr.F(string.IsNullOrEmpty(label) ? Lang.Vm.LabelClearedFormat : Lang.Vm.LabelDoneFormat, label, ids.Count);
     }
 
     /// <summary>密度循环:标准 → 紧凑 → 宽松 → 标准(列数 ±2)。</summary>
@@ -1373,15 +1375,15 @@ public partial class GalleryAppViewModel : ShellViewModel
         };
         DensityLabel = _densityOffset switch
         {
-            -2 => "密度:紧凑",
-            2 => "密度:宽松",
-            _ => "密度:标准",
+            -2 => Tr.R(Lang.Vm.DensityCompact),
+            2 => Tr.R(Lang.Vm.DensityLoose),
+            _ => Tr.R(Lang.Vm.DensityStandard),
         };
         await ReloadAsync();
     }
 
     [ObservableProperty]
-    public partial string DensityLabel { get; set; } = "密度:标准";
+    public partial string DensityLabel { get; set; } = Tr.R(Lang.Vm.DensityStandard);
 
     /// <summary>卡片文字浮层开关(文件名)。</summary>
     [ObservableProperty]
@@ -1391,7 +1393,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     private void ToggleCardText()
     {
         ShowCardText = !ShowCardText;
-        StatusLine = ShowCardText ? "卡片文字浮层:开" : "卡片文字浮层:关";
+        StatusLine = Tr.R(ShowCardText ? Lang.Vm.CardOverlayOn : Lang.Vm.CardOverlayOff);
     }
 
     /// <summary>把关键词加到/移出选中资产(按多数态反向);可撤销。</summary>
@@ -1402,7 +1404,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0 || keyword.Length == 0)
         {
-            StatusLine = ids.Count == 0 ? "先勾选资产。" : "先输入关键词。";
+            StatusLine = ids.Count == 0 ? Tr.R(Lang.Vm.SelectFirst) : Tr.R(Lang.Vm.KeywordInputFirst);
             return;
         }
 
@@ -1431,7 +1433,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         PushUndo(new UndoEntry(
-            add ? $"关键词「{keyword}」+{ids.Count} 张" : $"关键词「{keyword}」-{ids.Count} 张",
+            add ? Tr.F(Lang.Vm.KeywordEntryPlusFormat, keyword, ids.Count) : Tr.F(Lang.Vm.KeywordEntryMinusFormat, keyword, ids.Count),
             () =>
             {
                 foreach (var (id, list) in snapshots)
@@ -1448,8 +1450,8 @@ public partial class GalleryAppViewModel : ShellViewModel
             }));
 
         StatusLine = add
-            ? $"已把「{keyword}」加到 {ids.Count} 张"
-            : $"已从 {ids.Count} 张移除「{keyword}」";
+            ? Tr.F(Lang.Vm.KeywordAddedFormat, keyword, ids.Count)
+            : Tr.F(Lang.Vm.KeywordRemovedFormat, keyword, ids.Count);
     }
 
     /// <summary>拖拽导入:复制进图库「导入」目录,SHA-256 查重 + 复制后校验,再扫描入库。</summary>
@@ -1458,14 +1460,14 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null || files.Count == 0)
         {
-            StatusLine = session is null ? "先打开一个图库,再拖入照片。" : string.Empty;
+            StatusLine = session is null ? Tr.R(Lang.Vm.OpenGalleryFirstDrop) : string.Empty;
             return;
         }
 
         IsBusy = true;
         try
         {
-            var importDir = Path.Combine(session.PhotoRoot, "导入");
+            var importDir = Path.Combine(session.PhotoRoot, "导入"); // 数据目录名,不随语言变
             Directory.CreateDirectory(importDir);
             var copied = 0;
             var duplicates = 0;
@@ -1503,11 +1505,11 @@ public partial class GalleryAppViewModel : ShellViewModel
             await ScanAsync();
             _activeHealthIds = null;
             _activeHealthKind = null;
-            HealthLabel = "体检";
+            HealthLabel = Tr.R(Lang.Vm.Health);
             ResetWindow();
             _reachedEnd = false;
             await LoadNextPageAsync();
-            StatusLine = $"导入完成:新 {copied},重复跳过 {duplicates},失败 {failed}";
+            StatusLine = Tr.F(Lang.Vm.ImportDoneFormat, copied, duplicates, failed);
         }
         finally
         {
@@ -1548,7 +1550,7 @@ public partial class GalleryAppViewModel : ShellViewModel
 
         if (_trashMode)
         {
-            StatusLine = "已在回收站;要找回用「恢复选中」。";
+            StatusLine = Tr.R(Lang.Vm.TrashAlready);
             return;
         }
 
@@ -1562,14 +1564,14 @@ public partial class GalleryAppViewModel : ShellViewModel
             }
 
             PushUndo(new UndoEntry(
-                $"删除 {ids.Count} 张",
+                Tr.F(Lang.Vm.DeleteEntryFormat, ids.Count),
                 () => session.Store.RestoreDeleted(ids),
                 () => session.Store.MarkDeleted(ids)));
 
             var removed = ids.Count;
             ClearSelection();
             _totalVisible = session.Store.CountVisibleAssets();
-            StatusLine = $"已删除 {removed} 张进回收站,可见 {_totalVisible} 张";
+            StatusLine = Tr.F(Lang.Vm.DeletedFormat, removed, _totalVisible);
             if (_activeHealthIds is not null)
             {
                 await LoadHealthWindowAsync();
@@ -1593,7 +1595,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var ids = GetSelectedIds().ToList();
         if (session is null || ids.Count == 0)
         {
-            StatusLine = ids.Count == 0 ? "先勾选要恢复的资产。" : string.Empty;
+            StatusLine = ids.Count == 0 ? Tr.R(Lang.Vm.RestoreSelectFirst) : string.Empty;
             return;
         }
 
@@ -1607,13 +1609,13 @@ public partial class GalleryAppViewModel : ShellViewModel
             }
 
             PushUndo(new UndoEntry(
-                $"恢复 {ids.Count} 张",
+                Tr.F(Lang.Vm.RestoreEntryFormat, ids.Count),
                 () => session.Store.MarkDeleted(ids),
                 () => session.Store.RestoreDeleted(ids)));
 
             ClearSelection();
             _totalVisible = session.Store.CountDeleted();
-            StatusLine = $"已恢复 {ids.Count} 张,回收站剩 {_totalVisible} 张";
+            StatusLine = Tr.F(Lang.Vm.RestoredFormat, ids.Count, _totalVisible);
             await ReloadAfterMutationAsync();
         }
         finally
@@ -1649,13 +1651,13 @@ public partial class GalleryAppViewModel : ShellViewModel
     {
         SortLabel = sort switch
         {
-            PhotoSort.CapturedDesc => "排序:拍摄时间 ↓",
-            PhotoSort.CapturedAsc => "排序:拍摄时间 ↑",
-            PhotoSort.TitleAsc => "排序:名称 A-Z",
-            PhotoSort.TitleDesc => "排序:名称 Z-A",
-            PhotoSort.SizeDesc => "排序:体积 大→小",
-            PhotoSort.SizeAsc => "排序:体积 小→大",
-            _ => "排序:类型(图片在前)",
+            PhotoSort.CapturedDesc => Tr.R(Lang.Vm.SortCapturedDesc),
+            PhotoSort.CapturedAsc => Tr.R(Lang.Vm.SortCapturedAsc),
+            PhotoSort.TitleAsc => Tr.R(Lang.Vm.SortTitleAsc),
+            PhotoSort.TitleDesc => Tr.R(Lang.Vm.SortTitleDesc),
+            PhotoSort.SizeDesc => Tr.R(Lang.Vm.SortSizeDesc),
+            PhotoSort.SizeAsc => Tr.R(Lang.Vm.SortSizeAsc),
+            _ => Tr.R(Lang.Vm.SortType),
         };
         await ReloadAsync();
     }
@@ -1679,32 +1681,32 @@ public partial class GalleryAppViewModel : ShellViewModel
     private string ComposeFilterLabel()
     {
         var basic = _trashMode
-            ? "筛选:回收站"
+            ? Tr.R(Lang.Vm.FilterTrashLabel)
             : _favoriteFilter == true
-                ? "筛选:收藏"
+                ? Tr.R(Lang.Vm.FilterFavLabel)
                 : _kindFilter switch
                 {
-                    AssetKind.Image => "筛选:照片",
-                    AssetKind.Video => "筛选:视频",
-                    _ => "筛选:全部",
+                    AssetKind.Image => Tr.R(Lang.Vm.FilterPhotosLabel),
+                    AssetKind.Video => Tr.R(Lang.Vm.FilterVideosLabel),
+                    _ => Tr.R(Lang.Vm.FilterAllLabel),
                 };
         var extras = new List<string>();
         if (_ratingMin is { } rating)
         {
-            extras.Add($"★≥{rating}");
+            extras.Add(Tr.F(Lang.Vm.FilterRatingFormat, rating));
         }
 
         if (_flagFilter is { } flag)
         {
-            extras.Add(flag == 1 ? "旗标" : "无旗标");
+            extras.Add(Tr.R(flag == 1 ? Lang.Vm.FilterFlagged : Lang.Vm.FilterUnflagged));
         }
 
         if (_labelFilter is { Length: > 0 } label)
         {
-            extras.Add($"色:{label}");
+            extras.Add(Tr.F(Lang.Vm.FilterColorFormat, label));
         }
 
-        return extras.Count == 0 ? basic : $"{basic}+{string.Join("+", extras)}";
+        return extras.Count == 0 ? basic : Tr.F(Lang.Vm.FilterJoinFormat, basic, string.Join("+", extras));
     }
 
     /// <summary>直达时间(顶栏菜单用);-1 = 全部时间,否则 Months 下标。</summary>
@@ -1714,14 +1716,14 @@ public partial class GalleryAppViewModel : ShellViewModel
         {
             _monthCursor = -1;
             _activeMonth = null;
-            MonthLabel = "时间:全部";
+            MonthLabel = Tr.R(Lang.Vm.TimeAll);
         }
         else if (cursor <= Months.Count - 1)
         {
             _monthCursor = cursor;
             var (month, count) = Months[cursor];
             _activeMonth = month;
-            MonthLabel = $"时间:{month[..4]}年{month[5..]}月({count})";
+            MonthLabel = Tr.F(Lang.Vm.TimeMonthFormat, month[..4], month[5..], count);
         }
 
         await ReloadAsync();
@@ -1733,10 +1735,10 @@ public partial class GalleryAppViewModel : ShellViewModel
         _gridMode = mode;
         GridModeLabel = mode switch
         {
-            GridMode.Aspect => "网格:比例",
-            GridMode.Waterfall => "网格:瀑布流",
-            GridMode.List => "网格:列表",
-            _ => "网格:方形",
+            GridMode.Aspect => Tr.R(Lang.Vm.GridAspectLabel),
+            GridMode.Waterfall => Tr.R(Lang.Vm.GridWaterfallLabel),
+            GridMode.List => Tr.R(Lang.Vm.GridListLabel),
+            _ => Tr.R(Lang.Vm.GridSquareLabel),
         };
         await ReloadAsync();
     }
@@ -1791,13 +1793,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         if (_monthCursor < 0)
         {
             _activeMonth = null;
-            MonthLabel = "时间:全部";
+            MonthLabel = Tr.R(Lang.Vm.TimeAll);
         }
         else
         {
             var (month, count) = Months[_monthCursor];
             _activeMonth = month;
-            MonthLabel = $"时间:{month[..4]}年{month[5..]}月({count})";
+            MonthLabel = Tr.F(Lang.Vm.TimeMonthFormat, month[..4], month[5..], count);
         }
 
         await ReloadAsync();
@@ -1818,10 +1820,10 @@ public partial class GalleryAppViewModel : ShellViewModel
         };
         GridModeLabel = _gridMode switch
         {
-            GridMode.Aspect => "网格:比例",
-            GridMode.Waterfall => "网格:瀑布流",
-            GridMode.List => "网格:列表",
-            _ => "网格:方形",
+            GridMode.Aspect => Tr.R(Lang.Vm.GridAspectLabel),
+            GridMode.Waterfall => Tr.R(Lang.Vm.GridWaterfallLabel),
+            GridMode.List => Tr.R(Lang.Vm.GridListLabel),
+            _ => Tr.R(Lang.Vm.GridSquareLabel),
         };
         await ReloadAsync();
     }
@@ -1874,7 +1876,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             NullIfEmpty(_activeMonth), _sort, _ratingMin, _flagFilter, _labelFilter);
         NewSmartAlbumName = string.Empty;
         RefreshSmartAlbums();
-        StatusLine = $"已存为智能相簿「{name}」";
+        StatusLine = Tr.F(Lang.Vm.SmartAlbumSavedFormat, name);
         await Task.CompletedTask;
     }
 
@@ -1974,7 +1976,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var rule = item?.Rule;
         if (item is null || rule is null)
         {
-            StatusLine = "智能相簿规则已失效,跳过应用。";
+            StatusLine = Tr.R(Lang.Vm.SmartAlbumRuleInvalid);
             return;
         }
 
@@ -1989,7 +1991,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _labelFilter = rule.Label;
         FilterLabel = ComposeFilterLabel();
         SelectedAlbumId = null;
-        AlbumLabel = $"相簿:{rule.Name}(智能)";
+        AlbumLabel = Tr.F(Lang.Vm.AlbumSmartFormat, rule.Name);
         MarkCurrentAlbum(null, rule.Id);
         await ReloadAsync();
     }
@@ -2017,14 +2019,14 @@ public partial class GalleryAppViewModel : ShellViewModel
         _activeHealthIds = null;
         _activeHealthKind = null;
         HealthGroups.Clear();
-        HealthLabel = "体检";
+        HealthLabel = Tr.R(Lang.Vm.Health);
         OnPropertyChanged(nameof(HasHealthGroups));
         StartWatching(photoRoot);
         RefreshAlbums();
         RefreshSmartAlbums();
         _activeAlbumId = null;
         SelectedAlbumId = null;
-        AlbumLabel = "相簿:全部";
+        AlbumLabel = Tr.R(Lang.Vm.AlbumAllLabel);
     }
 
     /// <summary>模块随图库重建:CViewer 只装配图库 AI(工具面 = 图库模块)。</summary>
@@ -2058,7 +2060,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         {
             // 监听是锦上添花:路径不可监听(网络盘等)就退回手动重扫。
             _watcher = null;
-            StatusLine = "该目录不支持实时监听,改动后请手动「重新扫描」。";
+            StatusLine = Tr.R(Lang.Vm.WatchUnsupported);
         }
     }
 
@@ -2105,12 +2107,12 @@ public partial class GalleryAppViewModel : ShellViewModel
             await LoadNextPageAsync();
             if (beforeVisible != _totalVisible || beforeDeleted != afterDeleted)
             {
-                StatusLine = $"自动同步:入库 {report.Upserted},回收站 +{afterDeleted - beforeDeleted},现 {_totalVisible} 张";
+                StatusLine = Tr.F(Lang.Vm.AutoSyncFormat, report.Upserted, afterDeleted - beforeDeleted, _totalVisible);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
         {
-            StatusLine = $"自动同步失败({ex.Message}),稍后再改一次文件即可重试。";
+            StatusLine = Tr.F(Lang.Vm.AutoSyncFailedFormat, ex.Message);
         }
         finally
         {
@@ -2126,7 +2128,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     public bool HasHealthGroups => HealthGroups.Count > 0;
 
     [ObservableProperty]
-    public partial string HealthLabel { get; set; } = "体检";
+    public partial string HealthLabel { get; set; } = Tr.R(Lang.Vm.Health);
 
     partial void OnHealthLabelChanged(string value) => OnPropertyChanged(nameof(InHealthMode));
 
@@ -2144,7 +2146,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var session = _session;
         if (session is null)
         {
-            StatusLine = "先打开一个图库再体检。";
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstHealth);
             return;
         }
 
@@ -2158,7 +2160,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         {
             var scanner = new CView.Infrastructure.Scanning.HealthScanner(session.Store, session.PhotoRoot);
             var progress = new Progress<CView.Infrastructure.Scanning.HealthProgress>(p =>
-                StatusLine = $"体检中:{p.Phase} {p.Scanned}/{p.Total}");
+                StatusLine = Tr.F(Lang.Vm.HealthProgressFormat, p.Phase, p.Scanned, p.Total));
             var report = await Task.Run(
                 () => scanner.Run(progress: progress),
                 CancellationToken.None);
@@ -2175,8 +2177,8 @@ public partial class GalleryAppViewModel : ShellViewModel
             OnPropertyChanged(nameof(HasHealthGroups));
 
             StatusLine = report.Groups.Sum(g => g.AssetIds.Count) == 0
-                ? $"体检完成:{report.Scanned} 张图片全干净,补指纹 {report.FingerprintsAdded} 条"
-                : $"体检完成:发现 {report.Groups.Sum(g => g.AssetIds.Count)} 项待处理,补指纹 {report.FingerprintsAdded} 条;点芯片浏览。";
+                ? Tr.F(Lang.Vm.HealthCleanFormat, report.Scanned, report.FingerprintsAdded)
+                : Tr.F(Lang.Vm.HealthFindingsFormat, report.Groups.Sum(g => g.AssetIds.Count), report.FingerprintsAdded);
             if (_activeHealthIds is not null)
             {
                 await OpenHealthGroupAsync(HealthGroups.FirstOrDefault(g => g.Kind == _activeHealthKind));
@@ -2184,7 +2186,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            StatusLine = $"体检失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Vm.HealthFailedFormat, ex.Message);
         }
         finally
         {
@@ -2204,7 +2206,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         {
             _activeHealthIds = null;
             _activeHealthKind = null;
-            HealthLabel = "体检";
+            HealthLabel = Tr.R(Lang.Vm.Health);
             await ReloadAsync();
             return;
         }
@@ -2231,7 +2233,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             // 整组都被清掉了:退出体检浏览。
             _activeHealthIds = null;
             _activeHealthKind = null;
-            HealthLabel = "体检";
+            HealthLabel = Tr.R(Lang.Vm.Health);
             await ReloadAfterMutationAsync();
             return;
         }
@@ -2245,15 +2247,15 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         _totalVisible = records.Count;
-        HealthLabel = $"体检:{item.Kind switch
+        HealthLabel = Tr.F(Lang.Vm.HealthViewFormat, item.Kind switch
         {
-            "blur" => "模糊",
-            "bigvideo" => "超大视频",
-            "similar" => "相似",
-            "duplicate" => "重复",
-            _ => "损坏",
-        }} {records.Count} 张";
-        StatusLine = $"体检浏览:{records.Count} 张;右键删除后芯片张数会跟新。";
+            "blur" => Tr.R(Lang.Vm.HealthBlur),
+            "bigvideo" => Tr.R(Lang.Vm.HealthBigVideo),
+            "similar" => Tr.R(Lang.Vm.HealthSimilar),
+            "duplicate" => Tr.R(Lang.Vm.HealthDuplicate),
+            _ => Tr.R(Lang.Vm.HealthCorrupt),
+        }, records.Count);
+        StatusLine = Tr.F(Lang.Vm.HealthBrowseFormat, records.Count);
         await Task.CompletedTask;
     }
 
@@ -2261,11 +2263,11 @@ public partial class GalleryAppViewModel : ShellViewModel
     {
         var session = _session!;
         var progress = new Progress<ScanReport>(report =>
-            StatusLine = $"扫描中… 已入库 {report.Upserted} 个");
+            StatusLine = Tr.F(Lang.Vm.ScanProgressFormat, report.Upserted));
         var report = await session.Scanner.ScanAsync(session.PhotoRoot, session.Store, progress);
         _totalVisible = session.Store.CountVisibleAssets();
         RefreshMonths();
-        StatusLine = $"扫描完成:入库 {report.Upserted},移入回收站 {report.Removed},可见 {_totalVisible} 张";
+        StatusLine = Tr.F(Lang.Vm.ScanDoneFormat, report.Upserted, report.Removed, _totalVisible);
     }
 
     private async Task LoadNextPageAsync()
@@ -2311,7 +2313,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                     lastMonth = monthKey;
                     var count = Months.FirstOrDefault(m => m.Month == monthKey).Count;
                     Rows.Add(PhotoRowViewModel.MonthHeader(
-                        $"{monthKey[..4]}年{monthKey[5..]}月 · {count} 张"));
+                        Tr.F(Lang.Vm.MonthHeaderFormat, monthKey[..4], monthKey[5..], count)));
                 }
             }
 
@@ -2373,9 +2375,9 @@ public partial class GalleryAppViewModel : ShellViewModel
         _lastHeaderMonth = null;
         SelectedAlbumId = albumId;
         var name = albumId is null
-            ? "全部"
-            : Albums.FirstOrDefault(a => a.Id == albumId)?.Name ?? "相簿";
-        AlbumLabel = $"相簿:{name}";
+            ? Tr.R(Lang.Main.AlbumAll)
+            : Albums.FirstOrDefault(a => a.Id == albumId)?.Name ?? Tr.R(Lang.Vm.AlbumFallback);
+        AlbumLabel = Tr.F(Lang.Vm.AlbumNamedFormat, name);
         MarkCurrentAlbum(albumId, null);
         await ReloadAsync();
     }
@@ -2414,8 +2416,8 @@ public partial class GalleryAppViewModel : ShellViewModel
         // 不切视图:保留当前网格与勾选,用户可直接「加入选中」。
         _activeAlbumId = id;
         SelectedAlbumId = id;
-        AlbumLabel = $"相簿:{name}";
-        StatusLine = $"已创建相簿「{name}」,勾选资产后点「加入选中」。";
+        AlbumLabel = Tr.F(Lang.Vm.AlbumNamedFormat, name);
+        StatusLine = Tr.F(Lang.Vm.AlbumCreatedFormat, name);
     }
 
     [RelayCommand]
@@ -2428,7 +2430,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         DeleteAlbumById(albumId);
-        StatusLine = "已删除相簿(资产不受影响)。";
+        StatusLine = Tr.R(Lang.Vm.AlbumDeleted);
     }
 
     private void DeleteAlbumById(string albumId)
@@ -2449,13 +2451,13 @@ public partial class GalleryAppViewModel : ShellViewModel
         var ids = GetSelectedIds().ToList();
         if (albumId is null || ids.Count == 0)
         {
-            StatusLine = ids.Count == 0 ? "先勾选要加入的资产。" : "先点击一个相簿芯片。";
+            StatusLine = ids.Count == 0 ? Tr.R(Lang.Vm.AddToAlbumSelectFirst) : Tr.R(Lang.Vm.AlbumChipFirst);
             return;
         }
 
         _session!.Store.AddToAlbum(albumId, ids);
         RefreshAlbums();
-        StatusLine = $"已加入 {ids.Count} 张到相簿。";
+        StatusLine = Tr.F(Lang.Vm.AlbumAddedFormat, ids.Count);
         await Task.CompletedTask;
     }
 
@@ -2472,7 +2474,7 @@ public partial class GalleryAppViewModel : ShellViewModel
 
         _session!.Store.RemoveFromAlbum(albumId, ids);
         RefreshAlbums();
-        StatusLine = $"已从相簿移除 {ids.Count} 张。";
+        StatusLine = Tr.F(Lang.Vm.AlbumRemovedFormat, ids.Count);
         await ReloadAsync();
     }
 
@@ -2486,7 +2488,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         // 常规视图操作一律退出体检浏览;回体检用芯片重进。
         _activeHealthIds = null;
         _activeHealthKind = null;
-        HealthLabel = "体检";
+        HealthLabel = Tr.R(Lang.Vm.Health);
         _activeKeyword = Keyword.Trim();
         ResetWindow();
         _reachedEnd = false;
@@ -2498,7 +2500,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                 ? _session.Store.CountDeleted()
                 : _session.Store.CountVisibleAssets(
                     _kindFilter, _favoriteFilter, NullIfEmpty(_activeKeyword));
-            StatusLine = $"当前 {(_trashMode ? "回收站 " : "")}{_totalVisible} 张";
+            StatusLine = Tr.F(_trashMode ? Lang.Vm.CountInTrashFormat : Lang.Vm.CountFormat, _totalVisible);
         }
         finally
         {
@@ -2512,7 +2514,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         Months.Clear();
         _monthCursor = -1;
         _activeMonth = null;
-        MonthLabel = "时间:全部";
+        MonthLabel = Tr.R(Lang.Vm.TimeAll);
         foreach (var (month, count) in _session?.Store.GetMonthCounts() ?? [])
         {
             Months.Add((month, count));

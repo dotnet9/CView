@@ -1,6 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Gallery.ViewModels;
 
 /// <summary>体检结论芯片:一类问题(模糊/超大视频/相似/重复/损坏)与张数,点击浏览。</summary>
@@ -29,7 +32,7 @@ public partial class HealthGroupViewModel : ObservableObject
     public partial int LiveCount { get; private set; }
 
     /// <summary>芯片文案 = 标题 + 存活数;标题里已有体检时计数,删除后以 LiveCount 为准。</summary>
-    public string Display => LiveCount > 0 && LiveCount != AssetIds.Count ? $"{Title}·在库 {LiveCount}" : Title;
+    public string Display => LiveCount > 0 && LiveCount != AssetIds.Count ? Tr.F(Lang.Vm.HealthLiveFormat, Title, LiveCount) : Title;
 
     [RelayCommand]
     private void Select() => _select(this);

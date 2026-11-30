@@ -7,6 +7,9 @@ using SkiaSharp;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Gallery.ViewModels;
 
 /// <summary>
@@ -15,7 +18,7 @@ namespace CView.Modules.Gallery.ViewModels;
 /// </summary>
 public partial class EditorViewModel : ObservableObject
 {
-    private static readonly string[] CurvePresets = ["无", "提亮", "压暗"];
+    private static readonly string[] CurvePresets = [Tr.R(Lang.Vm.CurvePresetNone), Tr.R(Lang.Vm.CurvePresetBrighten), Tr.R(Lang.Vm.CurvePresetDarken)];
 
     private readonly SKBitmap _full;
     private readonly SKBitmap _previewSource;
@@ -27,7 +30,7 @@ public partial class EditorViewModel : ObservableObject
     {
         _filePath = filePath;
         using var decoded = SKBitmap.Decode(File.ReadAllBytes(filePath))
-            ?? throw new InvalidDataException("编辑器无法解码该图片。");
+            ?? throw new InvalidDataException(Tr.R(Lang.Vm.EditorDecodeFailed));
         _full = decoded.Copy();
         _previewSource = MakePreview(_full, 1100);
         Title = Path.GetFileName(filePath);
@@ -56,23 +59,23 @@ public partial class EditorViewModel : ObservableObject
 
     /// <summary>曲线档位标签;点按循环 无 → 提亮 → 压暗。</summary>
     [ObservableProperty]
-    public partial string CurveLabel { get; private set; } = "曲线:无";
+    public partial string CurveLabel { get; private set; } = Tr.R(Lang.Vm.CurveNone);
 
     /// <summary>几何变换标签(旋转步数 + 镜像)。</summary>
     [ObservableProperty]
-    public partial string TransformLabel { get; private set; } = "几何:原样";
+    public partial string TransformLabel { get; private set; } = Tr.R(Lang.Vm.GeometryOriginal);
 
     /// <summary>LUT 标签(导入 .cube 后显示文件名)。</summary>
     [ObservableProperty]
-    public partial string CubeLabel { get; private set; } = "LUT:无";
+    public partial string CubeLabel { get; private set; } = Tr.R(Lang.Vm.LutNone);
 
     /// <summary>HSL 标签(任一通道非零显示概要)。</summary>
     [ObservableProperty]
-    public partial string HslLabel { get; private set; } = "HSL:无";
+    public partial string HslLabel { get; private set; } = Tr.R(Lang.Vm.HslNone);
 
     /// <summary>裁剪标签(未设/百分比)。</summary>
     [ObservableProperty]
-    public partial string CropLabel { get; private set; } = "裁剪:未设";
+    public partial string CropLabel { get; private set; } = Tr.R(Lang.Vm.CropUnset);
 
     // —— 裁剪矩形(归一化 0..1,相对渲染预览所见坐标系;另存时按全分辨率折算) ——
     [ObservableProperty]
@@ -120,7 +123,7 @@ public partial class EditorViewModel : ObservableObject
         new CView.Core.Imaging.HslChannelShift[8];
 
     /// <summary>八通道名(与 HslMixer.Centers 同序)。</summary>
-    public static readonly string[] HslChannelNames = ["红", "橙", "黄", "绿", "青", "蓝", "紫", "品红"];
+    public static readonly string[] HslChannelNames = [Tr.R(Lang.Vm.HslRed), Tr.R(Lang.Vm.HslOrange), Tr.R(Lang.Vm.HslYellow), Tr.R(Lang.Vm.HslGreen), Tr.R(Lang.Vm.HslCyan), Tr.R(Lang.Vm.HslBlue), Tr.R(Lang.Vm.HslPurple), Tr.R(Lang.Vm.HslMagenta)];
 
     partial void OnBrightnessChanged(float value) => QueuePreview();
     partial void OnContrastChanged(float value) => QueuePreview();
@@ -142,7 +145,7 @@ public partial class EditorViewModel : ObservableObject
         CropY = Math.Clamp(y, 0f, 1f);
         CropW = Math.Clamp(w, 0f, 1f);
         CropH = Math.Clamp(h, 0f, 1f);
-        StatusHint = "已框选裁剪;另存副本生效。";
+        StatusHint = Tr.R(Lang.Vm.CropSelected);
     }
 
     /// <summary>清除裁剪。</summary>
@@ -150,14 +153,14 @@ public partial class EditorViewModel : ObservableObject
     private void ClearCrop()
     {
         CropX = CropY = CropW = CropH = 0;
-        StatusHint = "已清除裁剪框。";
+        StatusHint = Tr.R(Lang.Vm.CropCleared);
     }
 
     private void RefreshCropLabel()
     {
         CropLabel = HasCrop
-            ? $"裁剪:{CropW * 100:F0}% × {CropH * 100:F0}%"
-            : "裁剪:未设";
+            ? Tr.F(Lang.Vm.CropPercentFormat, CropW * 100, CropH * 100)
+            : Tr.R(Lang.Vm.CropUnset);
     }
     partial void OnHslSatChanged(float value) => SaveHslChannel();
     partial void OnHslLumChanged(float value) => SaveHslChannel();
@@ -188,9 +191,9 @@ public partial class EditorViewModel : ObservableObject
         var touched = HslChannelNames
             .Select((name, i) => (name, shift: _hsl[i]))
             .Where(p => !p.shift.IsIdentity)
-            .Select(p => $"{p.name}")
+            .Select(p => p.name)
             .ToList();
-        HslLabel = touched.Count == 0 ? "HSL:无" : $"HSL:{string.Join("/", touched)}";
+        HslLabel = touched.Count == 0 ? Tr.R(Lang.Vm.HslNone) : Tr.F(Lang.Vm.HslJoinedFormat, string.Join("/", touched));
     }
 
     /// <summary>选 HSL 通道(通道芯片)。</summary>
@@ -215,7 +218,7 @@ public partial class EditorViewModel : ObservableObject
     private void CycleCurve()
     {
         _curveIndex = (_curveIndex + 1) % CurvePresets.Length;
-        CurveLabel = $"曲线:{CurvePresets[_curveIndex]}";
+        CurveLabel = Tr.F(Lang.Vm.CurveFormat, CurvePresets[_curveIndex]);
         QueuePreview();
     }
 
@@ -242,21 +245,21 @@ public partial class EditorViewModel : ObservableObject
         try
         {
             _cube = CView.Core.Imaging.CubeLut.Parse(File.ReadAllText(path));
-            CubeLabel = $"LUT:{Path.GetFileNameWithoutExtension(path)}({_cube.Size}³)";
+            CubeLabel = Tr.F(Lang.Vm.LutFileFormat, Path.GetFileNameWithoutExtension(path), _cube.Size);
             QueuePreview();
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
-            StatusHint = $"LUT 导入失败:{ex.Message}";
+            StatusHint = Tr.F(Lang.Vm.LutImportFailedFormat, ex.Message);
         }
     }
 
     private void RefreshTransformLabel()
     {
-        var rotation = _rotationQuarter == 0 ? string.Empty : $"旋转 {_rotationQuarter * 90}°";
-        var flip = _flipH ? " · 镜像" : string.Empty;
-        TransformLabel = "几何:" + (rotation.Length == 0 && flip.Length == 0
-            ? "原样"
+        var rotation = _rotationQuarter == 0 ? string.Empty : Tr.F(Lang.Vm.RotationFormat, _rotationQuarter * 90);
+        var flip = _flipH ? Tr.R(Lang.Vm.MirrorSuffix) : string.Empty;
+        TransformLabel = Tr.R(Lang.Vm.GeometryPrefix) + (rotation.Length == 0 && flip.Length == 0
+            ? Tr.R(Lang.Vm.GeometryPlain)
             : $"{rotation}{flip}".TrimStart(' ', '·'));
     }
 
@@ -265,11 +268,11 @@ public partial class EditorViewModel : ObservableObject
     {
         Brightness = Contrast = Saturation = Temperature = 0;
         _curveIndex = 0;
-        CurveLabel = "曲线:无";
+        CurveLabel = Tr.R(Lang.Vm.CurveNone);
         _rotationQuarter = 0;
         _flipH = _flipV = false;
         _cube = null;
-        CubeLabel = "LUT:无";
+        CubeLabel = Tr.R(Lang.Vm.LutNone);
         Array.Clear(_hsl);
         HslHue = HslSat = HslLum = 0;
         RefreshHslLabel();
@@ -277,14 +280,14 @@ public partial class EditorViewModel : ObservableObject
         RefreshCropLabel();
         RefreshTransformLabel();
         RenderPreview();
-        StatusHint = "已重置。";
+        StatusHint = Tr.R(Lang.Vm.ResetDone);
     }
 
     /// <summary>另存副本:全分辨率 PNG 写回同目录「原名-edited.png」,监听器会自动收进库。</summary>
     [RelayCommand]
     private async Task SaveCopyAsync()
     {
-        StatusHint = "渲染全分辨率中…";
+        StatusHint = Tr.R(Lang.Vm.RenderingFull);
         var source = _filePath;
         var (adjustments, curve, transform, cube, hsl, crop) = CurrentEdit();
         try
@@ -298,11 +301,11 @@ public partial class EditorViewModel : ObservableObject
                 File.WriteAllBytes(target, bytes);
                 return target;
             });
-            StatusHint = $"已另存副本:{Path.GetFileName(target)};稍后自动进库。";
+            StatusHint = Tr.F(Lang.Vm.SavedCopyFormat, Path.GetFileName(target));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            StatusHint = $"另存失败:{ex.Message}";
+            StatusHint = Tr.F(Lang.Vm.SaveFailedFormat, ex.Message);
         }
     }
 

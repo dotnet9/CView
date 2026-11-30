@@ -7,6 +7,9 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Gallery.ViewModels;
 
 /// <summary>
@@ -82,7 +85,7 @@ public partial class ViewerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(SlideshowLabel))]
     public partial int SlideshowSeconds { get; private set; }
 
-    public string SlideshowLabel => SlideshowSeconds == 0 ? "▶ 幻灯" : $"⏸ 幻灯 {SlideshowSeconds}s";
+    public string SlideshowLabel => SlideshowSeconds == 0 ? Tr.R(Lang.Vm.SlideshowStart) : Tr.F(Lang.Vm.SlideshowStopFormat, SlideshowSeconds);
 
     /// <summary>幻灯开停;窗口监听该属性变化起停定时器。</summary>
     [RelayCommand]
