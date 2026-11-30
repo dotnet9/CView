@@ -5,6 +5,8 @@
          dotnet build -p:CVIEW_MOBILE=true -f net11.0-android   (Windows 可构建可部署)
          dotnet build -p:CVIEW_IOS=true    -f net11.0-ios       (Windows 仅编译;打包须 macOS) -->
     <TargetFrameworks>net11.0</TargetFrameworks>
+    <!-- Android 包名(缺失时默认拼出 CViewer.CViewer 这类错包名) -->
+    <ApplicationId Condition="'$(TargetFramework)' == 'net11.0-android'">com.dotnet9.cviewer</ApplicationId>
     <TargetFrameworks Condition="'$(CVIEW_MOBILE)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
     <TargetFrameworks Condition="'$(CVIEW_IOS)' == 'true'">net11.0;net11.0-ios</TargetFrameworks>
     <RuntimeIdentifiers Condition="'$(CVIEW_IOS)' == 'true'">iossimulator-x64;ios-arm64</RuntimeIdentifiers>
