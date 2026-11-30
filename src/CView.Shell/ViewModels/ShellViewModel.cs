@@ -439,6 +439,7 @@ public partial class ShellViewModel : ObservableObject
             McpPort = Mcp.CommittedConfig.Port,
             McpToken = Mcp.CommittedConfig.Token,
             McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
+            Language = LanguagePreference,
         });
         if (CurrentModule is "tv" or "cinema" && !IsModuleEnabled(CurrentModule))
         {
@@ -479,9 +480,38 @@ public partial class ShellViewModel : ObservableObject
         AiToolMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeToolMode(app.AiToolMode);
         AiRolePrompt = app.AiRolePrompt ?? string.Empty;
         LocalLlm.LoadFromSettings(app);
+        LanguagePreference = string.IsNullOrEmpty(app.Language) ? "zh-CN" : app.Language;
+        Localization.LangBootstrap.SetCulture(LanguagePreference);
         RebuildNavItems();
         PushAiRuntimeBoundary();
     }
+
+    /// <summary>界面语言偏好(zh-CN / en-US);设置页语言选择器读写。</summary>
+    [ObservableProperty]
+    public partial string LanguagePreference { get; set; } = "zh-CN";
+
+    public bool IsChineseLanguage => LanguagePreference == "zh-CN";
+
+    /// <summary>切换界面语言:即时生效(XAML 标记扩展绑 Culture 热刷新),重建导航标签并落盘。</summary>
+    [RelayCommand]
+    public void ApplyLanguage(string culture)
+    {
+        if (string.IsNullOrWhiteSpace(culture) || culture == LanguagePreference)
+        {
+            return;
+        }
+
+        LanguagePreference = culture;
+        Localization.LangBootstrap.SetCulture(culture);
+        OnPropertyChanged(nameof(IsChineseLanguage));
+        RebuildNavItems();
+        OnPropertyChanged(nameof(LibraryStatusLine));
+        // 只落语言偏好,不把设置页未保存的草稿一起写盘。
+        var app = _settings.Load();
+        _settings.Save(app with { Language = culture });
+    }
+
+    partial void OnLanguagePreferenceChanged(string value) => OnPropertyChanged(nameof(IsChineseLanguage));
 
     /// <summary>打开欢迎窗。</summary>
     [RelayCommand]

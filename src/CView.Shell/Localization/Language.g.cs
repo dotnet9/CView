@@ -189,6 +189,9 @@ public static class Language
         public const string ApprovalHint = "Localization.CView_Shell.Settings.ApprovalHint";
         public const string CopyHttpLabel = "Localization.CView_Shell.Settings.CopyHttpLabel";
         public const string CopyStdioLabel = "Localization.CView_Shell.Settings.CopyStdioLabel";
+        public const string LangEn = "Localization.CView_Shell.Settings.LangEn";
+        public const string LangZh = "Localization.CView_Shell.Settings.LangZh";
+        public const string LanguageLabel = "Localization.CView_Shell.Settings.LanguageLabel";
         public const string LibraryCurrent = "Localization.CView_Shell.Settings.LibraryCurrent";
         public const string LibraryNone = "Localization.CView_Shell.Settings.LibraryNone";
         public const string LocalLlmDelete = "Localization.CView_Shell.Settings.LocalLlmDelete";

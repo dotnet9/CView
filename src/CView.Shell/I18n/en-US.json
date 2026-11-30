@@ -227,7 +227,10 @@
         "McpConfigHint": "Client config (HTTP, paste into Claude Desktop / Cursor mcpServers):",
         "McpCopyHttp": "Copy HTTP config",
         "McpCopyStdio": "Copy stdio config",
-        "McpPrivacyHint": "Listens on loopback only; all calls (including denials) are written to a local audit file."
+        "McpPrivacyHint": "Listens on loopback only; all calls (including denials) are written to a local audit file.",
+        "LanguageLabel": "Language",
+        "LangZh": "中文",
+        "LangEn": "English"
       }
     }
   }

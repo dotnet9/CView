@@ -17,6 +17,22 @@
     <ProjectReference Include="..\..\src\CView.Core\CView.Core.csproj" />
     <ProjectReference Include="..\..\src\CView.Infrastructure\CView.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CView.Playback\CView.Playback.csproj" />
+    <ProjectReference Include="..\..\src\CView.Shell\CView.Shell.csproj" />
+    <ProjectReference Include="..\..\src\CView.Modules.Gallery\CView.Modules.Gallery.csproj" />
+    <ProjectReference Include="..\..\src\CView.Modules.Video\CView.Modules.Video.csproj" />
+    <ProjectReference Include="..\..\src\CView.Modules.Music\CView.Modules.Music.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 语言 JSON 拷到输出 I18n/<项目名>/,RunLocalizationChecks 直接注册扫描 -->
+    <Content Include="..\..\src\CView.Shell\I18n\**\*.json"
+             Link="I18n\CView.Shell\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\CView.Modules.Gallery\I18n\**\*.json"
+             Link="I18n\CView.Modules.Gallery\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\CView.Modules.Video\I18n\**\*.json"
+             Link="I18n\CView.Modules.Video\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\CView.Modules.Music\I18n\**\*.json"
+             Link="I18n\CView.Modules.Music\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

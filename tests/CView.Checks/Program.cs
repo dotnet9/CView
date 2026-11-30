@@ -124,6 +124,7 @@ RunCubeLutChecks();
 await RunPlaybackRouteChecks();
 RunLocalLlmChecks();
 await RunMcpChecks();
+RunLocalizationChecks();
 
 if (failures.Count == 0)
 {
@@ -266,6 +267,26 @@ void RunSettingsChecks()
     {
         // 临时文件清理失败不作为检查失败。
     }
+}
+
+void RunLocalizationChecks()
+{
+    // i18n 往返:四库 JSON 装载 + zh/en 双向切换(设置页语言选择器的底层断言)。
+    CView.Shell.Localization.LangBootstrap.Initialize();
+    var shell = CView.Shell.Localization.Language.Settings.Save;
+    var mgr = CodeWF.Toolkit.Lang.I18nManager.Instance;
+    Expect(mgr.GetResource(shell) == "保存设置", "Shell zh-CN 资源命中(默认)");
+    CView.Shell.Localization.LangBootstrap.SetCulture("en-US");
+    Expect(mgr.GetResource(shell) == "Save Settings", "Shell en-US 切换命中");
+    Expect(mgr.GetResource(CView.Modules.Music.Localization.Language.Settings.Rescan) == "Rescan Library",
+        "Music en-US 资源命中");
+    Expect(mgr.GetResource(CView.Modules.Video.Localization.Language.Tv.Play) == "▶ Play",
+        "Video en-US 资源命中");
+    Expect(mgr.GetResource(CView.Modules.Gallery.Localization.Language.Vm.Health) == "Health",
+        "Gallery en-US 资源命中");
+    CView.Shell.Localization.LangBootstrap.SetCulture("zh-CN");
+    Expect(mgr.GetResource(CView.Modules.Music.Localization.Language.Settings.Rescan) == "重扫曲库",
+        "Music 切回 zh-CN");
 }
 
 void RunMusicChecks()

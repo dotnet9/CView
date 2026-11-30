@@ -227,7 +227,10 @@
         "McpConfigHint": "客户端配置(HTTP,复制到 Claude Desktop / Cursor 的 mcpServers):",
         "McpCopyHttp": "复制 HTTP 配置",
         "McpCopyStdio": "复制 stdio 配置",
-        "McpPrivacyHint": "只监听本机回环地址,数据不出机;所有调用(含拒绝与失败)记入本机审计文件。"
+        "McpPrivacyHint": "只监听本机回环地址,数据不出机;所有调用(含拒绝与失败)记入本机审计文件。",
+        "LanguageLabel": "语言",
+        "LangZh": "中文",
+        "LangEn": "English"
       }
     }
   }
