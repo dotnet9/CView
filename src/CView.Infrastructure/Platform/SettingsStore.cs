@@ -31,29 +31,42 @@ public sealed record AppSettings(
     public IReadOnlyList<string> Modules => EnabledModules is { Count: > 0 } list ? list : AllModules;
 }
 
-/// <summary>JSON 文件存取;文件损坏时回退默认值,不让坏文件挡住启动。</summary>
+/// <summary>
+/// JSON 文件存取;文件损坏时回退默认值,不让坏文件挡住启动。
+/// 分产品设置文件:首启缺文件时可回落读旧版统一 settings.json(基础段迁移,保存写新文件)。
+/// </summary>
 public sealed class SettingsStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     private readonly string _filePath;
+    private readonly string? _fallbackPath;
+    private readonly int _defaultMcpPort;
 
-    public SettingsStore(string filePath) => _filePath = filePath;
+    public SettingsStore(string filePath, string? fallbackPath = null, int defaultMcpPort = 17900)
+    {
+        _filePath = filePath;
+        _fallbackPath = fallbackPath;
+        _defaultMcpPort = defaultMcpPort;
+    }
 
     public AppSettings Load()
     {
         try
         {
-            if (!File.Exists(_filePath))
+            var path = File.Exists(_filePath) ? _filePath : _fallbackPath;
+            if (path is null || !File.Exists(path))
             {
-                return new AppSettings(null);
+                return new AppSettings(null) { McpPort = _defaultMcpPort };
             }
 
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_filePath)) ?? new AppSettings(null);
+            var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings(null);
+            // 没存过 MCP 端口时按产品默认(三个产品并行跑 MCP 不撞端口)。
+            return loaded.McpPort is null or 0 ? loaded with { McpPort = _defaultMcpPort } : loaded;
         }
         catch (JsonException)
         {
-            return new AppSettings(null);
+            return new AppSettings(null) { McpPort = _defaultMcpPort };
         }
     }
 

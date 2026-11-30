@@ -1,0 +1,15 @@
+<ArcWindow xmlns="https://github.com/avaloniaui"
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:vm="using:CView.Shell.ViewModels"
+          xmlns:views="using:CVideo.App.Views"
+          x:Class="CVideo.App.MainWindow"
+          x:DataType="vm:ShellViewModel"
+          Title="{Binding Title}"
+          Icon="/Assets/logo.ico"
+          Width="1280" Height="820"
+          WindowStartupLocation="CenterScreen">
+
+  <!-- ArcWindow 自绘标题栏:PerMonitorV2 清单 + NativeControlHost(电视页)依赖此宿主。 -->
+  <views:ProductShellView />
+
+</ArcWindow>

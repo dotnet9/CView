@@ -17,6 +17,17 @@ public enum AiToolRisk
     High,
 }
 
+/// <summary>工具归属模块:分产品工具箱按此过滤(CViewer=图库 / CVideo=影院+资源+电视 / CMusic=音乐)。</summary>
+public enum AiToolModule
+{
+    Gallery,
+    Cinema,
+    Resource,
+    Tv,
+    NetCinema,
+    Music,
+}
+
 /// <summary>候选优先级:1 核心(fast 档可见)/ 2 扩展(standard 档追加)/ 3 深水(deep 档全量)。</summary>
 public enum AiToolPriority
 {
@@ -25,8 +36,9 @@ public enum AiToolPriority
     Deep = 3,
 }
 
-/// <summary>一个 AI 工具:定义 + 读写类别 + 风险级 + 候选档位。</summary>
-public sealed record AiToolSpec(AiToolDef Def, AiToolKind Kind, AiToolRisk Risk, AiToolPriority Priority)
+/// <summary>一个 AI 工具:定义 + 读写类别 + 风险级 + 候选档位 + 归属模块。</summary>
+public sealed record AiToolSpec(AiToolDef Def, AiToolKind Kind, AiToolRisk Risk, AiToolPriority Priority,
+    AiToolModule Module = AiToolModule.Gallery)
 {
     /// <summary>写操作在「逐项审批」档一律询问(兼容旧判断入口)。</summary>
     public bool NeedsApproval => Kind == AiToolKind.Write;
@@ -93,7 +105,101 @@ public static class AiPolicy
 internal static class AiToolCatalog
 {
     /// <summary>图库根录下的完整目录;顺序即五模块分组。</summary>
-    public static IReadOnlyList<AiToolSpec> Build() =>
+    /// <summary>工具名 → 归属模块(目录里按分组排列,这里集中登记;新工具漏登记会直接抛错暴露)。</summary>
+    private static readonly IReadOnlyDictionary<string, AiToolModule> ToolModules =
+        new Dictionary<string, AiToolModule>
+        {
+            // 图库
+            ["get_stats"] = AiToolModule.Gallery,
+            ["search_photos"] = AiToolModule.Gallery,
+            ["get_photo_detail"] = AiToolModule.Gallery,
+            ["list_recent"] = AiToolModule.Gallery,
+            ["list_favorites"] = AiToolModule.Gallery,
+            ["list_videos"] = AiToolModule.Gallery,
+            ["list_months"] = AiToolModule.Gallery,
+            ["list_photos_by_month"] = AiToolModule.Gallery,
+            ["list_keywords"] = AiToolModule.Gallery,
+            ["list_deleted"] = AiToolModule.Gallery,
+            ["list_albums"] = AiToolModule.Gallery,
+            ["get_album_photos"] = AiToolModule.Gallery,
+            ["list_smart_albums"] = AiToolModule.Gallery,
+            ["preview_smart_album"] = AiToolModule.Gallery,
+            ["get_analysis_tags"] = AiToolModule.Gallery,
+            ["get_ai_progress"] = AiToolModule.Gallery,
+            ["find_by_sha256"] = AiToolModule.Gallery,
+            ["get_duplicates_report"] = AiToolModule.Gallery,
+            ["list_large_files"] = AiToolModule.Gallery,
+            ["get_watch_history"] = AiToolModule.Gallery,
+            ["get_storage_overview"] = AiToolModule.Gallery,
+            ["play_media"] = AiToolModule.Gallery,
+            ["favorite_photos"] = AiToolModule.Gallery,
+            ["tag_photos"] = AiToolModule.Gallery,
+            ["remove_keyword"] = AiToolModule.Gallery,
+            ["add_to_album"] = AiToolModule.Gallery,
+            ["remove_from_album"] = AiToolModule.Gallery,
+            ["create_album"] = AiToolModule.Gallery,
+            ["rename_album"] = AiToolModule.Gallery,
+            ["delete_album"] = AiToolModule.Gallery,
+            ["set_album_cover"] = AiToolModule.Gallery,
+            ["create_smart_album"] = AiToolModule.Gallery,
+            ["delete_smart_album"] = AiToolModule.Gallery,
+            ["delete_photos"] = AiToolModule.Gallery,
+            ["restore_photos"] = AiToolModule.Gallery,
+            ["run_health_check"] = AiToolModule.Gallery,
+            // 影院
+            ["search_movies"] = AiToolModule.Cinema,
+            ["get_movie_detail"] = AiToolModule.Cinema,
+            ["list_series"] = AiToolModule.Cinema,
+            ["list_episodes"] = AiToolModule.Cinema,
+            ["list_movies_by_genre"] = AiToolModule.Cinema,
+            ["list_favorite_movies"] = AiToolModule.Cinema,
+            ["list_recent_movies"] = AiToolModule.Cinema,
+            ["get_cinema_resume"] = AiToolModule.Cinema,
+            ["list_unmatched_movies"] = AiToolModule.Cinema,
+            ["list_missing_art"] = AiToolModule.Cinema,
+            ["play_episode"] = AiToolModule.Cinema,
+            ["favorite_movie"] = AiToolModule.Cinema,
+            ["rescan_cinema"] = AiToolModule.Cinema,
+            ["remove_movie_from_library"] = AiToolModule.Cinema,
+            // 网络资源
+            ["list_resource_sources"] = AiToolModule.Resource,
+            ["search_resource"] = AiToolModule.Resource,
+            ["get_resource_detail"] = AiToolModule.Resource,
+            ["get_resource_categories"] = AiToolModule.Resource,
+            ["list_bookmarks"] = AiToolModule.Resource,
+            ["play_resource"] = AiToolModule.Resource,
+            ["bookmark_resource"] = AiToolModule.Resource,
+            ["remove_bookmark"] = AiToolModule.Resource,
+            ["add_resource_source"] = AiToolModule.Resource,
+            ["delete_resource_source"] = AiToolModule.Resource,
+            // 电视
+            ["list_playlists"] = AiToolModule.Tv,
+            ["search_channels"] = AiToolModule.Tv,
+            ["get_epg_now"] = AiToolModule.Tv,
+            ["list_favorite_channels"] = AiToolModule.Tv,
+            ["list_recent_channels"] = AiToolModule.Tv,
+            ["favorite_channel"] = AiToolModule.Tv,
+            ["play_channel"] = AiToolModule.Tv,
+        };
+
+    public static IReadOnlyList<AiToolSpec> Build()
+    {
+        var tools = BuildCore();
+        var stamped = new List<AiToolSpec>(tools.Count);
+        foreach (var spec in tools)
+        {
+            if (!ToolModules.TryGetValue(spec.Def.Name, out var module))
+            {
+                throw new InvalidOperationException($"AI 工具 {spec.Def.Name} 未登记归属模块(ToolModules)。");
+            }
+
+            stamped.Add(spec with { Module = module });
+        }
+
+        return stamped;
+    }
+
+    private static IReadOnlyList<AiToolSpec> BuildCore() =>
     [
         // —— 图库·只读(21) ——
         W("get_stats", AiToolKind.Read, 1,

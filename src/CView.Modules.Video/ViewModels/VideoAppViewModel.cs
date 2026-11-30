@@ -1,0 +1,202 @@
+using System.Collections.ObjectModel;
+using CView.Infrastructure.Interop;
+using CView.Infrastructure.Library;
+using CView.Infrastructure.Platform;
+using CView.Playback.Engine;
+using CView.Shell.ViewModels;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace CView.Modules.Video.ViewModels;
+
+/// <summary>
+/// 影视产品外壳:影院/网络影院/网络资源/电视四模块装配 + 内置源播种;
+/// 壳层导航与播放管线在 <see cref="ShellViewModel"/>。
+/// </summary>
+public partial class VideoAppViewModel : ShellViewModel
+{
+    public VideoAppViewModel(
+        ShellProduct product,
+        ILibrarySessionFactory sessionFactory,
+        Func<VideoPlayerSession> playerFactory,
+        SettingsStore settings)
+        : base(product, sessionFactory, playerFactory, settings)
+    {
+    }
+
+    /// <summary>电视模块(开库后创建)。</summary>
+    public TVViewModel? TvModule { get; private set; }
+
+    /// <summary>影院模块(开库后创建)。</summary>
+    public CinemaViewModel? CinemaModule { get; private set; }
+
+    /// <summary>网络资源模块(开库后创建)。</summary>
+    public ResourceViewModel? ResourceModule { get; private set; }
+
+    /// <summary>网络影院模块(开库后创建;CMS 源聚合海报墙)。</summary>
+    public NetworkCinemaViewModel? NetworkCinemaModule { get; private set; }
+
+    /// <summary>AI 助手模块(开库后创建,工具面 = 影院/资源/电视)。</summary>
+    public AiViewModel? AiModule { get; private set; }
+
+    /// <summary>CVideo 工具箱:影院 + 网络资源 + 电视(网络影院暂无独立工具)。</summary>
+    public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>
+        new HashSet<CView.Infrastructure.Intelligence.AiToolModule>
+        {
+            CView.Infrastructure.Intelligence.AiToolModule.Cinema,
+            CView.Infrastructure.Intelligence.AiToolModule.Resource,
+            CView.Infrastructure.Intelligence.AiToolModule.Tv,
+            CView.Infrastructure.Intelligence.AiToolModule.NetCinema,
+        };
+
+    /// <summary>CVideo 侧栏:媒体(影视)分区 + 更多。</summary>
+    protected override List<ShellNavItem> BuildNavItems() =>
+    [
+        new("", "媒体", "", isSection: true, accent: "CViewModeCinema"),
+        new("cinema", "影院", "Clapperboard"),
+        new("netcinema", "网络影院", "Film"),
+        new("resources", "网络资源", "Globe"),
+        new("tv", "网络电视", "Tv"),
+        ..base.BuildNavItems(),
+    ];
+
+    /// <summary>设置里的 TMDB Key:优先取影院模块的即时值。</summary>
+    protected override string? TmdbApiKeyForSettings() =>
+        CinemaModule is not null && CinemaModule.TmdbApiKey.Length > 0
+            ? CinemaModule.TmdbApiKey
+            : Settings.Load().TmdbApiKey;
+
+    /// <summary>导航前置钩子:进影院页时把影片目录增量导入一次。</summary>
+    protected override async Task OnNavigateModuleAsync(string module)
+    {
+        if (module != "cinema")
+        {
+            return;
+        }
+
+        var module0 = CinemaModule;
+        if (module0 is not null && module0.MoviesRoot is not null)
+        {
+            var cinema = Cinema!;
+            var count = await Task.Run(() => cinema.ImportFolder(module0.MoviesRoot));
+            module0.Reload();
+            if (count > 0)
+            {
+                module0.StatusLine = $"新入库 {count} 部";
+            }
+        }
+    }
+
+    /// <summary>模块随库重建:影视数据都在旁挂目录里。</summary>
+    protected override void ConstructModules()
+    {
+        var session = _session!;
+        TvModule = new TVViewModel(session.TV, _playerFactory, PlayFile, PlayLiveTv,
+            () => CView.Playback.Engine.VideoPlayerSession.CreateOnSharedCore());
+        CinemaModule = new CinemaViewModel(
+            session.Cinema, _settings, _playerFactory, session.Playback, PlayFile);
+        ResourceModule = new ResourceViewModel(session.Resources, _playerFactory, session.NetworkCinema);
+        NetworkCinemaModule = new NetworkCinemaViewModel(
+            session.NetworkCinema, session.Resources, _settings, session.Playback)
+        {
+            PlayerFactory = _playerFactory,
+        };
+        NetworkCinemaModule.BuildCategories();
+        NetworkCinemaModule.Reload();
+        var aiTools = new CView.Infrastructure.Intelligence.AiTools(
+            session.Store, session.PhotoRoot, session.Cinema, session.TV,
+            session.Resources, session.Playback, PlayFile);
+        _aiTools = aiTools;
+        AiModule = new AiViewModel(aiTools, _settings,
+            ProductToolModules(), Product.Brand);
+        OnPropertyChanged(nameof(TvModule));
+        OnPropertyChanged(nameof(CinemaModule));
+        OnPropertyChanged(nameof(ResourceModule));
+        OnPropertyChanged(nameof(NetworkCinemaModule));
+        OnPropertyChanged(nameof(AiModule));
+        // 内置源播种:数据目录缺就补(网页源/CMS 接口/电视播放列表),失败不影响开库。
+        _ = SeedBuiltinSourcesAsync();
+    }
+
+    /// <summary>
+    /// 内置源播种:清单文件首次运行复制到数据目录(之后以数据目录为准,更新不覆盖);
+    /// 库里对应表为空时才导入 —— 用户手动删过的源不会复活。
+    /// </summary>
+    private async Task SeedBuiltinSourcesAsync()
+    {
+        try
+        {
+            var session = _session;
+            if (session is null)
+            {
+                return;
+            }
+
+            var (cinemaPath, tvPath) = SourceSeeder.EnsureSeedFiles();
+
+            // 网页源(fofo/ikanpp/iyf)与 CMS 接口源。
+            if (session.NetworkCinema.GetWebSources().Count == 0
+                && SourceSeeder.ParseSeed(cinemaPath) is { } cinema)
+            {
+                foreach (var (item, target) in SourcesImportPlanner.Plan(cinema).Items)
+                {
+                    switch (target)
+                    {
+                        case SourcesImportTarget.WebCatalog when item.BaseUrl is not null
+                            && CView.Content.WebCatalog.WebCatalogProviders.IsSupportedKind(item.Kind):
+                            var root = item.BaseUrl.Trim().TrimEnd('/');
+                            session.NetworkCinema.AddWebSource(
+                                item.Kind!.ToLowerInvariant(),
+                                item.Name ?? root,
+                                root,
+                                CView.Content.WebCatalog.WebCatalogSupport.DefaultUserAgent,
+                                root + "/");
+                            break;
+                        case SourcesImportTarget.CmsApi when item.BaseUrl is not null:
+                            var api = SourcesImportPlanner.CmsApiUrl(item);
+                            if (api.Length > 0)
+                            {
+                                session.Resources.AddSource(item.Name ?? "内置CMS源", api);
+                            }
+
+                            break;
+                    }
+                }
+
+                ResourceModule?.ReloadSources();
+            }
+
+            // 电视播放列表:逐条拉 M3U 入库;网络失败留给下次开库(表空仍会重试)。
+            if (session.TV is { } tv && tv.GetPlaylists().Count == 0
+                && SourceSeeder.ParseSeed(tvPath) is { } tvFile)
+            {
+                using var http = new System.Net.Http.HttpClient();
+                foreach (var (item, target) in SourcesImportPlanner.Plan(tvFile).Items)
+                {
+                    if (target == SourcesImportTarget.Television && item.Url is not null)
+                    {
+                        try
+                        {
+                            var text = await http.GetStringAsync(item.Url);
+                            tv.ImportPlaylist(item.Name ?? "内置电视源", item.Url, text);
+                        }
+                        catch (Exception)
+                        {
+                            // 单源网络失败跳过,其余继续。
+                        }
+                    }
+                }
+
+                TvModule?.ReloadPlaylists();
+            }
+
+            if (session.NetworkCinema.GetWebSources().Count > 0 || session.TV is { } tvAfter && tvAfter.GetPlaylists().Count > 0)
+            {
+                StatusLine = "已载入内置影视源(网页源/CMS/电视),可在网络影院与电视页直接使用。";
+            }
+        }
+        catch (Exception)
+        {
+            // 播种失败不阻塞开库;表空时下次开库自动重试。
+        }
+    }
+}

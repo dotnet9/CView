@@ -1,0 +1,368 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using CView.Modules.Gallery.ViewModels;
+using CView.Shell.Views;
+using TKCode.Arc;
+
+namespace CView.Modules.Gallery.Views;
+
+/// <summary>
+/// 图库面板:网格与工具条、键盘操作、框选、拖拽导入、人物/场景覆盖层。
+/// 壳层导航之外的图库交互全在这里;查看器/命名对话框经 VM 事件弹出。
+/// </summary>
+public partial class GalleryView : UserControl
+{
+    private bool _rubberActive;
+    private bool _rubberMoved;
+    private bool _rubberAdditive;
+    private Point _rubberStart;
+    private IPointer? _capturedPointer;
+
+    private GalleryAppViewModel Vm => (GalleryAppViewModel)DataContext!;
+
+    public GalleryView()
+    {
+        InitializeComponent();
+
+        GridScroller.ScrollChanged += (_, _) =>
+        {
+            if (GridScroller.Extent.Height > 0 &&
+                GridScroller.Offset.Y + GridScroller.Viewport.Height >=
+                GridScroller.Extent.Height - GridScroller.Viewport.Height * 1.5)
+            {
+                Vm.LoadMore();
+            }
+        };
+
+        KeyDown += (_, e) =>
+        {
+            // 输入框聚焦时不抢按键(搜索/相簿名/关键词)。
+            var inTextBox = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+            switch (e.Key)
+            {
+                case Key.A when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                    Vm.SelectAll();
+                    e.Handled = true;
+                    break;
+                case Key.Delete when !inTextBox:
+                    _ = Vm.DeleteSelectedAsync();
+                    e.Handled = true;
+                    break;
+                case Key.Escape:
+                    Vm.ClearSelection();
+                    e.Handled = true;
+                    break;
+                case Key.Z when e.KeyModifiers.HasFlag(KeyModifiers.Control)
+                    && !e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                    _ = Vm.UndoCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    break;
+                case Key.Y when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                case Key.Z when e.KeyModifiers.HasFlag(KeyModifiers.Control)
+                    && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                    _ = Vm.RedoCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    break;
+                case Key.Left when !inTextBox:
+                    Vm.MoveSelection(-1, 0, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Right when !inTextBox:
+                    Vm.MoveSelection(1, 0, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Up when !inTextBox:
+                    Vm.MoveSelection(0, -1, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Down when !inTextBox:
+                    Vm.MoveSelection(0, 1, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                    break;
+                case Key.Enter or Key.Space when !inTextBox:
+                    _ = Vm.OpenSelectedAsync();
+                    e.Handled = true;
+                    break;
+                case Key.D0 or Key.NumPad0 when !inTextBox:
+                    Vm.SetRatingSelected(0);
+                    e.Handled = true;
+                    break;
+                case Key.D1 or Key.NumPad1 when !inTextBox:
+                    Vm.SetRatingSelected(1);
+                    e.Handled = true;
+                    break;
+                case Key.D2 or Key.NumPad2 when !inTextBox:
+                    Vm.SetRatingSelected(2);
+                    e.Handled = true;
+                    break;
+                case Key.D3 or Key.NumPad3 when !inTextBox:
+                    Vm.SetRatingSelected(3);
+                    e.Handled = true;
+                    break;
+                case Key.D4 or Key.NumPad4 when !inTextBox:
+                    Vm.SetRatingSelected(4);
+                    e.Handled = true;
+                    break;
+                case Key.D5 or Key.NumPad5 when !inTextBox:
+                    Vm.SetRatingSelected(5);
+                    e.Handled = true;
+                    break;
+                case Key.F when !inTextBox && !e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                    Vm.ToggleFlagSelected();
+                    e.Handled = true;
+                    break;
+            }
+        };
+
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is GalleryAppViewModel viewModel)
+            {
+                viewModel.ViewerReady += (_, viewer) => _ = AppDialogs.ShowModalAsync(this, new ViewerWindow(viewer));
+                // 收纳菜单触发的命名对话框:新建相簿 / 存为智能相簿。
+                viewModel.AlbumCreateRequested += async (_, _) =>
+                    await PromptNameAsync("新建相簿", "相簿名", viewModel.ConfirmCreateAlbumAsync);
+                viewModel.SmartAlbumSaveRequested += async (_, _) =>
+                    await PromptNameAsync("存为智能相簿", "智能相簿名(存当前筛选与排序)",
+                        viewModel.ConfirmSaveSmartAlbumAsync);
+            }
+        };
+    }
+
+    /// <summary>名字输入对话框:确定后回调;取消/关闭不动。</summary>
+    private async Task PromptNameAsync(string title, string label, Func<string, Task> confirm)
+    {
+        var input = new Input
+        {
+            PlaceholderText = label,
+            MinWidth = 260,
+        };
+        var result = await TKCode.Arc.Dialog.ShowAsync(this, title, content: input, actions:
+        [
+            new DialogAction("取消", null, ButtonVariant.Ghost),
+            new DialogAction("确定", true, ButtonVariant.Primary),
+        ]);
+        if (result is true && !string.IsNullOrWhiteSpace(input.Text))
+        {
+            await confirm(input.Text.Trim());
+        }
+    }
+
+    // —— 框选 ——
+
+    private void OnGalleryPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        // 按在卡片上时单击交给卡片的 Tapped;拖过阈值升级成框选。
+        _rubberActive = true;
+        _rubberMoved = false;
+        _rubberAdditive = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        _rubberStart = e.GetPosition(RubberCanvas);
+        _capturedPointer = e.Pointer;
+        e.Pointer.Capture(RubberCanvas);
+        e.Handled = false;
+    }
+
+    private void OnGalleryPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_rubberActive || !e.GetCurrentPoint(RubberCanvas).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var now = e.GetPosition(RubberCanvas);
+        if (!_rubberMoved && Math.Abs(now.X - _rubberStart.X) < 4 && Math.Abs(now.Y - _rubberStart.Y) < 4)
+        {
+            return; // 位移过小当点击,不画框不清选区。
+        }
+
+        _rubberMoved = true;
+        if (!_rubberAdditive)
+        {
+            Vm.ClearSelection();
+        }
+
+        var rect = new Rect(
+            Math.Min(_rubberStart.X, now.X), Math.Min(_rubberStart.Y, now.Y),
+            Math.Abs(now.X - _rubberStart.X), Math.Abs(now.Y - _rubberStart.Y));
+        Canvas.SetLeft(RubberRect, rect.X);
+        Canvas.SetTop(RubberRect, rect.Y);
+        RubberRect.Width = rect.Width;
+        RubberRect.Height = rect.Height;
+        RubberRect.IsVisible = true;
+
+        foreach (var cell in GridScroller.GetVisualDescendants().OfType<PhotoCell>())
+        {
+            if (cell.ViewModel is { } vm && CellRectInCanvas(cell) is { } cellRect)
+            {
+                vm.IsSelected = rect.Intersects(cellRect);
+            }
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnGalleryPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_rubberActive)
+        {
+            return;
+        }
+
+        _rubberActive = false;
+        RubberRect.IsVisible = false;
+        _capturedPointer?.Capture(null);
+        _capturedPointer = null;
+        e.Handled = _rubberMoved; // 真框选吃掉释放,避免触发卡片单击。
+    }
+
+    /// <summary>卡片在框选画布坐标系里的矩形;未连接的(虚拟化回收中)返回 null。</summary>
+    private Rect? CellRectInCanvas(PhotoCell cell)
+    {
+        try
+        {
+            if (cell.TransformToVisual(RubberCanvas) is not { } matrix)
+            {
+                return null;
+            }
+
+            var topLeft = matrix.Transform(new Point(0, 0));
+            return new Rect(topLeft, cell.Bounds.Size);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    // —— 拖拽导入 ——
+
+    private void OnGalleryDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File)
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnGalleryDrop(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(DataFormat.File))
+        {
+            return;
+        }
+
+        var files = e.DataTransfer.TryGetFiles()?
+            .Select(f => f.TryGetLocalPath())
+            .OfType<string>()
+            .ToList();
+        if (files is { Count: > 0 })
+        {
+            await Vm.ImportFilesAsync(files);
+        }
+
+        e.Handled = true;
+    }
+
+    // —— 工具条与右键 ——
+
+    private void OnFavoriteSelectedClicked(object? sender, RoutedEventArgs e) => Vm.ToggleFavoriteSelected();
+
+    private void OnKeywordSelectedClicked(object? sender, RoutedEventArgs e) => Vm.ToggleKeywordSelected();
+
+    private void OnRestoreSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.RestoreSelectedAsync();
+
+    /// <summary>排序菜单:CommandParameter 携带 PhotoSort。</summary>
+    private void OnSortMenuClicked(object? sender, MenuEntryClickedEventArgs e)
+    {
+        if (e.Entry.CommandParameter is CView.Infrastructure.Data.PhotoSort sort)
+        {
+            _ = Vm.SetSortAsync(sort);
+        }
+    }
+
+    /// <summary>筛选菜单:CommandParameter = all/image/video/favorite/trash + 评分/旗标/色标。</summary>
+    private void OnFilterMenuClicked(object? sender, MenuEntryClickedEventArgs e)
+    {
+        _ = e.Entry.CommandParameter switch
+        {
+            "image" => Vm.SetFilterAsync(CView.Core.Media.AssetKind.Image, null, trash: false),
+            "video" => Vm.SetFilterAsync(CView.Core.Media.AssetKind.Video, null, trash: false),
+            "favorite" => Vm.SetFilterAsync(null, true, trash: false),
+            "trash" => Vm.SetFilterAsync(null, null, trash: true),
+            "rating3" => Vm.SetFilterAsync(null, null, trash: false, ratingMin: 3),
+            "rating4" => Vm.SetFilterAsync(null, null, trash: false, ratingMin: 4),
+            "flag" => Vm.SetFilterAsync(null, null, trash: false, flag: 1),
+            "label-red" => Vm.SetFilterAsync(null, null, trash: false, label: "red"),
+            "label-orange" => Vm.SetFilterAsync(null, null, trash: false, label: "orange"),
+            "label-green" => Vm.SetFilterAsync(null, null, trash: false, label: "green"),
+            "label-blue" => Vm.SetFilterAsync(null, null, trash: false, label: "blue"),
+            _ => Vm.SetFilterAsync(null, null, trash: false),
+        };
+    }
+
+    /// <summary>网格菜单:CommandParameter 携带 GridMode。</summary>
+    private void OnGridMenuClicked(object? sender, MenuEntryClickedEventArgs e)
+    {
+        if (e.Entry.CommandParameter is GridMode mode)
+        {
+            _ = Vm.SetGridModeAsync(mode);
+        }
+    }
+
+    /// <summary>搜索框回车/提交。</summary>
+    private void OnSearchSubmitted(object? sender, RoutedEventArgs e)
+    {
+        if (sender is SearchField { Text: { } keyword })
+        {
+            Vm.Keyword = keyword;
+            _ = Vm.ApplyFiltersCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void OnCycleMonthClicked(object? sender, RoutedEventArgs e) => await Vm.CycleMonthAsync();
+
+    private async void OnHealthScanClicked(object? sender, RoutedEventArgs e) => await Vm.RunHealthScanCommand.ExecuteAsync(null);
+
+    private async void OnExitHealthClicked(object? sender, RoutedEventArgs e) => await Vm.OpenHealthGroupAsync(null);
+
+    /// <summary>打开人物覆盖层(或刷新分组)。</summary>
+    private async void OnPeopleClicked(object? sender, RoutedEventArgs e) => await Vm.OpenPeopleCommand.ExecuteAsync(null);
+
+    /// <summary>打开场景·时段覆盖层。</summary>
+    private async void OnScenesClicked(object? sender, RoutedEventArgs e) => await Vm.OpenScenesCommand.ExecuteAsync(null);
+
+    private void OnCloseScenesClicked(object? sender, RoutedEventArgs e) => Vm.CloseScenes();
+
+    /// <summary>点场景组:按该标签进关键词墙。</summary>
+    private void OnSceneGroupClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button { DataContext: SceneGroupViewModel group })
+        {
+            Vm.OpenSceneGroup(group.Tag);
+        }
+    }
+
+    private void OnExitPeopleClicked(object? sender, RoutedEventArgs e) => Vm.ExitPeople();
+
+    /// <summary>点脸小图:进对应照片的查看器。</summary>
+    private void OnFaceClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button button
+            && button.DataContext is CView.Modules.Gallery.ViewModels.FaceCropItemViewModel face)
+        {
+            face.Open();
+        }
+    }
+
+    private async void OnOpenAllAlbumsClicked(object? sender, RoutedEventArgs e) =>
+        await Vm.OpenAlbumAsync(null);
+}

@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.Modules.Gallery.ViewModels"
+             xmlns:shell="using:CView.Shell.Views"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.Modules.Gallery.Views.GallerySettingsView"
+             x:DataType="vm:GalleryAppViewModel">
+
+  <!-- CViewer 设置页:图库卡/缩略图档位/端侧智能/OCR/保险库/人脸 + 共享核心(外观/AI/LLM/MCP)。 -->
+  <ScrollViewer Padding="24,20">
+    <StackPanel Spacing="16" MaxWidth="640" HorizontalAlignment="Left">
+
+      <TextBlock Text="设置" FontSize="21" FontWeight="Bold"
+                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+
+      <!-- 图库 -->
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="图库" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock Text="{Binding LibraryPath, StringFormat='当前:{0}', FallbackValue='当前:未打开'}"
+                     TextWrapping="Wrap" Opacity="0.8"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="重新扫描" Variant="Secondary" Click="OnRescanClicked" />
+            <arc:Button Content="打开欢迎页 / 换图库" Click="OnWelcomeClicked" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- 缩略图档位 -->
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="缩略图档位" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button x:Name="ProfileSpace" Content="省空间" Click="OnProfileClicked" />
+            <arc:Button x:Name="ProfileBalanced" Content="均衡" Click="OnProfileClicked" />
+            <arc:Button x:Name="ProfileBig" Content="大空间" Click="OnProfileClicked" />
+          </StackPanel>
+          <TextBlock Text="档位随设置保存,渲染接线在后续单元生效。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 端侧智能 -->
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="端侧智能(SigLIP2)" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock x:Name="ModelStatus" TextWrapping="Wrap" Opacity="0.8"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="导入模型目录(ONNX)" Click="OnImportModelClicked" />
+            <arc:Button Content="识别未分析照片" Click="OnAnalyzeClicked" />
+            <arc:Button Content="卸载模型" Variant="Ghost" Click="OnUninstallModelClicked" />
+          </StackPanel>
+          <TextBlock Text="识别在本机完成;标签写入分析表并并入关键词,搜索与智能相簿即可命中。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 文字识别(PP-OCR) -->
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="文字识别(PP-OCR)" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock x:Name="OcrModelStatus" TextWrapping="Wrap" Opacity="0.8"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="导入模型目录(2 ONNX + 字典)" Click="OnImportOcrModelClicked" />
+            <arc:Button Content="识别图片文字" Click="OnOcrClicked" />
+            <arc:Button Content="卸载模型" Variant="Ghost" Click="OnUninstallOcrModelClicked" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="识别二维码/条码(免模型)" Click="OnBarcodeClicked" />
+            <arc:Button Content="识别图片物体(YOLO,自备模型)" Click="OnYoloClicked" />
+          </StackPanel>
+          <TextBlock Text="RapidOCR/PP-OCR 发布包:det + rec 两个 ONNX 与 ppocr_keys_v1.txt 放同一目录导入;识别文字并入关键词,截图即可搜索。全程本机完成。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 保险库备份 -->
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="保险库备份(SHA-256 清单增量)" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="选择目录并备份" Click="OnVaultBackupClicked" />
+            <arc:Button Content="校验备份" Variant="Ghost" Click="OnVaultVerifyClicked" />
+          </StackPanel>
+          <TextBlock Text="照片原件按清单增量拷贝到目标目录(不加密,旁挂数据与库文件不进备份);重跑自动跳过已备文件,校验按清单核对存在与体积。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 人脸聚类(YuNet + SFace) -->
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="人脸聚类(YuNet 检测 + SFace 嵌入)" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock x:Name="FaceModelStatus" TextWrapping="Wrap" Opacity="0.8"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="导入模型目录(2 ONNX)" Click="OnImportFaceModelClicked" />
+            <arc:Button Content="扫描人脸并聚类" Click="OnFaceClicked" />
+            <arc:Button Content="卸载模型" Variant="Ghost" Click="OnUninstallFaceModelClicked" />
+          </StackPanel>
+          <TextBlock Text="OpenCV Zoo 发布包:face_detection_yunet(小)+ face_recognition_sface(大)两个 ONNX 放同一目录导入;扫描后到图库「人物」页浏览分组、命名与合并。全程本机完成。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 共享核心:外观 / AI 助手 / 本地语言模型 / MCP -->
+      <shell:SettingsCoreView />
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

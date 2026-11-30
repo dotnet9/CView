@@ -1,11 +1,22 @@
 <Solution>
 
+  <!-- 共享层 -->
   <Project Path="src/CView.Core/CView.Core.csproj" />
   <Project Path="src/CView.Playback/CView.Playback.csproj" />
   <Project Path="src/CView.Content/CView.Content.csproj" />
   <Project Path="src/CView.Infrastructure/CView.Infrastructure.csproj" />
-  <Project Path="src/CView.App/CView.App.csproj" />
+  <Project Path="src/CView.Shell/CView.Shell.csproj" />
 
+  <!-- 功能层 -->
+  <Project Path="src/CView.Modules.Gallery/CView.Modules.Gallery.csproj" />
+  <Project Path="src/CView.Modules.Video/CView.Modules.Video.csproj" />
+
+  <!-- 产品薄壳 -->
+  <Project Path="src/CViewer.App/CViewer.App.csproj" />
+  <Project Path="src/CVideo.App/CVideo.App.csproj" />
+
+  <!-- 测试 -->
   <Project Path="tests/CView.Checks/CView.Checks.csproj" />
+  <Project Path="tests/CView.Snaps/CView.Snaps.csproj" />
 
 </Solution>

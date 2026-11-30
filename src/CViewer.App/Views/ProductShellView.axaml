@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:vm="using:CView.Modules.Gallery.ViewModels"
+               xmlns:shell="using:CView.Shell.Views"
+               xmlns:views="using:CViewer.App.Views"
+               xmlns:module="using:CView.Modules.Gallery.Views"
+               x:Class="CViewer.App.Views.ProductShellView"
+               x:DataType="vm:GalleryAppViewModel">
+
+  <!-- CViewer 壳 = 数据驱动侧栏 + 本产品模块面板(常驻,按导航切可见)。 -->
+  <Grid ColumnDefinitions="248,*">
+
+    <shell:ShellSidebarView Grid.Column="0" />
+
+    <Grid Grid.Column="1">
+      <module:GalleryView IsVisible="{Binding ShowGallery}" />
+
+      <Panel IsVisible="{Binding ShowAi}">
+        <shell:AiView DataContext="{Binding AiModule}" />
+      </Panel>
+
+      <Panel IsVisible="{Binding ShowSettings}">
+        <module:GallerySettingsView />
+      </Panel>
+    </Grid>
+
+  </Grid>
+
+</UserControl>

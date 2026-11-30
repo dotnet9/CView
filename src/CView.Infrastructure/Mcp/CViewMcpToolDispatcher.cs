@@ -48,14 +48,17 @@ public sealed class CViewMcpToolDispatcher : ICViewMcpToolDispatcher
         Func<string?> libraryPathProvider,
         Func<bool> requireConfirmation,
         IMcpConfirmationGate confirmationGate,
-        McpOperationAuditService audit)
+        McpOperationAuditService audit,
+        IReadOnlySet<AiToolModule>? modules = null)
     {
         _toolsProvider = toolsProvider;
         _libraryPathProvider = libraryPathProvider;
         _requireConfirmation = requireConfirmation;
         _confirmationGate = confirmationGate;
         _audit = audit;
-        _specs = AiToolCatalog.Build().ToDictionary(s => s.Def.Name, StringComparer.Ordinal);
+        var all = AiToolCatalog.Build();
+        _specs = (modules is null ? all : all.Where(s => modules.Contains(s.Module)))
+            .ToDictionary(s => s.Def.Name, StringComparer.Ordinal);
     }
 
     public ListToolsResult ListTools()

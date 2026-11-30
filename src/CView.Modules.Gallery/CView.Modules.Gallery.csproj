@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 图库功能层:网格/相簿/体检/人物/场景/查看器/编辑器 + 图库产品外壳 VM -->
+    <TargetFramework>net11.0</TargetFramework>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="TKCode.Arc" />
+    <PackageReference Include="TKCode.Arc.Icons.Lucide" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -10,9 +10,15 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using CView.App;
-using CView.App.ViewModels;
-using CView.App.Views;
+using CView.Modules.Gallery.ViewModels;
+using CView.Modules.Gallery.Views;
+using CView.Modules.Video.ViewModels;
+using CView.Modules.Video.Views;
+using CView.Shell;
+using CView.Shell.ViewModels;
+using CView.Shell.Views;
+using CViewer.App;
+using CVideo.App;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
@@ -28,10 +34,10 @@ Directory.CreateDirectory(outDir);
 // 注意:必须直接调 ConfigureApp(builder),不能 builder.With(ConfigureApp)——
 // Avalonia 的 With(Action<AppBuilder>) 会丢掉 UseArc 在 AfterSetup 里注册的安装回调,
 // 实测两者分别得到 2123 个设计令牌与 0 个令牌(控件全部裸奔)。
-var appBuilder = AppBuilder.Configure<App>()
+var appBuilder = AppBuilder.Configure<CViewer.App.App>()
     .UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
-CView.App.Program.ConfigureApp(appBuilder);
+ShellProgram.ConfigureApp(appBuilder);
 appBuilder.SetupWithoutStarting();
 
 var exitCode = 0;
@@ -77,43 +83,47 @@ static async Task<int> SnapAllAsync(string outDir)
     var movies = Path.Combine(root, "movies");
     GenerateMovies(movies);
 
-    var settings = new SettingsStore(Path.Combine(dataRoot, "settings.json"));
-    var vm = new MainWindowViewModel(
-        new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(), settings);
-    await vm.OpenLibraryAsync(photoRoot);
+    var galleryVm = new GalleryAppViewModel(CViewer.App.App.Product,
+        new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
+        new SettingsStore(Path.Combine(dataRoot, "settings.cviewer.json")));
+    await galleryVm.OpenLibraryAsync(photoRoot);
 
     // 造一批相簿/智能相簿,让芯片条有足够的条数暴露换行问题。
     foreach (var name in new[] { "旅行", "家庭", "2023 夏天", "宠物", "风景", "朋友聚会", "工作中", "孩子成长" })
     {
-        vm.NewAlbumName = name;
-        await vm.CreateAlbumAsync();
+        galleryVm.NewAlbumName = name;
+        await galleryVm.CreateAlbumAsync();
     }
 
-    await vm.OpenAlbumAsync(null);
-    vm.NewSmartAlbumName = "全部收藏";
-    await vm.SaveSmartAlbumCommand.ExecuteAsync(null);
+    await galleryVm.OpenAlbumAsync(null);
+    galleryVm.NewSmartAlbumName = "全部收藏";
+    await galleryVm.SaveSmartAlbumCommand.ExecuteAsync(null);
 
-    SeedTv(vm.TV!, photoRoot);
-    await vm.CinemaModule!.ScanFolderAsync(movies);
+    var videoVm = new VideoAppViewModel(CVideo.App.App.Product,
+        new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
+        new SettingsStore(Path.Combine(dataRoot, "settings.cvideo.json")));
+    await videoVm.OpenLibraryAsync(movies);
+    SeedTv(videoVm.TV!, photoRoot);
 
     var report = new StringBuilder();
     var clippedTotal = 0;
 
-    var window = new MainWindow { DataContext = vm };
-    window.Show();
+    var galleryWindow = new CViewer.App.MainWindow { DataContext = galleryVm };
+    galleryWindow.Show();
+    var videoWindow = new CVideo.App.MainWindow { DataContext = videoVm };
+    videoWindow.Show();
     await Task.Delay(2500);
 
     foreach (var (width, height) in new[] { (1360, 860), (1100, 700) })
     {
-        foreach (var module in new[] { "gallery", "cinema", "netcinema", "tv", "resources", "ai", "settings" })
+        foreach (var module in new[] { "gallery", "ai", "settings" })
         {
-            await vm.NavigateToAsync(module);
+            await galleryVm.NavigateToAsync(module);
             await SettleAsync();
             if (module == "ai")
             {
-                // 导航别的模块会经 SwitchLibrary 重建 AiModule:快照前原地种两条示例
-                // 对话(幂等),让 AI 快照覆盖 CView 版式 —— 右侧用户气泡 / 左侧助手头像行。
-                var ai = vm.AiModule!;
+                // 快照前原地种两条示例对话(幂等),让 AI 快照覆盖助手版式。
+                var ai = galleryVm.AiModule!;
                 ai.Messages.Clear();
                 ai.Messages.Add(AiChatItemViewModel.User("把去年的截图整理成相簿"));
                 ai.Messages.Add(AiChatItemViewModel.Assistant(
@@ -123,51 +133,65 @@ static async Task<int> SnapAllAsync(string outDir)
                 await SettleAsync();
             }
 
-            clippedTotal += await SnapAsync(window, $"{module}-{width}x{height}", outDir, width, height, report);
+            clippedTotal += await SnapAsync(galleryWindow, $"cviewer-{module}-{width}x{height}", outDir, width, height, report);
+        }
+
+        foreach (var module in new[] { "cinema", "netcinema", "resources", "tv", "ai", "settings" })
+        {
+            await videoVm.NavigateToAsync(module);
+            await SettleAsync();
+            clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-{width}x{height}", outDir, width, height, report);
         }
     }
 
-    await vm.NavigateToAsync("gallery");
+    await galleryVm.NavigateToAsync("gallery");
     await SettleAsync();
-    await vm.OpenPeopleAsync();
+    await galleryVm.OpenPeopleAsync();
     await SettleAsync();
-    clippedTotal += await SnapAsync(window, "gallery-people-1360x860", outDir, 1360, 860, report);
-    vm.ExitPeople();
-    await vm.OpenScenesAsync();
+    clippedTotal += await SnapAsync(galleryWindow, "gallery-people-1360x860", outDir, 1360, 860, report);
+    galleryVm.ExitPeople();
+    await galleryVm.OpenScenesAsync();
     await SettleAsync();
-    clippedTotal += await SnapAsync(window, "gallery-scenes-1360x860", outDir, 1360, 860, report);
-    vm.CloseScenes();
+    clippedTotal += await SnapAsync(galleryWindow, "gallery-scenes-1360x860", outDir, 1360, 860, report);
+    galleryVm.CloseScenes();
 
     // 深色外观各来一张主视图。
     // 注意:外观切换必须走 ArcThemeManager(ThemeSwitcher 的正路)——直接设 Application 的
     // RequestedThemeVariant 只会翻 x:ThemeDictionaries 字典,Arc 令牌不会重算,两半各亮各的。
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));    await SettleAsync();
-    foreach (var module in new[] { "gallery", "cinema", "netcinema", "tv" })
+    foreach (var module in new[] { "gallery" })
     {
-        await vm.NavigateToAsync(module);
+        await galleryVm.NavigateToAsync(module);
         await SettleAsync();
-        clippedTotal += await SnapAsync(window, $"{module}-dark-1360x860", outDir, 1360, 860, report);
+        clippedTotal += await SnapAsync(galleryWindow, $"{module}-dark-1360x860", outDir, 1360, 860, report);
+    }
+
+    foreach (var module in new[] { "cinema", "netcinema", "tv" })
+    {
+        await videoVm.NavigateToAsync(module);
+        await SettleAsync();
+        clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-dark-1360x860", outDir, 1360, 860, report);
     }
 
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
     await SettleAsync();
 
     // 设置页暗色态:本地语言模型与 MCP 卡片的暗色可读性。
-    await vm.NavigateToAsync("settings");
+    await galleryVm.NavigateToAsync("settings");
     await SettleAsync();
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));
     await SettleAsync();
-    clippedTotal += await SnapAsync(window, "settings-dark-1360x860", outDir, 1360, 860, report);
+    clippedTotal += await SnapAsync(galleryWindow, "settings-dark-1360x860", outDir, 1360, 860, report);
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
     await SettleAsync();
 
     // —— UI 自动化点击:电视频道卡单击即播(无头鼠标事件走真实输入管线) ——
     var clickFailures = 0;
-    await vm.NavigateToAsync("tv");
+    await videoVm.NavigateToAsync("tv");
     await SettleAsync();
-    var tvCard = window.GetVisualDescendants().OfType<TVChannelCardView>().FirstOrDefault();
-    var tvView = window.GetVisualDescendants().OfType<TVView>().FirstOrDefault();
-    report.AppendLine($"## tv-diag: tvView={tvView is not null}, dc={tvView?.DataContext?.GetType().Name ?? "null"}, cards={window.GetVisualDescendants().OfType<TVChannelCardView>().Count()}");
+    var tvCard = videoWindow.GetVisualDescendants().OfType<TVChannelCardView>().FirstOrDefault();
+    var tvView = videoWindow.GetVisualDescendants().OfType<TVView>().FirstOrDefault();
+    report.AppendLine($"## tv-diag: tvView={tvView is not null}, dc={tvView?.DataContext?.GetType().Name ?? "null"}, cards={videoWindow.GetVisualDescendants().OfType<TVChannelCardView>().Count()}");
     if (tvCard is null)
     {
         clickFailures++;
@@ -175,13 +199,13 @@ static async Task<int> SnapAllAsync(string outDir)
     }
     else
     {
-        var matrix = tvCard.TransformToVisual(window) ?? Avalonia.Matrix.Identity;
+        var matrix = tvCard.TransformToVisual(videoWindow) ?? Avalonia.Matrix.Identity;
         var clickPoint = new Point(tvCard.Bounds.Width / 2, tvCard.Bounds.Height / 2).Transform(matrix);
-        window.MouseMove(clickPoint);
-        window.MouseDown(clickPoint, MouseButton.Left);
-        window.MouseUp(clickPoint, MouseButton.Left);
+        videoWindow.MouseMove(clickPoint);
+        videoWindow.MouseDown(clickPoint, MouseButton.Left);
+        videoWindow.MouseUp(clickPoint, MouseButton.Left);
         await SettleAsync();
-        var tv = vm.TvModule!;
+        var tv = videoVm.TvModule!;
         var clickedName = tv.SelectedItem?.Name ?? string.Empty;
         var playOk = tv.IsPlaying && tv.PlayingTitle == clickedName;
         if (!playOk)
@@ -197,14 +221,14 @@ static async Task<int> SnapAllAsync(string outDir)
     await SettleAsync();
 
     // 独立窗口:欢迎页、查看器、编辑器、MCP 写操作确认弹窗。
-    var welcome = new WelcomeWindow { DataContext = vm };
+    var welcome = new WelcomeWindow { DataContext = galleryVm };
     welcome.Show();
     await SettleAsync();
     clippedTotal += await SnapAsync(welcome, "welcome-1360x860", outDir, 1360, 860, report);
     clippedTotal += await SnapAsync(welcome, "welcome-980x680", outDir, 980, 680, report);
     welcome.Close();
 
-    var viewerVm = new ViewerViewModel(vm.Session!, 0);
+    var viewerVm = new ViewerViewModel(galleryVm.Session!, 0);
     var viewer = new ViewerWindow(viewerVm);
     viewer.Show();
     await SettleAsync();

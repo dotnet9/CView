@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.Shell.ViewModels"
+             xmlns:ii="using:CView.Infrastructure.Intelligence"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.Shell.Views.SettingsCoreView"
+             x:DataType="vm:ShellViewModel">
+
+  <!-- 设置页共享核心:外观 / AI 助手 / 本地语言模型 / MCP 服务。
+       产品设置视图(图库/影视/音乐)在自己的分区间嵌入这块,保存各自接 SaveAppSettings。 -->
+
+  <StackPanel Spacing="16">
+
+    <!-- 外观 -->
+    <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+            BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="外观" FontSize="15" FontWeight="SemiBold"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <arc:ThemeSwitcher IsIconOnly="False" />
+        <TextBlock Text="主题即时切换。"
+                   Opacity="0.6" FontSize="11"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+    </Border>
+
+    <!-- AI 助手 -->
+    <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+            BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="AI 助手(OpenAI 兼容接口)" FontSize="15" FontWeight="SemiBold"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <arc:Button Content="DeepSeek" Variant="Ghost" Click="OnAiPresetClicked" Tag="deepseek" />
+          <arc:Button Content="Kimi" Variant="Ghost" Click="OnAiPresetClicked" Tag="kimi" />
+          <arc:Button Content="GLM" Variant="Ghost" Click="OnAiPresetClicked" Tag="glm" />
+          <arc:Button Content="Ollama 本地" Variant="Ghost" Click="OnAiPresetClicked" Tag="ollama" />
+        </StackPanel>
+        <arc:Input PlaceholderText="接口地址(如 https://api.deepseek.com)" Text="{Binding AiBaseUrl}" />
+        <arc:Input PlaceholderText="API Key(Ollama 可留空)" Text="{Binding AiApiKey}" />
+        <arc:Input PlaceholderText="模型名(deepseek-chat / moonshot-v1-8k / glm-4-flash / qwen2.5…)" Text="{Binding AiModel}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <arc:Button x:Name="AiApprovalEach" Content="逐项审批" Variant="Ghost" Click="OnAiApprovalClicked" Tag="each" />
+          <arc:Button x:Name="AiApprovalHighRisk" Content="仅高危审批" Variant="Ghost" Click="OnAiApprovalClicked" Tag="highrisk" />
+          <arc:Button x:Name="AiApprovalAuto" Content="自动执行" Variant="Ghost" Click="OnAiApprovalClicked" Tag="auto" />
+          <TextBlock Text="写操作何时先问你;高危 = 删除、凭据、外部站点。" FontSize="11"
+                     VerticalAlignment="Center" Opacity="0.6"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <arc:Button x:Name="AiToolFast" Content="快速档" Variant="Ghost" Click="OnAiToolModeClicked" Tag="fast" />
+          <arc:Button x:Name="AiToolStandard" Content="标准档" Variant="Ghost" Click="OnAiToolModeClicked" Tag="standard" />
+          <arc:Button x:Name="AiToolDeep" Content="深度档" Variant="Ghost" Click="OnAiToolModeClicked" Tag="deep" />
+          <TextBlock Text="每次对话发给模型的工具候选集;档位越高轮数预算越大(12/24/48),件数随产品工具箱。" FontSize="11"
+                     VerticalAlignment="Center" Opacity="0.6"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+        <TextBlock Text="接口走 OpenAI 兼容 chat/completions;Key 只存本机旁挂设置文件。工具调用与结果全程在对话流可见。"
+                   Opacity="0.6" FontSize="11"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+    </Border>
+
+    <!-- 本地语言模型(Ollama + Qwen 一键装好) -->
+    <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+            BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="本地语言模型(Ollama + Qwen)" FontSize="15" FontWeight="SemiBold"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock x:Name="LocalLlmStage" TextWrapping="Wrap" FontWeight="SemiBold"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <arc:Progress x:Name="LocalLlmProgress" Height="4" CornerRadius="2" Minimum="0" Maximum="100"
+                      IsValueVisible="False" IsVisible="False" />
+        <TextBlock x:Name="LocalLlmEnvironment" TextWrapping="Wrap" FontSize="11" Opacity="0.7"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <arc:Checkbox x:Name="LocalLlmToggle" Content="启用本地模型(点开关自动装好)" />
+        <ItemsControl ItemsSource="{Binding LocalLlm.Options}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ii:LocalLlmOption">
+              <arc:Button Content="{Binding Title}" Variant="Ghost" Margin="0,0,6,6"
+                          Click="OnLocalLlmTierClicked" Tag="{Binding Id}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="LocalLlmTierDetail" TextWrapping="Wrap" FontSize="11" Opacity="0.7"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <arc:Button Content="启动服务" Variant="Secondary" Click="OnLocalLlmStartClicked" />
+          <arc:Button Content="接入助手" Click="OnLocalLlmLinkClicked" />
+          <arc:Button x:Name="LocalLlmDelete" Content="删除本地数据" Variant="Ghost"
+                      Click="OnLocalLlmDeleteClicked" />
+        </StackPanel>
+        <TextBlock x:Name="LocalLlmHint" TextWrapping="Wrap" FontSize="11" Opacity="0.8"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <TextBlock Text="点开关自动下载 Ollama 运行时与所选模型并启动本机服务(127.0.0.1:11434);推理全程在本机,不联网。换档位自动补装;「接入助手」把上面 AI 配置切到本地,也可随时改回云端。"
+                   Opacity="0.6" FontSize="11"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+    </Border>
+
+    <!-- MCP 服务:把助手工具暴露给 Claude Desktop / Cursor 等外部 AI 客户端 -->
+    <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+            BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="MCP 服务(Model Context Protocol)" FontSize="15" FontWeight="SemiBold"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock x:Name="McpStatus" TextWrapping="Wrap" FontWeight="SemiBold"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <arc:Checkbox x:Name="McpToggle" Content="启用 MCP 服务(助手工具开放给本机 AI 客户端)" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <arc:Input Width="120" PlaceholderText="端口(1024–65535)" Text="{Binding Mcp.PortText}" />
+          <arc:Input Width="340" PlaceholderText="Bearer 令牌" Text="{Binding Mcp.Token}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <arc:Button Content="应用并重启" Variant="Primary" Click="OnMcpApplyClicked" />
+          <arc:Button Content="重新生成令牌" Variant="Secondary" Click="OnMcpRegenerateClicked" />
+          <arc:Button Content="测试连接" Variant="Secondary" Click="OnMcpTestClicked" />
+        </StackPanel>
+        <arc:Checkbox x:Name="McpConfirmToggle" Content="写操作弹窗确认(收藏/删除/播放前先问)" />
+        <TextBlock x:Name="McpHint" TextWrapping="Wrap" FontSize="11" Opacity="0.8"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <TextBlock Text="客户端配置(HTTP,复制到 Claude Desktop / Cursor 的 mcpServers):"
+                   FontSize="11" Opacity="0.7"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <arc:Button Content="复制 HTTP 配置" Variant="Ghost" Click="OnMcpCopyHttpClicked" />
+          <arc:Button Content="复制 stdio 配置" Variant="Ghost" Click="OnMcpCopyStdioClicked" />
+        </StackPanel>
+        <TextBlock Text="只监听本机回环地址,数据不出机;所有调用(含拒绝与失败)记入本机审计文件。"
+                   Opacity="0.6" FontSize="11"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+    </Border>
+
+    <arc:Button Content="保存设置" HorizontalAlignment="Left" Click="OnSaveClicked" />
+
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,380 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:vm="using:CView.Modules.Gallery.ViewModels"
+               xmlns:views="using:CView.Modules.Gallery.Views"
+               xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+               xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+               xmlns:data="using:CView.Infrastructure.Data"
+               x:Class="CView.Modules.Gallery.Views.GalleryView"
+               x:DataType="vm:GalleryAppViewModel">
+
+  <UserControl.Styles>
+    <!-- 子页芯片:未激活压暗(激活的原亮度强调,参考 CView 选中行对比) -->
+    <Style Selector="arc|Button.chipdim">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*">
+    <!-- 工具行:搜索/忙碌环固定最右,其余按钮在剩余空间内横向滚动(任何宽度不裁切) -->
+    <Border Grid.Row="0" Height="46" Padding="10,0"
+            BorderThickness="0,0,1,0"
+            BorderBrush="{DynamicResource CViewHairline}">
+      <DockPanel LastChildFill="True">
+        <arc:SearchField DockPanel.Dock="Right" Width="185" VerticalAlignment="Center"
+                         Placeholder="搜索文件名 / 关键词"
+                         Text="{Binding Keyword}" SearchSubmitted="OnSearchSubmitted" />
+        <arc:ProgressRing DockPanel.Dock="Right" Width="18" Height="18" Margin="8,0,0,0"
+                          IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                          VerticalAlignment="Center" />
+        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <arc:DropdownMenu Label="{Binding SortLabel}" Side="Bottom"
+                              ItemClicked="OnSortMenuClicked">
+              <arc:MenuEntry Header="拍摄时间 ↓" CommandParameter="{x:Static data:PhotoSort.CapturedDesc}" />
+              <arc:MenuEntry Header="拍摄时间 ↑" CommandParameter="{x:Static data:PhotoSort.CapturedAsc}" />
+              <arc:MenuEntry Header="名称 A-Z" CommandParameter="{x:Static data:PhotoSort.TitleAsc}" />
+              <arc:MenuEntry Header="名称 Z-A" CommandParameter="{x:Static data:PhotoSort.TitleDesc}" />
+              <arc:MenuEntry Header="体积 大→小" CommandParameter="{x:Static data:PhotoSort.SizeDesc}" />
+              <arc:MenuEntry Header="体积 小→大" CommandParameter="{x:Static data:PhotoSort.SizeAsc}" />
+              <arc:MenuEntry Header="类型(图片在前)" CommandParameter="{x:Static data:PhotoSort.KindAsc}" />
+            </arc:DropdownMenu>
+            <arc:DropdownMenu Label="{Binding FilterLabel}" Side="Bottom"
+                              ItemClicked="OnFilterMenuClicked">
+              <arc:MenuEntry Header="全部" CommandParameter="all" />
+              <arc:MenuEntry Header="照片" CommandParameter="image" />
+              <arc:MenuEntry Header="视频" CommandParameter="video" />
+              <arc:MenuEntry Header="收藏" CommandParameter="favorite" />
+              <arc:MenuEntry Header="回收站" CommandParameter="trash" />
+              <arc:MenuEntrySeparator />
+              <arc:MenuEntry Header="评分 ★3 以上" CommandParameter="rating3" />
+              <arc:MenuEntry Header="评分 ★4 以上" CommandParameter="rating4" />
+              <arc:MenuEntry Header="带旗标" CommandParameter="flag" />
+              <arc:MenuEntry Header="色标 · 红" CommandParameter="label-red" />
+              <arc:MenuEntry Header="色标 · 橙" CommandParameter="label-orange" />
+              <arc:MenuEntry Header="色标 · 绿" CommandParameter="label-green" />
+              <arc:MenuEntry Header="色标 · 蓝" CommandParameter="label-blue" />
+            </arc:DropdownMenu>
+            <arc:Button Content="{Binding MonthLabel}" Variant="Secondary" Size="Small"
+                        Click="OnCycleMonthClicked" />
+            <arc:DropdownMenu Label="{Binding GridModeLabel}" Side="Bottom"
+                              ItemClicked="OnGridMenuClicked">
+              <arc:MenuEntry Header="方形" CommandParameter="{x:Static vm:GridMode.Square}" />
+              <arc:MenuEntry Header="比例" CommandParameter="{x:Static vm:GridMode.Aspect}" />
+              <arc:MenuEntry Header="瀑布流" CommandParameter="{x:Static vm:GridMode.Waterfall}" />
+              <arc:MenuEntry Header="列表" CommandParameter="{x:Static vm:GridMode.List}" />
+            </arc:DropdownMenu>
+            <arc:Button Content="{Binding DensityLabel}" Variant="Secondary" Size="Small"
+                        Command="{Binding CycleDensityCommand}" />
+            <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
+            <arc:Button Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !InHealthMode}"
+                        Click="OnHealthScanClicked" />
+            <arc:Button Content="人物" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !InPeopleMode}" Click="OnPeopleClicked" />
+            <arc:Button Content="场景" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !InSceneMode}" Click="OnScenesClicked" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <!-- 相簿行:芯片区横向滚动,管理动作收进「管理」菜单,任何宽度不裁切 -->
+    <Border Grid.Row="1" Height="40" Padding="10,0"
+            BorderThickness="0,0,1,0"
+            BorderBrush="{DynamicResource CViewHairline}">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="相簿" FontWeight="SemiBold" VerticalAlignment="Center"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <arc:Button Content="全部" Variant="Ghost" Size="Small" Click="OnOpenAllAlbumsClicked" />
+        </StackPanel>
+        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Hidden"
+                      VerticalScrollBarVisibility="Disabled" Margin="8,0">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <ItemsControl ItemsSource="{Binding Albums}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AlbumItemViewModel">
+                  <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
+                              Command="{Binding SelectCommand}"
+                              Classes.selected="{Binding IsCurrent}"
+                              arc:Tooltip.Tip="{Binding Count}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
+            <ItemsControl ItemsSource="{Binding SmartAlbums}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SmartAlbumItemViewModel">
+                  <arc:Button Variant="Secondary" Size="Small" Command="{Binding ApplyCommand}"
+                              Classes.selected="{Binding IsCurrent}"
+                              arc:Tooltip.Tip="智能相簿">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <lucide:LucideIcon Kind="Sparkles" Size="12" />
+                      <TextBlock Text="{Binding Name}" />
+                    </StackPanel>
+                  </arc:Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <arc:DropdownMenu Label="管理" Side="Bottom">
+
+                <arc:MenuEntry Header="新建相簿…" Command="{Binding RequestCreateAlbumCommand}" />
+                <arc:MenuEntry Header="加入选中" Command="{Binding AddSelectedToAlbumCommand}" />
+                <arc:MenuEntry Header="移出选中" Command="{Binding RemoveSelectedFromAlbumCommand}" />
+                <arc:MenuEntry Header="删除当前相簿" Command="{Binding DeleteSelectedAlbumCommand}" />
+                <arc:MenuEntrySeparator />
+                <arc:MenuEntry Header="把当前筛选存为智能相簿…" Command="{Binding RequestSaveSmartAlbumCommand}" />
+
+          </arc:DropdownMenu>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- 体检 / 关键词 / 撤销行:体检芯片滚动,固定操作靠右 -->
+    <Border Grid.Row="2" Height="40" Padding="10,0"
+            BorderThickness="0,0,1,0"
+            BorderBrush="{DynamicResource CViewHairline}">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="体检" FontWeight="SemiBold" VerticalAlignment="Center"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <arc:Button Content="跑一遍" Variant="Ghost" Size="Small"
+                      Command="{Binding RunHealthScanCommand}" />
+        </StackPanel>
+        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Hidden"
+                      VerticalScrollBarVisibility="Disabled" Margin="8,0">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <ItemsControl ItemsSource="{Binding HealthGroups}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HealthGroupViewModel">
+                  <arc:Button Content="{Binding Display}" Variant="Ghost" Size="Small"
+                              Command="{Binding SelectCommand}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <arc:Button Content="退出浏览" Variant="Ghost" Size="Small" Click="OnExitHealthClicked"
+                        IsVisible="{Binding InHealthMode}" />
+          </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <arc:Button Content="♻ 恢复选中" Variant="Ghost" Size="Small" Click="OnRestoreSelectedClicked"
+                      IsVisible="{Binding IsTrashMode}" />
+          <arc:Input Width="120" Size="Small" PlaceholderText="关键词"
+                     Text="{Binding NewKeyword}" />
+          <arc:Button Content="± 选中" Size="Small" Click="OnKeywordSelectedClicked" />
+          <arc:Button Content="★ 选中" Size="Small" Click="OnFavoriteSelectedClicked" />
+          <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
+          <arc:Button Content="{Binding UndoLabel}" Variant="Ghost" Size="Small"
+                      Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
+          <arc:Button Content="{Binding RedoLabel}" Variant="Ghost" Size="Small"
+                      Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Panel Grid.Row="3" DragDrop.AllowDrop="True"
+           DragDrop.DragOver="OnGalleryDragOver" DragDrop.Drop="OnGalleryDrop"
+           PointerPressed="OnGalleryPointerPressed"
+           PointerMoved="OnGalleryPointerMoved"
+           PointerReleased="OnGalleryPointerReleased">
+      <arc:ContextMenu.Menu>
+        <arc:MenuSurface>
+          <arc:MenuEntry Header="打开" Command="{Binding OpenSelectedMenuCommand}" />
+          <arc:MenuEntry Header="★ 收藏 / 取消收藏" Command="{Binding FavoriteSelectedMenuCommand}" />
+          <arc:MenuEntry Header="为选中加上方关键词" Command="{Binding KeywordSelectedMenuCommand}" />
+          <arc:MenuEntry Header="加入当前相簿" Command="{Binding AddSelectedToAlbumCommand}" />
+          <arc:MenuEntrySeparator />
+          <arc:MenuEntry Header="评分 ★1" Command="{Binding Rate1SelectedMenuCommand}" />
+          <arc:MenuEntry Header="评分 ★2" Command="{Binding Rate2SelectedMenuCommand}" />
+          <arc:MenuEntry Header="评分 ★3" Command="{Binding Rate3SelectedMenuCommand}" />
+          <arc:MenuEntry Header="评分 ★4" Command="{Binding Rate4SelectedMenuCommand}" />
+          <arc:MenuEntry Header="评分 ★5" Command="{Binding Rate5SelectedMenuCommand}" />
+          <arc:MenuEntry Header="清除评分" Command="{Binding Rate0SelectedMenuCommand}" />
+          <arc:MenuEntrySeparator />
+          <arc:MenuEntry Header="🚩 打旗标 / 清旗标" Command="{Binding FlagSelectedMenuCommand}" />
+          <arc:MenuEntry Header="色标 · 红" Command="{Binding LabelRedSelectedMenuCommand}" />
+          <arc:MenuEntry Header="色标 · 橙" Command="{Binding LabelOrangeSelectedMenuCommand}" />
+          <arc:MenuEntry Header="色标 · 绿" Command="{Binding LabelGreenSelectedMenuCommand}" />
+          <arc:MenuEntry Header="色标 · 蓝" Command="{Binding LabelBlueSelectedMenuCommand}" />
+          <arc:MenuEntry Header="清除色标" Command="{Binding LabelClearSelectedMenuCommand}" />
+          <arc:MenuEntrySeparator />
+          <arc:MenuEntry Header="♻ 从回收站恢复" Command="{Binding RestoreSelectedMenuCommand}"
+                        IsVisible="{Binding IsTrashMode}" />
+          <arc:MenuEntry Header="🗑 删除选中" Command="{Binding DeleteSelectedMenuCommand}"
+                        IsVisible="{Binding !IsTrashMode}" />
+        </arc:MenuSurface>
+      </arc:ContextMenu.Menu>
+      <!-- 人物覆盖层:聚类分组浏览;命名/合并/忽略;点脸小图进查看器。 -->
+      <Border IsVisible="{Binding InPeopleMode}" Padding="16"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              Background="{DynamicResource CViewOverlayFill}">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
+            <TextBlock Text="人物" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <arc:Button Content="扫描并聚类" Variant="Ghost" Command="{Binding FaceAssetsCommand}" />
+            <TextBlock Text="{Binding MergeHint}" VerticalAlignment="Center" FontSize="11"
+                       Opacity="0.8" Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+            <arc:Button Content="退出人物" Variant="Ghost" Click="OnExitPeopleClicked"
+                        HorizontalAlignment="Right" Margin="16,0,0,0" />
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" MaxHeight="420" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding PeopleGroups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PersonGroupViewModel">
+                  <Border Padding="10" Margin="0,4" CornerRadius="10" BorderThickness="1"
+                          BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                          Background="{DynamicResource CViewGlassFill}">
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Image Width="48" Height="48" Stretch="UniformToFill"
+                               Source="{Binding Cover}" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Width="140" TextTrimming="CharacterEllipsis"
+                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                        <arc:Input Width="120" Size="Small" PlaceholderText="填名字"
+                                   Text="{Binding NameInput}" />
+                        <arc:Button Content="命名" Command="{Binding RenameCommand}"
+                                    IsVisible="{Binding !IsNamed}" />
+                        <arc:Button Content="改名" Command="{Binding RenameCommand}"
+                                    IsVisible="{Binding IsNamed}" />
+                        <arc:Button Content="合并" Variant="Ghost" Command="{Binding MergeCommand}" />
+                        <arc:Button Content="忽略" Variant="Ghost" Command="{Binding RemoveCommand}" />
+                        <TextBlock Text="{Binding Count}" VerticalAlignment="Center" Opacity="0.7"
+                                   FontSize="11"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      </StackPanel>
+                      <ItemsControl ItemsSource="{Binding Faces}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:FaceCropItemViewModel">
+                            <Button Click="OnFaceClicked" Padding="2" Background="Transparent"
+                                    BorderThickness="0">
+                              <Image Width="40" Height="40" Stretch="UniformToFill"
+                                     Source="{Binding Image}" />
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Grid.Row="2" Text="模型自备导入(OpenCV Zoo);同簇自动聚组,可重命名、合并与忽略;重扫自动回填命名。"
+                     Opacity="0.6" FontSize="10.5"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </Grid>
+      </Border>
+      <!-- 场景·时段覆盖层:端侧标签聚场景(点按进关键词墙),拍摄连续段聚出行 -->
+      <Border IsVisible="{Binding InSceneMode}" Padding="16"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+          <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,10">
+            <TextBlock Text="场景 · 时段" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <arc:Button DockPanel.Dock="Right" Content="退出" Variant="Ghost" Click="OnCloseScenesClicked" />
+          </DockPanel>
+          <TextBlock Grid.Row="1" Text="场景(端侧标签分组,点按按关键词进墙)" FontSize="11" Opacity="0.7"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <ItemsControl Grid.Row="2" ItemsSource="{Binding SceneGroups}" Margin="0,6,0,14">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SceneGroupViewModel">
+                <arc:Button Content="{Binding Tag}" Margin="0,0,6,6"
+                            Click="OnSceneGroupClicked" arc:Tooltip.Tip="{Binding Count}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Grid.Row="3" Text="时段(拍摄日期连续段,≥6 张成段)" FontSize="11" Opacity="0.7"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <ItemsControl Grid.Row="4" ItemsSource="{Binding TripGroups}" Margin="0,6,0,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TripGroupViewModel">
+                <arc:Button Content="{Binding Label}" Variant="Secondary" Margin="0,0,6,6"
+                            IsEnabled="False" arc:Tooltip.Tip="{Binding Count}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </Border>
+      <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                 Text="图库是空的:重新扫描,或把照片拖进来(自动查重)。"
+                 FontSize="{arc:ArcDesignTokenResource TypeLG}"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}"
+                 IsVisible="{Binding !HasLibrary}" />
+      <ScrollViewer x:Name="GridScroller" Padding="12"
+                    IsVisible="{Binding ShowPhotoGrid}">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhotoRowViewModel">
+              <StackPanel>
+                <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="15"
+                           Margin="2,10,0,4"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}"
+                           IsVisible="{Binding IsHeader}" />
+                <ItemsControl ItemsSource="{Binding Cells}" IsVisible="{Binding !IsHeader}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate x:DataType="vm:PhotoRowViewModel">
+                    <views:MasonryPanel ColumnCount="{Binding Columns}" ColumnSpacing="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PhotoCellViewModel">
+                    <views:PhotoCell Margin="0,0,2,2" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <!-- 框选矩形 -->
+      <Canvas x:Name="RubberCanvas" IsHitTestVisible="False">
+        <Rectangle x:Name="RubberRect" Fill="#22FFC46B" Stroke="#88FFC46B"
+                   StrokeThickness="1" IsVisible="False" />
+      </Canvas>
+    </Panel>
+  </Grid>
+
+</UserControl>
