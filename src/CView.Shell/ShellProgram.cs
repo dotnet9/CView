@@ -12,7 +12,10 @@ namespace CView.Shell;
 /// </summary>
 public static class ShellProgram
 {
-    public static AppBuilder ConfigureApp(AppBuilder builder, string? accentHex = null) =>
+    public static AppBuilder ConfigureApp(AppBuilder builder, string? accentHex = null)
+    {
+        Localization.LangBootstrap.Initialize();
+        return
         builder
             .WithInterFont()
             .WithArcFonts()
@@ -31,4 +34,5 @@ public static class ShellProgram
                 .WithTheme(t => t.Appearance(ArcAppearance.System)
                     .Accent(Color.Parse(accentHex ?? CViewThemePreset.AccentHex))
                     .Preset(CViewThemePreset.Create())));
+    }
 }

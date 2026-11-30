@@ -3,6 +3,7 @@
                xmlns:vm="using:CView.Shell.ViewModels"
                xmlns:views="using:CView.Shell.Views"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+               xmlns:codewf="https://codewf.com"
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                x:Class="CView.Shell.Views.ShellSidebarView"
                x:DataType="vm:ShellViewModel">

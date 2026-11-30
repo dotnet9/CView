@@ -1,0 +1,76 @@
+{
+  "language": "zh-CN",
+  "description": "CView Shell 简体中文资源。",
+  "cultureName": "zh-CN",
+  "Localization": {
+    "CView_Shell": {
+      "Nav": {
+        "Gallery": "图库",
+        "Cinema": "影院",
+        "NetCinema": "网络影院",
+        "Resources": "网络资源",
+        "Tv": "网络电视",
+        "Music": "音乐",
+        "Ai": "AI 助手",
+        "Settings": "设置",
+        "Welcome": "欢迎页 / 建库向导",
+        "Rescan": "重新扫描",
+        "SectionMedia": "媒体",
+        "SectionMore": "更多"
+      },
+      "Sidebar": {
+        "ChooseLibrary": "切换图库文件夹",
+        "LibraryWritable": "可写",
+        "LibraryEmpty": "未选择图库"
+      },
+      "Search": {
+        "Placeholder": "搜索(回车) · 问 AI(右侧)",
+        "AskAi": "问 AI"
+      },
+      "AiDock": {
+        "Title": "AI 助手",
+        "Close": "收起",
+        "FabTip": "AI 助手"
+      },
+      "Settings": {
+        "Title": "设置",
+        "Save": "保存设置",
+        "Appearance": "外观",
+        "AppearanceHint": "主题即时切换。",
+        "AiSection": "AI 助手(OpenAI 兼容接口)",
+        "PresetOllama": "Ollama 本地",
+        "AiUrlPlaceholder": "接口地址(如 https://api.deepseek.com)",
+        "AiKeyPlaceholder": "API Key(Ollama 可留空)",
+        "AiModelPlaceholder": "模型名(deepseek-chat / glm-4-flash / qwen2.5…)",
+        "ApprovalEach": "逐项审批",
+        "ApprovalHighRisk": "仅高危审批",
+        "ApprovalAuto": "自动执行",
+        "ApprovalHint": "写操作何时先问你;高危 = 删除、凭据、外部站点。",
+        "ToolTierFast": "快速档",
+        "ToolTierStandard": "标准档",
+        "ToolTierDeep": "深度档",
+        "ToolTierHint": "每次对话发给模型的工具候选集;档位越高轮数预算越大(12/24/48),件数随产品工具箱。",
+        "AiTransportHint": "接口走 OpenAI 兼容 chat/completions;Key 只存本机旁挂设置文件。工具调用与结果全程在对话流可见。",
+        "RolePromptLabel": "角色提示词(≤800 字;空 = 默认;请求组装时角色在前)",
+        "LocalLlmTitle": "本地语言模型(Ollama + Qwen)",
+        "LocalLlmToggle": "启用本地模型(点开关自动装好)",
+        "LocalLlmStart": "启动服务",
+        "LocalLlmLink": "接入助手",
+        "LocalLlmDelete": "删除本地数据",
+        "LocalLlmHint": "点开关自动下载 Ollama 运行时与所选模型并启动本机服务(127.0.0.1:11434);推理全程在本机,不联网。",
+        "McpTitle": "MCP 服务(Model Context Protocol)",
+        "McpToggle": "启用 MCP 服务(助手工具开放给本机 AI 客户端)",
+        "McpPortPlaceholder": "端口(1024–65535)",
+        "McpTokenPlaceholder": "Bearer 令牌",
+        "McpApply": "应用并重启",
+        "McpRegenToken": "重新生成令牌",
+        "McpTest": "测试连接",
+        "McpConfirmToggle": "写操作弹窗确认(收藏/删除/播放前先问)",
+        "McpConfigHint": "客户端配置(HTTP,复制到 Claude Desktop / Cursor 的 mcpServers):",
+        "McpCopyHttp": "复制 HTTP 配置",
+        "McpCopyStdio": "复制 stdio 配置",
+        "McpPrivacyHint": "只监听本机回环地址,数据不出机;所有调用(含拒绝与失败)记入本机审计文件。"
+      }
+    }
+  }
+}
