@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
+    <PackageReference Include="CodeWF.Avalonia.Lang" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="TKCode.Arc" />
     <PackageReference Include="TKCode.Arc.Icons.Lucide" />
@@ -16,6 +17,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 语言 JSON 随包输出到 I18n/(CodeWF.Avalonia.Lang 的 JsonLangPlugin 读取) -->
+    <Content Include="I18n\*.json" CopyToOutputDirectory="PreserveNewest"
+             Link="I18n\CView.Modules.Music\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

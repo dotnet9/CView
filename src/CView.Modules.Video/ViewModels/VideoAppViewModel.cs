@@ -5,6 +5,8 @@ using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ShellLang = CView.Shell.Localization.Language;
+using ShellTr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Video.ViewModels;
 
@@ -51,11 +53,11 @@ public partial class VideoAppViewModel : ShellViewModel
     /// <summary>CVideo 侧栏:媒体(影视)分区 + 更多。</summary>
     protected override List<ShellNavItem> BuildNavItems() =>
     [
-        new("", "媒体", "", isSection: true, accent: "CViewModeCinema"),
-        new("cinema", "影院", "Clapperboard"),
-        new("netcinema", "网络影院", "Film"),
-        new("resources", "网络资源", "Globe"),
-        new("tv", "网络电视", "Tv"),
+        new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeCinema"),
+        new("cinema", ShellTr.R(ShellLang.Nav.Cinema), "Clapperboard"),
+        new("netcinema", ShellTr.R(ShellLang.Nav.NetCinema), "Film"),
+        new("resources", ShellTr.R(ShellLang.Nav.Resources), "Globe"),
+        new("tv", ShellTr.R(ShellLang.Nav.Tv), "Tv"),
         ..base.BuildNavItems(),
     ];
 

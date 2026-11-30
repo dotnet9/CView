@@ -1,0 +1,23 @@
+{
+  "language": "zh-CN",
+  "description": "CView 影视模块简体中文资源。",
+  "cultureName": "zh-CN",
+  "Localization": {
+    "CView_Video": {
+      "Settings": {
+        "Title": "设置",
+        "LibrarySection": "媒体库",
+        "LibraryCurrent": "当前:{0}",
+        "LibraryNone": "当前:未打开",
+        "OpenWelcome": "打开欢迎页 / 换媒体库",
+        "ModulesSection": "模块",
+        "ModulesHint": "放下的模块从侧边栏收起;数据不动,随时拾回。",
+        "EnableTv": "📺 网络电视",
+        "EnableResource": "🌐 网络资源(站点聚合)",
+        "EnableAi": "✨ AI 助手(影院/资源/电视工具面)",
+        "ScrapeSection": "刮削",
+        "TmdbKeyHint": "TMDB Key 保存后影院刮削自动带出(海报/背景/演员/评分)。"
+      }
+    }
+  }
+}

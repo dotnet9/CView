@@ -353,6 +353,11 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>当前库根目录(设置页展示)。</summary>
     public string? LibraryPath => _session?.PhotoRoot;
 
+    /// <summary>库根目录状态行(设置页展示,已本地化)。</summary>
+    public string LibraryStatusLine => string.IsNullOrWhiteSpace(LibraryPath)
+        ? Localization.Tr.R(Localization.Language.Settings.LibraryNone)
+        : Localization.Tr.F(Localization.Language.Settings.LibraryCurrent, LibraryPath);
+
     partial void OnCurrentModuleChanged(string value)
     {
         OnPropertyChanged(nameof(ShowGallery));
@@ -607,6 +612,8 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(Cinema));
         OnPropertyChanged(nameof(Resources));
         OnPropertyChanged(nameof(TV));
+        OnPropertyChanged(nameof(LibraryPath));
+        OnPropertyChanged(nameof(LibraryStatusLine));
     }
 
     /// <summary>AI 助手模块(产品外壳覆写;能力边界推送经此)。</summary>

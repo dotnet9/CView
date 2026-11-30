@@ -34,6 +34,8 @@
       },
       "Settings": {
         "Title": "设置",
+        "LibraryCurrent": "当前:{0}",
+        "LibraryNone": "当前:未打开",
         "Save": "保存设置",
         "Appearance": "外观",
         "AppearanceHint": "主题即时切换。",

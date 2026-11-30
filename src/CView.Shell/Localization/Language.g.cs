@@ -42,6 +42,8 @@ public static class Language
         public const string ApprovalEach = "Localization.CView_Shell.Settings.ApprovalEach";
         public const string ApprovalHighRisk = "Localization.CView_Shell.Settings.ApprovalHighRisk";
         public const string ApprovalHint = "Localization.CView_Shell.Settings.ApprovalHint";
+        public const string LibraryCurrent = "Localization.CView_Shell.Settings.LibraryCurrent";
+        public const string LibraryNone = "Localization.CView_Shell.Settings.LibraryNone";
         public const string LocalLlmDelete = "Localization.CView_Shell.Settings.LocalLlmDelete";
         public const string LocalLlmHint = "Localization.CView_Shell.Settings.LocalLlmHint";
         public const string LocalLlmLink = "Localization.CView_Shell.Settings.LocalLlmLink";

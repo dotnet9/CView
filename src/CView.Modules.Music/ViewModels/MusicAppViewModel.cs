@@ -2,6 +2,8 @@ using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
+using ShellLang = CView.Shell.Localization.Language;
+using ShellTr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.ViewModels;
 
@@ -36,10 +38,10 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>CMusic 侧栏:媒体(音乐)分区 + 更多。</summary>
     protected override List<ShellNavItem> BuildNavItems() =>
     [
-        new("", "媒体", "", isSection: true, accent: "CViewModeTv"),
-        new("music", "音乐", "Music"),
-        new("welcome", "欢迎页 / 建库向导", "DoorOpen", isSub: true),
-        new("rescan", "重新扫描", "RefreshCw", isSub: true),
+        new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeTv"),
+        new("music", ShellTr.R(ShellLang.Nav.Music), "Music"),
+        new("welcome", ShellTr.R(ShellLang.Nav.Welcome), "DoorOpen", isSub: true),
+        new("rescan", ShellTr.R(ShellLang.Nav.Rescan), "RefreshCw", isSub: true),
         ..base.BuildNavItems(),
     ];
 

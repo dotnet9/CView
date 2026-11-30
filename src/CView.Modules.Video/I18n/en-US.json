@@ -1,0 +1,23 @@
+{
+  "language": "en-US",
+  "description": "CView Video module English resources.",
+  "cultureName": "en-US",
+  "Localization": {
+    "CView_Video": {
+      "Settings": {
+        "Title": "Settings",
+        "LibrarySection": "Media Library",
+        "LibraryCurrent": "Current: {0}",
+        "LibraryNone": "No library selected",
+        "OpenWelcome": "Open Welcome / Switch Library",
+        "ModulesSection": "Modules",
+        "ModulesHint": "Toggled-off modules collapse from the sidebar; data stays put and can come back anytime.",
+        "EnableTv": "📺 Web TV",
+        "EnableResource": "🌐 Web Resources (site aggregation)",
+        "EnableAi": "✨ AI Assistant (cinema/resource/TV tool surface)",
+        "ScrapeSection": "Scraping",
+        "TmdbKeyHint": "Once saved, cinema scraping picks up the TMDB key automatically (poster/backdrop/cast/rating)."
+      }
+    }
+  }
+}

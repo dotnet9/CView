@@ -34,6 +34,8 @@
       },
       "Settings": {
         "Title": "Settings",
+        "LibraryCurrent": "Current: {0}",
+        "LibraryNone": "No library selected",
         "Save": "Save Settings",
         "Appearance": "Appearance",
         "AppearanceHint": "Theme switches instantly.",

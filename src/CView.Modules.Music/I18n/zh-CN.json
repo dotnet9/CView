@@ -1,0 +1,18 @@
+{
+  "language": "zh-CN",
+  "description": "CView 音乐模块简体中文资源。",
+  "cultureName": "zh-CN",
+  "Localization": {
+    "CView_Music": {
+      "Settings": {
+        "Title": "设置",
+        "LibrarySection": "音乐库",
+        "LibraryCurrent": "当前:{0}",
+        "LibraryNone": "当前:未打开",
+        "Rescan": "重扫曲库",
+        "OpenWelcome": "打开欢迎页 / 换音乐库",
+        "LibraryHint": "扫描读标签与时长(TagLibSharp),元数据旁挂保存,不改音频文件;电台 M3U 源在音乐页「电台」里管理。"
+      }
+    }
+  }
+}

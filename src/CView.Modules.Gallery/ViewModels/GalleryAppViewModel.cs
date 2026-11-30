@@ -10,6 +10,8 @@ using CView.Shell.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Data.Sqlite;
+using ShellLang = CView.Shell.Localization.Language;
+using ShellTr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Gallery.ViewModels;
 
@@ -68,10 +70,10 @@ public partial class GalleryAppViewModel : ShellViewModel
     /// <summary>CViewer 侧栏:媒体(图库)分区 + 更多。</summary>
     protected override List<ShellNavItem> BuildNavItems() =>
     [
-        new("", "媒体", "", isSection: true, accent: "CViewModeGallery"),
-        new("gallery", "图库", "Images"),
-        new("welcome", "欢迎页 / 建库向导", "DoorOpen", isSub: true),
-        new("rescan", "重新扫描", "RefreshCw", isSub: true),
+        new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeGallery"),
+        new("gallery", ShellTr.R(ShellLang.Nav.Gallery), "Images"),
+        new("welcome", ShellTr.R(ShellLang.Nav.Welcome), "DoorOpen", isSub: true),
+        new("rescan", ShellTr.R(ShellLang.Nav.Rescan), "RefreshCw", isSub: true),
         ..base.BuildNavItems(),
     ];
 

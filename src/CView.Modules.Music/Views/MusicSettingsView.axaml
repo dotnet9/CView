@@ -3,6 +3,7 @@
              xmlns:vm="using:CView.Modules.Music.ViewModels"
              xmlns:shell="using:CView.Shell.Views"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
              x:Class="CView.Modules.Music.Views.MusicSettingsView"
              x:DataType="vm:MusicAppViewModel">
 
@@ -10,23 +11,23 @@
   <ScrollViewer Padding="24,20">
     <StackPanel Spacing="16" MaxWidth="640" HorizontalAlignment="Left">
 
-      <TextBlock Text="设置" FontSize="21" FontWeight="Bold"
+      <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.Title}" FontSize="21" FontWeight="Bold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
 
       <!-- 音乐库 -->
       <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
-          <TextBlock Text="音乐库" FontSize="15" FontWeight="SemiBold"
+          <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.LibrarySection}" FontSize="15" FontWeight="SemiBold"
                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <TextBlock Text="{Binding MusicModule.MusicRoot, StringFormat='当前:{0}', FallbackValue='当前:未打开'}"
+          <TextBlock Text="{Binding LibraryStatusLine}"
                      TextWrapping="Wrap" Opacity="0.8"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <arc:Button Content="重扫曲库" Variant="Secondary" Command="{Binding MusicModule.RescanCommand}" />
-            <arc:Button Content="打开欢迎页 / 换音乐库" Click="OnWelcomeClicked" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.Settings.Rescan}" Variant="Secondary" Command="{Binding MusicModule.RescanCommand}" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.Settings.OpenWelcome}" Click="OnWelcomeClicked" />
           </StackPanel>
-          <TextBlock Text="扫描读标签与时长(TagLibSharp),元数据旁挂保存,不改音频文件;电台 M3U 源在音乐页「电台」里管理。"
+          <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.LibraryHint}"
                      Opacity="0.6" FontSize="11"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </StackPanel>

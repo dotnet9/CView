@@ -38,6 +38,6 @@
   <ItemGroup>
     <!-- 语言 JSON 随包输出到 I18n/(CodeWF.Avalonia.Lang 的 JsonLangPlugin 读取) -->
     <Content Include="I18n\*.json" CopyToOutputDirectory="PreserveNewest"
-             Link="I18n\%(Filename)%(Extension)" />
+             Link="I18n\CView.Shell\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

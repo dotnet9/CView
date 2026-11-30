@@ -1,0 +1,41 @@
+{
+  "language": "en-US",
+  "description": "CView Gallery module English resources.",
+  "cultureName": "en-US",
+  "Localization": {
+    "CView_Gallery": {
+      "Settings": {
+        "Title": "Settings",
+        "GallerySection": "Gallery",
+        "LibraryCurrent": "Current: {0}",
+        "LibraryNone": "No gallery selected",
+        "Rescan": "Rescan",
+        "OpenWelcome": "Open Welcome / Switch Gallery",
+        "ThumbTier": "Thumbnail Tier",
+        "ProfileSpace": "Save Space",
+        "ProfileBalanced": "Balanced",
+        "ProfileBig": "Big Space",
+        "ProfileHint": "Tier persists with settings; render wiring lands in a later unit.",
+        "OnDeviceAi": "On-device AI (SigLIP2)",
+        "ImportModel": "Import model folder (ONNX)",
+        "Analyze": "Analyze unanalyzed photos",
+        "UnloadModel": "Unload model",
+        "OnDeviceHint": "Recognition runs on this machine; tags go to the analysis table and merge into keywords, so search and smart albums can hit them.",
+        "OcrSection": "Text Recognition (PP-OCR)",
+        "ImportOcrModel": "Import model folder (2 ONNX + dict)",
+        "RunOcr": "Recognize Image Text",
+        "RunBarcode": "Recognize QR / barcodes (no model needed)",
+        "RunYolo": "Detect objects (YOLO, bring your own model)",
+        "OcrHint": "RapidOCR/PP-OCR release: put the det + rec ONNX files and ppocr_keys_v1.txt in one folder and import; recognized text merges into keywords so screenshots become searchable. All on-device.",
+        "VaultSection": "Vault Backup (SHA-256 manifest, incremental)",
+        "VaultBackup": "Choose Folder & Back Up",
+        "VaultVerify": "Verify Backup",
+        "VaultHint": "Originals are copied incrementally by manifest to the target folder (no encryption; sidecar data and library files are excluded); reruns skip already-backed files, and verification checks presence and size against the manifest.",
+        "FaceSection": "Face Clustering (YuNet detection + SFace embedding)",
+        "ImportFaceModel": "Import model folder (2 ONNX)",
+        "RunFace": "Scan Faces & Cluster",
+        "FaceHint": "OpenCV Zoo release: put face_detection_yunet (small) + face_recognition_sface (large) ONNX files in one folder and import; after scanning, browse groups, naming and merging on the gallery People page. All on-device."
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "language": "en-US",
+  "description": "CView Music module English resources.",
+  "cultureName": "en-US",
+  "Localization": {
+    "CView_Music": {
+      "Settings": {
+        "Title": "Settings",
+        "LibrarySection": "Music Library",
+        "LibraryCurrent": "Current: {0}",
+        "LibraryNone": "No music folder selected",
+        "Rescan": "Rescan Library",
+        "OpenWelcome": "Open Welcome / Switch Music Library",
+        "LibraryHint": "Scanning reads tags and durations (TagLibSharp); metadata is saved as sidecar data and audio files are untouched. Radio M3U sources are managed on the Music page under Radio."
+      }
+    }
+  }
+}
