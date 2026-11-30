@@ -70,6 +70,26 @@ public partial class EditorViewModel : ObservableObject
     [ObservableProperty]
     public partial string HslLabel { get; private set; } = "HSL:无";
 
+    /// <summary>裁剪标签(未设/百分比)。</summary>
+    [ObservableProperty]
+    public partial string CropLabel { get; private set; } = "裁剪:未设";
+
+    // —— 裁剪矩形(归一化 0..1,相对渲染预览所见坐标系;另存时按全分辨率折算) ——
+    [ObservableProperty]
+    public partial float CropX { get; set; }
+
+    [ObservableProperty]
+    public partial float CropY { get; set; }
+
+    [ObservableProperty]
+    public partial float CropW { get; set; }
+
+    [ObservableProperty]
+    public partial float CropH { get; set; }
+
+    /// <summary>是否已设裁剪(宽高都超过 1% 才算,拖拽误触不算)。</summary>
+    public bool HasCrop => CropW > 0.01f && CropH > 0.01f;
+
     /// <summary>当前编辑的 HSL 通道(0..7 = 红/橙/黄/绿/青/蓝/紫/品红)。</summary>
     [ObservableProperty]
     public partial int HslChannelIndex { get; set; }
@@ -108,6 +128,37 @@ public partial class EditorViewModel : ObservableObject
     partial void OnTemperatureChanged(float value) => QueuePreview();
 
     partial void OnHslHueChanged(float value) => SaveHslChannel();
+
+    /// <summary>框选落定:由视图把归一化矩形写进来(拖拽过程只画框,松手才提交)。</summary>
+    public void SetCrop(float x, float y, float w, float h)
+    {
+        if (w < 0.02f || h < 0.02f)
+        {
+            ClearCrop();
+            return;
+        }
+
+        CropX = Math.Clamp(x, 0f, 1f);
+        CropY = Math.Clamp(y, 0f, 1f);
+        CropW = Math.Clamp(w, 0f, 1f);
+        CropH = Math.Clamp(h, 0f, 1f);
+        StatusHint = $"已框选裁剪 {CropW * 100:F0}% × {CropH * 100:F0}%;另存副本生效。";
+    }
+
+    /// <summary>清除裁剪。</summary>
+    [RelayCommand]
+    private void ClearCrop()
+    {
+        CropX = CropY = CropW = CropH = 0;
+        StatusHint = "已清除裁剪框。";
+    }
+
+    private void RefreshCropLabel()
+    {
+        CropLabel = HasCrop
+            ? $"裁剪:{CropW * 100:F0}% × {CropH * 100:F0}%"
+            : "裁剪:未设";
+    }
     partial void OnHslSatChanged(float value) => SaveHslChannel();
     partial void OnHslLumChanged(float value) => SaveHslChannel();
 
@@ -222,6 +273,8 @@ public partial class EditorViewModel : ObservableObject
         Array.Clear(_hsl);
         HslHue = HslSat = HslLum = 0;
         RefreshHslLabel();
+        CropX = CropY = CropW = CropH = 0;
+        RefreshCropLabel();
         RefreshTransformLabel();
         RenderPreview();
         StatusHint = "已重置。";
@@ -233,12 +286,12 @@ public partial class EditorViewModel : ObservableObject
     {
         StatusHint = "渲染全分辨率中…";
         var source = _filePath;
-        var (adjustments, curve, transform, cube, hsl) = CurrentEdit();
+        var (adjustments, curve, transform, cube, hsl, crop) = CurrentEdit();
         try
         {
             var target = await Task.Run(() =>
             {
-                var bytes = PhotoEditor.ApplyToPng(File.ReadAllBytes(source), adjustments, curve, transform, cube, hsl);
+                var bytes = PhotoEditor.ApplyToPng(File.ReadAllBytes(source), adjustments, curve, transform, cube, hsl, crop);
                 var directory = Path.GetDirectoryName(source)!;
                 var stem = Path.GetFileNameWithoutExtension(source);
                 var target = Path.Combine(directory, $"{stem}-edited.png");
@@ -264,12 +317,14 @@ public partial class EditorViewModel : ObservableObject
     }
 
     private (Adjustments, CurvePoints?, CView.Infrastructure.Imaging.TransformOp,
-        CView.Core.Imaging.CubeLut?, CView.Core.Imaging.HslMixer?) CurrentEdit() =>
+        CView.Core.Imaging.CubeLut?, CView.Core.Imaging.HslMixer?,
+        CView.Infrastructure.Imaging.CropRect) CurrentEdit() =>
         (new Adjustments(Brightness, Contrast, Saturation, Temperature),
          _curveIndex == 0 ? null : CurvePoints.Lift(_curveIndex == 1 ? 0.6f : -0.6f),
          new CView.Infrastructure.Imaging.TransformOp(_rotationQuarter, _flipH, _flipV),
          _cube,
-         BuildHsl());
+         BuildHsl(),
+         new CView.Infrastructure.Imaging.CropRect(CropX, CropY, CropW, CropH));
 
     /// <summary>滑杆连发事件:150ms 去抖再渲染。</summary>
     private void QueuePreview()
@@ -286,7 +341,7 @@ public partial class EditorViewModel : ObservableObject
 
     private void RenderPreview()
     {
-        var (adjustments, curve, transform, cube, hsl) = CurrentEdit();
+        var (adjustments, curve, transform, cube, hsl, _) = CurrentEdit();
         using var rendered = PhotoEditor.Apply(_previewSource, adjustments, curve, transform, cube, hsl);
         using var data = rendered.Encode(SKEncodedImageFormat.Png, 90);
         Preview = new Bitmap(new MemoryStream(data.ToArray()));

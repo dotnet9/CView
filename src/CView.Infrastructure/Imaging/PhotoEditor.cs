@@ -10,6 +10,15 @@ public readonly record struct TransformOp(int RotateQuarter = 0, bool FlipH = fa
 }
 
 /// <summary>
+/// 裁剪矩形(归一化 0..1,相对几何变换后的输出图——预览框选所见即所得坐标系)。
+/// 宽或高为 0 = 未裁剪。
+/// </summary>
+public readonly record struct CropRect(float X = 0f, float Y = 0f, float W = 0f, float H = 0f)
+{
+    public bool IsIdentity => W <= 0.0001f || H <= 0.0001f;
+}
+
+/// <summary>
 /// 照片编辑渲染管线(纯离线):基调矩阵 + 曲线 LUT 合成一个颜色滤镜 →
 /// .cube 3D LUT 逐像素三线性采样(给了才跑)→ HSL 八色分通道(给了才跑)→
 /// 旋转/镜像几何变换出最终位图。
@@ -20,22 +29,42 @@ public static class PhotoEditor
     /// <summary>应用参数渲染结果;全默认时返回原样拷贝(便于统一走另存管线)。</summary>
     public static SKBitmap Apply(SKBitmap source, Adjustments adjustments,
         CurvePoints? curve = null, TransformOp transform = default, CubeLut? cube = null,
-        HslMixer? hsl = null)
+        HslMixer? hsl = null, CropRect crop = default)
     {
         using var colored = ApplyColor(source, adjustments, curve, cube, hsl);
-        return ApplyTransform(colored, transform);
+        using var transformed = ApplyTransform(colored, transform);
+        return ApplyCrop(transformed, crop);
     }
 
     /// <summary>从文件字节加载并应用,直接编码 PNG;另存副本用。</summary>
     public static byte[] ApplyToPng(byte[] imageBytes, Adjustments adjustments,
         CurvePoints? curve = null, TransformOp transform = default, CubeLut? cube = null,
-        HslMixer? hsl = null)
+        HslMixer? hsl = null, CropRect crop = default)
     {
         using var source = SKBitmap.Decode(imageBytes)
             ?? throw new InvalidDataException("编辑器无法解码图像。");
-        using var result = Apply(source, adjustments, curve, transform, cube, hsl);
+        using var result = Apply(source, adjustments, curve, transform, cube, hsl, crop);
         using var data = result.Encode(SKEncodedImageFormat.Png, 95);
         return data.ToArray();
+    }
+
+    /// <summary>裁剪段:归一化矩形 → 像素矩形(收钳到图内,至少 1px);未裁剪原样拷贝。</summary>
+    private static SKBitmap ApplyCrop(SKBitmap source, CropRect crop)
+    {
+        if (crop.IsIdentity)
+        {
+            return source.Copy();
+        }
+
+        var x = Math.Clamp((int)MathF.Round(crop.X * source.Width), 0, source.Width - 1);
+        var y = Math.Clamp((int)MathF.Round(crop.Y * source.Height), 0, source.Height - 1);
+        var w = Math.Clamp((int)MathF.Round(crop.W * source.Width), 1, source.Width - x);
+        var h = Math.Clamp((int)MathF.Round(crop.H * source.Height), 1, source.Height - y);
+        var result = new SKBitmap(w, h);
+        using var canvas = new SKCanvas(result);
+        canvas.DrawBitmap(source, new SKRect(x, y, x + w, y + h),
+            new SKRect(0, 0, w, h));
+        return result;
     }
 
     /// <summary>颜色段:基调矩阵 + 曲线表滤镜合成,再逐像素过 .cube 3D LUT 与 HSL 分通道(给了才跑)。</summary>

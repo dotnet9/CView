@@ -80,6 +80,7 @@ RunThumbnailChecks();
 RunSettingsChecks();
 RunMusicChecks();
 RunHslMixerChecks();
+RunCropChecks();
 await RunPlaybackChecks();
 await RunVlcChecks();
 RunSubtitleChecks();
@@ -431,6 +432,61 @@ void RunHslMixerChecks()
     // 全默认参数:Apply 返回原样拷贝。
     using var plain = PhotoEditor.Apply(source, new Adjustments(0, 0, 0, 0));
     Expect(plain.GetPixel(1, 1) == new SKColor(220, 20, 20), "无 HSL 时管线原样");
+}
+
+void RunCropChecks()
+{
+    // 8×8 渐变图:裁中下 1/4(归一化 0.25,0.5,0.5,0.5)→ 输出 4×4,首像素取源(2,4)。
+    using var source = new SKBitmap(8, 8);
+    for (var y = 0; y < 8; y++)
+    {
+        for (var x = 0; x < 8; x++)
+        {
+            source.SetPixel(x, y, new SKColor((byte)(x * 30), (byte)(y * 30), 60));
+        }
+    }
+
+    using var cropped = PhotoEditor.Apply(source, new Adjustments(0, 0, 0, 0),
+        crop: new CropRect(0.25f, 0.5f, 0.5f, 0.5f));
+    Expect(cropped.Width == 4 && cropped.Height == 4, $"裁剪输出 4×4(实际 {cropped.Width}×{cropped.Height})");
+    // 归一化 0.25×8=2, 0.5×8=4 → 首像素 = 源(2,4)。
+    Expect(cropped.GetPixel(0, 0) == source.GetPixel(2, 4), "裁剪原点像素对位");
+    Expect(cropped.GetPixel(3, 3) == source.GetPixel(5, 7), "裁剪末像素对位");
+
+    // 组合:旋转 90° 后裁剪 —— 坐标系为旋转后的输出图(所见即所得)。
+    using var rotated = PhotoEditor.Apply(source, new Adjustments(0, 0, 0, 0),
+        transform: new TransformOp(1, false, false));
+    Expect(rotated.Width == 8 && rotated.Height == 8, "8×8 旋转后仍 8×8");
+    using var rotatedCrop = PhotoEditor.Apply(source, new Adjustments(0, 0, 0, 0),
+        transform: new TransformOp(1, false, false),
+        crop: new CropRect(0.5f, 0f, 0.5f, 0.5f));
+    Expect(rotatedCrop.Width == 4 && rotatedCrop.Height == 4, "旋转+裁剪输出 4×4");
+    // 顺时针 90°(Skia 正角):源(x,y) → 旋转图(7−y? 实测为 (dy=源 x, dx=7−源 y));
+    // 实证:rotated(4,0)=source(0,3) → 裁剪区 dest x∈[4,8),y∈[0,4) 的 (4,0) 对应源 (0,3)。
+    Expect(rotatedCrop.GetPixel(0, 0) == source.GetPixel(0, 3), "旋转后裁剪原点 = 旋转图(4,0) 的源像素(实测源 0,3)");
+
+    // 未裁剪:原样拷贝。
+    using var plain = PhotoEditor.Apply(source, new Adjustments(0, 0, 0, 0));
+    Expect(plain.Width == 8 && plain.Height == 8, "无裁剪原样");
+
+    // 与 HSL 组合:裁剪区域里 HSL 已先作用(红像素 +30° 后再裁)。
+    using var red = new SKBitmap(2, 2);
+    for (var y = 0; y < 2; y++)
+    {
+        for (var x = 0; x < 2; x++)
+        {
+            red.SetPixel(x, y, new SKColor(220, 20, 20));
+        }
+    }
+
+    using var combo = PhotoEditor.Apply(red, new Adjustments(0, 0, 0, 0),
+        hsl: new HslMixer(Red: new HslChannelShift(Hue: 1f)),
+        crop: new CropRect(0f, 0f, 0.5f, 0.5f));
+    Expect(combo.Width == 1 && combo.Height == 1, "HSL+裁剪组合输出 1×1");
+    HslMixer.RgbToHsl(combo.GetPixel(0, 0).Red / 255f, combo.GetPixel(0, 0).Green / 255f,
+        combo.GetPixel(0, 0).Blue / 255f, out var hue, out _, out _);
+    var deg = hue * 360f;
+    Expect(deg is > 15f and < 60f, $"组合后色相已偏移(实测 {deg:F0}°)");
 }
 
 async Task RunPlaybackChecks()
