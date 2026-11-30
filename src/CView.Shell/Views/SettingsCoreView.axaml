@@ -76,6 +76,8 @@
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <TextBlock x:Name="LocalLlmStage" TextWrapping="Wrap" FontWeight="SemiBold"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock Text="{Binding LocalLlm.HardwareLine}" FontSize="11" Opacity="0.75"
+                   Foreground="{arc:ArcDesignTokenResource Accent}" />
         <arc:Progress x:Name="LocalLlmProgress" Height="4" CornerRadius="2" Minimum="0" Maximum="100"
                       IsValueVisible="False" IsVisible="False" />
         <TextBlock x:Name="LocalLlmEnvironment" TextWrapping="Wrap" FontSize="11" Opacity="0.7"

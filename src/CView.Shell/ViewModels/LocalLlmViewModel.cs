@@ -15,12 +15,14 @@ public partial class LocalLlmViewModel : ObservableObject
 {
     private readonly ShellViewModel _main;
     private readonly LocalLlmRuntime _runtime;
+    private readonly LocalLlmHardware _hardware;
     private bool _deleteArmed;
 
     public LocalLlmViewModel(LocalLlmRuntime runtime, ShellViewModel main)
     {
         _runtime = runtime;
         _main = main;
+        _hardware = LocalLlmHardwareProbe.Probe();
         _runtime.Changed += () => Dispatcher.UIThread.Post(RefreshFromRuntime);
     }
 
@@ -30,7 +32,28 @@ public partial class LocalLlmViewModel : ObservableObject
     /// <summary>应用退出时停本机服务;模型文件保留,下次启动再拉起。</summary>
     public void Shutdown() => _runtime.Shutdown();
 
-    public IReadOnlyList<LocalLlmOption> Options => _runtime.Catalog.Options;
+    /// <summary>本机硬件一行文(内存/显卡/显存,实时探测)。</summary>
+    public string HardwareLine => "本机:" + _hardware.SummaryText;
+
+    /// <summary>档位列表(标题追加硬件适配徽标与产品推荐星标)。</summary>
+    public IReadOnlyList<LocalLlmOption> Options => DecorateOptions(_runtime.Catalog.Options);
+
+    private IReadOnlyList<LocalLlmOption> DecorateOptions(IEnumerable<LocalLlmOption> options)
+    {
+        var recommended = _main.Product.RecommendedModelId;
+        return options.Select(option =>
+        {
+            var kind = LocalLlmAdvisor.Fit(option, _hardware);
+            var badge = LocalLlmAdvisor.Badge(kind);
+            var star = option.Id == recommended && kind != LocalLlmFitKind.Insufficient
+                ? " ★ 推荐"
+                : string.Empty;
+            var suffix = kind == LocalLlmFitKind.Insufficient
+                ? " · " + badge
+                : " · " + badge + star;
+            return option with { Title = option.Title + suffix };
+        }).ToList();
+    }
 
     [ObservableProperty]
     public partial string StageText { get; set; } = "未安装 · 点开关自动装好";
@@ -72,10 +95,17 @@ public partial class LocalLlmViewModel : ObservableObject
     [ObservableProperty]
     public partial string Hint { get; set; } = string.Empty;
 
-    /// <summary>启动时恢复持久化的开关与档位记忆(不触发下载)。</summary>
+    /// <summary>启动时恢复持久化的开关与档位记忆(不触发下载);从未选过档时按产品推荐预选。</summary>
     public void LoadFromSettings(AppSettings app)
     {
-        _runtime.RestoreSelectedOption(app.LocalLlmModel ?? string.Empty);
+        var preferred = app.LocalLlmModel;
+        if (string.IsNullOrWhiteSpace(preferred) && !string.IsNullOrWhiteSpace(_main.Product.RecommendedModelId))
+        {
+            // 首次使用:按产品需求预选推荐档(晰照 4B-VL / 智映 3B-VL / 智聆 1.5B)。
+            preferred = _main.Product.RecommendedModelId;
+        }
+
+        _runtime.RestoreSelectedOption(preferred ?? string.Empty);
         _runtime.SetEnabled(app.LocalLlmEnabled);
         RefreshFromRuntime();
     }

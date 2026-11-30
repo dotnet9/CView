@@ -79,6 +79,7 @@ await RunGalleryChecks();
 RunThumbnailChecks();
 RunSettingsChecks();
 RunMusicChecks();
+RunLocalLlmAdvisorChecks();
 RunHslMixerChecks();
 RunCropChecks();
 await RunPlaybackChecks();
@@ -359,6 +360,62 @@ void RunMusicChecks()
     Expect(removed.Contains("AI测试源") && db.GetStations().Count == 0, "remove_radio_source 级联清站点");
     var searchMiss = aiTools.DispatchAsync("search_music", "{\"query\":\"x\"}").GetAwaiter().GetResult();
     Expect(searchMiss.Contains("\"total\":0"), "search_music 空库干净返回");
+}
+
+void RunLocalLlmAdvisorChecks()
+{
+    // 从真清单取档位:1.5B(1.1GB)/3B-VL(2.8GB)/4B-VL(3.3GB)/8B-VL(6.2GB)。
+    var catalog = LocalLlmCatalog.Load(File.ReadAllText(
+        FindRepoFile("Resources", "Models", "local-llm.json")));
+    var byId = catalog.Options.ToDictionary(o => o.Id);
+    Expect(byId.Count >= 5, $"清单档位齐全(实际 {byId.Count})");
+
+    // 家用机:RTX 4070 12G + 32G 内存 → 全档 GPU 加速,8B 顶格可跑。
+    var home = new LocalLlmHardware(32L * 1024 * 1024 * 1024, "NVIDIA GeForce RTX 4070", 12L * 1024 * 1024 * 1024);
+    Expect(LocalLlmAdvisor.Fit(byId["cview-qwen3vl:8b"], home) == LocalLlmFitKind.GpuOk, "家用机 8B 走 GPU");
+    Expect(LocalLlmAdvisor.Fit(byId["cview-qwen2.5:1.5b"], home) == LocalLlmFitKind.GpuOk, "家用机 1.5B 走 GPU");
+
+    // 笔记本:核显(无独立显存)+ 32G 内存 → 全档 CPU 可跑(偏慢)。
+    var laptop = new LocalLlmHardware(32L * 1024 * 1024 * 1024, null, null);
+    Expect(LocalLlmAdvisor.Fit(byId["cview-qwen3vl:4b"], laptop) == LocalLlmFitKind.CpuOk, "笔记本 4B 走 CPU");
+    Expect(LocalLlmAdvisor.Fit(byId["cview-qwen2.5:1.5b"], laptop) == LocalLlmFitKind.CpuOk, "笔记本 1.5B 走 CPU");
+
+    // 低配:8G 内存无独显 → 8B 资源不足,1.5B 可跑。
+    var low = new LocalLlmHardware(8L * 1024 * 1024 * 1024, null, null);
+    Expect(LocalLlmAdvisor.Fit(byId["cview-qwen3vl:8b"], low) == LocalLlmFitKind.Insufficient, "低配 8B 资源不足");
+    Expect(LocalLlmAdvisor.Fit(byId["cview-qwen2.5:1.5b"], low) == LocalLlmFitKind.CpuOk, "低配 1.5B 可跑");
+
+    // 徽标文案三态。
+    Expect(LocalLlmAdvisor.Badge(LocalLlmFitKind.GpuOk) == "GPU 加速", "GPU 徽标文案");
+    Expect(LocalLlmAdvisor.Badge(LocalLlmFitKind.CpuOk).Contains("CPU"), "CPU 徽标文案");
+    Expect(LocalLlmAdvisor.Badge(LocalLlmFitKind.Insufficient) == "资源不足", "不足徽标文案");
+
+    // 真机探测冒烟:内存总量必须 > 0(显卡探测结果因机器而异,不断言)。
+    var hardware = LocalLlmHardwareProbe.Probe();
+    Expect(hardware.RamBytes > 0, $"真机内存探测 > 0(实际 {hardware.RamBytes / 1024 / 1024} MB)");
+    Console.WriteLine($"## llm-hw: {hardware.SummaryText}");
+}
+
+static string FindRepoFile(params string[] parts)
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+    for (var i = 0; i < 10 && directory is not null; i++)
+    {
+        var candidate = directory.FullName;
+        foreach (var part in parts)
+        {
+            candidate = Path.Combine(candidate, part);
+        }
+
+        if (File.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        directory = directory.Parent;
+    }
+
+    throw new FileNotFoundException("找不到 " + string.Join("/", parts));
 }
 
 void RunHslMixerChecks()

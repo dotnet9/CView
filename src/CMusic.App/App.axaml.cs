@@ -32,6 +32,7 @@ public partial class App : Avalonia.Application
         AssetAssembly: "CMusic.App")
     {
         ChineseName = "晰聆",
+        RecommendedModelId = "cview-qwen2.5:1.5b",
         AccentHex = "#E85570",
         WizardLabels =
         [
