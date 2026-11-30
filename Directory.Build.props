@@ -6,6 +6,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.0.1</Version>
+    <!-- 移动旗标转编译常量:Infrastructure 据此裁掉 AspNetCore 的 MCP Kestrel 宿主(移动端无运行时包) -->
+    <DefineConstants Condition="'$(CVIEW_MOBILE)' == 'true'">$(DefineConstants);CVIEW_MOBILE</DefineConstants>
+    <DefineConstants Condition="'$(CVIEW_IOS)' == 'true'">$(DefineConstants);CVIEW_IOS</DefineConstants>
   </PropertyGroup>
 
 </Project>

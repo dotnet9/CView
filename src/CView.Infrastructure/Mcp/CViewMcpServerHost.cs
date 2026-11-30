@@ -1,23 +1,28 @@
-using System.Net.Sockets;
 using System.Text.Json;
 using CView.Infrastructure.Intelligence;
+using ModelContextProtocol.Protocol;
+using McpSdk = ModelContextProtocol.Server;
+
+#if !CVIEW_MOBILE && !CVIEW_IOS
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.AspNetCore;
-using ModelContextProtocol.Protocol;
-using McpSdk = ModelContextProtocol.Server;
+#endif
 
 namespace CView.Infrastructure.Mcp;
 
-/// <summary>服务状态机:已停止 / 运行中 / 故障(原因在 StatusText)。</summary>
+/// <summary>服务状态机:已停止 / 运行中 / 故障(原因在 StatusText);桌面与移动 stub 共用。</summary>
 public enum McpServerState
 {
     Stopped,
     Running,
     Faulted,
 }
+
+#if !CVIEW_MOBILE && !CVIEW_IOS
 
 /// <summary>
 /// CView 的 MCP 服务端宿主:进程内 Kestrel 承载官方 SDK 的 Streamable HTTP 传输
@@ -189,3 +194,35 @@ public sealed class CViewMcpServerHost
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 }
+
+#else
+
+/// <summary>
+/// 移动端 stub:与本尊同签名,不做网络监听(MCP Streamable HTTP 依赖 AspNetCore,
+/// 移动 RID 无运行时包;移动端状态恒为「已停止」,设置项保留但不生效)。
+/// </summary>
+public sealed class CViewMcpServerHost
+{
+    public CViewMcpServerHost(Func<McpServerConfig> configProvider, ICViewMcpToolDispatcher dispatcher)
+    {
+        _ = configProvider;
+        _ = dispatcher;
+    }
+
+    public McpServerState State { get; private set; } = McpServerState.Stopped;
+
+    public bool IsRunning => false;
+
+    public event EventHandler? StatusChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public string StatusText { get; private set; } = "移动端暂不开放(桌面版提供 MCP 服务)";
+
+    public Task ApplySettingsAsync() => Task.CompletedTask;
+
+    public Task StopAsync() => Task.CompletedTask;
+}
+#endif

@@ -4,6 +4,16 @@
 
 本地优先的照片与媒体库,C# + Avalonia + TKCode.Arc(视觉复刻拾光 CView 2.0),目标桌面(Windows / Linux / macOS)与移动端(Android / iOS / 平板)。
 
+**三个产品,一个仓库**(M35 起):同一共享层 + 各自薄壳 exe——
+
+| 产品 | 定位 | 模块 | MCP 端口 |
+| --- | --- | --- | --- |
+| **CViewer** | 相册(持续加强) | 图库(照片/视频/相簿/人脸/场景/端侧智能) | 17900 |
+| **CVideo** | 影视 | 影院 / 网络影院 / 网络资源 / 网络电视 | 17910 |
+| **CMusic** | 音乐 | 本地曲库(TagLib 标签)/ 电台 M3U 源容器 | 17920 |
+
+每个产品都带 AI 助手与 MCP 服务(工具面按产品模块划分:CViewer=图库 36 件、CVideo=影院/资源/电视 31 件、CMusic=音乐 10 件);数据目录共享(`%LOCALAPPDATA%\CView`),设置按产品分文件,零迁移。
+
 
 ## 分层
 
@@ -12,32 +22,40 @@
 | `CView.Core` | 纯算法:网格布局、缩略图档位、感知哈希;不依赖 UI |
 | `CView.Playback` | 播放内核:引擎抽象、ffmpeg 管道、字幕解析;不依赖 UI |
 | `CView.Content` | 内容契约:源 → 内容 → 播放目标、搜索、任务接口 |
-| `CView.Infrastructure` | 图库 SQLite、平台文件监听、Skia 缩略图渲染 |
-| `CView.App` | Avalonia 界面 + MVVM + DI 宿主;单工程多目标(桌面 / Android / iOS) |
-| `CView.Checks` | 无 UI 断言自测 |
+| `CView.Infrastructure` | 图库/影视/音乐 SQLite、AI 工具目录、MCP 调度、平台文件监听 |
+| `CView.Shell` | 共享壳层:数据驱动侧栏、播放窗、AI 面板、设置核心、主题(所有产品共用) |
+| `CView.Modules.Gallery / .Video / .Music` | 功能层:各产品模块视图 + 产品外壳 VM |
+| `CViewer.App / CVideo.App / CMusic.App` | 产品薄壳宿主(桌面 WinExe;Android/iOS 按开关多目标) |
+| `CView.Checks / CView.Snaps` | 逻辑断言自测 / 三产品无头界面快照 |
 
 ## 构建
 
 需要 .NET 11 SDK。
 
 ```sh
-dotnet build                                # 构建全部(桌面)
-dotnet run --project src/CView.App          # 启动界面
-dotnet run --project tests/CView.Checks     # 逻辑自检
+dotnet build                                    # 构建全部(桌面)
+dotnet run --project src/CViewer.App            # 启动相册
+dotnet run --project src/CVideo.App             # 启动影视
+dotnet run --project src/CMusic.App             # 启动音乐
+dotnet run --project tests/CView.Checks         # 逻辑自检
+dotnet run --project tests/CView.Snaps          # 三产品界面快照
+pwsh build.ps1                                  # 三产品打包(可 -Products CViewer,CVideo)
 ```
 
 ### 移动端
 
-壳层是单工程多目标:桌面批(`net11.0`)与移动批(`net11.0-android` / `net11.0-ios`)按构建开关切换,窗口展示统一走 `AppDialogs`(桌面模态、移动端降级),移动端单视图生命周期直接挂 `ShellView`。
+三个产品壳都是单工程多目标:桌面批(`net11.0`)与移动批(`net11.0-android` / `net11.0-ios`)按构建开关切换,窗口展示统一走 `AppDialogs`(桌面模态、移动端降级),移动端单视图生命周期挂各产品 `ProductShellView`。
 
 ```sh
-dotnet workload install android             # 首次:Android 工作负载
-dotnet build src/CView.App -p:CVIEW_MOBILE=true -f net11.0-android    # Android APK(Windows 可构建)
-dotnet workload install ios                 # iOS 工作负载(Windows 仅编译)
-dotnet build src/CView.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包须在 macOS
+dotnet workload install android                 # 首次:Android 工作负载
+dotnet build src/CViewer.App -p:CVIEW_MOBILE=true -f net11.0-android    # Android(Windows 可构建;SDK/JDK 路径按机器传 -p:AndroidSdkDirectory/-p:JavaSdkDirectory)
+dotnet build src/CVideo.App -p:CVIEW_MOBILE=true -f net11.0-android
+dotnet build src/CMusic.App -p:CVIEW_MOBILE=true -f net11.0-android
+dotnet workload install ios                     # iOS 工作负载(Windows 仅编译)
+dotnet build src/CViewer.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包须在 macOS
 ```
 
-移动端现状(M27 脚手架):壳层/图库浏览/各模块 UI 可起;播放内核(libvlc 原生包、Arc.Video)、ffmpeg 管线、端侧 ONNX 原生资产尚未进移动批——相关入口运行时降级提示,M28 逐项补。
+移动端现状(M35):三产品壳层与各模块 UI 可起,MCP 服务端在移动端为同签名 stub(桌面提供完整 MCP);播放内核(libvlc 原生包、Arc.Video)、ffmpeg 管线、端侧 ONNX 原生资产尚未进移动批——相关入口运行时降级提示。
 
 ## 路线
 
@@ -77,3 +95,4 @@ dotnet build src/CView.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包�
 - [x] M32 网络影院独立模块:NetworkCinema.db——CMS 影视源聚合(逐启用源拉电影/电视剧类目前 2 页),条目按「归一化标题+年份」跨源归并(「N 源」角标);海报墙 全部/电影/电视剧/关注/继续观看;详情选源芯片→分集网格(播放缓存优先,失败逐源重拉),TMDB 补全(剧/影分支,海报直写),关注,更新日历(近 14 天按天归组);播放进度键 nc:slug:group:ep 换源不丢;侧栏入口+设置开关;18 项 NC DB 离线断言
 - [x] M33 网络资源演员页/关注:详情的 vod_actor 拆芯片(☆/♥ 单独关注),点演员跨启用源 wd 搜索合并结果进「演员作品页」覆盖层;左栏「♥ 关注」入口列出已关注演员直达作品页;follows 表(去重 upsert/取关)
 - [x] M34 网络电视深水区:EPG 时间轴(GetTimeline 前后 6/12h 节目条,宽度=时长比例,正在播强调;点击过去的回看/未来的设提醒);分组维度切换「按分组/按地区」(RegionClassifier 关键词映射,group-title+频道名兜底,未命中落其他);录完整节目(按 EPG 估剩余时长,上限 4h)
+- [x] M35 单仓拆三产品:CViewer(相册)/CVideo(影视)/CMusic(音乐)各自薄壳 exe,共享 Core/Playback/Content/Infrastructure/Shell 功能分层;网盘模块(WebDAV/SMB/阿里云盘)整体移除(CloudCache 目录名保留给人脸裁剪);AI 助手与 MCP 服务按产品划分工具面(AiToolModule 登记 77 件:CViewer 图库 36/CVideo 影视+资源+电视 31/CMusic 音乐 10,fast 27/standard 45/deep 77,高危 7);数据目录共享零迁移,设置按产品分文件(settings.cviewer|cvideo|cmusic.json 旧 settings.json 回落),MCP 端口 17900/17910/17920 审计文件随产品拆分;CMusic 首版(TagLibSharp 标签扫描/专辑歌手归组/播放队列/电台 M3U 源容器,iptv-org 音乐台内置源 curl 实测后内置);MCP 移动端解耦(AspNetCore Kestrel 宿主桌面专属,移动端同签名 stub,三产品 Android 批编译全过);NuGet 同步升级(TKCode.Arc preview.8/SkiaSharp 4.158.0/TagLibSharp 2.3.0);Checks 新增 RunMusicChecks;Snaps 三产品 56 快照;build.ps1 三包

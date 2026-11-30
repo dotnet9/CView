@@ -8,17 +8,23 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <!-- MCP 核心(协议类型/JSON-RPC,纯托管;Kestrel 传输仅在桌面条件组) -->
+    <PackageReference Include="ModelContextProtocol" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="ZXing.Net" />
     <PackageReference Include="TagLibSharp" />
     <!-- MCP 服务端:与 Vex 同款官方 SDK,进程内 Kestrel 暴露助手工具(桌面共享框架引用) -->
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="ModelContextProtocol.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\CView.Content\CView.Content.csproj" />
     <ProjectReference Include="..\CView.Core\CView.Core.csproj" />
+  </ItemGroup>
+
+  <!-- MCP Kestrel 宿主仅桌面:移动 RID 无 AspNetCore 运行时包(CViewMcpServerHost 由 CVIEW_MOBILE/IOS 常量切 stub) -->
+  <ItemGroup Condition="'$(CVIEW_MOBILE)' != 'true' And '$(CVIEW_IOS)' != 'true'">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
   </ItemGroup>
 
 </Project>
