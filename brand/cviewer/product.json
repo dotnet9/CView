@@ -1,0 +1,18 @@
+{
+  "id": "cviewer",
+  "brand": "CViewer",
+  "chineseName": "晰照",
+  "windowTitle": "本地优先的相册",
+  "welcomeTagline": "把光阴，看清楚 · 本地优先 · 不迁移、不上传、免账号",
+  "welcomeOpenLabel": "📁  打开图库",
+  "welcomeCreateLabel": "✨  新建图库",
+  "welcomeHint": "打开一个照片文件夹,元数据旁挂保存,不改你的照片。",
+  "wizardHeadline": "这个图库想拾起哪些能力?",
+  "defaultModule": "gallery",
+  "alwaysModules": ["gallery"],
+  "optionalModules": ["ai"],
+  "accentHex": "#17A88F",
+  "defaultMcpPort": 17900,
+  "recommendedModelId": "cview-qwen3vl:4b",
+  "wizardLabels": []
+}

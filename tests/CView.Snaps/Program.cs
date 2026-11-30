@@ -18,12 +18,10 @@ using CView.Modules.Video.ViewModels;
 using CView.Modules.Video.Views;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Intelligence;
+using CView.Snaps;
 using CView.Shell;
 using CView.Shell.ViewModels;
 using CView.Shell.Views;
-using CViewer.App;
-using CVideo.App;
-using CMusic.App;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
@@ -39,7 +37,7 @@ Directory.CreateDirectory(outDir);
 // 注意:必须直接调 ConfigureApp(builder),不能 builder.With(ConfigureApp)——
 // Avalonia 的 With(Action<AppBuilder>) 会丢掉 UseArc 在 AfterSetup 里注册的安装回调,
 // 实测两者分别得到 2123 个设计令牌与 0 个令牌(控件全部裸奔)。
-var appBuilder = AppBuilder.Configure<CViewer.App.App>()
+var appBuilder = AppBuilder.Configure<SnapsApp>()
     .UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 ShellProgram.ConfigureApp(appBuilder);
@@ -90,7 +88,7 @@ static async Task<int> SnapAllAsync(string outDir)
     var musicDir = Path.Combine(root, "music");
     Directory.CreateDirectory(musicDir);
 
-    var galleryVm = new GalleryAppViewModel(CViewer.App.App.Product,
+    var galleryVm = new GalleryAppViewModel(SnapsProducts.CViewer,
         new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
         new SettingsStore(Path.Combine(dataRoot, "settings.cviewer.json")));
     await galleryVm.OpenLibraryAsync(photoRoot);
@@ -106,7 +104,7 @@ static async Task<int> SnapAllAsync(string outDir)
     galleryVm.NewSmartAlbumName = "全部收藏";
     await galleryVm.SaveSmartAlbumCommand.ExecuteAsync(null);
 
-    var videoVm = new VideoAppViewModel(CVideo.App.App.Product,
+    var videoVm = new VideoAppViewModel(SnapsProducts.CVideo,
         new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
         new SettingsStore(Path.Combine(dataRoot, "settings.cvideo.json")));
     await videoVm.OpenLibraryAsync(movies);
@@ -116,7 +114,7 @@ static async Task<int> SnapAllAsync(string outDir)
     var musicRoot = Path.Combine(root, "music");
     Directory.CreateDirectory(musicRoot);
     GenerateMusic(musicRoot);
-    var musicVm = new MusicAppViewModel(CMusic.App.App.Product,
+    var musicVm = new MusicAppViewModel(SnapsProducts.CMusic,
         new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
         new SettingsStore(Path.Combine(dataRoot, "settings.cmusic.json")));
     await musicVm.OpenLibraryAsync(musicRoot);
@@ -124,11 +122,11 @@ static async Task<int> SnapAllAsync(string outDir)
     var report = new StringBuilder();
     var clippedTotal = 0;
 
-    var galleryWindow = new CViewer.App.MainWindow { DataContext = galleryVm };
+    var galleryWindow = SnapsWindow.Create(galleryVm);
     galleryWindow.Show();
-    var videoWindow = new CVideo.App.MainWindow { DataContext = videoVm };
+    var videoWindow = SnapsWindow.Create(videoVm);
     videoWindow.Show();
-    var musicWindow = new CMusic.App.MainWindow { DataContext = musicVm };
+    var musicWindow = SnapsWindow.Create(musicVm);
     musicWindow.Show();
     await Task.Delay(2500);
 

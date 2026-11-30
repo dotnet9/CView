@@ -15,32 +15,12 @@ namespace CVideo.App;
 public partial class App : Avalonia.Application
 {
     /// <summary>产品身份:品牌文案/模块集/MCP 端口;三个产品各不相同。</summary>
-    public static readonly ShellProduct Product = new(
-        Id: "cvideo",
-        Brand: "CVideo",
-        WindowTitle: "本地优先的影视库",
-        WelcomeTagline: "把片海,看清楚 · 本地优先 · 不迁移、不上传、免账号",
-        WelcomeOpenLabel: "📁  打开媒体库",
-        WelcomeCreateLabel: "✨  新建媒体库",
-        WelcomeHint: "选择一个影片根目录,影院/网络影院/资源/电视数据旁挂保存,不改你的文件。",
-        WizardHeadline: "这个媒体库想拾起哪些能力?",
-        DefaultModule: "cinema",
-        AlwaysModules: ["cinema", "netcinema"],
-        OptionalModules: ["tv", "resources", "ai"],
-        DefaultMcpPort: 17910,
-        AuditPath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView", "mcp-audit-cvideo.jsonl"),
-        AssetAssembly: "CVideo.App")
-    {
-        ChineseName = "晰映",
-        RecommendedModelId = "cview-qwen2.5vl:3b",
-        AccentHex = "#6A48E8",
-        WizardLabels =
-        [
-            ("tv", "📺 网络电视(直播 · 节目单 · 回看 · 录制)"),
-            ("resources", "🌐 网络资源(站点聚合 · 海报墙)"),
-            ("ai", "✨ AI 助手(工具面 = 影院/资源/电视)")
-        ],
-    };
+    /// <summary>产品配置:从应用输出目录 product.json 加载,用户目录可覆盖。</summary>
+    public static readonly ShellProduct Product =
+        CView.Shell.Product.ShellProductFileLoader.Load(
+            Path.Combine(AppContext.BaseDirectory, "product.json"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView"),
+            "cvideo");
 
     /// <summary>应用级宿主:服务注册集中在 <see cref="BuildHost" />,界面只取用。</summary>
     public IHost AppHost { get; private set; } = null!;

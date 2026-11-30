@@ -8,13 +8,15 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\CViewer.App\CViewer.App.csproj" />
-    <ProjectReference Include="..\..\src\CVideo.App\CVideo.App.csproj" />
-    <ProjectReference Include="..\..\src\CMusic.App\CMusic.App.csproj" />
+    <ProjectReference Include="..\..\src\CView.Shell\CView.Shell.csproj" />
+    <ProjectReference Include="..\..\src\CView.Modules.Gallery\CView.Modules.Gallery.csproj" />
+    <ProjectReference Include="..\..\src\CView.Modules.Video\CView.Modules.Video.csproj" />
+    <ProjectReference Include="..\..\src\CView.Modules.Music\CView.Modules.Music.csproj" />
   </ItemGroup>
 
 </Project>

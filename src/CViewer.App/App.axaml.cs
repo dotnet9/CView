@@ -15,30 +15,12 @@ namespace CViewer.App;
 public partial class App : Avalonia.Application
 {
     /// <summary>产品身份:品牌文案/模块集/MCP 端口;三个产品各不相同。</summary>
-    public static readonly ShellProduct Product = new(
-        Id: "cviewer",
-        Brand: "CViewer",
-        WindowTitle: "本地优先的相册",
-        WelcomeTagline: "把光阴,看清楚 · 本地优先 · 不迁移、不上传、免账号",
-        WelcomeOpenLabel: "📁  打开图库",
-        WelcomeCreateLabel: "✨  新建图库",
-        WelcomeHint: "打开一个照片文件夹,元数据旁挂保存,不改你的照片。",
-        WizardHeadline: "这个图库想拾起哪些能力?",
-        DefaultModule: "gallery",
-        AlwaysModules: ["gallery"],
-        OptionalModules: ["ai"],
-        DefaultMcpPort: 17900,
-        AuditPath: null,
-        AssetAssembly: "CViewer.App")
-    {
-        ChineseName = "晰照",
-        RecommendedModelId = "cview-qwen3vl:4b",
-        AccentHex = "#17A88F",
-        WizardLabels =
-        [
-            
-        ],
-    };
+    /// <summary>产品配置:从应用输出目录 product.json 加载,用户目录可覆盖。</summary>
+    public static readonly ShellProduct Product =
+        CView.Shell.Product.ShellProductFileLoader.Load(
+            Path.Combine(AppContext.BaseDirectory, "product.json"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView"),
+            "cviewer");
 
     /// <summary>应用级宿主:服务注册集中在 <see cref="BuildHost" />,界面只取用。</summary>
     public IHost AppHost { get; private set; } = null!;

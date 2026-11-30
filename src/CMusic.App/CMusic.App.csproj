@@ -78,4 +78,8 @@
     <ProjectReference Include="..\CView.Modules.Music\CView.Modules.Music.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\\brand\cmusic\product.json" CopyToOutputDirectory="PreserveNewest"
+             Link="product.json" />
+  </ItemGroup>
 </Project>

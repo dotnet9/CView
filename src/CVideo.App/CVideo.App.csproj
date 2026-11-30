@@ -78,4 +78,8 @@
     <ProjectReference Include="..\CView.Modules.Video\CView.Modules.Video.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\\brand\cvideo\product.json" CopyToOutputDirectory="PreserveNewest"
+             Link="product.json" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,22 @@
+{
+  "id": "cvideo",
+  "brand": "CVideo",
+  "chineseName": "晰映",
+  "windowTitle": "本地优先的影视库",
+  "welcomeTagline": "把片海，看清楚 · 本地优先 · 不迁移、不上传、免账号",
+  "welcomeOpenLabel": "📁  打开媒体库",
+  "welcomeCreateLabel": "✨  新建媒体库",
+  "welcomeHint": "选择一个影片根目录,影院/网络影院/资源/电视数据旁挂保存,不改你的文件。",
+  "wizardHeadline": "这个媒体库想拾起哪些能力?",
+  "defaultModule": "cinema",
+  "alwaysModules": ["cinema", "netcinema"],
+  "optionalModules": ["tv", "resources", "ai"],
+  "accentHex": "#6A48E8",
+  "defaultMcpPort": 17910,
+  "recommendedModelId": "cview-qwen2.5vl:3b",
+  "wizardLabels": [
+    { "key": "tv", "label": "📺 网络电视(直播 · 节目单 · 回看 · 录制)" },
+    { "key": "resources", "label": "🌐 网络资源(站点聚合 · 海报墙)" },
+    { "key": "ai", "label": "✨ AI 助手(工具面 = 影院/资源/电视)" }
+  ]
+}
