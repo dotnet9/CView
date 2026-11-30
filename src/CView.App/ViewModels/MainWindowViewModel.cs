@@ -69,9 +69,6 @@ public partial class MainWindowViewModel : ShellViewModel
     /// <summary>影院模块(开库后创建)。</summary>
     public CinemaViewModel? CinemaModule { get; private set; }
 
-    /// <summary>网络存储模块(开库后创建)。</summary>
-    public CloudViewModel? CloudModule { get; private set; }
-
     /// <summary>网络资源模块(开库后创建)。</summary>
     public ResourceViewModel? ResourceModule { get; private set; }
 
@@ -2133,9 +2130,6 @@ public partial class MainWindowViewModel : ShellViewModel
             () => CView.Playback.Engine.VideoPlayerSession.CreateOnSharedCore());
         CinemaModule = new CinemaViewModel(
             session.Cinema, _settings, _playerFactory, session.Playback, PlayFile);
-        CloudModule = new CloudViewModel(
-            session.Cloud, System.IO.Path.Combine(session.PhotoRoot, "CloudCache"), _playerFactory,
-            session.Cinema, _settings);
         ResourceModule = new ResourceViewModel(session.Resources, _playerFactory, session.NetworkCinema);
         NetworkCinemaModule = new NetworkCinemaViewModel(
             session.NetworkCinema, session.Resources, _settings, session.Playback)
@@ -2146,12 +2140,11 @@ public partial class MainWindowViewModel : ShellViewModel
         NetworkCinemaModule.Reload();
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             session.Store, session.PhotoRoot, session.Cinema, session.TV,
-            session.Resources, session.Cloud, session.Playback, PlayFile);
+            session.Resources, session.Playback, PlayFile);
         _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
-        OnPropertyChanged(nameof(CloudModule));
         OnPropertyChanged(nameof(ResourceModule));
         OnPropertyChanged(nameof(NetworkCinemaModule));
         OnPropertyChanged(nameof(AiModule));

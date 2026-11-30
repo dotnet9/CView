@@ -33,10 +33,8 @@ public sealed class GalleryDatabase
     public string PlaybackPath => Path.Combine(RootPath, "Playback.db");
 
     /// <summary>网络存储库:WebDAV 等网盘账号;换图库自动换库。</summary>
-    public string CloudPath => Path.Combine(RootPath, "Cloud.db");
 
     /// <summary>网盘下载缓存目录(播放前落盘),可随时清空。</summary>
-    public string CloudCacheDir => Path.Combine(RootPath, "CloudCache");
 
     /// <summary>网络资源库:CMS 站点源与稍后看;换图库自动换库。</summary>
     public string ResourcesPath => Path.Combine(RootPath, "Resources.db");

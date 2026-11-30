@@ -2,7 +2,6 @@ using System.Text.Json;
 using CView.Content.Ai;
 using CView.Content.Resources;
 using CView.Infrastructure.Cinema;
-using CView.Infrastructure.Cloud;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Playback;
 using CView.Infrastructure.Resources;
@@ -12,13 +11,13 @@ using CView.Infrastructure.TV;
 namespace CView.Infrastructure.Intelligence;
 
 /// <summary>
-/// CView 的 AI 工具集(73 件,目录见 AiToolCatalog):图库 36 + 影院 14 + 网络资源 10 + 网盘 6 + 电视 7。
+/// CView 的 AI 工具集(67 件,目录见 AiToolCatalog):图库 36 + 影院 14 + 网络资源 10 + 电视 7。
 /// 只读直通;写操作按审批档先问用户再执行。派发结果一律是 JSON 字符串,回喂给模型形成执行轨迹。
 /// CMS 检索与长任务(体检/重扫)走异步;其余处理器同步直查各模块库。
 /// </summary>
 public sealed class AiTools(MetadataStore store, string photoRoot,
     CinemaDatabase? cinema = null, TVDatabase? tv = null,
-    ResourceDatabase? resources = null, CloudDatabase? cloud = null,
+    ResourceDatabase? resources = null,
     PlaybackProgressStore? progress = null,
     Action<string, string>? playFile = null)
 {
@@ -149,12 +148,6 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         "delete_resource_source" => DeleteResourceSource(args),
 
         // 网盘
-        "list_cloud_accounts" => ListCloudAccounts(),
-        "list_cloud_movies" => ListCloudMovies(),
-        "get_cloud_cache_overview" => GetCloudCacheOverview(),
-        "add_cloud_account" => AddCloudAccount(args),
-        "delete_cloud_account" => DeleteCloudAccount(args),
-        "clear_cloud_cinema" => ClearCloudCinema(args),
 
         // 电视
         "list_playlists" => ListPlaylists(),
@@ -1290,135 +1283,6 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
         resources.DeleteSource(source.Id);
         return Ok(new { deleted = source.Name });
-    }
-
-    // —— 网盘 ——
-
-    private string ListCloudAccounts() => cloud is null
-        ? Err("网盘模块未就绪。")
-        : Ok(new
-        {
-            accounts = cloud.GetAccounts().Select(a => new { a.Id, a.Name, a.BaseUrl, a.Kind }),
-            hint = "出于隐私不返回密码",
-        });
-
-    private string ListCloudMovies()
-    {
-        if (cinema is null)
-        {
-            return Err("影院库未就绪。");
-        }
-
-        var all = cinema.GetAll().Where(m => m.IsCloud).ToList();
-        return Ok(new
-        {
-            total = all.Count,
-            movies = all
-                .GroupBy(m => m.IsSeries ? m.SeriesTitle ?? m.Title : m.Title)
-                .Select(g => new
-                {
-                    title = g.Key,
-                    episodes = g.Count(),
-                    year = g.First().Year,
-                    source = g.First().Source,
-                    file = g.First().FilePath,
-                })
-                .Take(50),
-        });
-    }
-
-    private string GetCloudCacheOverview()
-    {
-        var cacheDir = Path.Combine(photoRoot, "CloudCache");
-        if (!Directory.Exists(cacheDir))
-        {
-            return Ok(new { files = 0, bytes = 0L, posterBytes = 0L });
-        }
-
-        var files = Directory.EnumerateFiles(cacheDir, "*", SearchOption.AllDirectories).ToList();
-        var posterDir = Path.Combine(cacheDir, "Posters");
-        return Ok(new
-        {
-            files = files.Count,
-            bytes = files.Sum(f => new FileInfo(f).Length),
-            posterBytes = Directory.Exists(posterDir)
-                ? Directory.EnumerateFiles(posterDir, "*", SearchOption.AllDirectories)
-                    .Sum(f => new FileInfo(f).Length)
-                : 0L,
-        });
-    }
-
-    private string AddCloudAccount(JsonElement args)
-    {
-        if (cloud is null)
-        {
-            return Err("网盘模块未就绪。");
-        }
-
-        var name = Str(args, "name");
-        var baseUrl = Str(args, "base_url");
-        var userName = Str(args, "user_name");
-        if (name.Length == 0 || baseUrl.Length == 0 || userName.Length == 0)
-        {
-            return Err("name / base_url / user_name 都不能为空。");
-        }
-
-        return Ok(new
-        {
-            id = cloud.AddAccount(name, baseUrl, userName, Str(args, "password"), NullIfEmpty(Str(args, "kind"))),
-            name,
-            hint = "目录浏览与影院扫描到网盘页操作",
-        });
-    }
-
-    private string DeleteCloudAccount(JsonElement args)
-    {
-        if (cloud is null)
-        {
-            return Err("网盘模块未就绪。");
-        }
-
-        var key = Str(args, "account");
-        var account = cloud.GetAccounts().FirstOrDefault(a => a.Id == key)
-            ?? cloud.GetAccounts().FirstOrDefault(a => a.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
-        if (account is null)
-        {
-            return Err($"没找到账号「{key}」。");
-        }
-
-        cloud.DeleteAccount(account.Id);
-        return Ok(new { deleted = account.Name });
-    }
-
-    private string ClearCloudCinema(JsonElement args)
-    {
-        if (cinema is null)
-        {
-            return Err("影院库未就绪。");
-        }
-
-        var scheme = Str(args, "scheme").ToLowerInvariant();
-        var accountKey = Str(args, "account");
-        string? accountId = null;
-        if (accountKey.Length > 0 && cloud is not null)
-        {
-            accountId = cloud.GetAccounts()
-                .FirstOrDefault(a => a.Id == accountKey
-                    || a.Name.Contains(accountKey, StringComparison.OrdinalIgnoreCase))?.Id;
-            if (accountId is null)
-            {
-                return Err($"没找到账号「{accountKey}」。");
-            }
-        }
-
-        var sources = cinema.GetAll().Where(m => m.IsCloud)
-            .Select(m => m.Source).Distinct().ToList();
-        var targets = sources.Where(s =>
-            (scheme.Length == 0 || s.StartsWith(scheme + ":", StringComparison.OrdinalIgnoreCase))
-            && (accountId is null || s.EndsWith(":" + accountId, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
-        var removed = targets.Sum(source => cinema.DeleteBySource(source));
-        return Ok(new { removed, sources = targets.Count, hint = "只删入库行,云端文件不动" });
     }
 
     // —— 电视 ——

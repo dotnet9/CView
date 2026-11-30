@@ -100,9 +100,6 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>当前库的影院库。</summary>
     public CView.Infrastructure.Cinema.CinemaDatabase? Cinema => _session?.Cinema;
 
-    /// <summary>当前库的网络存储库。</summary>
-    public CView.Infrastructure.Cloud.CloudDatabase? Cloud => _session?.Cloud;
-
     /// <summary>当前库的网络资源库。</summary>
     public CView.Infrastructure.Resources.ResourceDatabase? Resources => _session?.Resources;
 
@@ -137,9 +134,6 @@ public partial class ShellViewModel : ObservableObject
     public partial bool HasLibrary { get; set; }
 
     // —— 壳层设置(欢迎页/设置页共用) ——
-
-    [ObservableProperty]
-    public partial bool EnableCloud { get; set; } = true;
 
     [ObservableProperty]
     public partial bool EnableTv { get; set; } = true;
@@ -189,7 +183,6 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowGallery));
         OnPropertyChanged(nameof(ShowTV));
         OnPropertyChanged(nameof(ShowCinema));
-        OnPropertyChanged(nameof(ShowCloud));
         OnPropertyChanged(nameof(ShowResource));
         OnPropertyChanged(nameof(ShowNetworkCinema));
         OnPropertyChanged(nameof(ShowAi));
@@ -206,7 +199,6 @@ public partial class ShellViewModel : ObservableObject
     public bool ShowGallery => CurrentModule == "gallery" && IsModuleEnabled("gallery");
     public bool ShowTV => CurrentModule == "tv" && IsModuleEnabled("tv");
     public bool ShowCinema => CurrentModule == "cinema" && IsModuleEnabled("cinema");
-    public bool ShowCloud => CurrentModule == "cloud" && IsModuleEnabled("cloud");
     public bool ShowResource => CurrentModule == "resources" && IsModuleEnabled("resources");
     public bool ShowNetworkCinema => CurrentModule == "netcinema" && IsModuleEnabled("netcinema");
     public bool ShowAi => CurrentModule == "ai" && IsModuleEnabled("ai");
@@ -235,8 +227,7 @@ public partial class ShellViewModel : ObservableObject
         new("gallery", "图库", "Images"),
         new("welcome", "欢迎页 / 建库向导", "DoorOpen", isSub: true),
         new("rescan", "重新扫描", "RefreshCw", isSub: true),
-        new("", "网络", "", isSection: true, accent: "CViewModeCloud"),
-        new("cloud", "网络存储", "HardDrive"),
+        new("", "网络", "", isSection: true, accent: "CViewModeCinema"),
         new("cinema", "影院", "Clapperboard"),
         new("netcinema", "网络影院", "Film"),
         new("resources", "网络资源", "Globe"),
@@ -250,11 +241,6 @@ public partial class ShellViewModel : ObservableObject
     public void SaveAppSettings()
     {
         var modules = new List<string> { "gallery" };
-        if (EnableCloud)
-        {
-            modules.Add("cloud");
-        }
-
         if (EnableTv)
         {
             modules.Add("tv");
@@ -317,7 +303,6 @@ public partial class ShellViewModel : ObservableObject
         var app = _settings.Load();
         _enabledModules = app.Modules;
         EnableTv = _enabledModules.Contains("tv");
-        EnableCloud = _enabledModules.Contains("cloud");
         EnableCinema = _enabledModules.Contains("cinema");
         EnableResource = _enabledModules.Contains("resources");
         EnableNetworkCinema = _enabledModules.Contains("netcinema");
@@ -422,7 +407,6 @@ public partial class ShellViewModel : ObservableObject
         ConstructModules();
         OnPropertyChanged(nameof(Playback));
         OnPropertyChanged(nameof(Cinema));
-        OnPropertyChanged(nameof(Cloud));
         OnPropertyChanged(nameof(Resources));
         OnPropertyChanged(nameof(TV));
     }
@@ -442,14 +426,6 @@ public partial class ShellViewModel : ObservableObject
         var session = _session;
         if (session is null)
         {
-            return;
-        }
-
-        // 网盘行:FilePath 是「{协议}://{账号Id}/{路径}」键,下载缓存后起播,进度记在键上。
-        if (CView.Infrastructure.Cloud.CloudMovieKey.TryParse(
-                filePath, out var scheme, out var accountId, out var cloudPath))
-        {
-            _ = PlayCloudAsync(title, filePath, scheme, accountId, cloudPath, forceVlc);
             return;
         }
 
@@ -484,51 +460,4 @@ public partial class ShellViewModel : ObservableObject
         PlayerReady?.Invoke(this, player);
     }
 
-    /// <summary>网盘播放:按账号取凭据,整文件下载到 CloudCache(同名缓存命中即播),进度记云端键。WebDAV 与 SMB 共管线。</summary>
-    private async Task PlayCloudAsync(string title, string cloudKey, string scheme, string accountId,
-        string cloudPath, bool forceVlc = false)
-    {
-        var session = _session!;
-        var account = session.Cloud.GetAccounts().FirstOrDefault(a => a.Id == accountId);
-        if (account is null)
-        {
-            StatusLine = "网盘账号已删除,无法播放;重新添加账号并扫描即可。";
-            return;
-        }
-
-        IsBusy = true;
-        try
-        {
-            var cacheDir = Path.Combine(session.PhotoRoot, "CloudCache");
-            Directory.CreateDirectory(cacheDir);
-            var cacheName = Convert.ToHexString(
-                System.Security.Cryptography.SHA256.HashData(
-                    System.Text.Encoding.UTF8.GetBytes(cloudKey)))[..16] + Path.GetExtension(cloudPath);
-            var target = Path.Combine(cacheDir, cacheName);
-
-            if (!File.Exists(target))
-            {
-                StatusLine = $"网盘缓存中:{title}…";
-                using var client = CView.Infrastructure.Cloud.CloudEndpoint.CreateClient(
-                    account.BaseUrl, account.UserName, account.Password,
-                    token => session.Cloud.UpdatePassword(account.Id, token));
-                await client.DownloadAsync(cloudPath, target);
-            }
-
-            var resume = session.Playback.GetResumable(cloudKey)?.PositionMs ?? 0;
-            _ = OpenLocalAsync(title, new Uri(target), resume,
-                (position, duration) => _session?.Playback.Save(cloudKey, position, duration), forceVlc);
-            StatusLine = $"起播网盘影片:{title}";
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
-            or InvalidOperationException or UnauthorizedAccessException
-            or System.Net.Sockets.SocketException or TaskCanceledException)
-        {
-            StatusLine = $"网盘播放失败:{ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
 }

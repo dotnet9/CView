@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using CView.Infrastructure.Cinema;
-using CView.Infrastructure.Cloud;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Imaging;
 using CView.Infrastructure.Playback;
@@ -28,9 +27,6 @@ public interface ILibrarySession
     CinemaDatabase Cinema { get; }
 
     PlaybackProgressStore Playback { get; }
-
-    /// <summary>网络存储账号库(WebDAV 等)。</summary>
-    CloudDatabase Cloud { get; }
 
     /// <summary>网络资源库(站点源与稍后看)。</summary>
     ResourceDatabase Resources { get; }
@@ -60,7 +56,6 @@ public sealed class LibrarySession : ILibrarySession
         TV = new TVDatabase(gallery.TelevisionPath);
         Cinema = new CinemaDatabase(gallery.CinemaPath);
         Playback = new PlaybackProgressStore(gallery.PlaybackPath);
-        Cloud = new CloudDatabase(gallery.CloudPath);
         Resources = new ResourceDatabase(gallery.ResourcesPath);
         NetworkCinema = new NetworkCinema.NetworkCinemaDatabase(gallery.NetworkCinemaPath);
         OcrTexts = new Intelligence.OcrTextStore(gallery.DerivedCachePath);
@@ -82,8 +77,6 @@ public sealed class LibrarySession : ILibrarySession
     public CinemaDatabase Cinema { get; }
 
     public PlaybackProgressStore Playback { get; }
-
-    public CloudDatabase Cloud { get; }
 
     public ResourceDatabase Resources { get; }
 

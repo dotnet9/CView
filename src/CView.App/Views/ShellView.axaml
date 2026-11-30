@@ -17,10 +17,6 @@
         <views:TVView DataContext="{Binding TvModule}" />
       </Panel>
 
-      <Panel IsVisible="{Binding ShowCloud}">
-        <views:CloudView DataContext="{Binding CloudModule}" />
-      </Panel>
-
       <Panel IsVisible="{Binding ShowResource}">
         <views:ResourceView DataContext="{Binding ResourceModule}" />
       </Panel>

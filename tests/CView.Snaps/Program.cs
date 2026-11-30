@@ -94,7 +94,6 @@ static async Task<int> SnapAllAsync(string outDir)
     await vm.SaveSmartAlbumCommand.ExecuteAsync(null);
 
     SeedTv(vm.TV!, photoRoot);
-    SeedCloud(vm.Cloud!);
     await vm.CinemaModule!.ScanFolderAsync(movies);
 
     var report = new StringBuilder();
@@ -106,7 +105,7 @@ static async Task<int> SnapAllAsync(string outDir)
 
     foreach (var (width, height) in new[] { (1360, 860), (1100, 700) })
     {
-        foreach (var module in new[] { "gallery", "cinema", "netcinema", "tv", "cloud", "resources", "ai", "settings" })
+        foreach (var module in new[] { "gallery", "cinema", "netcinema", "tv", "resources", "ai", "settings" })
         {
             await vm.NavigateToAsync(module);
             await SettleAsync();
@@ -431,13 +430,4 @@ static void SeedTv(CView.Infrastructure.TV.TVDatabase db, string root)
     }
 
     db.ImportPlaylist("演示源", Path.Combine(root, "demo.m3u"), string.Join("\n", lines));
-}
-
-static void SeedCloud(CView.Infrastructure.Cloud.CloudDatabase db)
-{
-    db.AddAccount("DiskStation / 迅雷", "https://dsm.local:5006/dav", "demo", "demo");
-    db.AddAccount("家庭 NAS", "smb://192.168.1.10/video", "guest", "");
-    db.AddAccount("阿里云盘", "aliyundrive://demo", "", "refresh-token");
-    // 故意留一个坏账号:验证坏数据不会拖垮打开图库,界面上给出可读提示。
-    db.AddAccount("地址失效的旧账号", "", "", "");
 }

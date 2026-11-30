@@ -21,7 +21,7 @@ public partial class AiViewModel : ObservableObject
     private const string SystemPrompt =
         "你是本地照片与媒体库应用「晰览」(CView)的助手。回答用中文,简洁。" +
         "工具覆盖五模块:图库(检索/相簿/智能相簿/标签/体检)、影院(影片/剧集/收藏/重扫)、" +
-        "网络资源(CMS 站点搜索与播放)、网盘(账号/云影片)、电视(频道/节目单/播放)。" +
+        "网络资源(CMS 站点搜索与播放)、电视(频道/节目单/播放)。" +
         "工具返回的 JSON 是唯一事实来源:只报告工具实际返回的结果,绝不虚构执行结果;" +
         "写操作的工具调用会按审批档先经过用户批准。路径用返回值里的 file/id 字段。";
 
@@ -39,7 +39,7 @@ public partial class AiViewModel : ObservableObject
         _tools = tools;
         _settings = settings;
         Messages.Add(new AiChatItemViewModel("assistant",
-            "我是晰览助手,工具箱 73 件,覆盖图库/影院/网络资源/网盘/电视五个模块:能检索、能统计," +
+            "我是助手,工具箱 67 件,覆盖图库/影院/网络资源/电视四个模块:能检索、能统计," +
             "也能收藏、加关键词、建相簿、删片、起播(写操作默认先问你,审批档在设置页调)。" +
             "先在设置页填好接口地址与 Key。"));
         // 欢迎页显隐与编辑可用性跟随消息集合变化(种子/清空/重生成都走这里)。

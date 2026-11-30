@@ -3,8 +3,6 @@ using CView.Core.Layout;
 using CView.Infrastructure.Backup;
 using CView.Content.Ai;
 using CView.Content.Cinema;
-using CView.Content.Cloud;
-using CView.Infrastructure.Cloud;
 using CView.Content.Resources;
 using CView.Content.Iptv;
 using CView.Core.Media;
@@ -93,7 +91,6 @@ RunEpgChecks();
 RunTVChecks();
 RunTmdbChecks();
 RunCinemaChecks();
-RunWebDavChecks();
 RunResourceChecks();
 await RunNetworkCinemaChecks();
 RunQueryChecks();
@@ -108,13 +105,10 @@ RunExifChecks();
 await RunHealthChecks();
 await RunWatcherChecks();
 RunNfoChecks();
-RunCloudCinemaChecks();
-RunSmbChecks();
 RunOcrChecks();
 await RunAiChecks();
 RunFaceChecks();
 RunTvDeepChecks();
-RunAliyunDriveChecks();
 RunFailoverChecks();
 RunVaultChecks();
 RunSourcesInteropChecks();
@@ -1203,64 +1197,6 @@ void RunCinemaChecks()
     {
         // 临时目录清理失败不作为检查失败。
     }
-}
-
-void RunWebDavChecks()
-{
-    // 两种真实服务的 multistatus 形态:带 d: 前缀与无前缀。
-    const string xml = """
-    <?xml version="1.0" encoding="utf-8"?>
-    <d:multistatus xmlns:d="DAV:">
-      <d:response>
-        <d:href>/dav/movies/</d:href>
-        <d:propstat><d:prop>
-          <d:displayname>movies</d:displayname>
-          <d:resourcetype><d:collection/></d:resourcetype>
-          <d:getlastmodified>Tue, 24 Nov 2026 10:00:00 GMT</d:getlastmodified>
-        </d:prop></d:propstat>
-      </d:response>
-      <d:response>
-        <d:href>/dav/movies/Inception%202010.mkv</d:href>
-        <d:propstat><d:prop>
-          <d:displayname>Inception 2010.mkv</d:displayname>
-          <d:getcontentlength>1048576</d:getcontentlength>
-          <d:getlastmodified>Wed, 25 Nov 2026 08:30:00 GMT</d:getlastmodified>
-          <d:resourcetype/>
-        </d:prop></d:propstat>
-      </d:response>
-      <d:response>
-        <d:href>/dav/movies/sub/</d:href>
-        <d:propstat><d:prop>
-          <d:resourcetype><d:collection/></d:resourcetype>
-        </d:prop></d:propstat>
-      </d:response>
-    </d:multistatus>
-    """;
-
-    using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
-    var entries = WebDavParser.ParseMultistatus(stream);
-    Expect(entries.Count == 3, "multistatus 解析 3 个 response");
-    Expect(entries[0].IsDirectory && entries[0].DisplayName == "movies", "目录项识别");
-    var file = entries[1];
-    Expect(!file.IsDirectory && file.Size == 1048576, "文件项大小提取");
-    Expect(file.DisplayName == "Inception 2010.mkv", "文件名取 displayname");
-    Expect(file.ModifiedMs > 0, "修改时间解析为毫秒");
-    var sub = entries[2];
-    Expect(sub.IsDirectory && sub.DisplayName == "sub", "无 displayname 时回退 href 末段");
-
-    // 真实链路:设置了 WEBDAV_URL/USER/PASS 才联网列目录。
-    var url = Environment.GetEnvironmentVariable("WEBDAV_URL");
-    if (string.IsNullOrWhiteSpace(url))
-    {
-        Console.WriteLine("  (未设置 WEBDAV_URL,跳过真实 WebDAV 链路)");
-        return;
-    }
-
-    var client = new CView.Infrastructure.Cloud.WebDavClient(
-        url, Environment.GetEnvironmentVariable("WEBDAV_USER") ?? string.Empty,
-        Environment.GetEnvironmentVariable("WEBDAV_PASS") ?? string.Empty);
-    var live = client.ListAsync("/").GetAwaiter().GetResult();
-    Expect(live.Count >= 0, "真实列目录返回");
 }
 
 void RunResourceChecks()
@@ -2455,163 +2391,6 @@ void RunNfoChecks()
     }
 }
 
-void RunCloudCinemaChecks()
-{
-    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _, out _), "本地路径不误判为云端键");
-    var key = CloudMovieKey.Build(CloudMovieKey.WebDavScheme, "acc1", "/电影/沙丘 2.mkv");
-    Expect(key == "webdav://acc1/电影/沙丘 2.mkv", "云端键构造正确");
-    Expect(CloudMovieKey.TryParse(key, out var scheme, out var accountId, out var cloudPath)
-        && accountId == "acc1" && cloudPath == "电影/沙丘 2.mkv" && scheme == "webdav", "云端键解析回环");
-    Expect(!CloudMovieKey.TryParse("webdav://acc1", out _, out _, out _), "缺路径的键拒绝");
-    Expect(!CloudMovieKey.TryParse(@"E:\电影.mkv", out _, out _, out _), "本地路径不误判为云端键");
-
-    // —— 旧库升级:无 source 列的库打开自动补列 ——
-    var dir = Path.Combine(Path.GetTempPath(), "cview-cloudcin-" + Guid.NewGuid().ToString("N"));
-    Directory.CreateDirectory(dir);
-    var dbPath = Path.Combine(dir, "Cinema.db");
-    using (var raw = new SqliteConnection($"Data Source={dbPath}"))
-    {
-        raw.Open();
-        var legacy = raw.CreateCommand();
-        legacy.CommandText =
-            """
-            CREATE TABLE movies (
-                file_path TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, year INTEGER,
-                file_size INTEGER NOT NULL, tmdb_id INTEGER, poster_path TEXT, overview TEXT,
-                rating REAL, runtime INTEGER
-            );
-            INSERT INTO movies (file_path, title, file_size) VALUES ('old.mkv', '旧库片', 10);
-            """;
-        legacy.ExecuteNonQuery();
-    }
-
-    var db = new CinemaDatabase(dbPath);
-    var legacyRow = db.GetAll().Single();
-    Expect(!legacyRow.IsCloud, "旧库行默认 local 来源");
-
-    // —— 网盘行 upsert:插入、未匹配行重扫更新、已匹配行不覆盖 ——
-    var cloudKey1 = CloudMovieKey.Build(CloudMovieKey.WebDavScheme, "acc1", "电影/沙丘 2.mkv");
-    var inserted = db.UpsertCloudMovies(
-    [
-        new CinemaMovie(cloudKey1, "沙丘 2", 2024, 1_000_000, null, null, null, null, null,
-            Source: "webdav:acc1"),
-        new CinemaMovie(CloudMovieKey.Build(CloudMovieKey.WebDavScheme, "acc1", "剧/权游/S01E01.mkv"), "权游", null, 2_000_000,
-            null, null, null, null, null, "series", "权游", 1, 1, Source: "webdav:acc1"),
-    ]);
-    Expect(inserted == 2, "两条网盘行首次入库");
-    var cloudRow = db.GetAll().Single(m => m.FilePath == cloudKey1);
-    Expect(cloudRow.IsCloud && cloudRow.Source == "webdav:acc1", "网盘行来源入库");
-    Expect(db.GetUnmatched().Any(m => m.IsCloud), "网盘行进待刮削队列");
-
-    db.UpsertCloudMovies(
-    [
-        new CinemaMovie(cloudKey1, "沙丘 2(改名)", 2025, 9_000_000, null, null, null, null, null,
-            Source: "webdav:acc1"),
-    ]);
-    var renamed = db.GetAll().Single(m => m.FilePath == cloudKey1);
-    Expect(renamed.Title == "沙丘 2(改名)" && renamed.Year == 2025 && renamed.FileSize == 9_000_000,
-        "未匹配网盘行重扫时更新解析结果");
-
-    db.SaveMatch(cloudKey1, new TmdbMovieDetail(43947, "沙丘 2", "Dune: Part Two", "梗概",
-        "/p.jpg", "/b.jpg", "2024-02-27", 8.2, ["科幻"], 166, [], [], null), 43947);
-    db.UpsertCloudMovies(
-    [
-        new CinemaMovie(cloudKey1, "刮削后改名尝试", null, 5, null, null, null, null, null,
-            Source: "webdav:acc1"),
-    ]);
-    var protectedRow = db.GetAll().Single(m => m.FilePath == cloudKey1);
-    Expect(protectedRow.Title == "沙丘 2" && protectedRow.TmdbId == 43947 && protectedRow.FileSize == 5,
-        "已匹配行重扫只刷体积,刮削字段不动");
-
-    // —— 海报本地化:单片按路径、剧集按系列 ——
-    var posterFile = Path.Combine(dir, "poster-43947.jpg");
-    File.WriteAllBytes(posterFile, [1, 2, 3]);
-    db.SetPosterLocal(cloudKey1, posterFile, null, bySeries: false);
-    Expect(db.GetAll().Single(m => m.FilePath == cloudKey1).PosterPath == posterFile,
-        "单片海报换本地路径");
-    db.SetPosterLocal("权游", "/local/tv.jpg", "/local/tv-fanart.jpg", bySeries: true);
-    Expect(db.GetAll().Count(m => m.IsSeries && m.PosterPath == "/local/tv.jpg") == 1,
-        "系列海报刷到全部分集行");
-
-    // —— 按来源清场 ——
-    Expect(db.DeleteBySource("webdav:acc2") == 0, "其他来源无行可删");
-    Expect(db.DeleteBySource("webdav:acc1") == 2, "按来源删除网盘行");
-    Expect(db.GetAll().Single(m => m.FilePath == "old.mkv").IsCloud == false, "本地行不受清场影响");
-
-    try
-    {
-        Directory.Delete(dir, recursive: true);
-    }
-    catch (IOException)
-    {
-        // 临时目录清理失败不作为检查失败。
-    }
-}
-
-void RunSmbChecks()
-{
-    // —— 地址归类:smb:// 与 UNC 是 SMB,http(s) 是 WebDAV,其他兜底 WebDAV ——
-    Expect(CloudEndpoint.KindOf("smb://192.168.1.10/media") == CloudEndpoint.Smb, "smb:// 识别为 SMB");
-    Expect(CloudEndpoint.KindOf("\\\\NAS\\media") == CloudEndpoint.Smb, "UNC 路径识别为 SMB");
-    Expect(CloudEndpoint.KindOf("https://dav.jianguoyun.com/dav/") == CloudEndpoint.WebDav, "https 识别为 WebDAV");
-    Expect(CloudEndpoint.KindOf("host/share") == CloudEndpoint.WebDav, "无协议地址兜底 WebDAV");
-
-    // —— SMB 地址解析:主机/端口/共享名,前缀可省 ——
-    var simple = CloudEndpoint.ParseSmb("smb://nas.local/media");
-    Expect(simple.Host == "nas.local" && simple.Port == CloudEndpoint.SmbDefaultPort
-        && simple.Share == "media", "SMB 地址解析出主机与共享");
-    var ported = CloudEndpoint.ParseSmb("smb://192.168.1.10:4450/影片库");
-    Expect(ported.Host == "192.168.1.10" && ported.Port == 4450 && ported.Share == "影片库",
-        "带端口的 SMB 地址可解析");
-    var unc = CloudEndpoint.ParseSmb("\\\\nas\\share\\sub");
-    Expect(unc.Host == "nas" && unc.Share == "share", "UNC 写法反斜杠当斜杠");
-
-    // —— 路径转换:正斜杠 → 反斜杠,根为空串 ——
-    Expect(CloudEndpoint.ToSmbPath("电影/沙丘 2.mkv") == "电影\\沙丘 2.mkv", "云路径转 SMB 反斜杠");
-    Expect(CloudEndpoint.ToSmbPath("/a/b/") == "a\\b", "首尾斜杠剥掉");
-    Expect(CloudEndpoint.ToSmbPath("") == string.Empty, "根路径为空串");
-
-    // —— 账号 kind 列:smb:// 自动归类,http 默认 webdav,旧库升级后读得回 ——
-    var dir = Path.Combine(Path.GetTempPath(), "cview-smb-" + Guid.NewGuid().ToString("N"));
-    Directory.CreateDirectory(dir);
-    var db = new CloudDatabase(Path.Combine(dir, "Cloud.db"));
-    var smbId = db.AddAccount("NAS", "smb://nas.local/media", "guest", "");
-    var davId = db.AddAccount("坚果云", "https://dav.jianguoyun.com/dav/", "u", "p");
-    var accounts = db.GetAccounts();
-    Expect(accounts.First(a => a.Id == smbId).Kind == CloudEndpoint.Smb, "smb:// 账号自动记 SMB");
-    Expect(accounts.First(a => a.Id == davId).Kind == CloudEndpoint.WebDav, "http 账号默认 WebDAV");
-    // 旧库升级:手工建无 kind 列的库,打开自动补列且默认 webdav。
-    var legacyPath = Path.Combine(dir, "Legacy.db");
-    using (var raw = new SqliteConnection($"Data Source={legacyPath}"))
-    {
-        raw.Open();
-        var create = raw.CreateCommand();
-        create.CommandText =
-            """
-            CREATE TABLE accounts (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, base_url TEXT NOT NULL,
-                username TEXT NOT NULL, password TEXT NOT NULL, added_at INTEGER NOT NULL);
-            INSERT INTO accounts VALUES ('x', '旧', 'https://dav.old/dav/', 'u', 'p', 1);
-            """;
-        create.ExecuteNonQuery();
-    }
-
-    var legacyAccounts = new CloudDatabase(legacyPath).GetAccounts();
-    Expect(legacyAccounts.Single().Kind == CloudEndpoint.WebDav, "旧账号库升级后 kind 默认 webdav");
-
-    // 客户端工厂按地址出对应实现。
-    Expect(CloudEndpoint.CreateClient("https://dav.x/dav/", "u", "p") is WebDavClient, "工厂出 WebDAV 客户端");
-    Expect(CloudEndpoint.CreateClient("smb://nas/media", "u", "p") is SmbClient, "工厂出 SMB 客户端");
-
-    try
-    {
-        Directory.Delete(dir, recursive: true);
-    }
-    catch (IOException)
-    {
-        // 临时目录清理失败不作为检查失败。
-    }
-}
-
 void RunOcrChecks()
 {
     // —— CTC 贪心解码:空白跳过、相邻同类合并、空格类是 N+1 ——
@@ -2826,86 +2605,6 @@ void RunTvDeepChecks()
     }
 
     Console.WriteLine("  电视深水区:多画面规则/提醒闭环 断言全过");
-}
-
-void RunAliyunDriveChecks()
-{
-    // —— 协议归类与客户端分派(构造不碰网络) ——
-    Expect(CloudEndpoint.KindOf("aliyundrive://openapi") == CloudEndpoint.Aliyun
-        && CloudEndpoint.KindOf("ALIYUN://x") == CloudEndpoint.Aliyun, "aliyundrive:// 归类阿里云盘");
-    Expect(CloudEndpoint.KindOf("smb://h/s") == CloudEndpoint.Smb
-        && CloudEndpoint.KindOf("https://dav") == CloudEndpoint.WebDav, "其他协议归类不变");
-    using var client = CloudEndpoint.CreateClient("aliyundrive://openapi", "u", "refresh-token-1");
-    Expect(client is AliyunDriveClient, "建出阿里云盘客户端");
-    var rotated = string.Empty;
-    using var withHook = CloudEndpoint.CreateClient("aliyundrive://x", "", "rt",
-        token => rotated = token);
-    Expect(withHook is AliyunDriveClient && rotated.Length == 0, "轮换回调可挂(未触网不触发)");
-
-    // —— 云端键:aliyun scheme 进出一致 ——
-    var key = CloudMovieKey.Build(CloudMovieKey.AliyunScheme, "acc1", "/电影/云上.mkv");
-    Expect(CloudMovieKey.TryParse(key, out var scheme, out var accountId, out var path)
-        && scheme == "aliyun" && accountId == "acc1" && path == "电影/云上.mkv", "aliyun 云端键可解析");
-
-    // —— 请求构造 —--
-    var tokenReq = AliyunDriveParser.BuildTokenRequest("rt-abc");
-    Expect(tokenReq.Contains("\"grant_type\":\"refresh_token\"") && tokenReq.Contains("rt-abc"),
-        "刷新令牌请求字段齐全");
-    var listReq = AliyunDriveParser.BuildListRequest("drv1", "root", "m42");
-    Expect(listReq.Contains("\"drive_id\":\"drv1\"") && listReq.Contains("\"parent_file_id\":\"root\"")
-        && listReq.Contains("\"marker\":\"m42\""), "列目录请求字段齐全");
-    var dlReq = AliyunDriveParser.BuildDownloadRequest("drv1", "fid9");
-    Expect(dlReq.Contains("\"file_id\":\"fid9\"") && dlReq.Contains("expire_sec"),
-        "直链请求字段齐全");
-
-    // —— 响应解析 —--
-    var token = AliyunDriveParser.ParseTokenResponse(
-        """{"access_token":"at1","refresh_token":"rt2","expires_in":7200}""");
-    Expect(token.AccessToken == "at1" && token.RefreshToken == "rt2" && token.ExpiresIn == 7200,
-        "令牌响应解析(轮换令牌带回)");
-    Expect(AliyunDriveParser.ParseDriveId(
-            """{"id":"u1","name":"我","default_drive_id":"drv7"}""") == "drv7",
-        "users/me 取 default_drive_id");
-    var page = AliyunDriveParser.ParseFileList(
-        """
-        {"items":[
-          {"file_id":"f1","name":"电影","type":"folder","size":0,"updated_at":"2026-01-02T03:04:05.281Z"},
-          {"file_id":"f2","name":"云上.mkv","type":"file","size":123456,"updated_at":"2026-02-03T04:05:06.000Z"}
-        ],"next_marker":""}
-        """);
-    Expect(page.Items.Count == 2 && page.Items[0].Type == "folder"
-        && page.Items[1].Size == 123456 && page.Items[1].UpdatedMs > 0, "file/list 解析(ISO 时间转毫秒)");
-    var folderEntry = AliyunDriveParser.ToEntry(page.Items[0], "");
-    var fileEntry = AliyunDriveParser.ToEntry(page.Items[1], "电影");
-    Expect(folderEntry.Href == "电影/" && folderEntry.IsDirectory
-        && fileEntry.Href == "电影/云上.mkv" && !fileEntry.IsDirectory && fileEntry.Size == 123456,
-        "目录项映射通用语义(父路径 + 尾斜杠)");
-    Expect(AliyunDriveParser.ParseDownloadUrl(
-            """{"url":"https://cc.aliyundrive.com/x?sig=1","expiration":"2026"}""")
-        == "https://cc.aliyundrive.com/x?sig=1", "直链解析");
-    Expect(AliyunDriveParser.ParseFileList("{\"items\":[]}").Items.Count == 0
-        && AliyunDriveParser.ParseFileList("{\"items\":[]}").NextMarker.Length == 0,
-        "空目录干净返回");
-
-    // —— 令牌轮换回存(库层) ——
-    var dir = Path.Combine(Path.GetTempPath(), "cview-ali-" + Guid.NewGuid().ToString("N"));
-    Directory.CreateDirectory(dir);
-    var cloud = new CloudDatabase(Path.Combine(dir, "Cloud.db"));
-    var accId = cloud.AddAccount("阿里", "aliyundrive://openapi", "", "rt-old", "aliyun");
-    cloud.UpdatePassword(accId, "rt-new");
-    Expect(cloud.GetAccounts().Single(a => a.Id == accId).Password == "rt-new",
-        "UpdatePassword 只动凭据字段");
-
-    try
-    {
-        Directory.Delete(dir, recursive: true);
-    }
-    catch (IOException)
-    {
-        // 临时目录清理失败不作为检查失败。
-    }
-
-    Console.WriteLine("  阿里云盘:归类/分派/解析/轮换回存 断言全过(真实令牌链路待用户自备)");
 }
 
 void RunFailoverChecks()
@@ -3574,7 +3273,7 @@ async Task RunAiChecks()
     var broken = LlmClient.ParseResponse("<html>bad</html>");
     Expect(broken.Content is null && !broken.HasToolCalls, "坏响应返回空结果不抛");
 
-    // —— 工具集:73 件目录,五模块分档,高危 8 件,审批门禁纯逻辑 ——
+    // —— 工具集:67 件目录,分档,高危 5 件,审批门禁纯逻辑 ——
     var dir = Path.Combine(Path.GetTempPath(), "cview-ai-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(dir);
     var gallery = new GalleryDatabase(dir);
@@ -3587,14 +3286,7 @@ async Task RunAiChecks()
 
     var cinemaDb = new CinemaDatabase(Path.Combine(dir, "Cinema.db"));
     cinemaDb.ImportFolder(dir);
-    var cloudKey = CloudMovieKey.Build("webdav", "acc1", "电影/云上A.mkv");
-    cinemaDb.UpsertCloudMovies(
-    [
-        new CinemaMovie(cloudKey, "云上A", null, 123, null, null, null, null,
-            null, "movie", null, null, null, Source: "webdav:acc1"),
-    ]);
     var resourceDb = new ResourceDatabase(Path.Combine(dir, "Resources.db"));
-    var cloudDb = new CloudDatabase(Path.Combine(dir, "Cloud.db"));
     var progressDb = new PlaybackProgressStore(Path.Combine(dir, "Playback.db"));
     var tvDb = new TVDatabase(Path.Combine(dir, "Television.db"));
     tvDb.ImportPlaylist("测试源", "local",
@@ -3607,13 +3299,13 @@ async Task RunAiChecks()
         """);
 
     var played = new List<string>();
-    var aiTools = new AiTools(store, dir, cinemaDb, tvDb, resourceDb, cloudDb, progressDb,
+    var aiTools = new AiTools(store, dir, cinemaDb, tvDb, resourceDb, progressDb,
         playFile: (t, f) => played.Add(t + "|" + f));
 
     var specs = aiTools.Specs;
     var names = specs.Select(s => s.Def.Name).ToList();
-    Expect(names.Count == 73, $"工具共 73 件(实际 {names.Count})");
-    Expect(names.Distinct().Count() == 73, "工具名无重复");
+    Expect(names.Count == 67, $"工具共 67 件(实际 {names.Count})");
+    Expect(names.Distinct().Count() == 67, "工具名无重复");
     Expect(specs.All(s => s.Def.Description.Length > 0), "每个工具都有描述");
     var schemaOk = true;
     var knownTypes = new HashSet<string> { "string", "integer", "number", "boolean", "array", "object" };
@@ -3664,14 +3356,13 @@ async Task RunAiChecks()
         "只读工具一律直通");
     var high = specs.Where(s => s.Risk == AiToolRisk.High).Select(s => s.Def.Name).ToHashSet();
     Expect(high.SetEquals(["delete_photos", "delete_album", "remove_movie_from_library",
-            "add_resource_source", "delete_resource_source", "add_cloud_account",
-            "delete_cloud_account", "clear_cloud_cinema"]),
-        $"高危 8 件集中在删除/凭据/外部端点(实际 {high.Count})");
+            "add_resource_source", "delete_resource_source"]),
+        $"高危 5 件集中在删除/外部端点(实际 {high.Count})");
 
     int Candidates(string mode) => specs.Count(s => AiPolicy.InCandidates(s, mode));
     Expect(Candidates("fast") == 24, $"快速档 24 件(实际 {Candidates("fast")})");
-    Expect(Candidates("standard") == 40, $"标准档 40 件(实际 {Candidates("standard")})");
-    Expect(Candidates("deep") == 73, "深度档全量 73 件");
+    Expect(Candidates("standard") == 38, $"标准档 38 件(实际 {Candidates("standard")})");
+    Expect(Candidates("deep") == 67, "深度档全量 67 件");
     var fastNames = specs.Where(s => AiPolicy.InCandidates(s, "fast")).Select(s => s.Def.Name).ToHashSet();
     var standardNames = specs.Where(s => AiPolicy.InCandidates(s, "standard")).Select(s => s.Def.Name).ToHashSet();
     Expect(fastNames.IsSubsetOf(standardNames) && standardNames.IsSubsetOf(names.ToHashSet()),
@@ -3752,21 +3443,13 @@ async Task RunAiChecks()
     var months = await aiTools.DispatchAsync("list_months", "{}");
     Expect(months.Contains("\"ok\":true"), "月份统计可派发");
 
-    // —— 影院:网盘行/详情/分集/移除,进度跨库联查 ——
-    var cloudSearch = await aiTools.DispatchAsync("search_movies", "{\"query\":\"云上A\"}");
-    Expect(cloudSearch.Contains("webdav://acc1/") && cloudSearch.Contains("\"cloud\":true"),
-        "网盘影片按云端键返回");
+    // —— 影院:详情/分集/移除 ——
     var detail = await aiTools.DispatchAsync("get_movie_detail", "{\"query\":\"样片\"}");
     Expect(detail.Contains("样片") && detail.Contains("\"ok\":true"), "影片详情命中本地行");
     var episodeMiss = await aiTools.DispatchAsync("play_episode", "{\"series\":\"样片\"}");
     Expect(episodeMiss.Contains("没找到"), "对影片(非剧集)播分集给错误回报");
-    progressDb.Save(cloudKey, 60_000, 120_000);
-    var resume = await aiTools.DispatchAsync("get_cinema_resume", "{}");
-    Expect(resume.Contains("云上A") && resume.Contains("\"percent\":50"), "继续观看按云端键联到影院并算百分比");
-    var history = await aiTools.DispatchAsync("get_watch_history", "{}");
-    Expect(history.Contains(cloudKey), "播放历史带完整播放键");
     var removed = await aiTools.DispatchAsync("remove_movie_from_library", "{\"query\":\"样片\"}");
-    Expect(removed.Contains("\"removed\":1") && cinemaDb.GetAll().Count == 1, "影片行移除生效(文件本体不动)");
+    Expect(removed.Contains("\"removed\":1") && cinemaDb.GetAll().Count == 0, "影片行移除生效(文件本体不动)");
 
     // —— 网络资源(零网络:书签走本地库,站点源增删) ——
     await aiTools.DispatchAsync("add_resource_source",
@@ -3780,18 +3463,6 @@ async Task RunAiChecks()
         "稍后看书签加入与移除");
     await aiTools.DispatchAsync("delete_resource_source", "{\"source\":\"测试站\"}");
     Expect(resourceDb.GetSources().Count == 0, "站点源删除生效");
-
-    // —— 网盘:账号增删(密码不出现在结果),云端入库行清理 ——
-    await aiTools.DispatchAsync("add_cloud_account",
-        "{\"name\":\"家里NAS\",\"base_url\":\"webdav://192.168.1.10:5006\",\"user_name\":\"u\",\"password\":\"secret\"}");
-    var accounts = await aiTools.DispatchAsync("list_cloud_accounts", "{}");
-    Expect(accounts.Contains("家里NAS") && !accounts.Contains("secret"), "账号列表不回显密码");
-    await aiTools.DispatchAsync("delete_cloud_account", "{\"account\":\"家里NAS\"}");
-    Expect(cloudDb.GetAccounts().Count == 0, "账号删除生效");
-    var cleared = await aiTools.DispatchAsync("clear_cloud_cinema", "{\"scheme\":\"webdav\"}");
-    Expect(cleared.Contains("\"removed\":1") && cinemaDb.GetAll().Count(m => m.IsCloud) == 0,
-        "云端入库行按协议清理(本地行保留)");
-    Expect(cinemaDb.GetAll().Count == 0, "清云端行后全库只剩空");
 
     // —— 电视:频道搜索/收藏/播放/EPG 骨架 ——
     var channels = await aiTools.DispatchAsync("search_channels", "{\"query\":\"CCTV\"}");
@@ -4069,7 +3740,7 @@ async Task RunMcpChecks()
     store.Initialize();
     File.WriteAllBytes(Path.Combine(dir, "a.png"), McpEncodePng(16, 12));
     new LibraryScanner().ScanAsync(dir, store).GetAwaiter().GetResult();
-    var aiTools = new AiTools(store, dir, null, null, null, null, null, null);
+    var aiTools = new AiTools(store, dir, null, null, null, null, null);
     var dispatcherAudit = new McpOperationAuditService(
         Path.Combine(dir, "audit.jsonl"));
 
@@ -4086,9 +3757,9 @@ async Task RunMcpChecks()
     var openDispatcher = new CViewMcpToolDispatcher(
         () => aiTools, () => dir, () => false, AllowAllConfirmationGate.Instance, dispatcherAudit);
 
-    // 工具清单:73 件助手工具 + 2 件管理工具,schema 可解析。
+    // 工具清单:67 件助手工具 + 2 件管理工具,schema 可解析。
     var toolList = openDispatcher.ListTools();
-    Expect(toolList.Tools.Count == 75, $"工具清单 75 件(实际 {toolList.Tools.Count})");
+    Expect(toolList.Tools.Count == 69, $"工具清单 69 件(实际 {toolList.Tools.Count})");
     Expect(toolList.Tools.Any(t => t.Name == "search_photos")
         && toolList.Tools.Any(t => t.Name == "cview_get_operation_audit"),
         "清单含助手工具与管理工具");
@@ -4101,7 +3772,7 @@ async Task RunMcpChecks()
     {
         Expect(doc.RootElement.GetProperty("app").GetString() == "cview"
             && doc.RootElement.GetProperty("libraryOpen").GetBoolean()
-            && doc.RootElement.GetProperty("toolCount").GetInt32() == 75,
+            && doc.RootElement.GetProperty("toolCount").GetInt32() == 69,
             "状态工具返回库与工具信息");
     }
 
@@ -4170,7 +3841,7 @@ async Task RunMcpChecks()
     using (var doc = System.Text.Json.JsonDocument.Parse(ExtractSseJson(listBody)))
     {
         var tools = doc.RootElement.GetProperty("result").GetProperty("tools");
-        Expect(listStatus == 200 && tools.EnumerateArray().Count() == 75, "tools/list 全量 75 件");
+        Expect(listStatus == 200 && tools.EnumerateArray().Count() == 69, "tools/list 全量 69 件");
     }
 
     var (callStatus, callBody, _) = await McpPostAsync(http, hostConfig.Token!, "tools/call", new Dictionary<string, object?>

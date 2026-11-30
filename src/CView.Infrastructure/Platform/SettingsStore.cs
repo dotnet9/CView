@@ -25,7 +25,7 @@ public sealed record AppSettings(
     bool McpRequireConfirmation = true)
 {
     /// <summary>模块全开(未配置时)。</summary>
-    public static readonly string[] AllModules = ["gallery", "cloud", "tv", "cinema", "resources", "netcinema", "ai"];
+    public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai"];
 
     /// <summary>生效的启用模块;空配置按全开。</summary>
     public IReadOnlyList<string> Modules => EnabledModules is { Count: > 0 } list ? list : AllModules;

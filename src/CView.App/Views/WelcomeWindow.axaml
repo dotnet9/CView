@@ -44,7 +44,6 @@
                    Opacity="0.7" FontSize="12"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         <arc:Checkbox Content="🖼 图库(照片 · 视频 · 相簿 · 时间轴)" IsChecked="True" IsEnabled="False" />
-        <arc:Checkbox Content="☁ 网络存储(网盘与 NAS 直读)" IsChecked="{Binding EnableCloud}" />
         <arc:Checkbox Content="📺 网络电视(直播 · 节目单 · 回看 · 录制)" IsChecked="{Binding EnableTv}" />
         <arc:Checkbox Content="🎬 影院(本地海报墙 · 刮削 · 追剧)" IsChecked="{Binding EnableCinema}" />
         <arc:Checkbox Content="🎞 网络影院(CMS 源聚合 · 追更日历)" IsChecked="{Binding EnableNetworkCinema}" />

@@ -33,7 +33,7 @@ public partial class CinemaViewModel : ObservableObject
         _playback = playback;
         PlayerFactory = playerFactory;
         _playFile = playFile;
-        foreach (var name in new[] { "全部", "电影", "电视剧", "追剧", "想看", "足迹", "未匹配", "网盘" })
+        foreach (var name in new[] { "全部", "电影", "电视剧", "追剧", "想看", "足迹", "未匹配" })
         {
             CategoryChips.Add(new CinemaChipViewModel(name, name == "全部",
                 chip => SetCategory(chip.Name)));
@@ -434,7 +434,7 @@ public partial class CinemaViewModel : ObservableObject
         card.Cast,
         null);
 
-    /// <summary>请求播放:详情页按钮 / 海报卡双击;统一走外壳播放管线(本地直放,网盘走云缓存)。</summary>
+    /// <summary>请求播放:详情页按钮 / 海报卡双击;统一走外壳播放管线。</summary>
     [RelayCommand]
     private void Play()
     {
@@ -745,10 +745,6 @@ public partial class CinemaViewModel : ObservableObject
         else if (Category == "未匹配")
         {
             cards = cards.Where(c => !c.Matched);
-        }
-        else if (Category == "网盘")
-        {
-            cards = cards.Where(c => c.IsCloud);
         }
         else if (Category == "追剧")
         {

@@ -9,7 +9,6 @@
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <PackageReference Include="SkiaSharp" />
-    <PackageReference Include="SMBLibrary" />
     <PackageReference Include="ZXing.Net" />
     <!-- MCP 服务端:与 Vex 同款官方 SDK,进程内 Kestrel 暴露助手工具(桌面共享框架引用) -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -286,30 +286,6 @@ internal static class AiToolCatalog
         W("delete_resource_source", AiToolKind.Write, 3,
             "删除资源站点", Json([("source", "string", "站点名或 ID")], ["source"]), AiToolRisk.High),
 
-        // —— 网盘·只读(3) ——
-        W("list_cloud_accounts", AiToolKind.Read, 2,
-            "网盘账号列表(不返回密码)",
-            Json([], [])),
-        W("list_cloud_movies", AiToolKind.Read, 2,
-            "网盘影片库(云端键即播放键)", Json([], [])),
-        W("get_cloud_cache_overview", AiToolKind.Read, 3,
-            "云缓存占用:文件数与体积(含海报缓存)", Json([], [])),
-
-        // —— 网盘·写(3) ——
-        W("add_cloud_account", AiToolKind.Write, 3,
-            "添加网盘账号(WebDAV/SMB;凭据会出现在对话轨迹里,自动执行档慎用)",
-            Json([("name", "string", "账号显示名"), ("base_url", "string", "webdav:// 或 smb:// 或 UNC 地址"),
-                    ("user_name", "string", "用户名"), ("password", "string", "密码,可空"),
-                    ("kind", "string", "webdav/smb,可空(按地址自动判)")],
-                ["name", "base_url", "user_name"]), AiToolRisk.High),
-        W("delete_cloud_account", AiToolKind.Write, 3,
-            "删除网盘账号(影片行保留,播放将不可用)",
-            Json([("account", "string", "账号名或 ID")], ["account"]), AiToolRisk.High),
-        W("clear_cloud_cinema", AiToolKind.Write, 3,
-            "清空网盘影院入库行(按协议/账号过滤;不动云端文件)",
-            Json([("scheme", "string", "webdav/smb,可空"), ("account", "string", "账号名或 ID,可空")], []),
-            AiToolRisk.High),
-
         // —— 电视·只读(5) ——
         W("list_playlists", AiToolKind.Read, 1,
             "播放列表(源)清单与频道数", Json([], [])),
