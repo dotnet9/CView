@@ -401,10 +401,78 @@ static async Task<int> SnapAllAsync(string outDir)
     clippedTotal += await SnapAsync(viewer, "viewer-1360x860", outDir, 1360, 860, report);
     viewer.Close();
 
-    var editor = new EditorWindow(new EditorViewModel(photos[0]));
+    var editorVm = new EditorViewModel(photos[0]);
+    var editor = new EditorWindow(editorVm);
     editor.Show();
     await SettleAsync();
-    clippedTotal += await SnapAsync(editor, "editor-1100x700", outDir, 1100, 700, report);
+
+    // —— 交互自动化:编辑器(HSL 芯片点击/滑杆赋值/裁剪拖拽) ——
+    var editorFailures = 0;
+
+    void EditorCheck(bool ok, string name)
+    {
+        if (!ok)
+        {
+            editorFailures++;
+        }
+
+        report.AppendLine(ok ? $"## editor-ui: {name} ✓" : $"## editor-ui: {name} ✗");
+    }
+
+    var greenChip = editor.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .FirstOrDefault(b => b.Content as string == "绿" && b.IsEffectivelyVisible);
+    if (greenChip is not null)
+    {
+        var m = greenChip.TransformToVisual(editor) ?? Avalonia.Matrix.Identity;
+        var c = new Point(greenChip.Bounds.Width / 2, greenChip.Bounds.Height / 2).Transform(m);
+        editor.MouseMove(c);
+        editor.MouseDown(c, MouseButton.Left);
+        editor.MouseUp(c, MouseButton.Left);
+        await SettleAsync();
+    }
+
+    EditorCheck(editorVm.HslChannelIndex == 3, $"HSL 芯片「绿」点击切通道(chip={greenChip is not null}, idx={editorVm.HslChannelIndex})");
+
+    editorVm.HslSat = 0.4f;
+    await SettleAsync();
+    EditorCheck(editorVm.HslLabel.Contains("绿"), $"滑杆赋值入 HSL 标签({editorVm.HslLabel})");
+
+    // 裁剪拖拽:预览区中段按下 → 斜拖 → 松手;断言归一化矩形落位。
+    var preview = editor.GetVisualDescendants().OfType<Border>()
+        .FirstOrDefault(b => b.Name == "PreviewHost");
+    if (preview is not null)
+    {
+        var m = preview.TransformToVisual(editor) ?? Avalonia.Matrix.Identity;
+        var topLeft = new Point(0, 0).Transform(m);
+        var size = preview.Bounds;
+        var start = new Point(topLeft.X + size.Width * 0.25, topLeft.Y + size.Height * 0.25);
+        var end = new Point(topLeft.X + size.Width * 0.75, topLeft.Y + size.Height * 0.75);
+        editor.MouseMove(start);
+        editor.MouseDown(start, MouseButton.Left);
+        for (var step = 1; step <= 4; step++)
+        {
+            var mid = new Point(start.X + (end.X - start.X) * step / 4,
+                start.Y + (end.Y - start.Y) * step / 4);
+            editor.MouseMove(mid);
+            await SettleAsync();
+        }
+
+        editor.MouseUp(end, MouseButton.Left);
+        await SettleAsync();
+        EditorCheck(editorVm.HasCrop
+            && MathF.Abs(editorVm.CropW - 0.5f) < 0.02f
+            && MathF.Abs(editorVm.CropH - 0.5f) < 0.02f,
+            $"预览拖拽裁剪落位({editorVm.CropW * 100:F0}% × {editorVm.CropH * 100:F0}%)");
+    }
+    else
+    {
+        editorFailures++;
+        report.AppendLine("## editor-ui: 找不到预览宿主 ✗");
+    }
+
+    interactionTotal += editorFailures;
+
+    clippedTotal += await SnapAsync(editor, "editor-crop-1100x700", outDir, 1100, 700, report);
     editor.Close();
 
     // MCP 写操作确认弹窗(预填示例工具与目标,验证真实文案下布局不越界)。

@@ -8,6 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 界面快照工具:无头渲染编辑器(命名控件生成字段是 internal) -->
+    <InternalsVisibleTo Include="CView.Snaps" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="TKCode.Arc" />
