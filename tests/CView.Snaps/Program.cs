@@ -122,11 +122,11 @@ static async Task<int> SnapAllAsync(string outDir)
     var report = new StringBuilder();
     var clippedTotal = 0;
 
-    var galleryWindow = SnapsWindow.Create(galleryVm);
+    var galleryWindow = SnapsWindow.Create(galleryVm, "cviewer");
     galleryWindow.Show();
-    var videoWindow = SnapsWindow.Create(videoVm);
+    var videoWindow = SnapsWindow.Create(videoVm, "cvideo");
     videoWindow.Show();
-    var musicWindow = SnapsWindow.Create(musicVm);
+    var musicWindow = SnapsWindow.Create(musicVm, "cmusic");
     musicWindow.Show();
     await Task.Delay(2500);
 

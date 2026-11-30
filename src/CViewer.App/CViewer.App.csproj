@@ -79,7 +79,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\\brand\cviewer\product.json" CopyToOutputDirectory="PreserveNewest"
+    <Content Include="..\..\brand\cviewer\product.json" CopyToOutputDirectory="PreserveNewest"
              Link="product.json" />
   </ItemGroup>
 </Project>

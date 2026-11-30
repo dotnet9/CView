@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using CView.Modules.Gallery.ViewModels;
@@ -14,6 +15,10 @@ namespace CView.Snaps;
 /// <summary>Snaps 测试窗口:直接在窗口内容区放侧栏+模块视图,不依赖产品 App 工程。</summary>
 public static class SnapsWindow
 {
+
+    private static Avalonia.Controls.GridLength MakeGridLength(double v) => new(v, Avalonia.Controls.GridUnitType.Pixel);
+    private static Avalonia.Controls.GridLength MakeGridLength(double v, Avalonia.Controls.GridUnitType u) => new(v, u);
+
     public static Window Create(ShellViewModel vm, string productName)
     {
         var window = new Window
@@ -25,7 +30,8 @@ public static class SnapsWindow
         };
 
         var root = new Grid();
-        root.ColumnDefinitions.Add(new Avalonia.Controls.ColumnDefinitions("248,*"));
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = MakeGridLength(248) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = MakeGridLength(1, Avalonia.Controls.GridUnitType.Star) });
 
         var sidebar = new ShellSidebarView { DataContext = vm };
         root.Children.Add(sidebar);
