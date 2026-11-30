@@ -3,6 +3,8 @@ using CView.Infrastructure.Intelligence;
 using CView.Infrastructure.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.ViewModels;
 
@@ -33,7 +35,7 @@ public partial class LocalLlmViewModel : ObservableObject
     public void Shutdown() => _runtime.Shutdown();
 
     /// <summary>本机硬件一行文(内存/显卡/显存,实时探测)。</summary>
-    public string HardwareLine => "本机:" + _hardware.SummaryText;
+    public string HardwareLine => Tr.F(Lang.Llm.HardwarePrefix, _hardware.SummaryText);
 
     /// <summary>档位列表(标题追加硬件适配徽标与产品推荐星标)。</summary>
     public IReadOnlyList<LocalLlmOption> Options => DecorateOptions(_runtime.Catalog.Options);
@@ -46,7 +48,7 @@ public partial class LocalLlmViewModel : ObservableObject
             var kind = LocalLlmAdvisor.Fit(option, _hardware);
             var badge = LocalLlmAdvisor.Badge(kind);
             var star = option.Id == recommended && kind != LocalLlmFitKind.Insufficient
-                ? " ★ 推荐"
+                ? Tr.R(Lang.Llm.RecommendBadge)
                 : string.Empty;
             var suffix = kind == LocalLlmFitKind.Insufficient
                 ? " · " + badge
@@ -56,7 +58,7 @@ public partial class LocalLlmViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    public partial string StageText { get; set; } = "未安装 · 点开关自动装好";
+    public partial string StageText { get; set; } = Tr.R(Lang.Llm.StageIdle);
 
     [ObservableProperty]
     public partial string StatusDetail { get; set; } = string.Empty;
@@ -85,7 +87,7 @@ public partial class LocalLlmViewModel : ObservableObject
 
     /// <summary>删除按钮的两段式确认状态。</summary>
     [ObservableProperty]
-    public partial string DeleteLabel { get; set; } = "删除本地数据";
+    public partial string DeleteLabel { get; set; } = Tr.R(Lang.Llm.DeleteData);
 
     /// <summary>运行时版本与已装模型一览(状态行下方的小字)。</summary>
     [ObservableProperty]
@@ -168,7 +170,7 @@ public partial class LocalLlmViewModel : ObservableObject
         _main.AiApiKey = string.Empty;
         _main.AiModel = _runtime.SelectedOptionId;
         _main.SaveAppSettings();
-        Hint = $"已接入助手:{_runtime.SelectedOptionId}";
+        Hint = Tr.F(Lang.Llm.Linked, _runtime.SelectedOptionId);
         SaveToSettings();
     }
 
@@ -179,12 +181,12 @@ public partial class LocalLlmViewModel : ObservableObject
         if (!_deleteArmed)
         {
             _deleteArmed = true;
-            DeleteLabel = "再点一次确认删除";
+            DeleteLabel = Tr.R(Lang.Llm.DeleteConfirm);
             return;
         }
 
         _deleteArmed = false;
-        DeleteLabel = "删除本地数据";
+        DeleteLabel = Tr.R(Lang.Llm.DeleteData);
         await _runtime.UninstallAsync().ConfigureAwait(true);
         SaveToSettings();
         RefreshFromRuntime();
@@ -221,12 +223,12 @@ public partial class LocalLlmViewModel : ObservableObject
 
         if (_runtime.IsServerRunning)
         {
-            bits.Add($"服务:{LocalLlmRuntime.LocalBaseUrl}");
+            bits.Add(Tr.F(Lang.Llm.EnvServer, LocalLlmRuntime.LocalBaseUrl));
         }
 
         if (_runtime.InstalledModels.Count > 0)
         {
-            bits.Add($"已装:{string.Join("、", _runtime.InstalledModels)}");
+            bits.Add(Tr.F(Lang.Llm.EnvInstalled, string.Join("、", _runtime.InstalledModels)));
         }
 
         EnvironmentLine = string.Join(" · ", bits);
@@ -238,19 +240,19 @@ public partial class LocalLlmViewModel : ObservableObject
         var percentText = $"{ProgressPercent:0}%";
         return _runtime.Stage switch
         {
-            LocalLlmStage.Checking => "检查环境…",
-            LocalLlmStage.DownloadingRuntime => $"下载运行时 {percentText}",
-            LocalLlmStage.ExtractingRuntime => "解压运行时…",
-            LocalLlmStage.StartingServer => "启动本地服务…",
-            LocalLlmStage.DownloadingModel => $"下载模型 {percentText}",
-            LocalLlmStage.CreatingModel => $"注册模型… {_runtime.Detail}",
-            LocalLlmStage.Ready => "运行中 · 全部在本机",
-            LocalLlmStage.Failed => $"失败:{_runtime.Detail}",
+            LocalLlmStage.Checking => Tr.R(Lang.Llm.StageChecking),
+            LocalLlmStage.DownloadingRuntime => Tr.F(Lang.Llm.StageDownloadRuntime, percentText),
+            LocalLlmStage.ExtractingRuntime => Tr.R(Lang.Llm.StageExtractRuntime),
+            LocalLlmStage.StartingServer => Tr.R(Lang.Llm.StageStartingServer),
+            LocalLlmStage.DownloadingModel => Tr.F(Lang.Llm.StageDownloadModel, percentText),
+            LocalLlmStage.CreatingModel => Tr.F(Lang.Llm.StageCreatingModel, _runtime.Detail),
+            LocalLlmStage.Ready => Tr.R(Lang.Llm.StageReady),
+            LocalLlmStage.Failed => Tr.F(Lang.Llm.StageFailed, _runtime.Detail),
             _ => _runtime.IsRuntimeInstalled
                 ? _runtime.InstalledModels.Contains(_runtime.SelectedOptionId)
-                    ? _runtime.IsServerRunning ? "运行中 · 全部在本机" : "已停止 · 点「启动服务」"
-                    : "未安装模型 · 点开关自动下载"
-                : "未安装 · 点开关自动装好",
+                    ? _runtime.IsServerRunning ? Tr.R(Lang.Llm.StageReady) : Tr.R(Lang.Llm.StageStopped)
+                    : Tr.R(Lang.Llm.StageModelMissing)
+                : Tr.R(Lang.Llm.StageIdle),
         };
     }
 }

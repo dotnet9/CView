@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.ViewModels;
 
@@ -46,7 +48,12 @@ public partial class AiChatItemViewModel : ObservableObject
 
     /// <summary>回复项:元信息行(耗时 + 步数;user/error 无)。</summary>
     public string MetaLine => Kind == "assistant" && Steps > 0
-        ? $"{Seconds:0.0}s · {Steps} 步"
+        ? Tr.F(Lang.Ai.MetaSteps, Seconds, Steps)
+        : string.Empty;
+
+    /// <summary>回复项:执行轨迹折叠卡标题(步数;user/error 无)。</summary>
+    public string TraceHeader => HasTrajectory
+        ? Tr.F(Lang.Ai.TraceHeader, Steps)
         : string.Empty;
 
     /// <summary>回复项:有执行轨迹才渲染折叠卡。</summary>

@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using CView.Shell.ViewModels;
 using TKCode.Arc;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.Views;
 
@@ -46,8 +48,8 @@ public partial class SettingsCoreView : UserControl
             _ => ("http://localhost:11434/v1", string.Empty),
         };
         Vm.StatusLine = preset == "ollama"
-            ? "已填 Ollama 地址;模型名填你本地已拉取的(如 qwen2.5:7b)。"
-            : "已填预设地址与模型名;再填 API Key 并点保存。";
+            ? Tr.R(Lang.Settings.PresetOllamaHint)
+            : Tr.R(Lang.Settings.PresetHint);
     }
 
     /// <summary>写操作审批档芯片:each 逐项 / highrisk 仅高危 / auto 自动。</summary>
@@ -131,10 +133,10 @@ public partial class SettingsCoreView : UserControl
         _ = Vm?.Mcp.TestConnectionCommand.ExecuteAsync(null);
 
     private async void OnMcpCopyHttpClicked(object? sender, RoutedEventArgs e) =>
-        await CopyToClipboardAsync(Vm?.Mcp.ClientConfigHttp, "HTTP 配置");
+        await CopyToClipboardAsync(Vm?.Mcp.ClientConfigHttp, Tr.R(Lang.Settings.CopyHttpLabel));
 
     private async void OnMcpCopyStdioClicked(object? sender, RoutedEventArgs e) =>
-        await CopyToClipboardAsync(Vm?.Mcp.ClientConfigStdio, "stdio 配置");
+        await CopyToClipboardAsync(Vm?.Mcp.ClientConfigStdio, Tr.R(Lang.Settings.CopyStdioLabel));
 
     /// <summary>复制文本到剪贴板并回状态行(Avalonia 12 DataTransfer 模型);失败不炸界面。</summary>
     private async Task CopyToClipboardAsync(string? text, string label)
@@ -154,7 +156,7 @@ public partial class SettingsCoreView : UserControl
             await clipboard.SetDataAsync(transfer);
             if (Vm is not null)
             {
-                Vm.StatusLine = $"已复制 MCP {label}。";
+                Vm.StatusLine = Tr.F(Lang.Settings.McpCopied, label);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
@@ -293,12 +295,12 @@ public partial class SettingsCoreView : UserControl
             return;
         }
 
-        MarkChip(AiApprovalEach, "each", Vm.AiApprovalMode, "逐项审批");
-        MarkChip(AiApprovalHighRisk, "highrisk", Vm.AiApprovalMode, "仅高危审批");
-        MarkChip(AiApprovalAuto, "auto", Vm.AiApprovalMode, "自动执行");
-        MarkChip(AiToolFast, "fast", Vm.AiToolMode, "快速档");
-        MarkChip(AiToolStandard, "standard", Vm.AiToolMode, "标准档");
-        MarkChip(AiToolDeep, "deep", Vm.AiToolMode, "深度档");
+        MarkChip(AiApprovalEach, "each", Vm.AiApprovalMode, Tr.R(Lang.Settings.ApprovalEach));
+        MarkChip(AiApprovalHighRisk, "highrisk", Vm.AiApprovalMode, Tr.R(Lang.Settings.ApprovalHighRisk));
+        MarkChip(AiApprovalAuto, "auto", Vm.AiApprovalMode, Tr.R(Lang.Settings.ApprovalAuto));
+        MarkChip(AiToolFast, "fast", Vm.AiToolMode, Tr.R(Lang.Settings.ToolTierFast));
+        MarkChip(AiToolStandard, "standard", Vm.AiToolMode, Tr.R(Lang.Settings.ToolTierStandard));
+        MarkChip(AiToolDeep, "deep", Vm.AiToolMode, Tr.R(Lang.Settings.ToolTierDeep));
     }
 
     private static void MarkChip(Avalonia.Controls.Button button, string tag, string mode, string label) =>

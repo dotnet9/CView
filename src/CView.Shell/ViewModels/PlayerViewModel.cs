@@ -2,6 +2,8 @@ using CView.Playback;
 using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.ViewModels;
 
@@ -13,8 +15,17 @@ namespace CView.Shell.ViewModels;
 public partial class PlayerViewModel : ObservableObject
 {
     private static readonly float[] Rates = [1f, 1.25f, 1.5f, 2f, 0.5f];
-    private static readonly (string? Ratio, string Label)[] Aspects =
-        [(null, "适应"), ("16:9", "16:9"), ("4:3", "4:3"), ("2.35:1", "2.35:1"), ("1:1", "1:1")];
+
+    // 画面比例档位:稳定键模式 —— "fit" 是逻辑键(显示名走资源),数字比例原样即显示名。
+    private const string AspectFitKey = "fit";
+    private static readonly (string? Ratio, string Key)[] Aspects =
+        [(null, AspectFitKey), ("16:9", "16:9"), ("4:3", "4:3"), ("2.35:1", "2.35:1"), ("1:1", "1:1")];
+
+    private static string AspectName(int index)
+    {
+        var (ratio, key) = Aspects[index];
+        return key == AspectFitKey ? Tr.R(Lang.Player.AspectFit) : key;
+    }
 
     private IPlaybackSession _session;
     private readonly Func<VideoPlayerSession>? _vlcFactory;
@@ -112,10 +123,10 @@ public partial class PlayerViewModel : ObservableObject
     public partial string SpeedLabel { get; set; } = "1.0x";
 
     [ObservableProperty]
-    public partial string AspectLabel { get; set; } = "画面:适应";
+    public partial string AspectLabel { get; set; } = Tr.F(Lang.Player.AspectFormat, Tr.R(Lang.Player.AspectFit));
 
     [ObservableProperty]
-    public partial string AudioTrackLabel { get; set; } = "音轨:默认";
+    public partial string AudioTrackLabel { get; set; } = Tr.R(Lang.Player.AudioDefault);
 
     /// <summary>当前字幕 cue 文本;仅 Arc 等界面外渲染字幕的引擎会更新(vlc slave 内渲染)。</summary>
     [ObservableProperty]
@@ -145,7 +156,7 @@ public partial class PlayerViewModel : ObservableObject
     public partial string MuteLabel { get; set; } = "🔊";
 
     [ObservableProperty]
-    public partial string SubtitleLabel { get; set; } = "字幕";
+    public partial string SubtitleLabel { get; set; } = Tr.R(Lang.Player.Subtitle);
 
     /// <summary>可选外挂字幕轨(Arc 界面渲染);vlc slave 内渲染无轨概念,列表为空。</summary>
     public IReadOnlyList<string> SubtitleTrackNames => _session.SubtitleTrackNames;
@@ -157,13 +168,13 @@ public partial class PlayerViewModel : ObservableObject
         var names = _session.SubtitleTrackNames;
         if (names.Count == 0)
         {
-            SubtitleLabel = "字幕:内渲染";
+            SubtitleLabel = Tr.R(Lang.Player.SubtitleInternal);
             return;
         }
 
         _subtitleIndex = _subtitleIndex + 1 > names.Count - 1 ? -1 : _subtitleIndex + 1;
         var name = _session.SelectSubtitleTrack(_subtitleIndex);
-        SubtitleLabel = name is null ? "字幕:关闭" : $"字幕:{name}";
+        SubtitleLabel = name is null ? Tr.R(Lang.Player.SubtitleOff) : Tr.F(Lang.Player.SubtitleFormat, name);
     }
 
     private int _subtitleIndex = -1;
@@ -273,9 +284,9 @@ public partial class PlayerViewModel : ObservableObject
     private void CycleAspect()
     {
         _aspectIndex = (_aspectIndex + 1) % Aspects.Length;
-        var (ratio, label) = Aspects[_aspectIndex];
+        var (ratio, _) = Aspects[_aspectIndex];
         _session.SetAspect(ratio);
-        AspectLabel = $"画面:{label}";
+        AspectLabel = Tr.F(Lang.Player.AspectFormat, AspectName(_aspectIndex));
     }
 
     /// <summary>音轨循环:默认 → 逐轨;单轨或引擎不支持(如 Arc)时保持默认。</summary>
@@ -286,13 +297,13 @@ public partial class PlayerViewModel : ObservableObject
         if (names.Count <= 1)
         {
             _audioTrackIndex = -1;
-            AudioTrackLabel = "音轨:默认";
+            AudioTrackLabel = Tr.R(Lang.Player.AudioDefault);
             return;
         }
 
         _audioTrackIndex = (_audioTrackIndex + 1) % names.Count;
         var name = _session.SelectAudioTrack(_audioTrackIndex);
-        AudioTrackLabel = name is null ? "音轨:默认" : $"音轨:{name}";
+        AudioTrackLabel = name is null ? Tr.R(Lang.Player.AudioDefault) : Tr.F(Lang.Player.AudioFormat, name);
     }
 
     /// <summary>由窗口节拍器周期调用,回填进度与播放态。</summary>
@@ -311,8 +322,8 @@ public partial class PlayerViewModel : ObservableObject
         {
             // HLS 直播:窗口在涨,贴边算直播,落后算时移。
             LiveLabel = length <= 0 || length - time < 15_000
-                ? "● 直播"
-                : $"时移 −{Format(length - time)}";
+                ? Tr.R(Lang.Player.LiveBadge)
+                : Tr.F(Lang.Player.TimeshiftFormat, Format(length - time));
         }
     }
 
@@ -328,7 +339,7 @@ public partial class PlayerViewModel : ObservableObject
         }
 
         _session.TimeMs = Math.Max(0, _session.TimeMs - seconds * 1000L);
-        StatusHint = $"已回退 {seconds} 秒(缓冲窗口内)。";
+        StatusHint = Tr.F(Lang.Player.ShiftBackHint, seconds);
     }
 
     /// <summary>回到直播边缘:跳到播放窗口末端;没有长度信息时提示重新切台。</summary>
@@ -338,11 +349,11 @@ public partial class PlayerViewModel : ObservableObject
         if (_session.LengthMs > 0)
         {
             _session.TimeMs = Math.Max(0, _session.LengthMs - 1_000);
-            StatusHint = "已回到直播边缘。";
+            StatusHint = Tr.R(Lang.Player.LiveEdgeHint);
             return;
         }
 
-        StatusHint = "该流读不到播放窗口;重新切台即回直播。";
+        StatusHint = Tr.R(Lang.Player.NoLiveWindowHint);
     }
 
     /// <summary>播放器给窗口的状态提示(时移操作反馈)。</summary>

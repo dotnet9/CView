@@ -8,6 +8,8 @@ using CView.Infrastructure.Platform;
 using CView.Infrastructure.TV;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.ViewModels;
 
@@ -72,11 +74,8 @@ public partial class AiViewModel : ObservableObject
         _settings = settings;
         _modules = modules;
         _history = [AiMessage.System(CurrentSystemPrompt())];
-        var count = tools.Specs.Count.ToString();
         Messages.Add(new AiChatItemViewModel("assistant",
-            $"我是模块化助手,工具箱 {count} 件:能检索、能统计," +
-            "也能收藏、加关键词、建相簿、删片、起播(写操作默认先问你,审批档在设置页调)。" +
-            "先在设置页填好接口地址与 Key。"));
+            Tr.F(Lang.Ai.Welcome, tools.Specs.Count)));
         // 欢迎页显隐与编辑可用性跟随消息集合变化(种子/清空/重生成都走这里)。
         Messages.CollectionChanged += (_, _) =>
         {
@@ -105,7 +104,7 @@ public partial class AiViewModel : ObservableObject
     public partial string Input { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "就绪。";
+    public partial string StatusLine { get; set; } = Tr.R(Lang.Ai.Ready);
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -135,7 +134,7 @@ public partial class AiViewModel : ObservableObject
 
         if (IsBusy || _pendingCalls is not null)
         {
-            StatusLine = IsBusy ? "正在生成;可点停止。" : "有写操作等待批准;先点批准或拒绝。";
+            StatusLine = IsBusy ? Tr.R(Lang.Ai.BusyCanStop) : Tr.R(Lang.Ai.WaitingApproval);
             return;
         }
 
@@ -199,12 +198,12 @@ public partial class AiViewModel : ObservableObject
     /// <summary>欢迎页案例卡(覆盖五模块的高频动作)。</summary>
     public IReadOnlyList<WelcomeCaseViewModel> WelcomeCases { get; } =
     [
-        new("今天有什么新片", "影院/资源站今日更新", "列出最近更新的电影和电视剧"),
-        new("体检我的图库", "模糊片/重复文件/大视频", "给图库做一次体检,汇总问题清单"),
-        new("整理去年照片", "按月份/场景建智能相簿", "把去年拍的照片按月份整理成相簿"),
-        new("今晚看什么", "电视频道与节目单", "现在有哪些电视频道在播节目?"),
-        new("搜索一部片", "跨源找片并起播", "搜索《流浪地球》并告诉我有哪些源可以播放"),
-        new("清理重复照片", "回收站前的最后一道把关", "找出图库里的重复照片,先列出来不要删"),
+        new(Tr.R(Lang.Ai.CaseNewTitle), Tr.R(Lang.Ai.CaseNewDetail), Tr.R(Lang.Ai.CaseNewPrompt)),
+        new(Tr.R(Lang.Ai.CaseCheckupTitle), Tr.R(Lang.Ai.CaseCheckupDetail), Tr.R(Lang.Ai.CaseCheckupPrompt)),
+        new(Tr.R(Lang.Ai.CaseOrganizeTitle), Tr.R(Lang.Ai.CaseOrganizeDetail), Tr.R(Lang.Ai.CaseOrganizePrompt)),
+        new(Tr.R(Lang.Ai.CaseTonightTitle), Tr.R(Lang.Ai.CaseTonightDetail), Tr.R(Lang.Ai.CaseTonightPrompt)),
+        new(Tr.R(Lang.Ai.CaseSearchTitle), Tr.R(Lang.Ai.CaseSearchDetail), Tr.R(Lang.Ai.CaseSearchPrompt)),
+        new(Tr.R(Lang.Ai.CaseCleanupTitle), Tr.R(Lang.Ai.CaseCleanupDetail), Tr.R(Lang.Ai.CaseCleanupPrompt)),
     ];
 
     /// <summary>编辑最后一条用户消息:截断该轮(历史与对话流同步),文本回填输入框。</summary>
@@ -245,7 +244,7 @@ public partial class AiViewModel : ObservableObject
         Input = text;
         OnPropertyChanged(nameof(ShowWelcome));
         OnPropertyChanged(nameof(CanEdit));
-        StatusLine = "已载入原问题,改完回车重发。";
+        StatusLine = Tr.R(Lang.Ai.EditedReloaded);
     }
 
     /// <summary>最新一条助手项标记 IsLast(悬停显示「重新生成」)。</summary>
@@ -382,7 +381,7 @@ public partial class AiViewModel : ObservableObject
             var model = app.AiModel?.Trim();
             if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(model))
             {
-                AddAssistant("还没配置 AI 接口:到设置页选一个预设(DeepSeek/Kimi/GLM/Ollama)并填 Key 与模型名。");
+                AddAssistant(Tr.R(Lang.Ai.NotConfigured));
                 return;
             }
 
@@ -399,7 +398,7 @@ public partial class AiViewModel : ObservableObject
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             for (var round = 0; round < maxRounds; round++)
             {
-                StatusLine = $"思考中…(第 {round + 1}/{maxRounds} 轮)";
+                StatusLine = Tr.F(Lang.Ai.ThinkingRounds, round + 1, maxRounds);
                 // 流式:内容增量实时打进一张活卡;有工具调用时活卡撤掉走原路径。
                 var liveCard = (AiChatItemViewModel?)null;
                 var result = await _client.ChatStreamAsync(baseUrl, apiKey, model, _history, toolDefs,
@@ -419,13 +418,13 @@ public partial class AiViewModel : ObservableObject
                 if (!result.HasToolCalls)
                 {
                     CollapseTurn(turnStart);
-                    var reply = string.IsNullOrWhiteSpace(result.Content) ? "(模型没有返回内容)" : result.Content;
+                    var reply = string.IsNullOrWhiteSpace(result.Content) ? Tr.R(Lang.Ai.NoModelContent) : result.Content;
                     Messages.Insert(turnStart, AiChatItemViewModel.Assistant(
                         reply, toolLines, steps, stopwatch.Elapsed.TotalSeconds));
                     MarkLastAssistant();
                     ExtractActionChoices(reply);
                     RefreshSuggestions();
-                    StatusLine = "就绪。";
+                    StatusLine = Tr.R(Lang.Ai.Ready);
                     return;
                 }
 
@@ -461,8 +460,8 @@ public partial class AiViewModel : ObservableObject
                                 error = $"该模块已在设置里放下,工具不可用;到设置页重新开启「{ModuleNames.GetValueOrDefault(gated.Module, gated.Module.ToString())}」后重试。",
                             })));
                         Messages.Add(new AiChatItemViewModel("toolresult",
-                            "该模块已放下;到设置页开启后重试") { ToolName = call.Name });
-                        toolLines.Add($"{call.Name}:模块已放下,已拒绝");
+                            Tr.R(Lang.Ai.GatedResult)) { ToolName = call.Name });
+                        toolLines.Add(Tr.F(Lang.Ai.GatedTrace, call.Name));
                         continue;
                     }
 
@@ -485,23 +484,25 @@ public partial class AiViewModel : ObservableObject
                     var risky = pending.Any(p => p.Risk == AiToolRisk.High);
                     _pendingCard = new AiChatItemViewModel("approval",
                         pending.Count == 1
-                            ? $"请求执行「{pending[0].Call.Name}」{(risky ? "(高危)" : string.Empty)}"
-                            : $"请求执行 {pending.Count} 个写操作(最后一次「{pending[^1].Call.Name}」){(risky ? "(含高危)" : string.Empty)}")
+                            ? Tr.F(Lang.Ai.ApproveOne, pending[0].Call.Name,
+                                risky ? Tr.R(Lang.Ai.RiskHigh) : string.Empty)
+                            : Tr.F(Lang.Ai.ApproveMany, pending.Count, pending[^1].Call.Name,
+                                risky ? Tr.R(Lang.Ai.RiskHighSome) : string.Empty))
                     {
                         ToolName = pending[^1].Call.Name,
                         ArgsPreview = TruncateArgs(pending[^1].Call.ArgumentsJson),
                     };
-                    _pendingCard.Resolve("待批准");
+                    _pendingCard.Resolve(Tr.R(Lang.Ai.PendingState));
                     Messages.Add(_pendingCard);
-                    StatusLine = "有写操作等待批准。";
+                    StatusLine = Tr.R(Lang.Ai.WaitingApprovalShort);
                     return;
                 }
 
                 // 全部免审批执行完,继续下一轮。
             }
 
-            AddAssistant("工具调用轮数已达上限,先到这里;你可以继续问。");
-            StatusLine = "就绪。";
+            AddAssistant(Tr.R(Lang.Ai.MaxRounds));
+            StatusLine = Tr.R(Lang.Ai.Ready);
         }
         catch (OperationCanceledException)
         {
@@ -518,13 +519,13 @@ public partial class AiViewModel : ObservableObject
                 _history.Add(AiMessage.Assistant(partial.Text));
             }
 
-            StatusLine = "已停止;半截回答保留,原提问已放回输入框。";
+            StatusLine = Tr.R(Lang.Ai.StoppedKept);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
             or System.Net.Sockets.SocketException or TaskCanceledException or JsonException)
         {
-            AddError($"调用失败:{ex.Message}");
-            StatusLine = "就绪。";
+            AddError(Tr.F(Lang.Ai.CallFailed, ex.Message));
+            StatusLine = Tr.R(Lang.Ai.Ready);
         }
         finally
         {
@@ -543,7 +544,7 @@ public partial class AiViewModel : ObservableObject
         if (IsBusy)
         {
             _loopCts?.Cancel();
-            StatusLine = "停止中…";
+            StatusLine = Tr.R(Lang.Ai.Stopping);
         }
     }
 
@@ -585,7 +586,7 @@ public partial class AiViewModel : ObservableObject
 
         Messages.Add(_pendingAskCard);
         toolLines.Add($"ask_user:{(question.Length > 30 ? question[..30] + "…" : question)}");
-        StatusLine = "助手在等你回答。";
+        StatusLine = Tr.R(Lang.Ai.AwaitingAnswer);
         return _pendingAsk.Task;
     }
 
@@ -603,7 +604,7 @@ public partial class AiViewModel : ObservableObject
 
         var call = _pendingAskCall;
         _pendingAskCall = null;
-        _pendingAskCard?.Resolve($"已回答:{answer}");
+        _pendingAskCard?.Resolve(Tr.F(Lang.Ai.AnsweredState, answer));
         _pendingAskCard = null;
         _pendingAsk.TrySetResult(answer);
         _pendingAsk = null;
@@ -634,7 +635,7 @@ public partial class AiViewModel : ObservableObject
 
         var calls = _pendingCalls;
         _pendingCalls = null;
-        _pendingCard?.Resolve("已批准");
+        _pendingCard?.Resolve(Tr.R(Lang.Ai.ApprovedState));
         IsBusy = true;
         try
         {
@@ -661,7 +662,7 @@ public partial class AiViewModel : ObservableObject
 
         var calls = _pendingCalls;
         _pendingCalls = null;
-        _pendingCard?.Resolve("已拒绝");
+        _pendingCard?.Resolve(Tr.R(Lang.Ai.RejectedState));
         IsBusy = true;
         try
         {
@@ -670,7 +671,7 @@ public partial class AiViewModel : ObservableObject
                 var message = AiMessage.ToolResult(call.Id,
                     JsonSerializer.Serialize(new { ok = false, error = "用户拒绝了该操作" }));
                 _history.Add(message);
-                Messages.Add(new AiChatItemViewModel("toolresult", "用户拒绝了这个操作") { ToolName = call.Name });
+                Messages.Add(new AiChatItemViewModel("toolresult", Tr.R(Lang.Ai.RejectedResultCard)) { ToolName = call.Name });
             }
 
             await RunLoopAsync();
@@ -764,9 +765,9 @@ public partial class AiViewModel : ObservableObject
     private void RefreshSuggestions()
     {
         Suggestions.Clear();
-        Suggestions.Add("搜一下今天的更新");
-        Suggestions.Add("播放第一条结果");
-        Suggestions.Add("把今天新片加入稍后看");
+        Suggestions.Add(Tr.R(Lang.Ai.SuggestSearch));
+        Suggestions.Add(Tr.R(Lang.Ai.SuggestPlayFirst));
+        Suggestions.Add(Tr.R(Lang.Ai.SuggestWatchLater));
         OnPropertyChanged(nameof(HasSuggestions));
     }
 
@@ -779,7 +780,7 @@ public partial class AiViewModel : ObservableObject
             var root = document.RootElement;
             if (!root.TryGetProperty("ok", out var okElement) || !okElement.GetBoolean())
             {
-                return root.TryGetProperty("error", out var error) ? error.GetString() ?? "执行失败" : "执行失败";
+                return root.TryGetProperty("error", out var error) ? error.GetString() ?? Tr.R(Lang.Ai.ExecFailed) : Tr.R(Lang.Ai.ExecFailed);
             }
 
             return root.TryGetProperty("payload", out var payload)

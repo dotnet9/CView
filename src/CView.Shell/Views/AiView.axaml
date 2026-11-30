@@ -3,6 +3,7 @@
              xmlns:vm="using:CView.Shell.ViewModels"
              xmlns:views="using:CView.Shell.Views"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
              x:Class="CView.Shell.Views.AiView"
              x:DataType="vm:AiViewModel">
 
@@ -10,16 +11,16 @@
 
     <!-- 顶栏:状态 + 重新生成 -->
     <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
-      <TextBlock Text="AI 助手" FontSize="16" FontWeight="SemiBold"
+      <TextBlock Text="{codewf:I18n Localization.CView_Shell.AiDock.Title}" FontSize="16" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
-      <TextBlock Text="写操作默认需批准(设置页可改)" FontSize="11" Opacity="0.6"
+      <TextBlock Text="{codewf:I18n Localization.CView_Shell.Ai.DefaultApprovalHint}" FontSize="11" Opacity="0.6"
                  VerticalAlignment="Center"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       <arc:ProgressRing Width="18" Height="18" IsIndeterminate="True"
                         IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
-      <arc:Button Content="■ 停止" Variant="Ghost" Command="{Binding StopGenerationCommand}"
+      <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.Stop}" Variant="Ghost" Command="{Binding StopGenerationCommand}"
                   IsVisible="{Binding CanStop}" />
-      <arc:Button Content="↻ 重新生成" Variant="Ghost" Command="{Binding RegenerateCommand}"
+      <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.Regenerate}" Variant="Ghost" Command="{Binding RegenerateCommand}"
                   HorizontalAlignment="Right" Margin="12,0,0,0" />
     </StackPanel>
 
@@ -29,9 +30,9 @@
         <!-- 欢迎页:还没有真实对话往来时展示案例卡(点按填入输入框) -->
         <StackPanel IsVisible="{Binding ShowWelcome}" MaxWidth="640" HorizontalAlignment="Left"
                     Spacing="10" Margin="4,10">
-          <TextBlock Text="上手试试" FontSize="15" FontWeight="SemiBold"
+          <TextBlock Text="{codewf:I18n Localization.CView_Shell.Ai.TryTitle}" FontSize="15" FontWeight="SemiBold"
                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <TextBlock Text="点一下填进输入框,按需再改后发送。" FontSize="11" Opacity="0.6"
+          <TextBlock Text="{codewf:I18n Localization.CView_Shell.Ai.TryHint}" FontSize="11" Opacity="0.6"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           <ItemsControl ItemsSource="{Binding WelcomeCases}">
             <ItemsControl.ItemsPanel>
@@ -80,8 +81,8 @@
                   </Border>
                   <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"
                               IsVisible="{Binding IsHovered}">
-                    <Button Content="编辑" Padding="4,1" FontSize="11" Click="OnEditUserClicked" />
-                    <Button Content="复制" Padding="4,1" FontSize="11" Click="OnCopyClicked" />
+                    <Button Content="{codewf:I18n Localization.CView_Shell.Ai.Edit}" Padding="4,1" FontSize="11" Click="OnEditUserClicked" />
+                    <Button Content="{codewf:I18n Localization.CView_Shell.Ai.Copy}" Padding="4,1" FontSize="11" Click="OnCopyClicked" />
                   </StackPanel>
                 </StackPanel>
               </Grid>
@@ -117,16 +118,16 @@
                       <TextBlock Text="{Binding MetaLine}" FontSize="11" Opacity="0.55"
                                  VerticalAlignment="Center" IsVisible="{Binding HasTrajectory}"
                                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      <Button Content="重新生成" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
+                      <Button Content="{codewf:I18n Localization.CView_Shell.Ai.RegeneratePlain}" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
                               Margin="12,0,0,0" Command="{Binding $parent[UserControl].DataContext.RegenerateCommand}"
                               IsVisible="{Binding IsLast, FallbackValue=False}" />
-                      <Button Content="复制" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
+                      <Button Content="{codewf:I18n Localization.CView_Shell.Ai.Copy}" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
                               IsVisible="{Binding IsHovered}" Click="OnCopyClicked" />
                     </StackPanel>
 
                     <!-- 执行轨迹折叠卡(有轨迹才出现,默认收起) -->
                     <Expander IsVisible="{Binding HasTrajectory}" Margin="0,2,0,2"
-                              Header="{Binding Steps, StringFormat=执行轨迹 · {0} 步}"
+                              Header="{Binding TraceHeader}"
                               HorizontalContentAlignment="Stretch">
                       <ItemsControl ItemsSource="{Binding ToolLines}">
                         <ItemsControl.ItemTemplate>
@@ -154,8 +155,8 @@
                     <!-- 审批卡片按钮 -->
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0"
                                 IsVisible="{Binding IsApproval}">
-                      <arc:Button Content="批准" Command="{Binding $parent[UserControl].DataContext.ApproveCommand}" />
-                      <arc:Button Content="拒绝" Variant="Secondary" Command="{Binding $parent[UserControl].DataContext.RejectCommand}" />
+                      <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.Approve}" Command="{Binding $parent[UserControl].DataContext.ApproveCommand}" />
+                      <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.Reject}" Variant="Secondary" Command="{Binding $parent[UserControl].DataContext.RejectCommand}" />
                     </StackPanel>
 
                     <!-- 问卡(ask_user):选项点选即回答;自由输入也走回答通道 -->
@@ -175,7 +176,7 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <TextBlock Text="点选项回答,或在下面输入框自由回答。" FontSize="11" Opacity="0.6"
+                      <TextBlock Text="{codewf:I18n Localization.CView_Shell.Ai.AskHint}" FontSize="11" Opacity="0.6"
                                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                     </StackPanel>
                   </StackPanel>
@@ -225,9 +226,9 @@
     <!-- 输入:回车发送(Shift+Enter 换行由输入框自身处理) -->
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
       <arc:Input Grid.Column="0" x:Name="ChatInput"
-                 PlaceholderText="问点什么,回车发送(如「把去年的截图都加个资料关键词」)"
+                 PlaceholderText="{codewf:I18n Localization.CView_Shell.Ai.InputPlaceholder}"
                  Text="{Binding Input}" />
-      <arc:Button Grid.Column="1" Content="发送" Command="{Binding SendCommand}" />
+      <arc:Button Grid.Column="1" Content="{codewf:I18n Localization.CView_Shell.Ai.Send}" Command="{Binding SendCommand}" />
     </Grid>
 
     <TextBlock Grid.Row="4" Text="{Binding StatusLine}" FontSize="11" Opacity="0.6"

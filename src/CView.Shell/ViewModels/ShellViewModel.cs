@@ -4,6 +4,8 @@ using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.ViewModels;
 
@@ -193,7 +195,7 @@ public partial class ShellViewModel : ObservableObject
     public partial string Title { get; set; }
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "选择一个文件夹开始;元数据旁挂保存,不改你的文件。";
+    public partial string StatusLine { get; set; } = Tr.R(Lang.Main.InitialStatus);
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -207,7 +209,7 @@ public partial class ShellViewModel : ObservableObject
     public bool HasGalleryModule => IsProductModule("gallery");
 
     /// <summary>欢迎窗恒开勾选行文案;无图库模块返回空串(行隐藏)。</summary>
-    public string GalleryRowLabel => HasGalleryModule ? "🖼 图库(照片 · 视频 · 相簿 · 时间轴)" : string.Empty;
+    public string GalleryRowLabel => HasGalleryModule ? Tr.R(Lang.Welcome.GalleryRow) : string.Empty;
 
     [ObservableProperty]
     public partial bool EnableTv { get; set; } = true;
@@ -353,6 +355,11 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>当前库根目录(设置页展示)。</summary>
     public string? LibraryPath => _session?.PhotoRoot;
 
+    /// <summary>侧栏图库卡标题;未开库走资源兜底文案。</summary>
+    public string LibraryLabel => string.IsNullOrWhiteSpace(LibraryPath)
+        ? Tr.R(Lang.Sidebar.LibraryEmpty)
+        : LibraryPath;
+
     /// <summary>库根目录状态行(设置页展示,已本地化)。</summary>
     public string LibraryStatusLine => string.IsNullOrWhiteSpace(LibraryPath)
         ? Localization.Tr.R(Localization.Language.Settings.LibraryNone)
@@ -488,13 +495,13 @@ public partial class ShellViewModel : ObservableObject
     {
         if (module is not ("gallery" or "settings") && _session is null)
         {
-            StatusLine = "先选择一个图库,模块数据跟随图库存放。";
+            StatusLine = Tr.R(Lang.Main.NeedLibrary);
             return;
         }
 
         if (module is not ("gallery" or "settings") && !IsModuleEnabled(module))
         {
-            StatusLine = "该模块已在设置里放下,可回设置页重新拾起。";
+            StatusLine = Tr.R(Lang.Main.ModuleParked);
             return;
         }
 
@@ -559,7 +566,7 @@ public partial class ShellViewModel : ObservableObject
     public virtual Task RescanAsync() => Task.CompletedTask;
 
     /// <summary>侧栏「切换库文件夹」按钮文案;产品可改。</summary>
-    public virtual string ChooseLibraryLabel => "切换媒体文件夹";
+    public virtual string ChooseLibraryLabel => Tr.R(Lang.Main.ChooseLibrary);
 
     /// <summary>开库:切会话 → 产品装配模块 → 产品首扫 → 设置落盘 → 通知就绪。</summary>
     public async Task OpenLibraryAsync(string photoRoot)
@@ -613,6 +620,7 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(Resources));
         OnPropertyChanged(nameof(TV));
         OnPropertyChanged(nameof(LibraryPath));
+        OnPropertyChanged(nameof(LibraryLabel));
         OnPropertyChanged(nameof(LibraryStatusLine));
     }
 

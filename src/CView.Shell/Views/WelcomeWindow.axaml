@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CView.Shell.ViewModels"
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+        xmlns:codewf="https://codewf.com"
         x:Class="CView.Shell.Views.WelcomeWindow"
         x:DataType="vm:ShellViewModel"
         Title="{Binding WelcomeWindowTitle}"
@@ -39,7 +40,7 @@
       <StackPanel x:Name="WizardPane" Spacing="14" IsVisible="False" Margin="0,8,0,0">
         <TextBlock Text="{Binding WizardHeadline}" FontSize="17" FontWeight="SemiBold"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
-        <TextBlock Text="把需要的模块拾进来;之后随时能在设置里放下或拾回。"
+        <TextBlock Text="{codewf:I18n Localization.CView_Shell.Welcome.WizardHint}"
                    Opacity="0.7" FontSize="12"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         <arc:Checkbox Content="{Binding GalleryRowLabel}" IsChecked="True" IsEnabled="False"
@@ -52,23 +53,23 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Text="缩略图档位" FontWeight="SemiBold" Margin="0,10,0,0"
+        <TextBlock Text="{codewf:I18n Localization.CView_Shell.Welcome.ThumbProfileTitle}" FontWeight="SemiBold" Margin="0,10,0,0"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <arc:Button x:Name="ProfileSpace" Content="省空间" Click="OnProfileClicked" />
-          <arc:Button x:Name="ProfileBalanced" Content="均衡" Click="OnProfileClicked" />
-          <arc:Button x:Name="ProfileBig" Content="大空间" Click="OnProfileClicked" />
+          <arc:Button x:Name="ProfileSpace" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileSpace}" Click="OnProfileClicked" />
+          <arc:Button x:Name="ProfileBalanced" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileBalanced}" Click="OnProfileClicked" />
+          <arc:Button x:Name="ProfileBig" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileBig}" Click="OnProfileClicked" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,14,0,0">
-          <arc:Button Content="‹ 返回" Variant="Ghost" Width="120" Click="OnWizardBackClicked" />
-          <arc:Button x:Name="CreateButton" Content="📁 选择位置并创建" Width="220" Click="OnCreateClicked" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Shell.Welcome.Back}" Variant="Ghost" Width="120" Click="OnWizardBackClicked" />
+          <arc:Button x:Name="CreateButton" Content="{codewf:I18n Localization.CView_Shell.Welcome.Create}" Width="220" Click="OnCreateClicked" />
         </StackPanel>
       </StackPanel>
 
       <Separator Margin="0,16" />
       <arc:ThemeSwitcher HorizontalAlignment="Center" IsIconOnly="False" />
-      <TextBlock Text="版本 0.6 · 本地运行 · 数据都在这台机器上"
+      <TextBlock Text="{codewf:I18n Localization.CView_Shell.Welcome.Footer}"
                  HorizontalAlignment="Center" Opacity="0.55" FontSize="11"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </StackPanel>

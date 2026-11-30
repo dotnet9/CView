@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CView.Shell.ViewModels;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.Views;
 
@@ -53,7 +55,7 @@ public partial class WelcomeWindow : Window
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择照片文件夹(打开图库)",
+            Title = Tr.R(Lang.Picker.PhotoFolderOpen),
             AllowMultiple = false,
         });
         if (folders.Count == 0)
@@ -110,7 +112,7 @@ public partial class WelcomeWindow : Window
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择位置并创建(新图库放这里)",
+            Title = Tr.R(Lang.Picker.CreateLocation),
             AllowMultiple = false,
         });
         if (folders.Count == 0)

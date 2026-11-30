@@ -7,6 +7,8 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using CView.Shell.ViewModels;
 using TKCode.Arc.Icons.Lucide;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.Views;
 
@@ -55,7 +57,7 @@ public partial class ShellSidebarView : UserControl
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择照片文件夹",
+            Title = Tr.R(Lang.Picker.PhotoFolder),
             AllowMultiple = false,
         });
 

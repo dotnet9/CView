@@ -5,6 +5,8 @@ using CView.Infrastructure.Mcp;
 using CView.Infrastructure.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.ViewModels;
 
@@ -52,7 +54,7 @@ public partial class McpViewModel : ObservableObject
     public partial bool RequireConfirmation { get; set; } = true;
 
     [ObservableProperty]
-    public partial string StatusText { get; set; } = "已停止";
+    public partial string StatusText { get; set; } = Tr.R(Lang.Mcp.StatusStopped);
 
     [ObservableProperty]
     public partial string Hint { get; set; } = string.Empty;
@@ -96,13 +98,13 @@ public partial class McpViewModel : ObservableObject
         Hint = string.Empty;
         if (!int.TryParse(PortText.Trim(), out var port) || port is < 1024 or > 65535)
         {
-            Hint = "端口需在 1024–65535 之间。";
+            Hint = Tr.R(Lang.Mcp.PortRange);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(Token) || Token.Trim().Length < 24)
         {
-            Hint = "令牌过短:点「重新生成」换一枚安全令牌。";
+            Hint = Tr.R(Lang.Mcp.TokenTooShort);
             return;
         }
 
@@ -130,14 +132,14 @@ public partial class McpViewModel : ObservableObject
     private void RegenerateToken()
     {
         Token = McpTokenGenerator.Generate();
-        Hint = "已生成新令牌:点「应用并重启」生效,客户端配置需要同步更新。";
+        Hint = Tr.R(Lang.Mcp.TokenRegenerated);
     }
 
     /// <summary>真实发一次 initialize(带双 Accept 头)验证服务可达;401/406/网络错误分诊。</summary>
     [RelayCommand]
     private async Task TestConnectionAsync()
     {
-        Hint = "测试中…";
+        Hint = Tr.R(Lang.Mcp.Testing);
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
@@ -153,17 +155,17 @@ public partial class McpViewModel : ObservableObject
             using var response = await http.SendAsync(request).ConfigureAwait(true);
             Hint = response.StatusCode switch
             {
-                System.Net.HttpStatusCode.OK => "连接成功:外部客户端可以按下面的配置接入。",
-                System.Net.HttpStatusCode.Unauthorized => "401:令牌不符,检查客户端配置里的 Token。",
-                System.Net.HttpStatusCode.NotAcceptable => "406:客户端缺双 Accept 头(正常客户端不会这样)。",
-                _ => $"HTTP {(int)response.StatusCode}:服务有响应但握手失败。",
+                System.Net.HttpStatusCode.OK => Tr.R(Lang.Mcp.TestOk),
+                System.Net.HttpStatusCode.Unauthorized => Tr.R(Lang.Mcp.TestUnauthorized),
+                System.Net.HttpStatusCode.NotAcceptable => Tr.R(Lang.Mcp.TestNotAcceptable),
+                _ => Tr.F(Lang.Mcp.TestHandshakeFailed, (int)response.StatusCode),
             };
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Net.Sockets.SocketException or TaskCanceledException)
         {
             Hint = _host.IsRunning
-                ? $"连接失败:{ex.Message}"
-                : "服务未运行:先开启并应用。";
+                ? Tr.F(Lang.Mcp.TestConnectFailed, ex.Message)
+                : Tr.R(Lang.Mcp.TestNotRunning);
         }
 
         RefreshStatus();

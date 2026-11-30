@@ -4,6 +4,7 @@
         xmlns:vlc="using:LibVLCSharp.Avalonia"
         xmlns:views="using:CView.Shell.Views"
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+        xmlns:codewf="https://codewf.com"
         x:Class="CView.Shell.Views.PlayerWindow"
         x:DataType="vm:PlayerViewModel"
         Title="{Binding Title}"
@@ -29,7 +30,7 @@
                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
                 IsVisible="{Binding IsPip}">
       <Button Content="⏯" Width="34" Command="{Binding ToggleCommand}" />
-      <Button Content="⤢ 退出画中画" Command="{Binding TogglePipCommand}" />
+      <Button Content="{codewf:I18n Localization.CView_Shell.Player.PipExit}" Command="{Binding TogglePipCommand}" />
     </StackPanel>
 
     <!-- 进度条悬停缩略图预览(Arc 直读会话;抓帧由 ArcFrameGrabber 提供) -->
@@ -61,7 +62,7 @@
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Button Content="⏪ 30s" Width="64" Command="{Binding ShiftBackCommand}"
                 CommandParameter="30" />
-        <Button Content="回到直播" Command="{Binding ShiftToLiveCommand}" />
+        <Button Content="{codewf:I18n Localization.CView_Shell.Player.ToLive}" Command="{Binding ShiftToLiveCommand}" />
         <TextBlock Text="{Binding StatusHint}" VerticalAlignment="Center"
                    Foreground="#99FFFFFF" MaxWidth="220" TextWrapping="Wrap" />
       </StackPanel>
@@ -96,8 +97,8 @@
                   Command="{Binding CycleSubtitleTrackCommand}" />
           <Button Content="{Binding AspectLabel}" Width="90"
                   Command="{Binding CycleAspectCommand}" />
-          <Button x:Name="PipButton" Content="⧉ 画中画" Command="{Binding TogglePipCommand}" />
-          <Button Content="关闭" Command="{Binding CloseCommand}" />
+          <Button x:Name="PipButton" Content="{codewf:I18n Localization.CView_Shell.Player.PipEnter}" Command="{Binding TogglePipCommand}" />
+          <Button Content="{codewf:I18n Localization.CView_Shell.Player.Close}" Command="{Binding CloseCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>

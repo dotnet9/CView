@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.Views;
 
@@ -21,8 +23,10 @@ public partial class McpConfirmationWindow : Window
     public static async Task<(bool Allowed, bool Remember)> ConfirmAsync(string tool, string target, Window? owner)
     {
         var window = new McpConfirmationWindow();
-        window.ToolText.Text = $"工具:{tool}";
-        window.TargetText.Text = string.IsNullOrEmpty(target) ? "(无参数摘要)" : $"目标:{target}";
+        window.ToolText.Text = Tr.F(Lang.Mcp.ToolLine, tool);
+        window.TargetText.Text = string.IsNullOrEmpty(target)
+            ? Tr.R(Lang.Mcp.NoTarget)
+            : Tr.F(Lang.Mcp.TargetLine, target);
         if (owner is not null)
         {
             await window.ShowDialog(owner);

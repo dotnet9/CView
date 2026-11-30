@@ -5,6 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using CView.Shell.ViewModels;
+using Lang = CView.Shell.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Shell.Views;
 
@@ -99,7 +101,7 @@ public partial class AiView : UserControl
     }
 }
 
-/// <summary>角色行转换:用户/助手/工具调用/结果/审批/错误 → 中文标签。</summary>
+/// <summary>角色行转换:用户/助手/工具调用/结果/审批/错误 → 本地化角色标签。</summary>
 public sealed class AiRoleConverter : IMultiValueConverter
 {
     public static readonly AiRoleConverter Instance = new();
@@ -110,10 +112,10 @@ public sealed class AiRoleConverter : IMultiValueConverter
         var tool = values.Count > 1 ? values[1] as string : null;
         return kind switch
         {
-            "assistant" => "智能助手",
-            "user" => "我",
-            "approval" => "待审批",
-            _ when tool is not null => $"工具 · {tool}",
+            "assistant" => Tr.R(Lang.Ai.RoleAssistant),
+            "user" => Tr.R(Lang.Ai.RoleUser),
+            "approval" => Tr.R(Lang.Ai.RoleApproval),
+            _ when tool is not null => Tr.F(Lang.Ai.RoleTool, tool),
             _ => kind ?? string.Empty,
         };
     }
