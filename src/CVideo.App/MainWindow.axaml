@@ -1,6 +1,7 @@
 <ArcWindow xmlns="https://github.com/avaloniaui"
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
           xmlns:vm="using:CView.Shell.ViewModels"
+          xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
           xmlns:views="using:CVideo.App.Views"
           x:Class="CVideo.App.MainWindow"
           x:DataType="vm:ShellViewModel"
@@ -10,6 +11,19 @@
           WindowStartupLocation="CenterScreen">
 
   <!-- ArcWindow 自绘标题栏:PerMonitorV2 清单 + NativeControlHost(电视页)依赖此宿主。 -->
+  <ArcWindow.TitleBar>
+    <arc:TitleBar Title="{Binding Title}">
+      <arc:TitleBar.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
+          <TextBox Width="220" Height="28" Watermark="搜索(回车) · 问 AI(右侧)"
+                   Text="{Binding TitleSearch}"
+                   KeyDown="OnSearchKeyDown" />
+          <Button Content="问 AI" Height="28" Click="OnAskAiClicked"
+                  ToolTip.Tip="把这句话发给 AI 助手" />
+        </StackPanel>
+      </arc:TitleBar.RightContent>
+    </arc:TitleBar>
+  </ArcWindow.TitleBar>
   <views:ProductShellView />
 
 </ArcWindow>

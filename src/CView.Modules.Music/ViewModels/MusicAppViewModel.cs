@@ -58,6 +58,17 @@ public partial class MusicAppViewModel : ShellViewModel
         OnPropertyChanged(nameof(AiModule));
     }
 
+    /// <summary>标题栏功能搜索:落到曲库关键词。</summary>
+    public override async Task RouteSearchAsync(string query)
+    {
+        await NavigateToAsync("music");
+        if (MusicModule is { } music)
+        {
+            music.SearchText = query;
+            await music.ReloadAsync();
+        }
+    }
+
     /// <summary>开库首扫:自动扫一遍曲库 + 内置电台源播种(表空才导,删过不复活)。</summary>
     protected override async Task OnLibraryOpenedAsync()
     {

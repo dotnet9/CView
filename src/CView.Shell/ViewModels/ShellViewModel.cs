@@ -247,6 +247,14 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial string AiRolePrompt { get; set; } = string.Empty;
 
+    /// <summary>AI 浮窗展开状态(右下角悬浮按钮点击展开对话)。</summary>
+    [ObservableProperty]
+    public partial bool IsAiDockOpen { get; set; }
+
+    /// <summary>标题栏搜索输入(回车=功能搜索;「问 AI」=发助手浮窗)。</summary>
+    [ObservableProperty]
+    public partial string TitleSearch { get; set; } = string.Empty;
+
     /// <summary>缩略图档位:0 省空间 / 1 均衡 / 2 大空间(随建库记录,后续单元接线渲染)。</summary>
     [ObservableProperty]
     public partial int ThumbProfileIndex { get; set; } = 1;
@@ -388,12 +396,7 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(NavItems));
     }
 
-    protected virtual List<ShellNavItem> BuildNavItems() =>
-    [
-        new("", "更多", "", isSection: true, accent: "CViewModeCinema"),
-        new("ai", "AI 助手", "Sparkles"),
-        new("settings", "设置", "Settings"),
-    ];
+    protected virtual List<ShellNavItem> BuildNavItems() => [];
 
     /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
     public void SaveAppSettings()
@@ -496,6 +499,49 @@ public partial class ShellViewModel : ObservableObject
 
     /// <summary>导航前置钩子(如影院导入影片目录);产品外壳按需重写。</summary>
     protected virtual Task OnNavigateModuleAsync(string module) => Task.CompletedTask;
+
+    /// <summary>打开 AI 浮窗(可选带一句要发的提问)。</summary>
+    public async Task OpenAiDockAsync(string? question = null)
+    {
+        IsAiDockOpen = true;
+        if (!string.IsNullOrWhiteSpace(question) && AiModule is not null)
+        {
+            AiModule.Input = question.Trim();
+            await AiModule.SendCommand.ExecuteAsync(null);
+        }
+    }
+
+    /// <summary>收起 AI 浮窗。</summary>
+    [RelayCommand]
+    private void CloseAiDock() => IsAiDockOpen = false;
+
+    /// <summary>标题栏搜索:回车走产品功能搜索(快、准、落点跳转)。</summary>
+    [RelayCommand]
+    private async Task SubmitTitleSearchAsync()
+    {
+        var query = TitleSearch.Trim();
+        if (query.Length == 0)
+        {
+            return;
+        }
+
+        await RouteSearchAsync(query);
+    }
+
+    /// <summary>标题栏「问 AI」:展开浮窗并把问题直接发给助手。</summary>
+    [RelayCommand]
+    private async Task AskAiAsync()
+    {
+        var query = TitleSearch.Trim();
+        TitleSearch = string.Empty;
+        await OpenAiDockAsync(query.Length == 0 ? null : query);
+    }
+
+    /// <summary>功能搜索路由:产品外壳各自落到自家模块搜索(图库关键词/网络影院/曲库)。</summary>
+    public virtual async Task RouteSearchAsync(string query)
+    {
+        await NavigateToAsync(Product.DefaultModule);
+    }
 
     /// <summary>导航后的扫描钩子:图库产品重写为首扫 + 首页加载。</summary>
     protected virtual Task OnLibraryOpenedAsync() => Task.CompletedTask;

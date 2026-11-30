@@ -1,14 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                xmlns:vm="using:CView.Modules.Gallery.ViewModels"
+               xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                xmlns:shell="using:CView.Shell.Views"
+               xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:views="using:CViewer.App.Views"
                xmlns:module="using:CView.Modules.Gallery.Views"
                x:Class="CViewer.App.Views.ProductShellView"
                x:DataType="vm:GalleryAppViewModel">
 
   <!-- CViewer 壳 = 数据驱动侧栏 + 本产品模块面板(常驻,按导航切可见)。 -->
-  <Grid ColumnDefinitions="248,*">
+  <Grid>
+    <Grid ColumnDefinitions="248,*">
 
     <shell:ShellSidebarView Grid.Column="0" />
 
@@ -22,6 +25,46 @@
       <Panel IsVisible="{Binding ShowSettings}">
         <module:GallerySettingsView />
       </Panel>
+    </Grid>
+
+    <!-- AI 悬浮按钮:常驻右下角,点击展开助手浮窗 -->
+    <arc:Button Classes="ai-fab" Width="48" Height="48" HorizontalAlignment="Right"
+                VerticalAlignment="Bottom" Margin="0,0,20,20"
+                Command="{Binding OpenAiDockCommand}"
+                IsVisible="{Binding !IsAiDockOpen}"
+                ToolTip.Tip="AI 助手">
+      <Panel>
+        <lucide:LucideIcon Kind="Sparkles" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="White" />
+      </Panel>
+    </arc:Button>
+
+    <!-- AI 浮窗:右下角展开的助手对话卡片 -->
+    <Border x:Name="AiDock" Width="430" Height="640"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"
+            CornerRadius="14" BorderThickness="1"
+            Background="{DynamicResource CViewSidebarFill}"
+            BorderBrush="{DynamicResource CViewHairline}"
+            IsVisible="{Binding IsAiDockOpen}" ZIndex="90">
+      <Grid RowDefinitions="Auto,*,Auto" Margin="10,8,10,10">
+        <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,6">
+          <Button DockPanel.Dock="Right" Content="✕" Variant="Ghost"
+                  Command="{Binding CloseAiDockCommand}" ToolTip.Tip="收起" />
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <lucide:LucideIcon Kind="Sparkles" Size="16" VerticalAlignment="Center"
+                               Foreground="{DynamicResource CViewModeResource}" />
+            <TextBlock Text="AI 助手" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          </StackPanel>
+        </DockPanel>
+        <Border Grid.Row="1" CornerRadius="10" ClipToBounds="True"
+                Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+                BorderBrush="{DynamicResource CViewHairline}">
+          <shell:AiView DataContext="{Binding AiModule}" />
+        </Border>
+      </Grid>
+    </Border>
+
     </Grid>
 
   </Grid>

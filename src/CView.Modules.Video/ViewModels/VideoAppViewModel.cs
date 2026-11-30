@@ -86,6 +86,17 @@ public partial class VideoAppViewModel : ShellViewModel
         }
     }
 
+    /// <summary>标题栏功能搜索:落到网络影院关键词(跨源聚合墙)。</summary>
+    public override async Task RouteSearchAsync(string query)
+    {
+        await NavigateToAsync("netcinema");
+        if (NetworkCinemaModule is { } net)
+        {
+            net.SearchText = query;
+            net.Reload();
+        }
+    }
+
     /// <summary>模块随库重建:影视数据都在旁挂目录里。</summary>
     protected override void ConstructModules()
     {

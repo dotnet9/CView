@@ -84,14 +84,22 @@
           BorderThickness="0,0,1,0"
           BorderBrush="{DynamicResource CViewHairline}">
     <DockPanel>
-      <!-- 底部:状态栏胶囊 + 主题切换 -->
+      <!-- 底部:状态栏胶囊 + 主题切换与设置(左下角常驻) -->
       <StackPanel DockPanel.Dock="Bottom" Spacing="8">
         <Border Classes="panelcard" Padding="8,6">
           <TextBlock Text="{Binding StatusLine}" TextWrapping="Wrap"
                      FontSize="11" MaxHeight="52"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </Border>
-        <arc:ThemeSwitcher IsIconOnly="True" HorizontalAlignment="Left" />
+        <Grid ColumnDefinitions="*,Auto">
+          <arc:ThemeSwitcher Grid.Column="0" IsIconOnly="True" HorizontalAlignment="Left" />
+          <Button Grid.Column="1" Classes="nav" Padding="6,2" Height="28" VerticalAlignment="Center"
+                  Click="OnSettingsClicked" ToolTip.Tip="设置">
+            <Panel>
+              <lucide:LucideIcon Kind="Settings" Size="16" HorizontalAlignment="Center" />
+            </Panel>
+          </Button>
+        </Grid>
       </StackPanel>
 
       <ScrollViewer HorizontalScrollBarVisibility="Disabled"

@@ -121,6 +121,14 @@ public partial class GalleryAppViewModel : ShellViewModel
         RefreshUndoLabels();
     }
 
+    /// <summary>标题栏功能搜索:落到图库关键词筛选。</summary>
+    public override async Task RouteSearchAsync(string query)
+    {
+        await NavigateToAsync("gallery");
+        Keyword = query;
+        await ApplyFiltersCommand.ExecuteAsync(null);
+    }
+
     private void RefreshUndoLabels()
     {
         UndoLabel = _undoStack.Count > 0 ? $"撤销:{_undoStack[^1].Description}" : "撤销";

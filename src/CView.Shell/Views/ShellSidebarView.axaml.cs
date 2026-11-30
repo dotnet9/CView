@@ -64,6 +64,12 @@ public partial class ShellSidebarView : UserControl
             await Vm.OpenLibraryAsync(folders[0].Path.LocalPath);
         }
     }
+
+    /// <summary>左下角设置按钮:等价于导航到设置页。</summary>
+    private void OnSettingsClicked(object? sender, RoutedEventArgs e)
+    {
+        _ = Vm.NavigateToAsync("settings");
+    }
 }
 
 /// <summary>Lucide 图标名 → 枚举;未知名回退 Images。</summary>
