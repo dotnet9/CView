@@ -13,11 +13,11 @@ namespace CView.App.ViewModels;
 /// </summary>
 public partial class LocalLlmViewModel : ObservableObject
 {
-    private readonly MainWindowViewModel _main;
+    private readonly ShellViewModel _main;
     private readonly LocalLlmRuntime _runtime;
     private bool _deleteArmed;
 
-    public LocalLlmViewModel(LocalLlmRuntime runtime, MainWindowViewModel main)
+    public LocalLlmViewModel(LocalLlmRuntime runtime, ShellViewModel main)
     {
         _runtime = runtime;
         _main = main;

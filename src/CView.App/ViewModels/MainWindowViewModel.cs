@@ -13,20 +13,15 @@ using Microsoft.Data.Sqlite;
 namespace CView.App.ViewModels;
 
 /// <summary>
-/// 主外壳状态树:左侧模块导航(图库/电视/影院),右侧对应面板;
-/// 排序/筛选/关键词在图库模块内;模块共用同一播放内核与续看库。
+/// 图库产品外壳:网格状态/撤销重做/相簿/体检/人物/场景/端侧识别管线;
+/// 壳层导航与播放管线在 <see cref="ShellViewModel"/>,模块装配在这里。
 /// </summary>
-public partial class MainWindowViewModel : ObservableObject
+public partial class MainWindowViewModel : ShellViewModel
 {
     private const int PageSize = 300;
 
-    private readonly ILibrarySessionFactory _sessionFactory;
-    private readonly Func<VideoPlayerSession> _playerFactory;
-    private readonly SettingsStore _settings;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
 
-    private ILibrarySession? _session;
-    private CView.Infrastructure.Intelligence.AiTools? _aiTools;
     private int _offset;
     private long _totalVisible;
     private bool _reachedEnd;
@@ -59,51 +54,14 @@ public partial class MainWindowViewModel : ObservableObject
         ILibrarySessionFactory sessionFactory,
         Func<VideoPlayerSession> playerFactory,
         SettingsStore settings)
+        : base(sessionFactory, playerFactory, settings)
     {
-        _sessionFactory = sessionFactory;
-        _playerFactory = playerFactory;
-        _settings = settings;
-        LocalLlm = new LocalLlmViewModel(new CView.Infrastructure.Intelligence.LocalLlmRuntime(), this);
-        var mcpAudit = new CView.Infrastructure.Mcp.McpOperationAuditService();
-        var mcpGate = new UiMcpConfirmationGate();
-        var mcpDispatcher = new CView.Infrastructure.Mcp.CViewMcpToolDispatcher(
-            () => _aiTools,
-            () => _session?.PhotoRoot,
-            () => Mcp.CommittedConfig.RequireConfirmation,
-            mcpGate,
-            mcpAudit);
-        var mcpHost = new CView.Infrastructure.Mcp.CViewMcpServerHost(() => Mcp.CommittedConfig, mcpDispatcher);
-        Mcp = new McpViewModel(settings, mcpHost, mcpGate);
     }
 
     public ObservableCollection<PhotoRowViewModel> Rows { get; } = new();
 
     /// <summary>查看会话就绪;视图据此弹出查看器窗口。</summary>
     public event EventHandler<ViewerViewModel>? ViewerReady;
-
-    /// <summary>播放会话就绪;视频资产走这里。</summary>
-    public event EventHandler<PlayerViewModel>? PlayerReady;
-
-    /// <summary>当前图库的电视库;没开图库为 null。</summary>
-    public CView.Infrastructure.TV.TVDatabase? TV => _session?.TV;
-
-    /// <summary>当前图库的影院库;没开图库为 null。</summary>
-    public CView.Infrastructure.Cinema.CinemaDatabase? Cinema => _session?.Cinema;
-
-    /// <summary>当前图库的网络存储库;没开图库为 null。</summary>
-    public CView.Infrastructure.Cloud.CloudDatabase? Cloud => _session?.Cloud;
-
-    /// <summary>当前图库的网络资源库;没开图库为 null。</summary>
-    public CView.Infrastructure.Resources.ResourceDatabase? Resources => _session?.Resources;
-
-    /// <summary>当前图库的播放进度库;没开图库为 null。</summary>
-    public CView.Infrastructure.Playback.PlaybackProgressStore? Playback => _session?.Playback;
-
-    /// <summary>应用级设置存取(影院读 TMDB Key)。</summary>
-    public SettingsStore Settings => _settings;
-
-    /// <summary>当前图库会话;没开图库为 null。</summary>
-    public ILibrarySession? Session => _session;
 
     /// <summary>电视模块(开库后创建)。</summary>
     public TVViewModel? TvModule { get; private set; }
@@ -122,27 +80,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>网络影院模块(开库后创建;CMS 源聚合海报墙)。</summary>
     public NetworkCinemaViewModel? NetworkCinemaModule { get; private set; }
-
-    /// <summary>本地语言模型(一键装 Ollama 运行时 + Qwen,应用级,不随图库)。</summary>
-    public LocalLlmViewModel LocalLlm { get; }
-
-    /// <summary>MCP 服务(把助手工具暴露给外部 AI 客户端,应用级)。</summary>
-    public McpViewModel Mcp { get; }
-
-    [ObservableProperty]
-    public partial string CurrentModule { get; set; } = "gallery";
-
-    [ObservableProperty]
-    public partial string Title { get; set; } = "CView";
-
-    [ObservableProperty]
-    public partial string StatusLine { get; set; } = "选择一个照片文件夹开始;元数据旁挂保存,不改你的照片。";
-
-    [ObservableProperty]
-    public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial bool HasLibrary { get; set; }
 
     [ObservableProperty]
     public partial string SortLabel { get; set; } = "排序:拍摄时间 ↓";
@@ -291,183 +228,11 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial string AlbumLabel { get; set; } = "相簿:全部";
 
-    // —— 壳层设置(欢迎页/设置页共用) ——
-
-    [ObservableProperty]
-    public partial bool EnableCloud { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool EnableTv { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool EnableCinema { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool EnableResource { get; set; } = true;
-
-    /// <summary>网络影院模块开关(CMS 源聚合海报墙)。</summary>
-    [ObservableProperty]
-    public partial bool EnableNetworkCinema { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool EnableAi { get; set; } = true;
-
-    /// <summary>AI 接口地址(设置页;DeepSeek/Kimi/GLM/Ollama 预设在设置页一键填)。</summary>
-    [ObservableProperty]
-    public partial string AiBaseUrl { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string AiApiKey { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string AiModel { get; set; } = string.Empty;
-
-    /// <summary>写操作审批档:each 逐项 / highrisk 仅高危 / auto 全免(轨迹仍全量可见)。</summary>
-    [ObservableProperty]
-    public partial string AiApprovalMode { get; set; } = "each";
-
-    /// <summary>AI 工具档:fast 快速 24 件 / standard 标准 40 件 / deep 深度 73 件。</summary>
-    [ObservableProperty]
-    public partial string AiToolMode { get; set; } = "standard";
-
-    /// <summary>缩略图档位:0 省空间 / 1 均衡 / 2 大空间(随建库记录,后续单元接线渲染)。</summary>
-    [ObservableProperty]
-    public partial int ThumbProfileIndex { get; set; } = 1;
-
-    public bool ShowSettings => CurrentModule == "settings";
-
-    /// <summary>当前图库根目录(设置页展示)。</summary>
-    public string? LibraryPath => _session?.PhotoRoot;
-
-    /// <summary>外壳弹出欢迎窗(首次启动 / 手动打开)。</summary>
-    public event EventHandler? RequestWelcome;
-
-    /// <summary>图库就绪(欢迎窗据此关闭)。</summary>
-    public event EventHandler? LibraryOpened;
-
-    private IReadOnlyList<string> _enabledModules = AppSettings.AllModules;
-
-    partial void OnCurrentModuleChanged(string value)
-    {
-        OnPropertyChanged(nameof(ShowGallery));
-        OnPropertyChanged(nameof(ShowTV));
-        OnPropertyChanged(nameof(ShowCinema));
-        OnPropertyChanged(nameof(ShowCloud));
-        OnPropertyChanged(nameof(ShowResource));
-        OnPropertyChanged(nameof(ShowNetworkCinema));
-        OnPropertyChanged(nameof(ShowAi));
-        OnPropertyChanged(nameof(ShowSettings));
-    }
-
-    public bool IsModuleEnabled(string module) => _enabledModules.Contains(module);
-
-    public bool ShowGallery => CurrentModule == "gallery" && IsModuleEnabled("gallery");
-    public bool ShowTV => CurrentModule == "tv" && IsModuleEnabled("tv");
-    public bool ShowCinema => CurrentModule == "cinema" && IsModuleEnabled("cinema");
-    public bool ShowCloud => CurrentModule == "cloud" && IsModuleEnabled("cloud");
-    public bool ShowResource => CurrentModule == "resources" && IsModuleEnabled("resources");
-    public bool ShowNetworkCinema => CurrentModule == "netcinema" && IsModuleEnabled("netcinema");
-    public bool ShowAi => CurrentModule == "ai" && IsModuleEnabled("ai");
-
-    /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
-    public void SaveAppSettings()
-    {
-        var modules = new List<string> { "gallery" };
-        if (EnableCloud)
-        {
-            modules.Add("cloud");
-        }
-
-        if (EnableTv)
-        {
-            modules.Add("tv");
-        }
-
-        if (EnableCinema)
-        {
-            modules.Add("cinema");
-        }
-
-        if (EnableResource)
-        {
-            modules.Add("resources");
-        }
-
-        if (EnableNetworkCinema)
-        {
-            modules.Add("netcinema");
-        }
-
-        if (EnableAi)
-        {
-            modules.Add("ai");
-        }
-
-        _enabledModules = modules;
-        var profile = ThumbProfileIndex switch
-        {
-            0 => "space",
-            2 => "big",
-            _ => "balanced",
-        };
-        _settings.Save(new AppSettings(LibraryPath, TmdbApiKeyForSettings(), modules, profile,
-            AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode) with
-        {
-            LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
-            LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
-            McpEnabled = Mcp.CommittedConfig.Enabled,
-            McpPort = Mcp.CommittedConfig.Port,
-            McpToken = Mcp.CommittedConfig.Token,
-            McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
-        });
-        if (CurrentModule is "tv" or "cinema" && !IsModuleEnabled(CurrentModule))
-        {
-            CurrentModule = "gallery";
-        }
-        else
-        {
-            OnPropertyChanged(nameof(ShowTV));
-            OnPropertyChanged(nameof(ShowCinema));
-        }
-    }
-
-    private string? TmdbApiKeyForSettings() =>
+    /// <summary>设置里的 TMDB Key:优先取影院模块的即时值。</summary>
+    protected override string? TmdbApiKeyForSettings() =>
         CinemaModule is not null && CinemaModule.TmdbApiKey.Length > 0
             ? CinemaModule.TmdbApiKey
-            : _settings.Load().TmdbApiKey;
-
-    /// <summary>从设置文件载入模块开关与档位(启动时调用一次)。</summary>
-    public void LoadAppSettings()
-    {
-        var app = _settings.Load();
-        _enabledModules = app.Modules;
-        EnableTv = _enabledModules.Contains("tv");
-        EnableCloud = _enabledModules.Contains("cloud");
-        EnableCinema = _enabledModules.Contains("cinema");
-        EnableResource = _enabledModules.Contains("resources");
-        EnableNetworkCinema = _enabledModules.Contains("netcinema");
-        EnableAi = _enabledModules.Contains("ai");
-        ThumbProfileIndex = app.ThumbProfile switch
-        {
-            "space" => 0,
-            "big" => 2,
-            _ => 1,
-        };
-        AiBaseUrl = app.AiBaseUrl ?? string.Empty;
-        AiApiKey = app.AiApiKey ?? string.Empty;
-        AiModel = app.AiModel ?? string.Empty;
-        AiApprovalMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeApprovalMode(
-            app.AiApprovalMode, app.AiAutoApprove);
-        AiToolMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeToolMode(app.AiToolMode);
-        LocalLlm.LoadFromSettings(app);
-    }
-
-    /// <summary>打开欢迎窗。</summary>
-    [RelayCommand]
-    private void OpenWelcome() => RequestWelcome?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>打开图库完成后通知(欢迎窗关闭)。</summary>
-    private void NotifyLibraryOpened() => LibraryOpened?.Invoke(this, EventArgs.Empty);
+            : Settings.Load().TmdbApiKey;
 
     // —— AI:模型安装与端侧识别 ——
 
@@ -1336,37 +1101,25 @@ public partial class MainWindowViewModel : ObservableObject
         throw new DirectoryNotFoundException("找不到 Resources/Models/SigLIP2 标签资源。");
     }
 
-    /// <summary>切模块;电视/影院依赖图库,没开库提示;模块开关在设置里控制。</summary>
-    public async Task NavigateToAsync(string module)
+    /// <summary>导航前置钩子:进影院页时把影片目录增量导入一次。</summary>
+    protected override async Task OnNavigateModuleAsync(string module)
     {
-        if (module is not ("gallery" or "settings") && _session is null)
+        if (module != "cinema")
         {
-            StatusLine = "先选择一个图库,模块数据跟随图库存放。";
             return;
         }
 
-        if (module is not ("gallery" or "settings") && !IsModuleEnabled(module))
+        var module0 = CinemaModule;
+        if (module0 is not null && module0.MoviesRoot is not null)
         {
-            StatusLine = "该模块已在设置里放下,可回设置页重新拾起。";
-            return;
-        }
-
-        if (module == "cinema")
-        {
-            var module0 = CinemaModule;
-            if (module0 is not null && module0.MoviesRoot is not null)
+            var cinema = Cinema!;
+            var count = await Task.Run(() => cinema.ImportFolder(module0.MoviesRoot));
+            module0.Reload();
+            if (count > 0)
             {
-                var cinema = Cinema!;
-                var count = await Task.Run(() => cinema.ImportFolder(module0.MoviesRoot));
-                module0.Reload();
-                if (count > 0)
-                {
-                    module0.StatusLine = $"新入库 {count} 部";
-                }
+                module0.StatusLine = $"新入库 {count} 部";
             }
         }
-
-        CurrentModule = module;
     }
 
     /// <summary>
@@ -1452,45 +1205,14 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public async Task OpenLibraryAsync(string photoRoot)
+    /// <summary>开库首扫:扫一遍入库 + 装首页窗口。</summary>
+    protected override async Task OnLibraryOpenedAsync()
     {
-        IsBusy = true;
-        try
-        {
-            SwitchLibrary(photoRoot);
-            await ScanAsync();
-            await LoadNextPageAsync();
-            _settings.Save(new AppSettings(photoRoot, TmdbApiKeyForSettings(), _enabledModules,
-                ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" },
-                AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode) with
-            {
-                LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
-                LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
-                McpEnabled = Mcp.CommittedConfig.Enabled,
-                McpPort = Mcp.CommittedConfig.Port,
-                McpToken = Mcp.CommittedConfig.Token,
-                McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
-            });
-            LoadAppSettings();
-            NotifyLibraryOpened();
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        await ScanAsync();
+        await LoadNextPageAsync();
     }
 
-    /// <summary>启动时静默恢复上次图库;失败不拦启动。</summary>
-    public async Task OpenLastLibraryAsync()
-    {
-        var last = _settings.Load().LastLibraryPath;
-        if (last is not null && Directory.Exists(last))
-        {
-            await OpenLibraryAsync(last);
-        }
-    }
-
-    public async Task RescanAsync()
+    public override async Task RescanAsync()
     {
         if (_session is null)
         {
@@ -2376,7 +2098,8 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshSmartAlbums();
     }
 
-    private void SwitchLibrary(string photoRoot)
+    /// <summary>切图库:先清网格态 → 壳层建会话装模块 → 图库侧监听与相簿就绪。</summary>
+    protected override void SwitchLibrary(string photoRoot)
     {
         _pendingSelectionIds = null;
         _anchor = null;
@@ -2387,8 +2110,7 @@ public partial class MainWindowViewModel : ObservableObject
         IsTrashMode = false;
         ResetWindow();
         StopWatching();
-        _session = _sessionFactory.Create(photoRoot);
-        HasLibrary = true;
+        base.SwitchLibrary(photoRoot);
         _reachedEnd = false;
         _activeHealthIds = null;
         _activeHealthKind = null;
@@ -2396,47 +2118,45 @@ public partial class MainWindowViewModel : ObservableObject
         HealthLabel = "体检";
         OnPropertyChanged(nameof(HasHealthGroups));
         StartWatching(photoRoot);
+        RefreshAlbums();
+        RefreshSmartAlbums();
+        _activeAlbumId = null;
+        SelectedAlbumId = null;
+        AlbumLabel = "相簿:全部";
+    }
 
-        // 模块随图库重建:电视/影院/网盘数据都在图库旁挂目录里。
-        TvModule = new TVViewModel(_session.TV, _playerFactory, PlayFile, PlayLiveTv,
+    /// <summary>模块随图库重建:电视/影院/网盘数据都在图库旁挂目录里。</summary>
+    protected override void ConstructModules()
+    {
+        var session = _session!;
+        TvModule = new TVViewModel(session.TV, _playerFactory, PlayFile, PlayLiveTv,
             () => CView.Playback.Engine.VideoPlayerSession.CreateOnSharedCore());
         CinemaModule = new CinemaViewModel(
-            _session.Cinema, _settings, _playerFactory, _session.Playback, PlayFile);
+            session.Cinema, _settings, _playerFactory, session.Playback, PlayFile);
         CloudModule = new CloudViewModel(
-            _session.Cloud, System.IO.Path.Combine(_session.PhotoRoot, "CloudCache"), _playerFactory,
-            _session.Cinema, _settings);
-        ResourceModule = new ResourceViewModel(_session.Resources, _playerFactory, _session.NetworkCinema);
+            session.Cloud, System.IO.Path.Combine(session.PhotoRoot, "CloudCache"), _playerFactory,
+            session.Cinema, _settings);
+        ResourceModule = new ResourceViewModel(session.Resources, _playerFactory, session.NetworkCinema);
         NetworkCinemaModule = new NetworkCinemaViewModel(
-            _session.NetworkCinema, _session.Resources, _settings, _session.Playback)
+            session.NetworkCinema, session.Resources, _settings, session.Playback)
         {
             PlayerFactory = _playerFactory,
         };
         NetworkCinemaModule.BuildCategories();
         NetworkCinemaModule.Reload();
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
-            _session.Store, photoRoot, _session.Cinema, _session.TV,
-            _session.Resources, _session.Cloud, _session.Playback, PlayFile);
+            session.Store, session.PhotoRoot, session.Cinema, session.TV,
+            session.Resources, session.Cloud, session.Playback, PlayFile);
         _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings);
-        // 内置源播种:数据目录缺就补(网页源/CMS 接口/电视播放列表),失败不影响开库。
-        _ = SeedBuiltinSourcesAsync();
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
         OnPropertyChanged(nameof(CloudModule));
         OnPropertyChanged(nameof(ResourceModule));
         OnPropertyChanged(nameof(NetworkCinemaModule));
-        OnPropertyChanged(nameof(ResourceModule));
         OnPropertyChanged(nameof(AiModule));
-        OnPropertyChanged(nameof(Playback));
-        OnPropertyChanged(nameof(Cinema));
-        OnPropertyChanged(nameof(Cloud));
-        OnPropertyChanged(nameof(Resources));
-        OnPropertyChanged(nameof(TV));
-        RefreshAlbums();
-        RefreshSmartAlbums();
-        _activeAlbumId = null;
-        SelectedAlbumId = null;
-        AlbumLabel = "相簿:全部";
+        // 内置源播种:数据目录缺就补(网页源/CMS 接口/电视播放列表),失败不影响开库。
+        _ = SeedBuiltinSourcesAsync();
     }
 
     // —— 文件监听:图库根目录有动静自动重扫 ——
@@ -2765,107 +2485,6 @@ public partial class MainWindowViewModel : ObservableObject
             cell.Asset.Id, _sort, _kindFilter, _favoriteFilter,
             NullIfEmpty(_activeKeyword), _activeMonth, NullIfEmpty(_activeAlbumId)));
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
-    }
-
-    /// <summary>
-    /// 统一视频播放入口:图库视频、电视频道、影院影片都汇到这;网盘键走云缓存管线。
-    /// 内核由 PlaybackRouter 选型(Arc 系统直读优先,libvlc 兜底);forceVlc 用于失败重开。
-    /// </summary>
-    private void PlayFile(string title, string filePath) => PlayFile(title, filePath, forceVlc: false);
-
-    private void PlayFile(string title, string filePath, bool forceVlc)
-    {
-        var session = _session;
-        if (session is null)
-        {
-            return;
-        }
-
-        // 网盘行:FilePath 是「{协议}://{账号Id}/{路径}」键,下载缓存后起播,进度记在键上。
-        if (CView.Infrastructure.Cloud.CloudMovieKey.TryParse(
-                filePath, out var scheme, out var accountId, out var cloudPath))
-        {
-            _ = PlayCloudAsync(title, filePath, scheme, accountId, cloudPath, forceVlc);
-            return;
-        }
-
-        var resume = session.Playback.GetResumable(filePath)?.PositionMs ?? 0;
-        _ = OpenLocalAsync(title, new Uri(filePath), resume,
-            (position, duration) => _session?.Playback.Save(filePath, position, duration), forceVlc);
-    }
-
-    /// <summary>起播收尾:路由选内核后发 PlayerReady(await 后回到 UI 上下文)。</summary>
-    private async Task OpenLocalAsync(string title, Uri source, long resume,
-        Action<long, long>? persist, bool forceVlc = false)
-    {
-        var player = await PlayerViewModel.CreateAsync(
-            _playerFactory, title, source, resume, persist, forceVlc: forceVlc);
-        PlayerReady?.Invoke(this, player);
-    }
-
-    /// <summary>直播电视起播:固定 libvlc(MF 不接 HLS),时移版播放器,不落播放进度。</summary>
-    private void PlayLiveTv(string title, string url)
-    {
-        if (_session is null)
-        {
-            return;
-        }
-
-        _ = OpenLiveTvAsync(title, url);
-    }
-
-    private async Task OpenLiveTvAsync(string title, string url)
-    {
-        var player = await PlayerViewModel.CreateAsync(_playerFactory, title, new Uri(url), isLive: true);
-        PlayerReady?.Invoke(this, player);
-    }
-
-    /// <summary>网盘播放:按账号取凭据,整文件下载到 CloudCache(同名缓存命中即播),进度记云端键。WebDAV 与 SMB 共管线。</summary>
-    private async Task PlayCloudAsync(string title, string cloudKey, string scheme, string accountId,
-        string cloudPath, bool forceVlc = false)
-    {
-        var session = _session!;
-        var account = session.Cloud.GetAccounts().FirstOrDefault(a => a.Id == accountId);
-        if (account is null)
-        {
-            StatusLine = "网盘账号已删除,无法播放;重新添加账号并扫描即可。";
-            return;
-        }
-
-        IsBusy = true;
-        try
-        {
-            var cacheDir = Path.Combine(session.PhotoRoot, "CloudCache");
-            Directory.CreateDirectory(cacheDir);
-            var cacheName = Convert.ToHexString(
-                System.Security.Cryptography.SHA256.HashData(
-                    System.Text.Encoding.UTF8.GetBytes(cloudKey)))[..16] + Path.GetExtension(cloudPath);
-            var target = Path.Combine(cacheDir, cacheName);
-
-            if (!File.Exists(target))
-            {
-                StatusLine = $"网盘缓存中:{title}…";
-                using var client = CView.Infrastructure.Cloud.CloudEndpoint.CreateClient(
-                    account.BaseUrl, account.UserName, account.Password,
-                    token => session.Cloud.UpdatePassword(account.Id, token));
-                await client.DownloadAsync(cloudPath, target);
-            }
-
-            var resume = session.Playback.GetResumable(cloudKey)?.PositionMs ?? 0;
-            _ = OpenLocalAsync(title, new Uri(target), resume,
-                (position, duration) => _session?.Playback.Save(cloudKey, position, duration), forceVlc);
-            StatusLine = $"起播网盘影片:{title}";
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
-            or InvalidOperationException or UnauthorizedAccessException
-            or System.Net.Sockets.SocketException or TaskCanceledException)
-        {
-            StatusLine = $"网盘播放失败:{ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
     }
 
     /// <summary>打开相簿(null = 全部)。</summary>
