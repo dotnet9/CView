@@ -12,6 +12,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CView.Modules.Gallery.ViewModels;
 using CView.Modules.Gallery.Views;
+using CView.Modules.Music.ViewModels;
+using CView.Modules.Music.Views;
 using CView.Modules.Video.ViewModels;
 using CView.Modules.Video.Views;
 using CView.Shell;
@@ -19,6 +21,7 @@ using CView.Shell.ViewModels;
 using CView.Shell.Views;
 using CViewer.App;
 using CVideo.App;
+using CMusic.App;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
@@ -82,6 +85,8 @@ static async Task<int> SnapAllAsync(string outDir)
     var photos = GeneratePhotos(photoRoot);
     var movies = Path.Combine(root, "movies");
     GenerateMovies(movies);
+    var musicDir = Path.Combine(root, "music");
+    Directory.CreateDirectory(musicDir);
 
     var galleryVm = new GalleryAppViewModel(CViewer.App.App.Product,
         new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
@@ -105,6 +110,15 @@ static async Task<int> SnapAllAsync(string outDir)
     await videoVm.OpenLibraryAsync(movies);
     SeedTv(videoVm.TV!, photoRoot);
 
+    // 音乐库:生成几首 WAV,开库首扫自动入库。
+    var musicRoot = Path.Combine(root, "music");
+    Directory.CreateDirectory(musicRoot);
+    GenerateMusic(musicRoot);
+    var musicVm = new MusicAppViewModel(CMusic.App.App.Product,
+        new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
+        new SettingsStore(Path.Combine(dataRoot, "settings.cmusic.json")));
+    await musicVm.OpenLibraryAsync(musicRoot);
+
     var report = new StringBuilder();
     var clippedTotal = 0;
 
@@ -112,6 +126,8 @@ static async Task<int> SnapAllAsync(string outDir)
     galleryWindow.Show();
     var videoWindow = new CVideo.App.MainWindow { DataContext = videoVm };
     videoWindow.Show();
+    var musicWindow = new CMusic.App.MainWindow { DataContext = musicVm };
+    musicWindow.Show();
     await Task.Delay(2500);
 
     foreach (var (width, height) in new[] { (1360, 860), (1100, 700) })
@@ -141,6 +157,13 @@ static async Task<int> SnapAllAsync(string outDir)
             await videoVm.NavigateToAsync(module);
             await SettleAsync();
             clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-{width}x{height}", outDir, width, height, report);
+        }
+
+        foreach (var module in new[] { "music", "ai", "settings" })
+        {
+            await musicVm.NavigateToAsync(module);
+            await SettleAsync();
+            clippedTotal += await SnapAsync(musicWindow, $"cmusic-{module}-{width}x{height}", outDir, width, height, report);
         }
     }
 
@@ -172,6 +195,10 @@ static async Task<int> SnapAllAsync(string outDir)
         await SettleAsync();
         clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-dark-1360x860", outDir, 1360, 860, report);
     }
+
+    await musicVm.NavigateToAsync("music");
+    await SettleAsync();
+    clippedTotal += await SnapAsync(musicWindow, "music-dark-1360x860", outDir, 1360, 860, report);
 
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
     await SettleAsync();
@@ -454,4 +481,37 @@ static void SeedTv(CView.Infrastructure.TV.TVDatabase db, string root)
     }
 
     db.ImportPlaylist("演示源", Path.Combine(root, "demo.m3u"), string.Join("\n", lines));
+}
+
+
+static void GenerateMusic(string root)
+{
+    // 几首不同"文件名歌名"的最小 WAV(0.5 秒 440Hz),首扫入库后专辑/歌手墙有内容。
+    var names = new[] { "夜车", "海边的散步", "清晨咖啡馆", "雨天窗户" };
+    var artists = new[] { "林晚", "林晚", "陈路", "陈路" };
+    var sampleRate = 8000;
+    var samples = sampleRate / 2;
+    for (var i = 0; i < names.Length; i++)
+    {
+        var path = Path.Combine(root, $"{names[i]} - {artists[i]}.wav");
+        using var wav = File.Create(path);
+        using var writer = new BinaryWriter(wav);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + samples * 2);
+        writer.Write("WAVE"u8);
+        writer.Write("fmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(sampleRate);
+        writer.Write(sampleRate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(samples * 2);
+        for (var j = 0; j < samples; j++)
+        {
+            writer.Write((short)(short.MaxValue * Math.Sin(2 * Math.PI * 440 * j / sampleRate)));
+        }
+    }
 }

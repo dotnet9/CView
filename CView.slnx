@@ -10,10 +10,12 @@
   <!-- 功能层 -->
   <Project Path="src/CView.Modules.Gallery/CView.Modules.Gallery.csproj" />
   <Project Path="src/CView.Modules.Video/CView.Modules.Video.csproj" />
+  <Project Path="src/CView.Modules.Music/CView.Modules.Music.csproj" />
 
   <!-- 产品薄壳 -->
   <Project Path="src/CViewer.App/CViewer.App.csproj" />
   <Project Path="src/CVideo.App/CVideo.App.csproj" />
+  <Project Path="src/CMusic.App/CMusic.App.csproj" />
 
   <!-- 测试 -->
   <Project Path="tests/CView.Checks/CView.Checks.csproj" />

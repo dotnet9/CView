@@ -1,0 +1,132 @@
+using CView.Infrastructure.Library;
+using CView.Infrastructure.Platform;
+using CView.Playback.Engine;
+using CView.Shell.ViewModels;
+
+namespace CView.Modules.Music.ViewModels;
+
+/// <summary>
+/// 音乐产品外壳:音乐模块装配;壳层导航与播放管线在 <see cref="ShellViewModel"/>。
+/// 本地曲目走 PlayFile(带进度),电台流走 PlayLiveTv(直播态,不落进度)。
+/// </summary>
+public partial class MusicAppViewModel : ShellViewModel
+{
+    public MusicAppViewModel(
+        ShellProduct product,
+        ILibrarySessionFactory sessionFactory,
+        Func<VideoPlayerSession> playerFactory,
+        SettingsStore settings)
+        : base(product, sessionFactory, playerFactory, settings)
+    {
+    }
+
+    /// <summary>音乐模块(开库后创建)。</summary>
+    public MusicViewModel? MusicModule { get; private set; }
+
+    /// <summary>AI 助手模块(开库后创建,工具面 = 音乐)。</summary>
+    public AiViewModel? AiModule { get; private set; }
+
+    /// <summary>CMusic 工具箱:只暴露音乐模块。</summary>
+    public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>
+        new HashSet<CView.Infrastructure.Intelligence.AiToolModule>
+        {
+            CView.Infrastructure.Intelligence.AiToolModule.Music,
+        };
+
+    /// <summary>CMusic 侧栏:媒体(音乐)分区 + 更多。</summary>
+    protected override List<ShellNavItem> BuildNavItems() =>
+    [
+        new("", "媒体", "", isSection: true, accent: "CViewModeTv"),
+        new("music", "音乐", "Music"),
+        new("welcome", "欢迎页 / 建库向导", "DoorOpen", isSub: true),
+        new("rescan", "重新扫描", "RefreshCw", isSub: true),
+        ..base.BuildNavItems(),
+    ];
+
+    /// <summary>模块随库重建:音乐库 + AI(工具面 = 音乐)。</summary>
+    protected override void ConstructModules()
+    {
+        var session = _session!;
+        MusicModule = new MusicViewModel(
+            session.Music, session.PhotoRoot, _settings, PlayFile, PlayLiveTv);
+        var aiTools = new CView.Infrastructure.Intelligence.AiTools(
+            session.Store, session.PhotoRoot, progress: session.Playback,
+            playFile: PlayFile, music: session.Music);
+        _aiTools = aiTools;
+        AiModule = new AiViewModel(aiTools, _settings,
+            ProductToolModules(), Product.Brand);
+        OnPropertyChanged(nameof(MusicModule));
+        OnPropertyChanged(nameof(AiModule));
+    }
+
+    /// <summary>开库首扫:自动扫一遍曲库 + 内置电台源播种(表空才导,删过不复活)。</summary>
+    protected override async Task OnLibraryOpenedAsync()
+    {
+        if (MusicModule is { } music)
+        {
+            await music.RescanAsync();
+            await music.ReloadAsync();
+            await SeedBuiltinRadioAsync(music);
+        }
+    }
+
+    /// <summary>内置电台源:应用内置清单首次播种并拉取(网络失败留给下次开库重试)。</summary>
+    private static async Task SeedBuiltinRadioAsync(MusicViewModel music)
+    {
+        try
+        {
+            if (music.Sources.Count > 0)
+            {
+                return;
+            }
+
+            var path = Path.Combine(AppContext.BaseDirectory, "Resources", "Sources", "music-radio.json");
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            if (!doc.RootElement.TryGetProperty("sources", out var sources))
+            {
+                return;
+            }
+
+            foreach (var source in sources.EnumerateArray())
+            {
+                var name = source.TryGetProperty("name", out var n) ? n.GetString() : null;
+                var url = source.TryGetProperty("url", out var u) ? u.GetString() : null;
+                if (string.IsNullOrWhiteSpace(url))
+                {
+                    continue;
+                }
+
+                // 走模块的源添加管线(落库 + M3U 拉取;失败静默,下次开库重试)。
+                music.NewSourceName = name ?? string.Empty;
+                music.NewSourceUrl = url;
+                await music.AddSourceAsync();
+            }
+
+            music.NewSourceName = string.Empty;
+            music.NewSourceUrl = string.Empty;
+        }
+        catch (Exception)
+        {
+            // 播种失败不阻塞开库;表空时下次开库自动重试。
+        }
+    }
+
+    /// <summary>侧栏「重新扫描」。</summary>
+    public override async Task RescanAsync()
+    {
+        if (MusicModule is { } music)
+        {
+            await music.RescanAsync();
+            await music.ReloadAsync();
+        }
+        else
+        {
+            await base.RescanAsync();
+        }
+    }
+}

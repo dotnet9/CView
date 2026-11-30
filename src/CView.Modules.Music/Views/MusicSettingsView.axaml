@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.Modules.Music.ViewModels"
+             xmlns:shell="using:CView.Shell.Views"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="CView.Modules.Music.Views.MusicSettingsView"
+             x:DataType="vm:MusicAppViewModel">
+
+  <!-- CMusic 设置页:音乐库卡 + 共享核心(外观/AI/LLM/MCP)。 -->
+  <ScrollViewer Padding="24,20">
+    <StackPanel Spacing="16" MaxWidth="640" HorizontalAlignment="Left">
+
+      <TextBlock Text="设置" FontSize="21" FontWeight="Bold"
+                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+
+      <!-- 音乐库 -->
+      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
+              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="音乐库" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock Text="{Binding MusicModule.MusicRoot, StringFormat='当前:{0}', FallbackValue='当前:未打开'}"
+                     TextWrapping="Wrap" Opacity="0.8"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="重扫曲库" Variant="Secondary" Command="{Binding MusicModule.RescanCommand}" />
+            <arc:Button Content="打开欢迎页 / 换音乐库" Click="OnWelcomeClicked" />
+          </StackPanel>
+          <TextBlock Text="扫描读标签与时长(TagLibSharp),元数据旁挂保存,不改音频文件;电台 M3U 源在音乐页「电台」里管理。"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 共享核心:外观 / AI 助手 / 本地语言模型 / MCP -->
+      <shell:SettingsCoreView />
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

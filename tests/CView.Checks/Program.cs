@@ -78,6 +78,7 @@ RunTierChecks();
 await RunGalleryChecks();
 RunThumbnailChecks();
 RunSettingsChecks();
+RunMusicChecks();
 await RunPlaybackChecks();
 await RunVlcChecks();
 RunSubtitleChecks();
@@ -262,6 +263,100 @@ void RunSettingsChecks()
     {
         // 临时文件清理失败不作为检查失败。
     }
+}
+
+void RunMusicChecks()
+{
+    var dir = Path.Combine(Path.GetTempPath(), "cview-music-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var root = Path.Combine(dir, "music");
+    Directory.CreateDirectory(root);
+
+    // 造一个最小 PCM WAV(44 字节头 + 0.5 秒 440Hz),TagLib 能读出时长;无标签走文件名回退。
+    var sampleRate = 8000;
+    var seconds = 0.5;
+    var samples = (int)(sampleRate * seconds);
+    var songPath = Path.Combine(root, "听风的歌.wav");
+    using (var wav = File.Create(songPath))
+    using (var writer = new BinaryWriter(wav))
+    {
+        writer.Write("RIFF"u8);
+        writer.Write(36 + samples * 2);
+        writer.Write("WAVE"u8);
+        writer.Write("fmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);            // PCM
+        writer.Write((short)1);            // 单声道
+        writer.Write(sampleRate);
+        writer.Write(sampleRate * 2);      // byte rate
+        writer.Write((short)2);            // block align
+        writer.Write((short)16);           // bits
+        writer.Write("data"u8);
+        writer.Write(samples * 2);
+        for (var i = 0; i < samples; i++)
+        {
+            writer.Write((short)(short.MaxValue * Math.Sin(2 * Math.PI * 440 * i / sampleRate)));
+        }
+    }
+
+    File.WriteAllBytes(Path.Combine(root, "坏文件.flac"), [1, 2, 3]);
+
+    var db = new CView.Infrastructure.Music.MusicDatabase(Path.Combine(dir, "Music.db"));
+    var report = CView.Infrastructure.Music.MusicLibraryScanner.Scan(root, db);
+    Expect(report.Upserted == 1 && report.Skipped == 1, $"扫描入库 1 跳过坏文件 1(实际 {report.Upserted}/{report.Skipped})");
+    var tracks = db.GetAllTracks();
+    Expect(tracks.Count == 1, "曲库恰有一首");
+    var track = tracks[0];
+    Expect(track.Title == "听风的歌", "无标签回退文件名做歌名");
+    Expect(track.Artist == "未知艺术家" && track.Album == "未知专辑", "缺标签回退未知艺术家/专辑");
+    Expect(Math.Abs(track.DurationMs - 500) < 60, $"WAV 时长读取正确(实际 {track.DurationMs}ms)");
+
+    db.SetTracksFavorite([track.FilePath], true);
+    Expect(db.GetFavoriteTracks().Count == 1 && db.GetFavoriteTracks()[0].Title == "听风的歌", "收藏往返");
+    Expect(db.SearchTracks("听风").Count == 1, "按标题搜命中");
+    Expect(db.SearchTracks("未知").Count == 1, "按艺术家搜命中");
+
+    var again = CView.Infrastructure.Music.MusicLibraryScanner.Scan(root, db);
+    Expect(again.Upserted == 0, "重扫幂等(不重复入库)");
+    File.Delete(songPath);
+    var pruned = CView.Infrastructure.Music.MusicLibraryScanner.Scan(root, db);
+    Expect(pruned.Pruned == 1 && db.CountTracks() == 0, "文件删除后重扫清行");
+
+    // 电台:源/站点/收藏/删除级联。
+    var source = db.AddSource("测试电台源", "https://radio.invalid/list.m3u");
+    Expect(db.GetSources().Count == 1, "电台源入库");
+    var added = db.UpsertStations([
+        ("城市之声", "https://stream.invalid/city", "华语", source.Id),
+        ("夜航电台", "https://stream.invalid/night", "华语", source.Id),
+        ("City FM", "https://stream.invalid/city2", "EN", source.Id),
+    ]);
+    Expect(added == 3, $"站点批量入库 3(实际 {added})");
+    var dup = db.UpsertStations([("城市之声·重拉", "https://stream.invalid/city", "华语", source.Id)]);
+    Expect(dup == 0 && db.GetStations().Count == 3, "站点按 URL 去重(重拉不重复)");
+    Expect(db.SearchStations("城市").Count == 1, "站点按名搜索");
+    var station = db.GetStations()[0];
+    db.SetStationFavorite(station.Id, true);
+    Expect(db.GetStations().First(st => st.Id == station.Id).Favorite, "站点收藏往返");
+    db.RemoveSource(source.Id);
+    Expect(db.GetSources().Count == 0 && db.GetStations().Count == 0, "删源级联清站点");
+
+    // 音乐 AI 工具:派发链路(检索/统计/播放回调/源删)。
+    var played = new List<string>();
+    var aiTools = new AiTools(new MetadataStore(new GalleryDatabase(dir)), root,
+        music: db, playFile: (t, f) => played.Add(t + "|" + f));
+    db.AddSource("AI测试源", "https://radio.invalid/ai.m3u");
+    db.UpsertStations([("AI城市之声", "https://stream.invalid/ai-city", "华语", db.GetSources()[0].Id)]);
+    var stats = aiTools.DispatchAsync("music_stats", "{}").GetAwaiter().GetResult();
+    Expect(stats.Contains("\"tracks\":0") && stats.Contains("\"radio_stations\":1"), "music_stats 曲库空但电台计数正确");
+    var stationHit = aiTools.DispatchAsync("play_music", "{\"query\":\"AI城市\"}").GetAwaiter().GetResult();
+    Expect(stationHit.Contains("AI城市之声") && played.Count == 1 && played[0].Contains("https://stream.invalid/ai-city"),
+        "play_music 命中电台走播放回调");
+    var miss = aiTools.DispatchAsync("play_music", "{\"query\":\"不存在的歌\"}").GetAwaiter().GetResult();
+    Expect(miss.Contains("没找到"), "播不存在的曲目给可读错误");
+    var removed = aiTools.DispatchAsync("remove_radio_source", "{\"name\":\"AI测试源\"}").GetAwaiter().GetResult();
+    Expect(removed.Contains("AI测试源") && db.GetStations().Count == 0, "remove_radio_source 级联清站点");
+    var searchMiss = aiTools.DispatchAsync("search_music", "{\"query\":\"x\"}").GetAwaiter().GetResult();
+    Expect(searchMiss.Contains("\"total\":0"), "search_music 空库干净返回");
 }
 
 async Task RunPlaybackChecks()
@@ -3273,7 +3368,7 @@ async Task RunAiChecks()
     var broken = LlmClient.ParseResponse("<html>bad</html>");
     Expect(broken.Content is null && !broken.HasToolCalls, "坏响应返回空结果不抛");
 
-    // —— 工具集:67 件目录,分档,高危 5 件,审批门禁纯逻辑 ——
+    // —— 工具集:77 件目录(含音乐 10 件),分档,高危 7 件,审批门禁纯逻辑 ——
     var dir = Path.Combine(Path.GetTempPath(), "cview-ai-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(dir);
     var gallery = new GalleryDatabase(dir);
@@ -3304,8 +3399,8 @@ async Task RunAiChecks()
 
     var specs = aiTools.Specs;
     var names = specs.Select(s => s.Def.Name).ToList();
-    Expect(names.Count == 67, $"工具共 67 件(实际 {names.Count})");
-    Expect(names.Distinct().Count() == 67, "工具名无重复");
+    Expect(names.Count == 77, $"工具共 77 件(实际 {names.Count})");
+    Expect(names.Distinct().Count() == 77, "工具名无重复");
     Expect(specs.All(s => s.Def.Description.Length > 0), "每个工具都有描述");
     var schemaOk = true;
     var knownTypes = new HashSet<string> { "string", "integer", "number", "boolean", "array", "object" };
@@ -3356,13 +3451,14 @@ async Task RunAiChecks()
         "只读工具一律直通");
     var high = specs.Where(s => s.Risk == AiToolRisk.High).Select(s => s.Def.Name).ToHashSet();
     Expect(high.SetEquals(["delete_photos", "delete_album", "remove_movie_from_library",
-            "add_resource_source", "delete_resource_source"]),
-        $"高危 5 件集中在删除/外部端点(实际 {high.Count})");
+            "add_resource_source", "delete_resource_source",
+            "add_radio_source", "remove_radio_source"]),
+        $"高危 7 件集中在删除/外部端点(实际 {high.Count})");
 
     int Candidates(string mode) => specs.Count(s => AiPolicy.InCandidates(s, mode));
-    Expect(Candidates("fast") == 24, $"快速档 24 件(实际 {Candidates("fast")})");
-    Expect(Candidates("standard") == 38, $"标准档 38 件(实际 {Candidates("standard")})");
-    Expect(Candidates("deep") == 67, "深度档全量 67 件");
+    Expect(Candidates("fast") == 27, $"快速档 27 件(实际 {Candidates("fast")})");
+    Expect(Candidates("standard") == 45, $"标准档 45 件(实际 {Candidates("standard")})");
+    Expect(Candidates("deep") == 77, "深度档全量 77 件");
     var fastNames = specs.Where(s => AiPolicy.InCandidates(s, "fast")).Select(s => s.Def.Name).ToHashSet();
     var standardNames = specs.Where(s => AiPolicy.InCandidates(s, "standard")).Select(s => s.Def.Name).ToHashSet();
     Expect(fastNames.IsSubsetOf(standardNames) && standardNames.IsSubsetOf(names.ToHashSet()),
@@ -3757,9 +3853,9 @@ async Task RunMcpChecks()
     var openDispatcher = new CViewMcpToolDispatcher(
         () => aiTools, () => dir, () => false, AllowAllConfirmationGate.Instance, dispatcherAudit);
 
-    // 工具清单:67 件助手工具 + 2 件管理工具,schema 可解析。
+    // 工具清单:77 件助手工具 + 2 件管理工具,schema 可解析。
     var toolList = openDispatcher.ListTools();
-    Expect(toolList.Tools.Count == 69, $"工具清单 69 件(实际 {toolList.Tools.Count})");
+    Expect(toolList.Tools.Count == 79, $"工具清单 79 件(实际 {toolList.Tools.Count})");
     Expect(toolList.Tools.Any(t => t.Name == "search_photos")
         && toolList.Tools.Any(t => t.Name == "cview_get_operation_audit"),
         "清单含助手工具与管理工具");
@@ -3772,7 +3868,7 @@ async Task RunMcpChecks()
     {
         Expect(doc.RootElement.GetProperty("app").GetString() == "cview"
             && doc.RootElement.GetProperty("libraryOpen").GetBoolean()
-            && doc.RootElement.GetProperty("toolCount").GetInt32() == 69,
+            && doc.RootElement.GetProperty("toolCount").GetInt32() == 79,
             "状态工具返回库与工具信息");
     }
 
@@ -3841,7 +3937,7 @@ async Task RunMcpChecks()
     using (var doc = System.Text.Json.JsonDocument.Parse(ExtractSseJson(listBody)))
     {
         var tools = doc.RootElement.GetProperty("result").GetProperty("tools");
-        Expect(listStatus == 200 && tools.EnumerateArray().Count() == 69, "tools/list 全量 69 件");
+        Expect(listStatus == 200 && tools.EnumerateArray().Count() == 79, "tools/list 全量 79 件");
     }
 
     var (callStatus, callBody, _) = await McpPostAsync(http, hostConfig.Token!, "tools/call", new Dictionary<string, object?>

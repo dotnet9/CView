@@ -19,7 +19,8 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
     CinemaDatabase? cinema = null, TVDatabase? tv = null,
     ResourceDatabase? resources = null,
     PlaybackProgressStore? progress = null,
-    Action<string, string>? playFile = null)
+    Action<string, string>? playFile = null,
+    Music.MusicDatabase? music = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -146,6 +147,16 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         "remove_bookmark" => RemoveBookmark(args),
         "add_resource_source" => AddResourceSource(args),
         "delete_resource_source" => DeleteResourceSource(args),
+        "search_music" => SearchMusic(args),
+        "list_radio_stations" => ListRadioStations(args),
+        "music_stats" => MusicStats(),
+        "music_albums" => ListMusicAlbums(args),
+        "music_artists" => ListMusicArtists(args),
+        "list_favorite_tracks" => ListFavoriteTracks(),
+        "play_music" => PlayMusic(args),
+        "toggle_favorite_music" => ToggleFavoriteMusic(args),
+        "add_radio_source" => AddRadioSource(args),
+        "remove_radio_source" => RemoveRadioSource(args),
 
         // 网盘
 
@@ -1283,6 +1294,237 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
         resources.DeleteSource(source.Id);
         return Ok(new { deleted = source.Name });
+    }
+
+    // —— 音乐 ——
+
+    private string SearchMusic(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var query = Str(args, "query");
+        var limit = IntOpt(args, "limit") ?? 20;
+        var hits = music.SearchTracks(query, limit);
+        return Ok(new
+        {
+            total = hits.Count,
+            tracks = hits.Select(t => new
+            {
+                file = t.FilePath,
+                title = t.Title,
+                artist = t.Artist,
+                album = t.Album,
+                duration_ms = t.DurationMs,
+                favorite = t.Favorite,
+            }),
+        });
+    }
+
+    private string ListRadioStations(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var query = Str(args, "query");
+        var limit = IntOpt(args, "limit") ?? 30;
+        var hits = query.Length == 0
+            ? music.GetStations().Take(limit).ToList()
+            : music.SearchStations(query, limit);
+        return Ok(new
+        {
+            total = hits.Count,
+            stations = hits.Select(st => new
+            {
+                id = st.Id,
+                name = st.Name,
+                url = st.Url,
+                group = st.Group,
+                favorite = st.Favorite,
+            }),
+        });
+    }
+
+    private string MusicStats()
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var sources = music.GetSources();
+        return Ok(new
+        {
+            tracks = music.CountTracks(),
+            albums = music.GetAlbums().Count,
+            artists = music.GetArtists().Count,
+            favorites = music.GetFavoriteTracks().Count,
+            radio_sources = sources.Count,
+            radio_stations = music.GetStations().Count,
+        });
+    }
+
+    private string ListMusicAlbums(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var limit = IntOpt(args, "limit") ?? 30;
+        var albums = music.GetAlbums().Take(limit);
+        return Ok(new
+        {
+            total = albums.Count(),
+            albums = albums.Select(a => new
+            {
+                album = a.Album,
+                artist = a.Artist,
+                tracks = a.Tracks,
+                duration_ms = a.DurationMs,
+                key = a.AlbumKey.Replace("\n", " / "),
+            }),
+        });
+    }
+
+    private string ListMusicArtists(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var limit = IntOpt(args, "limit") ?? 30;
+        var artists = music.GetArtists().Take(limit);
+        return Ok(new
+        {
+            total = artists.Count(),
+            artists = artists.Select(a => new
+            {
+                name = a.Artist,
+                tracks = a.Tracks,
+                albums = a.Albums,
+            }),
+        });
+    }
+
+    private string ListFavoriteTracks()
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var favorites = music.GetFavoriteTracks();
+        return Ok(new
+        {
+            total = favorites.Count,
+            tracks = favorites.Select(t => new
+            {
+                file = t.FilePath,
+                title = t.Title,
+                artist = t.Artist,
+                album = t.Album,
+            }),
+        });
+    }
+
+    private string PlayMusic(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var query = Str(args, "query");
+        if (query.Length == 0)
+        {
+            return Err("query 不能为空。");
+        }
+
+        var hit = music.SearchTracks(query, 1).FirstOrDefault();
+        if (hit is null)
+        {
+            // 曲库没命中再试电台站点。
+            var station = music.SearchStations(query, 1).FirstOrDefault();
+            if (station is null)
+            {
+                return Err($"没找到与「{query}」匹配的曲目或电台。");
+            }
+
+            playFile?.Invoke(station.Name, station.Url);
+            return Ok(new { played = station.Name, kind = "station", url = station.Url });
+        }
+
+        playFile?.Invoke(hit.Title, hit.FilePath);
+        return Ok(new { played = hit.Title, artist = hit.Artist, file = hit.FilePath });
+    }
+
+    private string ToggleFavoriteMusic(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var query = Str(args, "query");
+        var hits = music.SearchTracks(query, 10).ToList();
+        if (hits.Count == 0)
+        {
+            return Err($"没找到与「{query}」匹配的曲目。");
+        }
+
+        var makeFavorite = hits.Any(t => !t.Favorite);
+        var (_, changed) = music.SetTracksFavorite(
+            hits.Select(t => t.FilePath).ToList(), makeFavorite);
+        return Ok(new
+        {
+            favorite = makeFavorite,
+            changed,
+            titles = hits.Select(t => t.Title).Take(10),
+        });
+    }
+
+    private string AddRadioSource(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var name = Str(args, "name");
+        var url = Str(args, "url");
+        if (url.Length == 0)
+        {
+            return Err("url 不能为空(M3U 地址)。");
+        }
+
+        var source = music.AddSource(name, url);
+        return Ok(new { id = source.Id, name = source.Name, url = source.Url,
+            hint = "站点列表在音乐页「电台」里重拉后可见" });
+    }
+
+    private string RemoveRadioSource(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var key = Str(args, "name");
+        var source = music.GetSources().FirstOrDefault(s => s.Id.ToString() == key)
+            ?? music.GetSources().FirstOrDefault(s => s.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
+        if (source is null)
+        {
+            return Err($"没找到电台源「{key}」。");
+        }
+
+        music.RemoveSource(source.Id);
+        return Ok(new { removed = source.Name });
     }
 
     // —— 电视 ——

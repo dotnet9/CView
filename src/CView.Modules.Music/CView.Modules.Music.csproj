@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 音乐功能层:曲库扫描/专辑歌手归组/电台源容器/播放队列 + 音乐产品外壳 VM -->
+    <TargetFramework>net11.0</TargetFramework>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="TKCode.Arc" />
+    <PackageReference Include="TKCode.Arc.Icons.Lucide" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,549 @@
+using Microsoft.Data.Sqlite;
+
+namespace CView.Infrastructure.Music;
+
+/// <summary>一首本地曲目(标签来自 TagLibSharp;file_path 为库内相对路径,与图库同约定)。</summary>
+public sealed record MusicTrack(
+    string FilePath,
+    string Title,
+    string Artist,
+    string Album,
+    string AlbumArtist,
+    string Genre,
+    int? Year,
+    int? TrackNumber,
+    long DurationMs,
+    long FileSize,
+    long AddedAt,
+    bool Favorite = false)
+{
+    /// <summary>专辑归组键:专辑名 + 专辑艺术家(合辑不同艺术家分列)。</summary>
+    public string AlbumKey => $"{AlbumArtist}\n{Album}";
+
+    public bool IsCloud => false; // 与影院行同款护栏位:本地行恒 false。
+}
+
+/// <summary>一个网络电台源(M3U 拉取入口)。</summary>
+public sealed record MusicSource(long Id, string Name, string Url, long AddedAt);
+
+/// <summary>一个电台/网络音频站点(从 M3U 展开入库)。</summary>
+public sealed record MusicStation(
+    long Id,
+    string Name,
+    string Url,
+    string Group,
+    long SourceId,
+    bool Favorite = false);
+
+/// <summary>
+/// 音乐库:本地曲目(标签/时长/收藏)+ 电台源与站点。SQLite 旁挂,与图库同目录约定;
+/// 表结构升级走逐条 ALTER(缺列补列),旧库直接兼容。
+/// </summary>
+public sealed class MusicDatabase
+{
+    private readonly string _path;
+    private readonly object _gate = new();
+
+    public MusicDatabase(string path)
+    {
+        _path = path;
+        EnsureSchema();
+    }
+
+    private SqliteConnection Open()
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+        }.ToString());
+        connection.Open();
+        return connection;
+    }
+
+    private void EnsureSchema()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                CREATE TABLE IF NOT EXISTS tracks (
+                    file_path    TEXT PRIMARY KEY,
+                    title        TEXT NOT NULL,
+                    artist       TEXT NOT NULL DEFAULT '',
+                    album        TEXT NOT NULL DEFAULT '',
+                    album_artist TEXT NOT NULL DEFAULT '',
+                    genre        TEXT NOT NULL DEFAULT '',
+                    year         INTEGER,
+                    track_number INTEGER,
+                    duration_ms  INTEGER NOT NULL DEFAULT 0,
+                    file_size    INTEGER NOT NULL DEFAULT 0,
+                    added_at     INTEGER NOT NULL DEFAULT 0,
+                    favorite     INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS sources (
+                    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name     TEXT NOT NULL,
+                    url      TEXT NOT NULL,
+                    added_at INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS stations (
+                    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name      TEXT NOT NULL,
+                    url       TEXT NOT NULL UNIQUE,
+                    grp       TEXT NOT NULL DEFAULT '',
+                    source_id INTEGER NOT NULL DEFAULT 0,
+                    favorite  INTEGER NOT NULL DEFAULT 0
+                );
+                """;
+            command.ExecuteNonQuery();
+        }
+    }
+
+    // —— 曲目 ——
+
+    /// <summary>扫描入库 upsert(按 file_path);返回新增条数。</summary>
+    public int UpsertTracks(IEnumerable<MusicTrack> tracks)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText =
+                """
+                INSERT INTO tracks (file_path, title, artist, album, album_artist, genre, year, track_number, duration_ms, file_size, added_at)
+                VALUES ($p, $t, $a, $al, $aa, $g, $y, $n, $d, $s, $at)
+                ON CONFLICT(file_path) DO UPDATE SET
+                    title = $t, artist = $a, album = $al, album_artist = $aa,
+                    genre = $g, year = $y, track_number = $n, duration_ms = $d, file_size = $s
+                """;
+            var p = command.Parameters.Add("$p", SqliteType.Text);
+            var t = command.Parameters.Add("$t", SqliteType.Text);
+            var a = command.Parameters.Add("$a", SqliteType.Text);
+            var al = command.Parameters.Add("$al", SqliteType.Text);
+            var aa = command.Parameters.Add("$aa", SqliteType.Text);
+            var g = command.Parameters.Add("$g", SqliteType.Text);
+            var y = command.Parameters.Add("$y", SqliteType.Integer);
+            var n = command.Parameters.Add("$n", SqliteType.Integer);
+            var d = command.Parameters.Add("$d", SqliteType.Integer);
+            var sz = command.Parameters.Add("$s", SqliteType.Integer);
+            var at = command.Parameters.Add("$at", SqliteType.Integer);
+
+            var inserted = 0;
+            foreach (var track in tracks)
+            {
+                p.Value = track.FilePath;
+                t.Value = track.Title;
+                a.Value = track.Artist;
+                al.Value = track.Album;
+                aa.Value = track.AlbumArtist;
+                g.Value = track.Genre;
+                y.Value = (object?)track.Year ?? DBNull.Value;
+                n.Value = (object?)track.TrackNumber ?? DBNull.Value;
+                d.Value = track.DurationMs;
+                sz.Value = track.FileSize;
+                at.Value = track.AddedAt;
+
+                var before = Count(connection, transaction,
+                    "SELECT COUNT(*) FROM tracks WHERE file_path = $p", ("$p", track.FilePath));
+                command.ExecuteNonQuery();
+                if (before == 0)
+                {
+                    inserted++;
+                }
+            }
+
+            transaction.Commit();
+            return inserted;
+        }
+    }
+
+    /// <summary>全部曲目(标题升序)。</summary>
+    public IReadOnlyList<MusicTrack> GetAllTracks()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT * FROM tracks ORDER BY title COLLATE NOCASE";
+            return ReadTracks(command);
+        }
+    }
+
+    /// <summary>按关键词搜曲目(标题/艺术家/专辑/流派,大小写不敏感)。</summary>
+    public IReadOnlyList<MusicTrack> SearchTracks(string query, int limit = 20)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT * FROM tracks
+                WHERE title LIKE $q OR artist LIKE $q OR album LIKE $q OR genre LIKE $q
+                ORDER BY title COLLATE NOCASE LIMIT $lim
+                """;
+            command.Parameters.AddWithValue("$q", $"%{query}%");
+            command.Parameters.AddWithValue("$lim", limit);
+            return ReadTracks(command);
+        }
+    }
+
+    /// <summary>收藏/取消收藏一批曲目;返回(操作后收藏态,变更数)。</summary>
+    public (bool Favorite, int Changed) SetTracksFavorite(IReadOnlyList<string> filePaths, bool favorite)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            var ids = string.Join(",", filePaths.Select((_, i) => $"$id{i}"));
+            command.CommandText = $"UPDATE tracks SET favorite = $f WHERE file_path IN ({ids})";
+            command.Parameters.AddWithValue("$f", favorite ? 1 : 0);
+            for (var i = 0; i < filePaths.Count; i++)
+            {
+                command.Parameters.AddWithValue($"$id{i}", filePaths[i]);
+            }
+
+            return (favorite, command.ExecuteNonQuery());
+        }
+    }
+
+    public IReadOnlyList<MusicTrack> GetFavoriteTracks()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT * FROM tracks WHERE favorite = 1 ORDER BY title COLLATE NOCASE";
+            return ReadTracks(command);
+        }
+    }
+
+    /// <summary>专辑归组:(专辑键, 专辑名, 艺术家, 曲目数, 总时长)。</summary>
+    public IReadOnlyList<(string AlbumKey, string Album, string Artist, int Tracks, long DurationMs)> GetAlbums()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT album_artist, album, COUNT(*) AS n, SUM(duration_ms) AS total
+                FROM tracks GROUP BY album_artist, album ORDER BY album COLLATE NOCASE
+                """;
+            var list = new List<(string, string, string, int, long)>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add((reader.GetString(0) + "\n" + reader.GetString(1),
+                    reader.GetString(1), reader.GetString(0), reader.GetInt32(2), reader.GetInt64(3)));
+            }
+
+            return list;
+        }
+    }
+
+    /// <summary>歌手归组:(艺术家, 曲目数, 专辑数)。</summary>
+    public IReadOnlyList<(string Artist, int Tracks, int Albums)> GetArtists()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT artist, COUNT(*) AS n, COUNT(DISTINCT album) AS albums
+                FROM tracks WHERE artist != '' GROUP BY artist ORDER BY artist COLLATE NOCASE
+                """;
+            var list = new List<(string, int, int)>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add((reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2)));
+            }
+
+            return list;
+        }
+    }
+
+    public IReadOnlyList<MusicTrack> GetTracksByAlbum(string albumKey)
+    {
+        var separator = albumKey.IndexOf('\n');
+        var albumArtist = albumKey[..separator];
+        var album = albumKey[(separator + 1)..];
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT * FROM tracks WHERE album_artist = $aa AND album = $al
+                ORDER BY track_number, title COLLATE NOCASE
+                """;
+            command.Parameters.AddWithValue("$aa", albumArtist);
+            command.Parameters.AddWithValue("$al", album);
+            return ReadTracks(command);
+        }
+    }
+
+    public IReadOnlyList<MusicTrack> GetTracksByArtist(string artist)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                "SELECT * FROM tracks WHERE artist = $a ORDER BY album COLLATE NOCASE, track_number";
+            command.Parameters.AddWithValue("$a", artist);
+            return ReadTracks(command);
+        }
+    }
+
+    public long CountTracks()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            return Count(connection, null, "SELECT COUNT(*) FROM tracks");
+        }
+    }
+
+    /// <summary>清掉库里已不存在于磁盘的曲目(重扫后);返回清理数。</summary>
+    public int PruneTracks(ISet<string> existingRelativePaths)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT file_path FROM tracks";
+            var stale = new List<string>();
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var path = reader.GetString(0);
+                    if (!existingRelativePaths.Contains(path))
+                    {
+                        stale.Add(path);
+                    }
+                }
+            }
+
+            if (stale.Count == 0)
+            {
+                return 0;
+            }
+
+            using var delete = connection.CreateCommand();
+            var ids = string.Join(",", stale.Select((_, i) => $"$id{i}"));
+            delete.CommandText = $"DELETE FROM tracks WHERE file_path IN ({ids})";
+            for (var i = 0; i < stale.Count; i++)
+            {
+                delete.Parameters.AddWithValue($"$id{i}", stale[i]);
+            }
+
+            return delete.ExecuteNonQuery();
+        }
+    }
+
+    // —— 电台源与站点 ——
+
+    public MusicSource AddSource(string name, string url)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                "INSERT INTO sources (name, url, added_at) VALUES ($n, $u, $at)";
+            var name2 = string.IsNullOrWhiteSpace(name) ? "电台源" : name.Trim();
+            command.Parameters.AddWithValue("$n", name2);
+            command.Parameters.AddWithValue("$u", url.Trim());
+            command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            command.ExecuteNonQuery();
+            return new MusicSource(LastInsertId(connection), name2, url.Trim(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+    }
+
+    public IReadOnlyList<MusicSource> GetSources()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT id, name, url, added_at FROM sources ORDER BY id";
+            var list = new List<MusicSource>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new MusicSource(reader.GetInt64(0), reader.GetString(1),
+                    reader.GetString(2), reader.GetInt64(3)));
+            }
+
+            return list;
+        }
+    }
+
+    public int RemoveSource(long id)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM sources WHERE id = $id";
+            command.Parameters.AddWithValue("$id", id);
+            var affected = command.ExecuteNonQuery();
+            using var stations = connection.CreateCommand();
+            stations.CommandText = "DELETE FROM stations WHERE source_id = $id";
+            stations.Parameters.AddWithValue("$id", id);
+            stations.ExecuteNonQuery();
+            return affected;
+        }
+    }
+
+    /// <summary>站点 upsert(按 url 去重);返回新增数。</summary>
+    public int UpsertStations(IEnumerable<(string Name, string Url, string Group, long SourceId)> stations)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText =
+                """
+                INSERT INTO stations (name, url, grp, source_id) VALUES ($n, $u, $g, $s)
+                ON CONFLICT(url) DO UPDATE SET name = $n, grp = $g, source_id = $s
+                """;
+            var n = command.Parameters.Add("$n", SqliteType.Text);
+            var u = command.Parameters.Add("$u", SqliteType.Text);
+            var g = command.Parameters.Add("$g", SqliteType.Text);
+            var s = command.Parameters.Add("$s", SqliteType.Integer);
+            var inserted = 0;
+            foreach (var (name, url, group, sourceId) in stations)
+            {
+                n.Value = name;
+                u.Value = url;
+                g.Value = group;
+                s.Value = sourceId;
+                var before = Count(connection, transaction,
+                    "SELECT COUNT(*) FROM stations WHERE url = $u", ("$u", url));
+                command.ExecuteNonQuery();
+                if (before == 0)
+                {
+                    inserted++;
+                }
+            }
+
+            transaction.Commit();
+            return inserted;
+        }
+    }
+
+    public IReadOnlyList<MusicStation> GetStations()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT id, name, url, grp, source_id, favorite FROM stations ORDER BY name COLLATE NOCASE";
+            return ReadStations(command);
+        }
+    }
+
+    public IReadOnlyList<MusicStation> SearchStations(string query, int limit = 30)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT id, name, url, grp, source_id, favorite FROM stations
+                WHERE name LIKE $q OR grp LIKE $q ORDER BY name COLLATE NOCASE LIMIT $lim
+                """;
+            command.Parameters.AddWithValue("$q", $"%{query}%");
+            command.Parameters.AddWithValue("$lim", limit);
+            return ReadStations(command);
+        }
+    }
+
+    public bool SetStationFavorite(long id, bool favorite)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE stations SET favorite = $f WHERE id = $id";
+            command.Parameters.AddWithValue("$f", favorite ? 1 : 0);
+            command.Parameters.AddWithValue("$id", id);
+            return command.ExecuteNonQuery() > 0;
+        }
+    }
+
+    // —— 内部 ——
+
+    private static IReadOnlyList<MusicTrack> ReadTracks(SqliteCommand command)
+    {
+        var list = new List<MusicTrack>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(new MusicTrack(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.GetString(5),
+                reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                reader.IsDBNull(7) ? null : reader.GetInt32(7),
+                reader.GetInt64(8),
+                reader.GetInt64(9),
+                reader.GetInt64(10),
+                reader.GetInt64(11) == 1));
+        }
+
+        return list;
+    }
+
+    private static IReadOnlyList<MusicStation> ReadStations(SqliteCommand command)
+    {
+        var list = new List<MusicStation>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(new MusicStation(reader.GetInt64(0), reader.GetString(1),
+                reader.GetString(2), reader.GetString(3), reader.GetInt64(4),
+                reader.GetInt64(5) == 1));
+        }
+
+        return list;
+    }
+
+    private static long Count(SqliteConnection connection, SqliteTransaction? transaction,
+        string sql, params (string Name, object Value)[] parameters)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return Convert.ToInt64(command.ExecuteScalar());
+    }
+
+    private static long LastInsertId(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT last_insert_rowid()";
+        return Convert.ToInt64(command.ExecuteScalar());
+    }
+}

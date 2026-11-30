@@ -1,0 +1,11 @@
+{
+  "format": "cmusic.sources",
+  "sources": [
+    {
+      "name": "iptv-org 音乐台",
+      "kind": "m3u",
+      "url": "https://iptv-org.github.io/iptv/categories/music.m3u",
+      "note": "iptv-org 音乐类直播流聚合(2026-11-30 curl 实测 200);含音乐电视与电台流,电台页拉取后即点即播"
+    }
+  ]
+}

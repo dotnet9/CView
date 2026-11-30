@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CViewer.App\CViewer.App.csproj" />
     <ProjectReference Include="..\..\src\CVideo.App\CVideo.App.csproj" />
+    <ProjectReference Include="..\..\src\CMusic.App\CMusic.App.csproj" />
   </ItemGroup>
 
 </Project>
