@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 晰照 CViewer:白「C」取景弧 + 取景框(中心方框内一点),晨青渐变 -->
+  <defs>
+    <linearGradient id="xi-zhao" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17A88F"/>
+      <stop offset="1" stop-color="#4FE3C4"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" ry="56" fill="url(#xi-zhao)"/>
+  <path d="M160.1 82.1 A56 56 0 1 0 160.1 173.9" fill="none" stroke="#FFFFFF" stroke-width="46" stroke-linecap="round"/>
+  <rect x="113" y="113" width="30" height="30" rx="8" fill="none" stroke="#FFFFFF" stroke-width="9"/>
+  <circle cx="128" cy="128" r="6.5" fill="#FFFFFF"/>
+</svg>

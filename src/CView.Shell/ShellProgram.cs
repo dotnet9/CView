@@ -12,7 +12,7 @@ namespace CView.Shell;
 /// </summary>
 public static class ShellProgram
 {
-    public static AppBuilder ConfigureApp(AppBuilder builder) =>
+    public static AppBuilder ConfigureApp(AppBuilder builder, string? accentHex = null) =>
         builder
             .WithInterFont()
             .WithArcFonts()
@@ -29,6 +29,6 @@ public static class ShellProgram
                 // 不发布具体外观,懒加载的控制主题不会落盘,控件就会"裸奔"。
                 // CView(拾光)视觉复刻:amber 种子 + CView 预设(深浅双主题令牌覆盖)。
                 .WithTheme(t => t.Appearance(ArcAppearance.System)
-                    .Accent(Color.Parse(CViewThemePreset.AccentHex))
+                    .Accent(Color.Parse(accentHex ?? CViewThemePreset.AccentHex))
                     .Preset(CViewThemePreset.Create())));
 }

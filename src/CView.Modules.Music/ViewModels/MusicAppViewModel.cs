@@ -53,8 +53,7 @@ public partial class MusicAppViewModel : ShellViewModel
             session.Store, session.PhotoRoot, progress: session.Playback,
             playFile: PlayFile, music: session.Music);
         _aiTools = aiTools;
-        AiModule = new AiViewModel(aiTools, _settings,
-            ProductToolModules(), Product.Brand);
+        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules());
         OnPropertyChanged(nameof(MusicModule));
         OnPropertyChanged(nameof(AiModule));
     }

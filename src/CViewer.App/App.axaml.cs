@@ -19,7 +19,7 @@ public partial class App : Avalonia.Application
         Id: "cviewer",
         Brand: "CViewer",
         WindowTitle: "本地优先的相册",
-        WelcomeTagline: "本地优先的照片库 · 不迁移、不上传、不需要账号",
+        WelcomeTagline: "把光阴,看清楚 · 本地优先 · 不迁移、不上传、免账号",
         WelcomeOpenLabel: "📁  打开图库",
         WelcomeCreateLabel: "✨  新建图库",
         WelcomeHint: "打开一个照片文件夹,元数据旁挂保存,不改你的照片。",
@@ -31,6 +31,8 @@ public partial class App : Avalonia.Application
         AuditPath: null,
         AssetAssembly: "CViewer.App")
     {
+        ChineseName = "晰照",
+        AccentHex = "#17A88F",
         WizardLabels =
         [
             

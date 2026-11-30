@@ -13,6 +13,18 @@
     <File Path="logo.png" />
     <File Path="logo.svg" />
     <File Path="docs/mcp-api.md" />
+    <File Path="brand/cviewer/logo.svg" />
+    <File Path="brand/cvideo/logo.svg" />
+    <File Path="brand/cmusic/logo.svg" />
+    <File Path="brand/cviewer/logo.ico" />
+    <File Path="brand/cvideo/logo.ico" />
+    <File Path="brand/cmusic/logo.ico" />
+    <File Path="brand/cviewer/logo-256.png" />
+    <File Path="brand/cvideo/logo-256.png" />
+    <File Path="brand/cmusic/logo-256.png" />
+    <File Path="brand/cviewer/logo-1024.png" />
+    <File Path="brand/cvideo/logo-1024.png" />
+    <File Path="brand/cmusic/logo-1024.png" />
     <File Path="nuget.config" />
   </Folder>
 

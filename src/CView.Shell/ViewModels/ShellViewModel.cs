@@ -28,6 +28,12 @@ public sealed record ShellProduct(
     /// <summary>向导勾选项;key 对应 ShellViewModel 的 Enable* 开关属性。</summary>
     public IReadOnlyList<(string Key, string Label)> WizardLabels { get; init; } =
         Array.Empty<(string, string)>();
+
+    /// <summary>产品中文展示名(窗口标题/欢迎页/设备桌面名)。</summary>
+    public string ChineseName { get; init; } = string.Empty;
+
+    /// <summary>产品主题种子色(晨青/绛紫/珊瑚),Arc WithTheme 的 accent。</summary>
+    public string AccentHex { get; init; } = "#FFC46B";
 }
 
 /// <summary>建库向导的模块勾选项(Label 展示,IsChecked 读写产品的 Enable* 开关)。</summary>
@@ -242,8 +248,11 @@ public partial class ShellViewModel : ObservableObject
 
     // —— 欢迎窗/建库向导文案(产品注入) ——
 
-    public string WelcomeWindowTitle => $"{Product.Brand} · {Product.WindowTitle}";
-    public string WelcomeBrand => Product.Brand;
+    public string WelcomeWindowTitle => $"{Product.ChineseName} {Product.Brand} · {Product.WindowTitle}";
+    public string WelcomeBrand => Product.ChineseName;
+
+    /// <summary>产品标语(欢迎窗副标题)。</summary>
+    public string ProductSlogan => Product.WelcomeTagline;
     public string WelcomeTagline => Product.WelcomeTagline;
     public string WelcomeOpenLabel => Product.WelcomeOpenLabel;
     public string WelcomeCreateLabel => Product.WelcomeCreateLabel;

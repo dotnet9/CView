@@ -19,7 +19,7 @@ public partial class App : Avalonia.Application
         Id: "cmusic",
         Brand: "CMusic",
         WindowTitle: "本地优先的音乐库",
-        WelcomeTagline: "本地优先的音乐库与电台 · 不迁移、不上传、不需要账号",
+        WelcomeTagline: "把声音,听清楚 · 本地优先 · 不迁移、不上传、免账号",
         WelcomeOpenLabel: "📁  打开音乐库",
         WelcomeCreateLabel: "✨  新建音乐库",
         WelcomeHint: "选择一个音乐文件夹扫描入库;电台 M3U 源随时添加,元数据旁挂,不改音频。",
@@ -31,6 +31,8 @@ public partial class App : Avalonia.Application
         AuditPath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView", "mcp-audit-cmusic.jsonl"),
         AssetAssembly: "CMusic.App")
     {
+        ChineseName = "晰聆",
+        AccentHex = "#E85570",
         WizardLabels =
         [
         ],

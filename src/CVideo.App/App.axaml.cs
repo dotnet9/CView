@@ -19,7 +19,7 @@ public partial class App : Avalonia.Application
         Id: "cvideo",
         Brand: "CVideo",
         WindowTitle: "本地优先的影视库",
-        WelcomeTagline: "本地优先的影视库 · 不迁移、不上传、不需要账号",
+        WelcomeTagline: "把片海,看清楚 · 本地优先 · 不迁移、不上传、免账号",
         WelcomeOpenLabel: "📁  打开媒体库",
         WelcomeCreateLabel: "✨  新建媒体库",
         WelcomeHint: "选择一个影片根目录,影院/网络影院/资源/电视数据旁挂保存,不改你的文件。",
@@ -31,6 +31,8 @@ public partial class App : Avalonia.Application
         AuditPath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView", "mcp-audit-cvideo.jsonl"),
         AssetAssembly: "CVideo.App")
     {
+        ChineseName = "晰映",
+        AccentHex = "#6A48E8",
         WizardLabels =
         [
             ("tv", "📺 网络电视(直播 · 节目单 · 回看 · 录制)"),
