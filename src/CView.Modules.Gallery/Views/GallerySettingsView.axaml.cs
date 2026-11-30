@@ -6,6 +6,8 @@ using CView.Modules.Gallery.ViewModels;
 using CView.Shell.ViewModels;
 using TKCode.Arc;
 
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Gallery.Views;
 
 /// <summary>CViewer 设置页:图库入口、缩略图档位、端侧智能模型族、保险库备份(共享核心嵌底部)。</summary>
@@ -59,7 +61,7 @@ public partial class GallerySettingsView : UserControl
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择包含 SigLIP2 ONNX 的目录",
+            Title = Tr.R(Lang.SettingsDialog.SigLipPickerTitle),
             AllowMultiple = false,
         });
         if (folders.Count == 0)
@@ -71,7 +73,7 @@ public partial class GallerySettingsView : UserControl
         RefreshModelStatus();
         if (!ok)
         {
-            Vm.StatusLine = "导入失败:目录里没有 .onnx 文件。";
+            Vm.StatusLine = Tr.R(Lang.SettingsDialog.SigLipImportFailed);
         }
     }
 
@@ -95,7 +97,7 @@ public partial class GallerySettingsView : UserControl
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择包含 PP-OCR det/rec ONNX 与字典的目录",
+            Title = Tr.R(Lang.SettingsDialog.OcrPickerTitle),
             AllowMultiple = false,
         });
         if (folders.Count == 0)
@@ -107,7 +109,7 @@ public partial class GallerySettingsView : UserControl
         RefreshOcrModelStatus();
         if (error is not null)
         {
-            Vm.StatusLine = $"OCR 导入失败:{error}";
+            Vm.StatusLine = Tr.F(Lang.SettingsDialog.OcrImportFailedFormat, error);
         }
     }
 
@@ -126,7 +128,7 @@ public partial class GallerySettingsView : UserControl
         {
             var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "选择包含 YOLO 检测模型(yolov8n / yolo11n ONNX)的目录",
+                Title = Tr.R(Lang.SettingsDialog.YoloPickerTitle),
                 AllowMultiple = false,
             });
             if (folders.Count == 0)
@@ -137,7 +139,7 @@ public partial class GallerySettingsView : UserControl
             var error = Vm.ImportYoloModelFromFolder(folders[0].Path.LocalPath);
             if (error is not null)
             {
-                Vm.StatusLine = $"YOLO 模型导入失败:{error}";
+                Vm.StatusLine = Tr.F(Lang.SettingsDialog.YoloImportFailedFormat, error);
                 return;
             }
         }
@@ -160,7 +162,7 @@ public partial class GallerySettingsView : UserControl
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择包含 YuNet(小)与 SFace(大)两个 ONNX 的目录",
+            Title = Tr.R(Lang.SettingsDialog.FacePickerTitle),
             AllowMultiple = false,
         });
         if (folders.Count == 0)
@@ -172,7 +174,7 @@ public partial class GallerySettingsView : UserControl
         RefreshFaceModelStatus();
         if (error is not null)
         {
-            Vm.StatusLine = $"人脸模型导入失败:{error}";
+            Vm.StatusLine = Tr.F(Lang.SettingsDialog.FaceImportFailedFormat, error);
         }
     }
 
@@ -188,7 +190,7 @@ public partial class GallerySettingsView : UserControl
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择备份目标目录(照片原件按清单增量拷贝)",
+            Title = Tr.R(Lang.SettingsDialog.VaultBackupPickerTitle),
             AllowMultiple = false,
         });
         if (folders.Count == 0)
@@ -202,7 +204,7 @@ public partial class GallerySettingsView : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            Vm.StatusLine = $"备份失败:{ex.Message}";
+            Vm.StatusLine = Tr.F(Lang.SettingsDialog.VaultBackupFailedFormat, ex.Message);
         }
     }
 
@@ -215,7 +217,7 @@ public partial class GallerySettingsView : UserControl
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择要校验的备份目录",
+            Title = Tr.R(Lang.SettingsDialog.VaultVerifyPickerTitle),
             AllowMultiple = false,
         });
         if (folders.Count == 0)
@@ -229,7 +231,7 @@ public partial class GallerySettingsView : UserControl
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
-            Vm.StatusLine = $"校验失败:{ex.Message}";
+            Vm.StatusLine = Tr.F(Lang.SettingsDialog.VaultVerifyFailedFormat, ex.Message);
         }
     }
 
@@ -248,8 +250,8 @@ public partial class GallerySettingsView : UserControl
         }
 
         FaceModelStatus.Text = Vm.FaceModelInstalled
-            ? $"人脸模型已安装:{Vm.FaceModelPath}"
-            : "人脸模型未安装:准备 face_detection_yunet 与 face_recognition_sface 两个 ONNX(OpenCV Zoo 发布包)后导入。";
+            ? Tr.F(Lang.SettingsDialog.FaceInstalledFormat, Vm.FaceModelPath)
+            : Tr.R(Lang.SettingsDialog.FaceMissing);
     }
 
     /// <summary>OCR 模型状态行。</summary>
@@ -261,8 +263,8 @@ public partial class GallerySettingsView : UserControl
         }
 
         OcrModelStatus.Text = Vm.OcrModelInstalled
-            ? $"OCR 模型已安装:{Vm.OcrModelPath}"
-            : "OCR 模型未安装:准备 det/rec 两个 ONNX 与 ppocr_keys_v1.txt(RapidOCR 发布包)后导入。";
+            ? Tr.F(Lang.SettingsDialog.OcrInstalledFormat, Vm.OcrModelPath)
+            : Tr.R(Lang.SettingsDialog.OcrMissing);
     }
 
     /// <summary>模型状态行:已安装显示落位路径,未安装提示导入。</summary>
@@ -274,8 +276,8 @@ public partial class GallerySettingsView : UserControl
         }
 
         ModelStatus.Text = Vm.ModelInstalled
-            ? $"模型已安装:{Vm.ModelPath}"
-            : "模型未安装:准备 SigLIP2 ONNX(约 92MB 图像编码器)后导入。";
+            ? Tr.F(Lang.SettingsDialog.ModelInstalledFormat, Vm.ModelPath)
+            : Tr.R(Lang.SettingsDialog.ModelMissing);
     }
 
     private void OnWelcomeClicked(object? sender, RoutedEventArgs e) => Vm?.OpenWelcomeCommand.Execute(null);

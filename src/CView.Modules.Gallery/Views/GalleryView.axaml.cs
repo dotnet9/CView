@@ -8,6 +8,8 @@ using CView.Modules.Gallery.ViewModels;
 using CView.Shell.Views;
 using TKCode.Arc;
 
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Gallery.Views;
 
 /// <summary>
@@ -125,9 +127,9 @@ public partial class GalleryView : UserControl
                 viewModel.ViewerReady += (_, viewer) => _ = AppDialogs.ShowModalAsync(this, new ViewerWindow(viewer));
                 // 收纳菜单触发的命名对话框:新建相簿 / 存为智能相簿。
                 viewModel.AlbumCreateRequested += async (_, _) =>
-                    await PromptNameAsync("新建相簿", "相簿名", viewModel.ConfirmCreateAlbumAsync);
+                    await PromptNameAsync(Tr.R(Lang.Dialog.NewAlbumTitle), Tr.R(Lang.Dialog.NewAlbumLabel), viewModel.ConfirmCreateAlbumAsync);
                 viewModel.SmartAlbumSaveRequested += async (_, _) =>
-                    await PromptNameAsync("存为智能相簿", "智能相簿名(存当前筛选与排序)",
+                    await PromptNameAsync(Tr.R(Lang.Dialog.SmartAlbumTitle), Tr.R(Lang.Dialog.SmartAlbumLabel),
                         viewModel.ConfirmSaveSmartAlbumAsync);
             }
         };
@@ -143,8 +145,8 @@ public partial class GalleryView : UserControl
         };
         var result = await TKCode.Arc.Dialog.ShowAsync(this, title, content: input, actions:
         [
-            new DialogAction("取消", null, ButtonVariant.Ghost),
-            new DialogAction("确定", true, ButtonVariant.Primary),
+            new DialogAction(Tr.R(Lang.Dialog.Cancel), null, ButtonVariant.Ghost),
+            new DialogAction(Tr.R(Lang.Dialog.Ok), true, ButtonVariant.Primary),
         ]);
         if (result is true && !string.IsNullOrWhiteSpace(input.Text))
         {

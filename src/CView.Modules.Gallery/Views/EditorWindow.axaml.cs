@@ -7,6 +7,8 @@ using Avalonia.Platform.Storage;
 using CView.Modules.Gallery.ViewModels;
 using CView.Shell.Views;
 
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Gallery.Views;
 
 /// <summary>照片编辑窗口:基调滑杆 + 曲线档位 + HSL 分通道,预览即时重渲;预览区拖拽框选裁剪;Esc 关闭。</summary>
@@ -144,7 +146,7 @@ public partial class EditorWindow : Window
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择 .cube 3D LUT 文件",
+            Title = Tr.R(Lang.Editor.LutPickerTitle),
             AllowMultiple = false,
             FileTypeFilter =
             [
