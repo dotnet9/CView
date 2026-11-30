@@ -3,6 +3,75 @@ namespace CView.Modules.Video.Localization;
 
 public static class Language
 {
+    public static class Cinema
+    {
+        public const string CastSection = "Localization.CView_Video.Cinema.CastSection";
+        public const string CastTip = "Localization.CView_Video.Cinema.CastTip";
+        public const string Close = "Localization.CView_Video.Cinema.Close";
+        public const string Collapse = "Localization.CView_Video.Cinema.Collapse";
+        public const string ContinueWatching = "Localization.CView_Video.Cinema.ContinueWatching";
+        public const string EmptyHint = "Localization.CView_Video.Cinema.EmptyHint";
+        public const string EpisodesSection = "Localization.CView_Video.Cinema.EpisodesSection";
+        public const string ExitActor = "Localization.CView_Video.Cinema.ExitActor";
+        public const string ExportNfo = "Localization.CView_Video.Cinema.ExportNfo";
+        public const string Footer = "Localization.CView_Video.Cinema.Footer";
+        public const string MetaUnmatchedFormat = "Localization.CView_Video.Cinema.MetaUnmatchedFormat";
+        public const string NoOverview = "Localization.CView_Video.Cinema.NoOverview";
+        public const string PickerTitle = "Localization.CView_Video.Cinema.PickerTitle";
+        public const string Rematch = "Localization.CView_Video.Cinema.Rematch";
+        public const string RematchQueryPlaceholder = "Localization.CView_Video.Cinema.RematchQueryPlaceholder";
+        public const string RematchTitle = "Localization.CView_Video.Cinema.RematchTitle";
+        public const string ScanFolder = "Localization.CView_Video.Cinema.ScanFolder";
+        public const string Search = "Localization.CView_Video.Cinema.Search";
+        public const string SearchPlaceholder = "Localization.CView_Video.Cinema.SearchPlaceholder";
+        public const string SeasonPrefix = "Localization.CView_Video.Cinema.SeasonPrefix";
+        public const string SeasonSuffix = "Localization.CView_Video.Cinema.SeasonSuffix";
+        public const string TmdbKeyButton = "Localization.CView_Video.Cinema.TmdbKeyButton";
+        public const string TmdbKeyHint = "Localization.CView_Video.Cinema.TmdbKeyHint";
+        public const string TmdbKeyTitle = "Localization.CView_Video.Cinema.TmdbKeyTitle";
+        public const string TmdbScrape = "Localization.CView_Video.Cinema.TmdbScrape";
+    }
+    public static class NC
+    {
+        public const string CalendarEmpty = "Localization.CView_Video.NC.CalendarEmpty";
+        public const string EmptyHint = "Localization.CView_Video.NC.EmptyHint";
+        public const string EpisodesSection = "Localization.CView_Video.NC.EpisodesSection";
+        public const string ExitCalendar = "Localization.CView_Video.NC.ExitCalendar";
+        public const string Footer = "Localization.CView_Video.NC.Footer";
+        public const string LoadMore = "Localization.CView_Video.NC.LoadMore";
+        public const string LoadingDetail = "Localization.CView_Video.NC.LoadingDetail";
+        public const string RefreshAggregates = "Localization.CView_Video.NC.RefreshAggregates";
+        public const string SearchPlaceholder = "Localization.CView_Video.NC.SearchPlaceholder";
+        public const string SourceLineTitle = "Localization.CView_Video.NC.SourceLineTitle";
+        public const string TmdbFill = "Localization.CView_Video.NC.TmdbFill";
+        public const string UpdateCalendar = "Localization.CView_Video.NC.UpdateCalendar";
+        public const string WebSearchPlaceholder = "Localization.CView_Video.NC.WebSearchPlaceholder";
+        public const string WebSources = "Localization.CView_Video.NC.WebSources";
+    }
+    public static class Resource
+    {
+        public const string CastSection = "Localization.CView_Video.Resource.CastSection";
+        public const string CatalogFileType = "Localization.CView_Video.Resource.CatalogFileType";
+        public const string Close = "Localization.CView_Video.Resource.Close";
+        public const string Delete = "Localization.CView_Video.Resource.Delete";
+        public const string DeleteSiteMenu = "Localization.CView_Video.Resource.DeleteSiteMenu";
+        public const string ExitActor = "Localization.CView_Video.Resource.ExitActor";
+        public const string ExportPickerTitle = "Localization.CView_Video.Resource.ExportPickerTitle";
+        public const string Follow = "Localization.CView_Video.Resource.Follow";
+        public const string FollowCast = "Localization.CView_Video.Resource.FollowCast";
+        public const string Footer = "Localization.CView_Video.Resource.Footer";
+        public const string ImportPickerTitle = "Localization.CView_Video.Resource.ImportPickerTitle";
+        public const string ListExport = "Localization.CView_Video.Resource.ListExport";
+        public const string ListImport = "Localization.CView_Video.Resource.ListImport";
+        public const string NextPage = "Localization.CView_Video.Resource.NextPage";
+        public const string PrevPage = "Localization.CView_Video.Resource.PrevPage";
+        public const string SaveSite = "Localization.CView_Video.Resource.SaveSite";
+        public const string Search = "Localization.CView_Video.Resource.Search";
+        public const string SearchPlaceholder = "Localization.CView_Video.Resource.SearchPlaceholder";
+        public const string SiteNamePlaceholder = "Localization.CView_Video.Resource.SiteNamePlaceholder";
+        public const string SitesTitle = "Localization.CView_Video.Resource.SitesTitle";
+        public const string WatchLater = "Localization.CView_Video.Resource.WatchLater";
+    }
     public static class Settings
     {
         public const string EnableAi = "Localization.CView_Video.Settings.EnableAi";
@@ -17,5 +86,59 @@ public static class Language
         public const string ScrapeSection = "Localization.CView_Video.Settings.ScrapeSection";
         public const string Title = "Localization.CView_Video.Settings.Title";
         public const string TmdbKeyHint = "Localization.CView_Video.Settings.TmdbKeyHint";
+    }
+    public static class Tv
+    {
+        public const string AddMultiview = "Localization.CView_Video.Tv.AddMultiview";
+        public const string CatalogFileType = "Localization.CView_Video.Tv.CatalogFileType";
+        public const string CatalogPickerTitle = "Localization.CView_Video.Tv.CatalogPickerTitle";
+        public const string CatchupNext = "Localization.CView_Video.Tv.CatchupNext";
+        public const string CatchupNow = "Localization.CView_Video.Tv.CatchupNow";
+        public const string DeleteList = "Localization.CView_Video.Tv.DeleteList";
+        public const string EpgPlaceholder = "Localization.CView_Video.Tv.EpgPlaceholder";
+        public const string ExitFullscreen = "Localization.CView_Video.Tv.ExitFullscreen";
+        public const string ExitMultiview = "Localization.CView_Video.Tv.ExitMultiview";
+        public const string ExportCatalogTitle = "Localization.CView_Video.Tv.ExportCatalogTitle";
+        public const string FavOff = "Localization.CView_Video.Tv.FavOff";
+        public const string FavOn = "Localization.CView_Video.Tv.FavOn";
+        public const string FullscreenHint = "Localization.CView_Video.Tv.FullscreenHint";
+        public const string FullscreenHintCs = "Localization.CView_Video.Tv.FullscreenHintCs";
+        public const string GoPlay = "Localization.CView_Video.Tv.GoPlay";
+        public const string GotIt = "Localization.CView_Video.Tv.GotIt";
+        public const string ImportFile = "Localization.CView_Video.Tv.ImportFile";
+        public const string ImportUrl = "Localization.CView_Video.Tv.ImportUrl";
+        public const string ListExport = "Localization.CView_Video.Tv.ListExport";
+        public const string ListImport = "Localization.CView_Video.Tv.ListImport";
+        public const string M3uFileType = "Localization.CView_Video.Tv.M3uFileType";
+        public const string M3uPickerTitle = "Localization.CView_Video.Tv.M3uPickerTitle";
+        public const string More = "Localization.CView_Video.Tv.More";
+        public const string Multiview = "Localization.CView_Video.Tv.Multiview";
+        public const string MultiviewHint = "Localization.CView_Video.Tv.MultiviewHint";
+        public const string MultiviewTitle = "Localization.CView_Video.Tv.MultiviewTitle";
+        public const string Play = "Localization.CView_Video.Tv.Play";
+        public const string PlayErrorSignal = "Localization.CView_Video.Tv.PlayErrorSignal";
+        public const string PlayFailed = "Localization.CView_Video.Tv.PlayFailed";
+        public const string PlayingNowFormat = "Localization.CView_Video.Tv.PlayingNowFormat";
+        public const string PlaylistTitle = "Localization.CView_Video.Tv.PlaylistTitle";
+        public const string PromoteFullscreen = "Localization.CView_Video.Tv.PromoteFullscreen";
+        public const string Record30 = "Localization.CView_Video.Tv.Record30";
+        public const string RecordFull = "Localization.CView_Video.Tv.RecordFull";
+        public const string RefreshEpg = "Localization.CView_Video.Tv.RefreshEpg";
+        public const string RemindNext = "Localization.CView_Video.Tv.RemindNext";
+        public const string Search = "Localization.CView_Video.Tv.Search";
+        public const string SearchPlaceholder = "Localization.CView_Video.Tv.SearchPlaceholder";
+        public const string Stop = "Localization.CView_Video.Tv.Stop";
+        public const string StopRecord = "Localization.CView_Video.Tv.StopRecord";
+        public const string UrlPlaceholder = "Localization.CView_Video.Tv.UrlPlaceholder";
+    }
+    public static class Vm
+    {
+        public const string ActorResultsFormat = "Localization.CView_Video.Vm.ActorResultsFormat";
+        public const string ActorResultsSuffix = "Localization.CView_Video.Vm.ActorResultsSuffix";
+        public const string ActorWorksFormat = "Localization.CView_Video.Vm.ActorWorksFormat";
+        public const string ActorWorksSuffix = "Localization.CView_Video.Vm.ActorWorksSuffix";
+        public const string ChannelCountFormat = "Localization.CView_Video.Vm.ChannelCountFormat";
+        public const string ChannelCountSuffix = "Localization.CView_Video.Vm.ChannelCountSuffix";
+        public const string HelpSuffix = "Localization.CView_Video.Vm.HelpSuffix";
     }
 }

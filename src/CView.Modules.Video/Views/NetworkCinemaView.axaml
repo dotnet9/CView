@@ -3,6 +3,7 @@
              xmlns:vm="using:CView.Modules.Video.ViewModels"
              xmlns:views="using:CView.Modules.Video.Views"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
              x:Class="CView.Modules.Video.Views.NetworkCinemaView"
              x:DataType="vm:NetworkCinemaViewModel">
 
@@ -11,17 +12,17 @@
     <!-- 顶栏:刷新聚合 / 更新日历 / 网页源 / 搜索 -->
     <DockPanel Grid.Row="0" LastChildFill="False">
       <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
-        <arc:Button Content="⟳ 刷新聚合" Command="{Binding RefreshAggregatesCommand}"
+        <arc:Button Content="{codewf:I18n Localization.CView_Video.NC.RefreshAggregates}" Command="{Binding RefreshAggregatesCommand}"
                     IsVisible="{Binding !IsWebMode}" />
-        <arc:Button Content="📅 更新日历" Variant="Secondary" Command="{Binding OpenCalendarCommand}"
+        <arc:Button Content="{codewf:I18n Localization.CView_Video.NC.UpdateCalendar}" Variant="Secondary" Command="{Binding OpenCalendarCommand}"
                     IsVisible="{Binding !IsWebMode}" />
-        <arc:Button Content="🌐 网页源"
+        <arc:Button Content="{codewf:I18n Localization.CView_Video.NC.WebSources}"
                     Variant="{Binding IsWebMode, Converter={x:Static views:BoolToVariantConverter.Instance}}"
                     Command="{Binding ToggleWebModeCommand}" />
-        <arc:SearchField Width="220" Placeholder="搜片名" VerticalAlignment="Center"
+        <arc:SearchField Width="220" Placeholder="{codewf:I18n Localization.CView_Video.NC.WebSearchPlaceholder}" VerticalAlignment="Center"
                          Text="{Binding WebSearchText}" SearchSubmitted="OnWebSearchSubmitted"
                          IsVisible="{Binding IsWebMode}" />
-        <arc:SearchField Width="220" Placeholder="搜片名 / 演员" VerticalAlignment="Center"
+        <arc:SearchField Width="220" Placeholder="{codewf:I18n Localization.CView_Video.NC.SearchPlaceholder}" VerticalAlignment="Center"
                          Text="{Binding SearchText}" SearchSubmitted="OnSearchSubmitted"
                          IsVisible="{Binding !IsWebMode}" />
         <arc:ProgressRing Width="18" Height="18" IsIndeterminate="True"
@@ -89,11 +90,11 @@
       <!-- 更新日历视图 -->
       <ScrollViewer IsVisible="{Binding IsCalendarMode}" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-          <arc:Button Content="✕ 退出日历" Variant="Ghost" HorizontalAlignment="Right"
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.NC.ExitCalendar}" Variant="Ghost" HorizontalAlignment="Right"
                       Command="{Binding CloseCalendarCommand}" Margin="0,0,0,6"
                       IsVisible="{Binding HasCalendar}" />
           <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,60"
-                     Text="日历是空的:先「刷新聚合」抓取站点数据。"
+                     Text="{codewf:I18n Localization.CView_Video.NC.CalendarEmpty}"
                      FontSize="{arc:ArcDesignTokenResource TypeLG}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                      IsVisible="{Binding !HasCalendar}" />
@@ -131,7 +132,7 @@
       <Grid IsVisible="{Binding IsCmsMode}" ColumnDefinitions="*,400" ColumnSpacing="12">
         <Panel Grid.Column="0">
           <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
-                     Text="网络影院是空的:点「刷新聚合」抓取站点影片,或在「网络资源」添加站点源。"
+                     Text="{codewf:I18n Localization.CView_Video.NC.EmptyHint}"
                      TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
                      FontSize="{arc:ArcDesignTokenResource TypeLG}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}"
@@ -161,7 +162,7 @@
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="10">
               <DockPanel LastChildFill="False">
-                <arc:Button DockPanel.Dock="Right" Content="✕ 关闭" Variant="Ghost"
+                <arc:Button DockPanel.Dock="Right" Content="{codewf:I18n Localization.CView_Video.NC.Close}" Variant="Ghost"
                             Click="OnCloseDetailClicked" />
                 <TextBlock Text="{Binding Selected.Title}" FontSize="18" FontWeight="Bold"
                            TextWrapping="Wrap" MaxWidth="280"
@@ -180,7 +181,7 @@
                          Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <arc:Button x:Name="FollowButton" Variant="Secondary" Command="{Binding ToggleFollowCommand}" />
-                <arc:Button Content="✦ TMDB 补全" Variant="Ghost" Command="{Binding TmdbFillCommand}" />
+                <arc:Button Content="{codewf:I18n Localization.CView_Video.NC.TmdbFill}" Variant="Ghost" Command="{Binding TmdbFillCommand}" />
               </StackPanel>
               <TextBlock Text="{Binding Selected.Overview}" TextWrapping="Wrap" MaxHeight="130"
                          Foreground="{arc:ArcDesignTokenResource Foreground}" Opacity="0.85"
@@ -188,7 +189,7 @@
 
               <!-- 选源芯片 -->
               <StackPanel Spacing="6" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="选源 / 线路" FontWeight="SemiBold" FontSize="13"
+                <TextBlock Text="{codewf:I18n Localization.CView_Video.NC.SourceLineTitle}" FontWeight="SemiBold" FontSize="13"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
                 <ItemsControl ItemsSource="{Binding SourceChips}">
                   <ItemsControl.ItemsPanel>
@@ -208,9 +209,9 @@
 
               <!-- 分集 -->
               <StackPanel Spacing="6">
-                <TextBlock Text="分集" FontWeight="SemiBold" FontSize="13"
+                <TextBlock Text="{codewf:I18n Localization.CView_Video.NC.EpisodesSection}" FontWeight="SemiBold" FontSize="13"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                <TextBlock Text="详情加载中…" Opacity="0.6" FontSize="12"
+                <TextBlock Text="{codewf:I18n Localization.CView_Video.NC.LoadingDetail}" Opacity="0.6" FontSize="12"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                            IsVisible="{Binding IsLoadingDetail}" />
                 <ItemsControl ItemsSource="{Binding Episodes}">
@@ -287,7 +288,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <arc:Button Content="加载更多" HorizontalAlignment="Center" Margin="0,6"
+              <arc:Button Content="{codewf:I18n Localization.CView_Video.NC.LoadMore}" HorizontalAlignment="Center" Margin="0,6"
                           Command="{Binding LoadMoreWebCommand}"
                           IsVisible="{Binding IsWebMode}" />
             </StackPanel>
@@ -302,7 +303,7 @@
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="10">
               <DockPanel LastChildFill="False">
-                <arc:Button DockPanel.Dock="Right" Content="✕ 关闭" Variant="Ghost"
+                <arc:Button DockPanel.Dock="Right" Content="{codewf:I18n Localization.CView_Video.NC.Close}" Variant="Ghost"
                             Command="{Binding CloseWebDetailCommand}" />
                 <TextBlock Text="{Binding WebDetailTitle}" FontSize="18" FontWeight="Bold"
                            TextWrapping="Wrap" MaxWidth="280"
@@ -312,9 +313,9 @@
                          Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
               <TextBlock Text="{Binding WebDetailOverview}" TextWrapping="Wrap" MaxHeight="180"
                          Foreground="{arc:ArcDesignTokenResource Foreground}" Opacity="0.85" />
-              <TextBlock Text="分集" FontWeight="SemiBold" FontSize="13"
+              <TextBlock Text="{codewf:I18n Localization.CView_Video.NC.EpisodesSection}" FontWeight="SemiBold" FontSize="13"
                          Foreground="{arc:ArcDesignTokenResource Foreground}" />
-              <TextBlock Text="详情加载中…" Opacity="0.6" FontSize="12"
+              <TextBlock Text="{codewf:I18n Localization.CView_Video.NC.LoadingDetail}" Opacity="0.6" FontSize="12"
                          Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                          IsVisible="{Binding IsLoadingWebDetail}" />
               <ItemsControl ItemsSource="{Binding WebEpisodes}">
@@ -337,7 +338,7 @@
     </Panel>
 
     <TextBlock Grid.Row="3" FontSize="11" Opacity="0.55"
-               Text="聚合条目跨源归并,播放进度换源不丢;网页源浏览与播放全程带站点防盗链头。"
+               Text="{codewf:I18n Localization.CView_Video.NC.Footer}"
                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
   </Grid>
 </UserControl>

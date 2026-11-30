@@ -4,6 +4,7 @@
              xmlns:views="using:CView.Modules.Video.Views"
              xmlns:content="using:CView.Content.Cinema"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
              x:Class="CView.Modules.Video.Views.CinemaView"
              x:DataType="vm:CinemaViewModel">
 
@@ -16,25 +17,25 @@
     <!-- 顶栏:扫描 / 视图 / 排序 / 筛选 / 搜索;TMDB Key 收进浮层 -->
     <DockPanel Grid.Row="0" LastChildFill="False">
       <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
-        <arc:Button Content="扫描影片文件夹" Variant="Secondary" Size="Small" Click="OnScanClicked" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.ScanFolder}" Variant="Secondary" Size="Small" Click="OnScanClicked" />
         <arc:Popover TriggerMode="Click" Placement="Bottom">
           <arc:Popover.Trigger>
-            <arc:Button Content="TMDB Key ⌄" Variant="Secondary" Size="Small" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.TmdbKeyButton}" Variant="Secondary" Size="Small" />
           </arc:Popover.Trigger>
           <Border Padding="14" CornerRadius="12" Width="320"
                   Background="{arc:ArcDesignTokenResource SurfaceRaised}"
                   BorderBrush="{arc:ArcDesignTokenResource Border}" BorderThickness="1">
             <StackPanel Spacing="8">
-              <TextBlock Text="TMDB 刮削密钥" FontSize="13" FontWeight="SemiBold"
+              <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.TmdbKeyTitle}" FontSize="13" FontWeight="SemiBold"
                          Foreground="{arc:ArcDesignTokenResource Foreground}" />
               <arc:Input PlaceholderText="TMDB API Key" Text="{Binding TmdbApiKey}" />
-              <TextBlock Text="填好后点「TMDB 刮削」批量补海报/简介/演员;Key 只存图库旁挂设置。"
+              <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.TmdbKeyHint}"
                          FontSize="11" TextWrapping="Wrap"
                          Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
             </StackPanel>
           </Border>
         </arc:Popover>
-        <arc:Button Content="TMDB 刮削" Command="{Binding ScrapeCommand}" Size="Small" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.TmdbScrape}" Command="{Binding ScrapeCommand}" Size="Small" />
         <Separator Margin="4,4" />
         <arc:Button Content="{Binding ViewModeLabel}" Variant="Secondary" Size="Small"
                     Command="{Binding CycleViewModeCommand}" />
@@ -42,7 +43,7 @@
                     Command="{Binding CycleSortCommand}" />
         <arc:Button Content="{Binding FilterLabel}" Variant="Secondary" Size="Small"
                     Command="{Binding CycleFilterCommand}" />
-        <arc:SearchField Width="170" Placeholder="搜片名 / 类型 / 演员"
+        <arc:SearchField Width="170" Placeholder="{codewf:I18n Localization.CView_Video.Cinema.SearchPlaceholder}"
                          VerticalAlignment="Center" Text="{Binding SearchText}"
                          SearchSubmitted="OnSearchSubmitted" />
       </StackPanel>
@@ -91,7 +92,7 @@
 
     <!-- 继续观看 -->
     <StackPanel Grid.Row="2" Spacing="6" IsVisible="{Binding HasContinue}">
-      <TextBlock Text="继续观看" FontWeight="SemiBold" FontSize="14"
+      <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.ContinueWatching}" FontWeight="SemiBold" FontSize="14"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
       <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding ContinueWatching}">
@@ -115,7 +116,7 @@
 
       <Panel Grid.Column="0">
         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Text="影院是空的:选择影片文件夹扫描入库,再填 TMDB Key 刮削。"
+                   Text="{codewf:I18n Localization.CView_Video.Cinema.EmptyHint}"
                    FontSize="{arc:ArcDesignTokenResource TypeLG}"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                    IsVisible="{Binding !HasCards}" />
@@ -129,11 +130,10 @@
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <TextBlock Text="{Binding ActorName}" FontSize="17" FontWeight="SemiBold"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                <TextBlock Text="{Binding ActorWorks.Count, StringFormat='{}{0} 部作品'}"
-                           VerticalAlignment="Center"
-                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                <TextBlock VerticalAlignment="Center"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}"><Run Text="{Binding ActorWorks.Count}" /><Run Text="{codewf:I18n Localization.CView_Video.Vm.ActorWorksSuffix}" /></TextBlock>
               </StackPanel>
-              <arc:Button DockPanel.Dock="Right" Content="✕ 退出作品页" Variant="Ghost"
+              <arc:Button DockPanel.Dock="Right" Content="{codewf:I18n Localization.CView_Video.Cinema.ExitActor}" Variant="Ghost"
                           Click="OnCloseActorClicked" />
             </DockPanel>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -210,7 +210,7 @@
               Background="{DynamicResource CViewPanelFill}"
               IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
         <DockPanel>
-          <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"
+          <arc:Button DockPanel.Dock="Top" Content="{codewf:I18n Localization.CView_Video.Cinema.Close}" Variant="Ghost"
                       HorizontalAlignment="Right" Click="OnCloseDetailClicked" />
 
           <ScrollViewer>
@@ -235,8 +235,8 @@
                     <arc:Button x:Name="PlayButton" Click="OnPlayClicked" />
                     <arc:Button x:Name="FavButton" Variant="Secondary" Click="OnFavClicked" />
                     <arc:Button x:Name="WantButton" Variant="Secondary" Click="OnWantClicked" />
-                    <arc:Button Content="↺ 重新匹配" Variant="Ghost" Click="OnRematchClicked" />
-                    <arc:Button Content="导出 NFO" Variant="Ghost" Click="OnExportNfoClicked" />
+                    <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.Rematch}" Variant="Ghost" Click="OnRematchClicked" />
+                    <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.ExportNfo}" Variant="Ghost" Click="OnExportNfoClicked" />
                   </StackPanel>
                   <!-- 个人星级:★1-★5 + 清除 -->
                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -257,7 +257,7 @@
               <!-- 演职人员 -->
               <StackPanel Spacing="6"
                           IsVisible="{Binding Selected.HasCast}">
-                <TextBlock Text="演职人员" FontWeight="SemiBold" FontSize="13"
+                <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.CastSection}" FontWeight="SemiBold" FontSize="13"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
                 <ItemsControl ItemsSource="{Binding Selected.Cast}">
                   <ItemsControl.ItemsPanel>
@@ -270,7 +270,7 @@
                       <StackPanel Width="64" Spacing="3">
                         <Button Click="OnCastClicked" Padding="0" Background="Transparent"
                                 BorderThickness="0" HorizontalContentAlignment="Center"
-                                ToolTip.Tip="看 TA 的其他作品">
+                                ToolTip.Tip="{codewf:I18n Localization.CView_Video.Cinema.CastTip}">
                           <Border Width="44" Height="44" CornerRadius="22"
                                   Background="{DynamicResource CViewGlassFill}"
                                   HorizontalAlignment="Center">
@@ -294,7 +294,7 @@
 
               <!-- 剧集:季芯片 + 分集 -->
               <StackPanel Spacing="6" IsVisible="{Binding Selected.IsSeries}">
-                <TextBlock Text="分集" FontWeight="SemiBold" FontSize="13"
+                <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.EpisodesSection}" FontWeight="SemiBold" FontSize="13"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
                 <ItemsControl ItemsSource="{Binding Selected.Seasons}">
                   <ItemsControl.ItemsPanel>
@@ -308,9 +308,9 @@
                                   Command="{Binding $parent[UserControl].DataContext.Selected.SelectSeasonCommand}"
                                   CommandParameter="{Binding}">
                         <StackPanel Orientation="Horizontal">
-                          <TextBlock Text="第" />
+                          <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.SeasonPrefix}" />
                           <TextBlock Text="{Binding}" />
-                          <TextBlock Text="季" />
+                          <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.SeasonSuffix}" />
                         </StackPanel>
                       </arc:Button>
                     </DataTemplate>
@@ -347,12 +347,12 @@
 
               <!-- 手动重配:搜索候选,点选写回 -->
               <StackPanel Spacing="6" IsVisible="{Binding IsRematchOpen}">
-                <TextBlock Text="重新匹配" FontWeight="SemiBold" FontSize="13"
+                <TextBlock Text="{codewf:I18n Localization.CView_Video.Cinema.RematchTitle}" FontWeight="SemiBold" FontSize="13"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <arc:Input Width="190" PlaceholderText="标题关键词" Text="{Binding RematchQuery}" />
-                  <arc:Button Content="搜索" Command="{Binding SearchRematchCommand}" />
-                  <arc:Button Content="收起" Variant="Ghost" Command="{Binding CloseRematchCommand}" />
+                  <arc:Input Width="190" PlaceholderText="{codewf:I18n Localization.CView_Video.Cinema.RematchQueryPlaceholder}" Text="{Binding RematchQuery}" />
+                  <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.Search}" Command="{Binding SearchRematchCommand}" />
+                  <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.Collapse}" Variant="Ghost" Command="{Binding CloseRematchCommand}" />
                 </StackPanel>
                 <ItemsControl ItemsSource="{Binding RematchCandidates}">
                   <ItemsControl.ItemTemplate>
@@ -381,7 +381,7 @@
       </Border>
     </Grid>
 
-    <TextBlock Grid.Row="4" Text="影片来自扫描的文件夹;刮削与进度只落在图库旁挂数据里。"
+    <TextBlock Grid.Row="4" Text="{codewf:I18n Localization.CView_Video.Cinema.Footer}"
                Opacity="0.5" FontSize="11"
                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
 

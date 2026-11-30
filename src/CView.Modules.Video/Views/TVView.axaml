@@ -6,6 +6,7 @@
              xmlns:tv="using:CView.Infrastructure.TV"
              xmlns:vlc="using:LibVLCSharp.Avalonia"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
              x:Class="CView.Modules.Video.Views.TVView"
              x:DataType="vm:TVViewModel"
              Focusable="True" KeyDown="OnKeyDown">
@@ -19,7 +20,7 @@
 
     <!-- 左:播放列表管理 -->
     <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
-      <TextBlock Grid.Row="0" Text="播放列表" FontSize="15" FontWeight="SemiBold"
+      <TextBlock Grid.Row="0" Text="{codewf:I18n Localization.CView_Video.Tv.PlaylistTitle}" FontSize="15" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <ItemsControl ItemsSource="{Binding Playlists}">
@@ -36,25 +37,25 @@
                 <StackPanel>
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
                              Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                  <TextBlock Text="{Binding ChannelCount, StringFormat='{}{0} 个频道'}" Opacity="0.6" FontSize="11" />
+                  <TextBlock Opacity="0.6" FontSize="11"><Run Text="{Binding ChannelCount}" /><Run Text="{codewf:I18n Localization.CView_Video.Vm.ChannelCountSuffix}" /></TextBlock>
                 </StackPanel>
               </arc:Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </ScrollViewer>
-      <arc:Input Grid.Row="2" PlaceholderText="在线 M3U 地址" Text="{Binding ImportUrl}" />
+      <arc:Input Grid.Row="2" PlaceholderText="{codewf:I18n Localization.CView_Video.Tv.UrlPlaceholder}" Text="{Binding ImportUrl}" />
       <StackPanel Grid.Row="3" Spacing="6">
-        <arc:Button Content="导入在线地址" Command="{Binding ImportFromUrlCommand}" HorizontalAlignment="Stretch" />
-        <arc:Button Content="导入 M3U 文件" Variant="Secondary" Click="OnImportFileClicked" HorizontalAlignment="Stretch" />
-        <arc:Input PlaceholderText="EPG 地址(可选,epg.pw 等)" Text="{Binding EpgOverride}" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.ImportUrl}" Command="{Binding ImportFromUrlCommand}" HorizontalAlignment="Stretch" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.ImportFile}" Variant="Secondary" Click="OnImportFileClicked" HorizontalAlignment="Stretch" />
+        <arc:Input PlaceholderText="{codewf:I18n Localization.CView_Video.Tv.EpgPlaceholder}" Text="{Binding EpgOverride}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <arc:Button Content="刷新节目单" Variant="Ghost" Command="{Binding RefreshEpgCommand}" HorizontalAlignment="Stretch" />
-          <arc:Button Content="删除列表" Variant="Ghost" Command="{Binding DeletePlaylistCommand}" HorizontalAlignment="Stretch" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.RefreshEpg}" Variant="Ghost" Command="{Binding RefreshEpgCommand}" HorizontalAlignment="Stretch" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.DeleteList}" Variant="Ghost" Command="{Binding DeletePlaylistCommand}" HorizontalAlignment="Stretch" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <arc:Button Content="清单导入" Variant="Ghost" Click="OnSourcesImportClicked" HorizontalAlignment="Stretch" />
-          <arc:Button Content="清单导出" Variant="Ghost" Click="OnSourcesExportClicked" HorizontalAlignment="Stretch" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.ListImport}" Variant="Ghost" Click="OnSourcesImportClicked" HorizontalAlignment="Stretch" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.ListExport}" Variant="Ghost" Click="OnSourcesExportClicked" HorizontalAlignment="Stretch" />
         </StackPanel>
       </StackPanel>
     </Grid>
@@ -64,8 +65,8 @@
 
       <DockPanel Grid.Row="0" LastChildFill="False">
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
-          <arc:Input Width="180" PlaceholderText="搜台名 / 分组 / 节目" Text="{Binding SearchText}" />
-          <arc:Button Content="搜索" Variant="Ghost" Command="{Binding RebuildWallCommand}" />
+          <arc:Input Width="180" PlaceholderText="{codewf:I18n Localization.CView_Video.Tv.SearchPlaceholder}" Text="{Binding SearchText}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.Search}" Variant="Ghost" Command="{Binding RebuildWallCommand}" />
           <arc:Button Content="{Binding FilterLabel}" Variant="Secondary" Command="{Binding CycleFilterCommand}" />
           <arc:Button Content="{Binding ViewModeLabel}" Variant="Secondary" Command="{Binding CycleViewModeCommand}" />
           <arc:Button Content="{Binding DimensionLabel}" Variant="Secondary" Command="{Binding CycleDimensionCommand}" />
@@ -113,23 +114,23 @@
                        Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           </StackPanel>
           <WrapPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-            <arc:Button Content="▶ 播放" Command="{Binding PlayCommand}" Margin="0,0,6,6" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.Play}" Command="{Binding PlayCommand}" Margin="0,0,6,6" />
             <arc:Button Content="{Binding SelectedItem.Favorite, Converter={x:Static views:FavTextConverter.Instance}}"
                         Variant="Secondary" Command="{Binding ToggleFavoriteCommand}" Margin="0,0,6,6" />
-            <arc:Button Content="▦ 多画面" Command="{Binding ToggleMultiviewCommand}" Margin="0,0,6,6" />
-            <arc:Button Content="＋ 加入多画面" Command="{Binding AddSelectedToMultiviewCommand}"
+            <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.Multiview}" Command="{Binding ToggleMultiviewCommand}" Margin="0,0,6,6" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.AddMultiview}" Command="{Binding AddSelectedToMultiviewCommand}"
                         Margin="0,0,6,6" />
-            <arc:DropdownMenu Label="⋯ 更多" Side="Bottom">
-              <arc:MenuEntry Header="⏪ 回看当前档" Command="{Binding PlayCatchupNowCommand}"
+            <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Video.Tv.More}" Side="Bottom">
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Video.Tv.CatchupNow}" Command="{Binding PlayCatchupNowCommand}"
                             IsVisible="{Binding NowProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <arc:MenuEntry Header="⏩ 回看下一档" Command="{Binding PlayCatchupNextCommand}"
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Video.Tv.CatchupNext}" Command="{Binding PlayCatchupNextCommand}"
                             IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <arc:MenuEntry Header="● 录 30 秒" Command="{Binding RecordClipCommand}" />
-              <arc:MenuEntry Header="● 录完整节目" Command="{Binding RecordFullProgramCommand}"
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Video.Tv.Record30}" Command="{Binding RecordClipCommand}" />
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Video.Tv.RecordFull}" Command="{Binding RecordFullProgramCommand}"
                             IsVisible="{Binding NowProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <arc:MenuEntry Header="■ 停止录制" Command="{Binding CancelRecordCommand}"
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Video.Tv.StopRecord}" Command="{Binding CancelRecordCommand}"
                             IsVisible="{Binding IsRecording}" />
-              <arc:MenuEntry Header="🔔 提醒下一档" Command="{Binding RemindNextProgramCommand}"
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Video.Tv.RemindNext}" Command="{Binding RemindNextProgramCommand}"
                             IsVisible="{Binding NextProgram, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </arc:DropdownMenu>
           </WrapPanel>
@@ -159,7 +160,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Grid.Column="0" Text="{Binding PlayingTitle}" Foreground="White"
                          FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="600" />
-              <Button Grid.Column="1" Content="✕ 停止" Padding="8,3" Click="OnCloseInlineClicked" />
+              <Button Grid.Column="1" Content="{codewf:I18n Localization.CView_Video.Tv.Stop}" Padding="8,3" Click="OnCloseInlineClicked" />
             </Grid>
           </Border>
         </Panel>
@@ -239,7 +240,7 @@
       </Panel>
 
       <TextBlock Grid.Row="6" FontSize="11" Opacity="0.55"
-                 Text="{Binding ChannelCountLine, StringFormat='{}{0} · 键盘:数字键直接切台 · ↑↓ 换台 · 回车开播;双击卡片开播。'}"
+                 Text="{Binding HelpLine}"
                  TextTrimming="CharacterEllipsis"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
@@ -259,7 +260,7 @@
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Grid.Column="0" Text="{Binding PlayingTitle}" Foreground="White"
                      FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="700" />
-          <Button Grid.Column="1" Content="✕ 退出全屏" Padding="10,4" Click="OnExitFullscreenClicked" />
+          <Button Grid.Column="1" Content="{codewf:I18n Localization.CView_Video.Tv.ExitFullscreen}" Padding="10,4" Click="OnExitFullscreenClicked" />
         </Grid>
       </Border>
       <Border HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -267,7 +268,7 @@
         <TextBlock Text="{Binding PlayError}" Foreground="#FFC46B" FontSize="14"
                    TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center" />
       </Border>
-      <TextBlock Text="双击画面或按 Esc 退出全屏" FontSize="11" Opacity="0.45"
+      <TextBlock Text="{codewf:I18n Localization.CView_Video.Tv.FullscreenHint}" FontSize="11" Opacity="0.45"
                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14"
                  Foreground="White" />
     </Panel>
@@ -289,8 +290,8 @@
     <StackPanel Orientation="Horizontal" Spacing="10">
       <TextBlock Text="{Binding ReminderBanner}" VerticalAlignment="Center" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource AccentForeground}" MaxWidth="520" TextWrapping="Wrap" />
-      <arc:Button Content="▶ 去播" Command="{Binding PlayReminderCommand}" />
-      <arc:Button Content="知道了" Variant="Ghost" Command="{Binding DismissReminderBannerCommand}" />
+      <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.GoPlay}" Command="{Binding PlayReminderCommand}" />
+      <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.GotIt}" Variant="Ghost" Command="{Binding DismissReminderBannerCommand}" />
     </StackPanel>
   </Border>
 
@@ -298,9 +299,9 @@
   <Border IsVisible="{Binding IsMultiview}" Padding="12" Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
     <Grid RowDefinitions="Auto,*,Auto">
       <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,8">
-        <TextBlock Text="多画面(HLS)" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+        <TextBlock Text="{codewf:I18n Localization.CView_Video.Tv.MultiviewTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
-        <arc:Button DockPanel.Dock="Right" Content="退出多画面" Command="{Binding ToggleMultiviewCommand}" />
+        <arc:Button DockPanel.Dock="Right" Content="{codewf:I18n Localization.CView_Video.Tv.ExitMultiview}" Command="{Binding ToggleMultiviewCommand}" />
       </DockPanel>
       <UniformGrid Grid.Row="1" Rows="2" Columns="2">
         <Border Margin="4" CornerRadius="8" BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
@@ -311,7 +312,7 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[0].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="⤢ 全屏" Padding="6,2" Tag="0" Click="OnPromoteCell" />
+              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="0" Click="OnPromoteCell" />
               <Button Content="×" Padding="6,2" Tag="0" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
@@ -324,7 +325,7 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[1].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="⤢ 全屏" Padding="6,2" Tag="1" Click="OnPromoteCell" />
+              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="1" Click="OnPromoteCell" />
               <Button Content="×" Padding="6,2" Tag="1" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
@@ -337,7 +338,7 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[2].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="⤢ 全屏" Padding="6,2" Tag="2" Click="OnPromoteCell" />
+              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="2" Click="OnPromoteCell" />
               <Button Content="×" Padding="6,2" Tag="2" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
@@ -350,14 +351,14 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[3].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="⤢ 全屏" Padding="6,2" Tag="3" Click="OnPromoteCell" />
+              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="3" Click="OnPromoteCell" />
               <Button Content="×" Padding="6,2" Tag="3" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
         </Border>
       </UniformGrid>
       <TextBlock Grid.Row="2" FontSize="11" Opacity="0.55"
-                 Text="仅 HLS 频道可入;墙面选频道后点「＋ 加入多画面」;点格子「⤢」回全屏单路(带时移)。"
+                 Text="{codewf:I18n Localization.CView_Video.Tv.MultiviewHint}"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Border>

@@ -12,6 +12,9 @@ using CView.Playback.TvClip;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.ViewModels;
 
 /// <summary>电视直播面板:分组频道墙、收藏/最近、数字键切台、节目单与回看、30 秒片段录制。</summary>
@@ -363,6 +366,7 @@ public partial class TVViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(ChannelCountLine));
+        OnPropertyChanged(nameof(HelpLine));
         if (SelectedItem is not null && !ChannelItems.Contains(SelectedItem))
         {
             SelectedItem = ChannelItems.FirstOrDefault();
@@ -370,6 +374,9 @@ public partial class TVViewModel : ObservableObject
     }
 
     public string ChannelCountLine => $"{ChannelItems.Count} / {_allItems.Count} 个频道";
+
+/// <summary>底部操作提示行(本地化;跟随频道计数刷新)。</summary>
+public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
 
     [RelayCommand]
     private void CycleFilter()

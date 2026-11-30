@@ -12,6 +12,9 @@ using CView.Shell.Views;
 using CView.Infrastructure.TV;
 using CView.Playback.Engine;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.Views;
 
 /// <summary>电视直播面板:导入列表、分组频道墙、数字键切台、回看与录制。</summary>
@@ -103,14 +106,14 @@ public partial class TVView : UserControl
         _inlineSession.Player.EncounteredError += (_, _) =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                vm.PlayError = "信号中断:该频道源已失效或当前网络不可达";
-                vm.StatusLine = "播放失败:源可能已失效或需要代理。";
+                vm.PlayError = Tr.R(Lang.Tv.PlayErrorSignal);
+                vm.StatusLine = Tr.R(Lang.Tv.PlayFailed);
             });
         HidePreview();
         vm.PlayingTitle = title;
         vm.PlayError = string.Empty;
         vm.IsFullscreen = false;
-        vm.ShowNotice($"正在播 {title}");
+        vm.ShowNotice(Tr.F(Lang.Tv.PlayingNowFormat, title));
         vm.IsPlaying = true;
         // 直播 HLS 加大缓冲(4s)抗抖动;网速波动时优先连续性。
         _inlineSession.Play(url, headers, networkCachingMs: 4000);
@@ -154,7 +157,7 @@ public partial class TVView : UserControl
             InlineVideo.MediaPlayer = null;
             FullVideo.MediaPlayer = _inlineSession.Player;
             vm.IsFullscreen = true;
-            vm.StatusLine = "双击画面或按 Esc 退出全屏。";
+            vm.StatusLine = Tr.R(Lang.Tv.FullscreenHintCs);
         }
         else
         {
@@ -313,11 +316,11 @@ public partial class TVView : UserControl
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择 M3U 播放列表",
+            Title = Tr.R(Lang.Tv.M3uPickerTitle),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("M3U 播放列表") { Patterns = ["*.m3u", "*.m3u8", "*.txt"] },
+                new FilePickerFileType(Tr.R(Lang.Tv.M3uFileType)) { Patterns = ["*.m3u", "*.m3u8", "*.txt"] },
             ],
         });
 
@@ -336,9 +339,9 @@ public partial class TVView : UserControl
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择资源清单 JSON",
+            Title = Tr.R(Lang.Tv.CatalogPickerTitle),
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
+            FileTypeFilter = [new FilePickerFileType(Tr.R(Lang.Tv.CatalogFileType)) { Patterns = ["*.json"] }],
         });
 
         if (files.Count > 0)
@@ -356,9 +359,9 @@ public partial class TVView : UserControl
 
         var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "导出电视源清单 JSON",
+            Title = Tr.R(Lang.Tv.ExportCatalogTitle),
             SuggestedFileName = "cview-television.sources.json",
-            FileTypeChoices = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
+            FileTypeChoices = [new FilePickerFileType(Tr.R(Lang.Tv.CatalogFileType)) { Patterns = ["*.json"] }],
         });
 
         if (file?.Path.LocalPath is { } path)

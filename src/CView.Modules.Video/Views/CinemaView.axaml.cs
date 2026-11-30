@@ -5,6 +5,9 @@ using CView.Modules.Video.ViewModels;
 using CView.Shell.ViewModels;
 using CView.Shell.Views;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.Views;
 
 /// <summary>影院面板:海报墙浏览、详情侧栏与播放;详情静态文本与图片在此接线。</summary>
@@ -51,10 +54,10 @@ public partial class CinemaView : UserControl
         }
 
         DetailTitle.Text = card.IsSeries || card.Year is null ? card.Title : $"{card.Title} ({card.Year})";
-        DetailMeta.Text = card.Matched ? card.MetaLine : $"{card.MetaLine} · 待刮削识别";
+        DetailMeta.Text = card.Matched ? card.MetaLine : Tr.F(Lang.Cinema.MetaUnmatchedFormat, card.MetaLine);
         DetailGenres.Text = card.GenresText ?? string.Empty;
         DetailOverview.Text = string.IsNullOrEmpty(card.Overview)
-            ? "尚无简介:刮削后自动补全。"
+            ? Tr.R(Lang.Cinema.NoOverview)
             : card.Overview;
         PlayButton.Content = card.PlayButtonText;
         FavButton.Content = card.FavoriteText;
@@ -76,7 +79,7 @@ public partial class CinemaView : UserControl
 
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择影片文件夹",
+            Title = Tr.R(Lang.Cinema.PickerTitle),
             AllowMultiple = false,
         });
 

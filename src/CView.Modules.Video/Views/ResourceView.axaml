@@ -5,6 +5,7 @@
              xmlns:infra="using:CView.Infrastructure.Resources"
              xmlns:views="using:CView.Modules.Video.Views"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
              x:Class="CView.Modules.Video.Views.ResourceView"
              x:DataType="vm:ResourceViewModel">
 
@@ -12,7 +13,7 @@
 
     <!-- 左:站点管理 -->
     <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
-      <TextBlock Grid.Row="0" Text="资源站点" FontSize="15" FontWeight="SemiBold"
+      <TextBlock Grid.Row="0" Text="{codewf:I18n Localization.CView_Video.Resource.SitesTitle}" FontSize="15" FontWeight="SemiBold"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <ItemsControl ItemsSource="{Binding Sources}">
@@ -22,7 +23,7 @@
                           Click="OnSourceClicked" Margin="0,2">
                 <arc:Button.ContextMenu>
                   <ContextMenu>
-                    <MenuItem Header="删除站点" Click="OnDeleteSourceMenuItemClicked" />
+                    <MenuItem Header="{codewf:I18n Localization.CView_Video.Resource.DeleteSiteMenu}" Click="OnDeleteSourceMenuItemClicked" />
                   </ContextMenu>
                 </arc:Button.ContextMenu>
                 <arc:Button.Variant>
@@ -44,13 +45,13 @@
       </ScrollViewer>
 
       <StackPanel Grid.Row="2" Spacing="6">
-        <arc:Input PlaceholderText="站点名称" Text="{Binding NewName}" />
+        <arc:Input PlaceholderText="{codewf:I18n Localization.CView_Video.Resource.SiteNamePlaceholder}" Text="{Binding NewName}" />
         <arc:Input PlaceholderText="https://site/api.php/provide/vod/" Text="{Binding NewUrl}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <arc:Button Content="保存站点" Command="{Binding SaveSourceCommand}" />
-          <arc:Button Content="删除" Variant="Ghost" Command="{Binding DeleteSourceCommand}" />
-          <arc:Button Content="⏱ 稍后看" Variant="Secondary" Command="{Binding ShowBookmarksCommand}" />
-          <arc:Button Content="♥ 关注" Variant="Secondary" Command="{Binding ShowFollowsCommand}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.SaveSite}" Command="{Binding SaveSourceCommand}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.Delete}" Variant="Ghost" Command="{Binding DeleteSourceCommand}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.WatchLater}" Variant="Secondary" Command="{Binding ShowBookmarksCommand}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.Follow}" Variant="Secondary" Command="{Binding ShowFollowsCommand}" />
         </StackPanel>
         <ItemsControl ItemsSource="{Binding Follows}" IsVisible="{Binding HasFollows}">
           <ItemsControl.ItemsPanel>
@@ -66,8 +67,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <arc:Button Content="清单导入" Variant="Ghost" Click="OnSourcesImportClicked" />
-          <arc:Button Content="清单导出" Variant="Ghost" Click="OnSourcesExportClicked" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.ListImport}" Variant="Ghost" Click="OnSourcesImportClicked" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.ListExport}" Variant="Ghost" Click="OnSourcesExportClicked" />
         </StackPanel>
       </StackPanel>
       <TextBlock Grid.Row="3" Text="{Binding StatusLine}" TextWrapping="Wrap" FontSize="11"
@@ -80,14 +81,14 @@
 
       <DockPanel Grid.Row="0" LastChildFill="False">
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
-          <arc:Input Width="220" PlaceholderText="站内搜索" Text="{Binding SearchText}" />
-          <arc:Button Content="搜索" Command="{Binding SearchCommand}" />
+          <arc:Input Width="220" PlaceholderText="{codewf:I18n Localization.CView_Video.Resource.SearchPlaceholder}" Text="{Binding SearchText}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.Search}" Command="{Binding SearchCommand}" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-          <arc:Button Content="‹ 上一页" Variant="Ghost" Command="{Binding PrevPageCommand}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.PrevPage}" Variant="Ghost" Command="{Binding PrevPageCommand}" />
           <TextBlock Text="{Binding PageIndex, StringFormat='{}{0}'}" VerticalAlignment="Center"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <arc:Button Content="下一页 ›" Variant="Ghost" Command="{Binding NextPageCommand}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.NextPage}" Variant="Ghost" Command="{Binding NextPageCommand}" />
         </StackPanel>
       </DockPanel>
 
@@ -132,11 +133,10 @@
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <TextBlock Text="{Binding ActorName}" FontSize="17" FontWeight="SemiBold"
                              Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                  <TextBlock Text="{Binding ActorResults.Count, StringFormat='{}{0} 条结果'}"
-                             VerticalAlignment="Center"
-                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                  <TextBlock VerticalAlignment="Center"
+                             Foreground="{arc:ArcDesignTokenResource TextSecondary}"><Run Text="{Binding ActorResults.Count}" /><Run Text="{codewf:I18n Localization.CView_Video.Vm.ActorResultsSuffix}" /></TextBlock>
                 </StackPanel>
-                <arc:Button DockPanel.Dock="Right" Content="✕ 退出作品页" Variant="Ghost"
+                <arc:Button DockPanel.Dock="Right" Content="{codewf:I18n Localization.CView_Video.Resource.ExitActor}" Variant="Ghost"
                             Click="OnCloseActorClicked" />
               </DockPanel>
               <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -163,7 +163,7 @@
                 Background="{DynamicResource CViewPanelFill}"
                 IsVisible="{Binding SelectedCard, Converter={x:Static ObjectConverters.IsNotNull}}">
           <DockPanel>
-            <arc:Button DockPanel.Dock="Top" Content="✕ 关闭" Variant="Ghost"
+            <arc:Button DockPanel.Dock="Top" Content="{codewf:I18n Localization.CView_Video.Resource.Close}" Variant="Ghost"
                         HorizontalAlignment="Right" Command="{Binding CloseDetailCommand}" />
             <ScrollViewer Margin="0,8,0,0">
               <StackPanel Spacing="10">
@@ -176,9 +176,9 @@
                 <!-- 演员:点名字进作品页;☆ 关注主演 -->
                 <StackPanel Spacing="6" IsVisible="{Binding Actors.Count}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="演员" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
+                    <TextBlock Text="{codewf:I18n Localization.CView_Video.Resource.CastSection}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
                                Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                    <arc:Button Content="☆ 关注主演" Variant="Ghost" Size="Small"
+                    <arc:Button Content="{codewf:I18n Localization.CView_Video.Resource.FollowCast}" Variant="Ghost" Size="Small"
                                 Command="{Binding ToggleFollowActorCommand}" />
                   </StackPanel>
                   <ItemsControl ItemsSource="{Binding Actors}">
@@ -232,7 +232,7 @@
       </Grid>
 
       <TextBlock Grid.Row="3" FontSize="11" Opacity="0.55"
-                 Text="站点由你自己添加;海报与播放链接直连站点接口,不在本机落库。"
+                 Text="{codewf:I18n Localization.CView_Video.Resource.Footer}"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Grid>

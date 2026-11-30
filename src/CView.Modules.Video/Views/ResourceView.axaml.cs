@@ -6,6 +6,9 @@ using CView.Shell.ViewModels;
 using CView.Shell.Views;
 using CView.Content.Resources;
 
+using Lang = CView.Modules.Video.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Video.Views;
 
 /// <summary>网络资源面板:站点海报墙、详情分集与播放。</summary>
@@ -78,9 +81,9 @@ public partial class ResourceView : UserControl
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择资源清单 JSON",
+            Title = Tr.R(Lang.Resource.ImportPickerTitle),
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
+            FileTypeFilter = [new FilePickerFileType(Tr.R(Lang.Resource.CatalogFileType)) { Patterns = ["*.json"] }],
         });
 
         if (files.Count > 0)
@@ -98,7 +101,7 @@ public partial class ResourceView : UserControl
 
         var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "导出资源源清单 JSON",
+            Title = Tr.R(Lang.Resource.ExportPickerTitle),
             SuggestedFileName = "cview-catalogResource.sources.json",
             FileTypeChoices = [new FilePickerFileType("资源清单") { Patterns = ["*.json"] }],
         });
