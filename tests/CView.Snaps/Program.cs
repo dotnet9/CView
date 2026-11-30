@@ -305,12 +305,12 @@ static async Task<int> SnapAllAsync(string outDir)
 
     var albumChip = FindArcButton(musicWindow, "专辑");
     await Click(musicWindow, albumChip);
-    MusicCheck(music.Category == "专辑",
+    MusicCheck(music.Category == "albums",
         $"归组芯片切专辑(chip={albumChip is not null}, category={music.Category})");
 
     var allChip = FindArcButton(musicWindow, "全部");
     await Click(musicWindow, allChip);
-    MusicCheck(music.Category == "全部" && music.Tracks.Count >= 4, "切回全部且曲库在列");
+    MusicCheck(music.Category == "all" && music.Tracks.Count >= 4, "切回全部且曲库在列");
 
     var playBtn = FindArcButton(musicWindow, "▶") ?? FindArcButton(musicWindow, "▷") ?? FindArcButton(musicWindow, "►");
     await Click(musicWindow, playBtn);

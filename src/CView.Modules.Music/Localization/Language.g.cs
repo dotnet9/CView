@@ -3,6 +3,14 @@ namespace CView.Modules.Music.Localization;
 
 public static class Language
 {
+    public static class Category
+    {
+        public const string Albums = "Localization.CView_Music.Category.Albums";
+        public const string All = "Localization.CView_Music.Category.All";
+        public const string Artists = "Localization.CView_Music.Category.Artists";
+        public const string Favorites = "Localization.CView_Music.Category.Favorites";
+        public const string Radio = "Localization.CView_Music.Category.Radio";
+    }
     public static class Settings
     {
         public const string LibraryCurrent = "Localization.CView_Music.Settings.LibraryCurrent";
@@ -12,5 +20,42 @@ public static class Language
         public const string OpenWelcome = "Localization.CView_Music.Settings.OpenWelcome";
         public const string Rescan = "Localization.CView_Music.Settings.Rescan";
         public const string Title = "Localization.CView_Music.Settings.Title";
+    }
+    public static class Status
+    {
+        public const string AlbumOpenFormat = "Localization.CView_Music.Status.AlbumOpenFormat";
+        public const string AlbumsFormat = "Localization.CView_Music.Status.AlbumsFormat";
+        public const string ArtistOpenFormat = "Localization.CView_Music.Status.ArtistOpenFormat";
+        public const string ArtistsFormat = "Localization.CView_Music.Status.ArtistsFormat";
+        public const string FavOffFormat = "Localization.CView_Music.Status.FavOffFormat";
+        public const string FavOnFormat = "Localization.CView_Music.Status.FavOnFormat";
+        public const string Initial = "Localization.CView_Music.Status.Initial";
+        public const string ListFormat = "Localization.CView_Music.Status.ListFormat";
+        public const string PlayingFormat = "Localization.CView_Music.Status.PlayingFormat";
+        public const string PullDoneFormat = "Localization.CView_Music.Status.PullDoneFormat";
+        public const string RadioFormat = "Localization.CView_Music.Status.RadioFormat";
+        public const string RootMissing = "Localization.CView_Music.Status.RootMissing";
+        public const string ScanDoneFormat = "Localization.CView_Music.Status.ScanDoneFormat";
+        public const string ScanFailedFormat = "Localization.CView_Music.Status.ScanFailedFormat";
+        public const string Scanning = "Localization.CView_Music.Status.Scanning";
+        public const string SourceAddedFormat = "Localization.CView_Music.Status.SourceAddedFormat";
+        public const string SourceAddedPullFailedFormat = "Localization.CView_Music.Status.SourceAddedPullFailedFormat";
+        public const string SourceRemovedFormat = "Localization.CView_Music.Status.SourceRemovedFormat";
+        public const string SourceUrlRequired = "Localization.CView_Music.Status.SourceUrlRequired";
+    }
+    public static class Summary
+    {
+        public const string AlbumTracksMinutes = "Localization.CView_Music.Summary.AlbumTracksMinutes";
+        public const string ArtistAlbumsTracks = "Localization.CView_Music.Summary.ArtistAlbumsTracks";
+    }
+    public static class View
+    {
+        public const string AddSource = "Localization.CView_Music.View.AddSource";
+        public const string EmptyHint = "Localization.CView_Music.View.EmptyHint";
+        public const string FavoriteToggle = "Localization.CView_Music.View.FavoriteToggle";
+        public const string RefreshSources = "Localization.CView_Music.View.RefreshSources";
+        public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";
+        public const string SourceNamePlaceholder = "Localization.CView_Music.View.SourceNamePlaceholder";
+        public const string SourceUrlPlaceholder = "Localization.CView_Music.View.SourceUrlPlaceholder";
     }
 }

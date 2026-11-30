@@ -3,6 +3,7 @@
                xmlns:vm="using:CView.Modules.Music.ViewModels"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+               xmlns:codewf="https://codewf.com"
                x:Class="CView.Modules.Music.Views.MusicView"
                x:DataType="vm:MusicViewModel">
 
@@ -27,7 +28,7 @@
             BorderThickness="0,0,1,0" BorderBrush="{DynamicResource CViewHairline}">
       <DockPanel LastChildFill="True">
         <arc:SearchField DockPanel.Dock="Right" Width="185" VerticalAlignment="Center"
-                         Placeholder="搜 歌名/歌手/专辑/电台"
+                         Placeholder="{codewf:I18n Localization.CView_Music.View.SearchPlaceholder}"
                          Text="{Binding SearchText}" />
         <arc:ProgressRing DockPanel.Dock="Right" Width="18" Height="18" Margin="8,0,0,0"
                           IsIndeterminate="True" IsVisible="{Binding IsBusy}"
@@ -45,12 +46,12 @@
                   <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
                               Classes.chipdim="{Binding !IsCurrent}"
                               Command="{Binding $parent[UserControl].DataContext.SelectCategoryCommand}"
-                              CommandParameter="{Binding Name}" />
+                              CommandParameter="{Binding Key}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
-            <arc:Button Content="重扫曲库" Variant="Secondary" Size="Small"
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.Settings.Rescan}" Variant="Secondary" Size="Small"
                         Command="{Binding RescanCommand}" />
           </StackPanel>
         </ScrollViewer>
@@ -64,7 +65,7 @@
       <ScrollViewer IsVisible="{Binding ShowAll}">
         <StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,8,0,4">
-            <arc:Button Content="♥ 收藏切换" Variant="Secondary" Size="Small"
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}" Variant="Secondary" Size="Small"
                         Command="{Binding ToggleFavoriteCommand}" />
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Tracks}">
@@ -168,11 +169,11 @@
                 BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <arc:Input Width="150" Size="Small" PlaceholderText="源名(可空)" Text="{Binding NewSourceName}" />
-              <arc:Input Width="330" Size="Small" PlaceholderText="M3U 地址(电台/网络音频播放列表)"
+              <arc:Input Width="150" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Music.View.SourceNamePlaceholder}" Text="{Binding NewSourceName}" />
+              <arc:Input Width="330" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Music.View.SourceUrlPlaceholder}"
                          Text="{Binding NewSourceUrl}" />
-              <arc:Button Content="添加并拉取" Size="Small" Command="{Binding AddSourceCommand}" />
-              <arc:Button Content="重拉全部源" Variant="Secondary" Size="Small"
+              <arc:Button Content="{codewf:I18n Localization.CView_Music.View.AddSource}" Size="Small" Command="{Binding AddSourceCommand}" />
+              <arc:Button Content="{codewf:I18n Localization.CView_Music.View.RefreshSources}" Variant="Secondary" Size="Small"
                           Command="{Binding RefreshStationsCommand}" />
             </StackPanel>
             <ItemsControl ItemsSource="{Binding Sources}">
@@ -250,7 +251,7 @@
       </ScrollViewer>
 
       <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
-                 Text="曲库是空的:点「重扫曲库」把音乐文件夹里的音频入库;电台页可加 M3U 源。"
+                 Text="{codewf:I18n Localization.CView_Music.View.EmptyHint}"
                  FontSize="{arc:ArcDesignTokenResource TypeLG}"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                  IsVisible="{Binding IsEmpty}" />

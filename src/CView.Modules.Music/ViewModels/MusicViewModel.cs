@@ -4,6 +4,8 @@ using CView.Infrastructure.Music;
 using CView.Infrastructure.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.ViewModels;
 
@@ -55,7 +57,7 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
 public sealed record AlbumCardViewModel(
     string Key, string Album, string Artist, int Tracks, long DurationMs)
 {
-    public string Summary => $"{Tracks} 首 · {DurationMs / 60000} 分钟";
+    public string Summary => Tr.F(Lang.Summary.AlbumTracksMinutes, Tracks, DurationMs / 60000);
 }
 
 public sealed record MusicSourceRow(MusicSource Source);
@@ -63,7 +65,7 @@ public sealed record MusicSourceRow(MusicSource Source);
 /// <summary>歌手卡(歌手墙)。</summary>
 public sealed record ArtistCardViewModel(string Name, int Tracks, int Albums)
 {
-    public string Summary => $"{Albums} 专辑 · {Tracks} 首";
+    public string Summary => Tr.F(Lang.Summary.ArtistAlbumsTracks, Albums, Tracks);
 }
 
 /// <summary>电台行(站点列表)。</summary>
@@ -103,9 +105,16 @@ public sealed partial class MusicStationRowViewModel : ObservableObject
 /// <summary>
 /// 音乐模块:曲库浏览(全部/专辑/歌手/收藏)+ 电台容器(源增删/拉取/站点即点即播)。
 /// 播放统一走外壳管线(本地曲目带进度;电台流走直播态)。
+/// Category 存稳定键(all/albums/artists/radio/favorites),显示名经资源翻译。
 /// </summary>
 public partial class MusicViewModel : ObservableObject
 {
+    public const string CategoryAll = "all";
+    public const string CategoryAlbums = "albums";
+    public const string CategoryArtists = "artists";
+    public const string CategoryRadio = "radio";
+    public const string CategoryFavorites = "favorites";
+
     private readonly MusicDatabase _db;
     private readonly Action<string, string> _playFile;
     private readonly Action<string, string> _playLive;
@@ -123,7 +132,7 @@ public partial class MusicViewModel : ObservableObject
         MusicRoot = musicRoot;
         foreach (var chip in CategoryChips)
         {
-            chip.IsCurrent = chip.Name == Category;
+            chip.IsCurrent = chip.Key == Category;
         }
     }
 
@@ -131,13 +140,13 @@ public partial class MusicViewModel : ObservableObject
     public string MusicRoot { get; private set; }
 
     [ObservableProperty]
-    public partial string StatusLine { get; set; } = "选择音乐文件夹后扫描入库;标签与时长随文件读取,不改音频。";
+    public partial string StatusLine { get; set; } = Tr.R(Lang.Status.Initial);
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
-    public partial string Category { get; set; } = "全部";
+    public partial string Category { get; set; } = CategoryAll;
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -151,22 +160,22 @@ public partial class MusicViewModel : ObservableObject
 
     // —— 分组视图显隐 ——
 
-    public bool ShowAll => Category == "全部";
-    public bool ShowAlbums => Category == "专辑";
-    public bool ShowArtists => Category == "歌手";
-    public bool ShowRadio => Category == "电台";
-    public bool ShowFavorites => Category == "收藏";
+    public bool ShowAll => Category == CategoryAll;
+    public bool ShowAlbums => Category == CategoryAlbums;
+    public bool ShowArtists => Category == CategoryArtists;
+    public bool ShowRadio => Category == CategoryRadio;
+    public bool ShowFavorites => Category == CategoryFavorites;
 
     /// <summary>归组芯片点击(专辑/歌手直达卡片;电台页拉源后进电台)。</summary>
     [RelayCommand]
-    private Task SelectCategory(string? name)
+    private Task SelectCategory(string? key)
     {
-        Category = name ?? "全部";
+        Category = key ?? CategoryAll;
         return Task.CompletedTask;
     }
 
     /// <summary>曲库空态(全部组且无曲目)。</summary>
-    public bool IsEmpty => Category is "全部" or "收藏" && Tracks.Count == 0;
+    public bool IsEmpty => Category is CategoryAll or CategoryFavorites && Tracks.Count == 0;
 
     partial void OnCurrentChanged(MusicTrackRowViewModel? value) => OnPropertyChanged(nameof(HasCurrent));
 
@@ -184,14 +193,20 @@ public partial class MusicViewModel : ObservableObject
 
     /// <summary>归组芯片(选中态随 Category 刷新)。</summary>
     public ObservableCollection<CategoryChipViewModel> CategoryChips { get; } =
-        new ObservableCollection<CategoryChipViewModel>(
-            new[] { "全部", "专辑", "歌手", "电台", "收藏" }.Select(c => new CategoryChipViewModel(c)));
+        new(new[]
+        {
+            new CategoryChipViewModel(CategoryAll, Tr.R(Lang.Category.All)),
+            new CategoryChipViewModel(CategoryAlbums, Tr.R(Lang.Category.Albums)),
+            new CategoryChipViewModel(CategoryArtists, Tr.R(Lang.Category.Artists)),
+            new CategoryChipViewModel(CategoryRadio, Tr.R(Lang.Category.Radio)),
+            new CategoryChipViewModel(CategoryFavorites, Tr.R(Lang.Category.Favorites)),
+        });
 
     partial void OnCategoryChanged(string value)
     {
         foreach (var chip in CategoryChips)
         {
-            chip.IsCurrent = chip.Name == value;
+            chip.IsCurrent = chip.Key == value;
         }
 
         _ = ReloadAsync();
@@ -205,22 +220,22 @@ public partial class MusicViewModel : ObservableObject
     {
         if (!Directory.Exists(_musicRoot))
         {
-            StatusLine = "音乐根目录不存在:先在欢迎页选择文件夹。";
+            StatusLine = Tr.R(Lang.Status.RootMissing);
             return;
         }
 
         IsBusy = true;
         try
         {
-            StatusLine = "扫描中…(TagLib 读标签/时长)";
+            StatusLine = Tr.R(Lang.Status.Scanning);
             var report = await Task.Run(() => MusicLibraryScanner.Scan(_musicRoot, _db));
             await ReloadAsync();
-            StatusLine = $"扫描完成:新入库 {report.Upserted},清理失效 {report.Pruned},跳过 {report.Skipped},现 {MusicTrackCount} 首";
+            StatusLine = Tr.F(Lang.Status.ScanDoneFormat, report.Upserted, report.Pruned, report.Skipped, MusicTrackCount);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
             or TagLib.UnsupportedFormatException or TagLib.CorruptFileException)
         {
-            StatusLine = $"扫描失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Status.ScanFailedFormat, ex.Message);
         }
         finally
         {
@@ -238,7 +253,7 @@ public partial class MusicViewModel : ObservableObject
         Stations.Clear();
         switch (Category)
         {
-            case "专辑":
+            case CategoryAlbums:
                 foreach (var album in _db.GetAlbums()
                     .Where(a => search.Length == 0
                         || a.Album.Contains(search, StringComparison.OrdinalIgnoreCase)
@@ -247,18 +262,18 @@ public partial class MusicViewModel : ObservableObject
                     Albums.Add(new AlbumCardViewModel(album.AlbumKey, album.Album, album.Artist, album.Tracks, album.DurationMs));
                 }
 
-                StatusLine = $"{Albums.Count} 张专辑;点专辑进曲目列表。";
+                StatusLine = Tr.F(Lang.Status.AlbumsFormat, Albums.Count);
                 break;
-            case "歌手":
+            case CategoryArtists:
                 foreach (var artist in _db.GetArtists()
                     .Where(a => search.Length == 0 || a.Artist.Contains(search, StringComparison.OrdinalIgnoreCase)))
                 {
                     Artists.Add(new ArtistCardViewModel(artist.Artist, artist.Tracks, artist.Albums));
                 }
 
-                StatusLine = $"{Artists.Count} 位歌手;点歌手进曲目列表。";
+                StatusLine = Tr.F(Lang.Status.ArtistsFormat, Artists.Count);
                 break;
-            case "电台":
+            case CategoryRadio:
                 foreach (var station in _db.GetStations()
                     .Where(s => search.Length == 0
                         || s.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
@@ -273,15 +288,15 @@ public partial class MusicViewModel : ObservableObject
                     Sources.Add(new MusicSourceRow(source));
                 }
 
-                StatusLine = $"{Stations.Count} 个电台站点,{Sources.Count} 个 M3U 源;点站点即播(直播态)。";
+                StatusLine = Tr.F(Lang.Status.RadioFormat, Stations.Count, Sources.Count);
                 break;
-            case "收藏":
-                FillTracks(_db.GetFavoriteTracks(), "收藏");
+            case CategoryFavorites:
+                FillTracks(_db.GetFavoriteTracks(), Tr.R(Lang.Category.Favorites));
                 break;
             default:
                 FillTracks(search.Length == 0
                     ? _db.GetAllTracks()
-                    : _db.SearchTracks(search, 500), "全部");
+                    : _db.SearchTracks(search, 500), Tr.R(Lang.Category.All));
                 break;
         }
 
@@ -299,7 +314,7 @@ public partial class MusicViewModel : ObservableObject
             Tracks.Add(TrackRow(track));
         }
 
-        StatusLine = $"{label} {Tracks.Count} 首;双击或点 ▶ 播放。";
+        StatusLine = Tr.F(Lang.Status.ListFormat, label, Tracks.Count);
     }
 
     private MusicTrackRowViewModel TrackRow(MusicTrack track)
@@ -327,7 +342,7 @@ public partial class MusicViewModel : ObservableObject
             ? row.Track.FilePath
             : Path.Combine(_musicRoot, row.Track.FilePath);
         _playFile(row.Track.Title, fullPath);
-        StatusLine = $"正在播放:{row.Track.Title} · {row.Track.Artist}";
+        StatusLine = Tr.F(Lang.Status.PlayingFormat, row.Track.Title, row.Track.Artist);
     }
 
     /// <summary>播放上一首/下一首(当前视图列表内循环)。</summary>
@@ -366,7 +381,7 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>进专辑曲目列表(按专辑键过滤装进 Tracks,组名借位显示)。</summary>
     public async Task OpenAlbumAsync(AlbumCardViewModel album)
     {
-        Category = "全部";
+        Category = CategoryAll;
         SearchText = string.Empty;
         Tracks.Clear();
         foreach (var track in _db.GetTracksByAlbum(album.Key))
@@ -374,14 +389,14 @@ public partial class MusicViewModel : ObservableObject
             Tracks.Add(TrackRow(track));
         }
 
-        StatusLine = $"专辑「{album.Album}」{Tracks.Count} 首(艺术家 {album.Artist})。";
+        StatusLine = Tr.F(Lang.Status.AlbumOpenFormat, album.Album, Tracks.Count, album.Artist);
         await Task.CompletedTask;
     }
 
     /// <summary>进歌手曲目列表。</summary>
     public async Task OpenArtistAsync(ArtistCardViewModel artist)
     {
-        Category = "全部";
+        Category = CategoryAll;
         SearchText = string.Empty;
         Tracks.Clear();
         foreach (var track in _db.GetTracksByArtist(artist.Name))
@@ -389,7 +404,7 @@ public partial class MusicViewModel : ObservableObject
             Tracks.Add(TrackRow(track));
         }
 
-        StatusLine = $"歌手「{artist.Name}」{Tracks.Count} 首。";
+        StatusLine = Tr.F(Lang.Status.ArtistOpenFormat, artist.Name, Tracks.Count);
         await Task.CompletedTask;
     }
 
@@ -410,7 +425,7 @@ public partial class MusicViewModel : ObservableObject
             row.RefreshFavorite();
         }
 
-        StatusLine = makeFavorite ? $"已收藏 {Tracks.Count} 首" : $"已取消收藏 {Tracks.Count} 首";
+        StatusLine = Tr.F(makeFavorite ? Lang.Status.FavOnFormat : Lang.Status.FavOffFormat, Tracks.Count);
     }
 
     /// <summary>添加电台 M3U 源并拉取入库(HttpClient 拉;失败写状态行)。</summary>
@@ -420,7 +435,7 @@ public partial class MusicViewModel : ObservableObject
         var url = NewSourceUrl.Trim();
         if (url.Length == 0)
         {
-            StatusLine = "先填 M3U 地址再添加。";
+            StatusLine = Tr.R(Lang.Status.SourceUrlRequired);
             return;
         }
 
@@ -433,8 +448,8 @@ public partial class MusicViewModel : ObservableObject
             NewSourceName = string.Empty;
             NewSourceUrl = string.Empty;
             StatusLine = added >= 0
-                ? $"已添加源「{source.Name}」,拉到 {added} 个站点。"
-                : $"已添加源「{source.Name}」;本次拉取失败(网络),下次重拉再试。";
+                ? Tr.F(Lang.Status.SourceAddedFormat, source.Name, added)
+                : Tr.F(Lang.Status.SourceAddedPullFailedFormat, source.Name);
             await ReloadAsync();
         }
         finally
@@ -458,7 +473,7 @@ public partial class MusicViewModel : ObservableObject
             }
 
             await ReloadAsync();
-            StatusLine = $"重拉完成:新增 {total} 个站点。";
+            StatusLine = Tr.F(Lang.Status.PullDoneFormat, total);
         }
         finally
         {
@@ -480,7 +495,7 @@ public partial class MusicViewModel : ObservableObject
             var stations = entries
                 .Where(e => !string.IsNullOrWhiteSpace(e.Url))
                 .Select(e => (string.IsNullOrWhiteSpace(e.Name) ? e.Url : e.Name, e.Url,
-                    string.IsNullOrWhiteSpace(e.GroupTitle) ? "电台" : e.GroupTitle, source.Id))
+                    string.IsNullOrWhiteSpace(e.GroupTitle) ? Tr.R(Lang.Category.Radio) : e.GroupTitle, source.Id))
                 .ToList();
             return _db.UpsertStations(stations);
         }
@@ -496,7 +511,7 @@ public partial class MusicViewModel : ObservableObject
     {
         _db.RemoveSource(row.Source.Id);
         Sources.Remove(row);
-        StatusLine = $"已删除源「{row.Source.Name}」(站点一并清理)。";
+        StatusLine = Tr.F(Lang.Status.SourceRemovedFormat, row.Source.Name);
         _ = ReloadAsync();
     }
 
@@ -510,11 +525,19 @@ public partial class MusicViewModel : ObservableObject
     }
 }
 
-/// <summary>归组芯片:名称 + 当前组高亮。</summary>
+/// <summary>归组芯片:稳定键 + 本地化显示名 + 当前组高亮。</summary>
 public sealed partial class CategoryChipViewModel : ObservableObject
 {
-    public CategoryChipViewModel(string name) => Name = name;
+    public CategoryChipViewModel(string key, string name)
+    {
+        Key = key;
+        Name = name;
+    }
 
+    /// <summary>稳定逻辑键(all/albums/artists/radio/favorites),随语言不变。</summary>
+    public string Key { get; }
+
+    /// <summary>当前语言的显示名。</summary>
     public string Name { get; }
 
     [ObservableProperty]

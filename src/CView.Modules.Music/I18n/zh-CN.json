@@ -12,6 +12,47 @@
         "Rescan": "重扫曲库",
         "OpenWelcome": "打开欢迎页 / 换音乐库",
         "LibraryHint": "扫描读标签与时长(TagLibSharp),元数据旁挂保存,不改音频文件;电台 M3U 源在音乐页「电台」里管理。"
+      },
+      "View": {
+        "SearchPlaceholder": "搜 歌名/歌手/专辑/电台",
+        "FavoriteToggle": "♥ 收藏切换",
+        "SourceNamePlaceholder": "源名(可空)",
+        "SourceUrlPlaceholder": "M3U 地址(电台/网络音频播放列表)",
+        "AddSource": "添加并拉取",
+        "RefreshSources": "重拉全部源",
+        "EmptyHint": "曲库是空的:点「重扫曲库」把音乐文件夹里的音频入库;电台页可加 M3U 源。"
+      },
+      "Category": {
+        "All": "全部",
+        "Albums": "专辑",
+        "Artists": "歌手",
+        "Radio": "电台",
+        "Favorites": "收藏"
+      },
+      "Summary": {
+        "AlbumTracksMinutes": "{0} 首 · {1} 分钟",
+        "ArtistAlbumsTracks": "{0} 专辑 · {1} 首"
+      },
+      "Status": {
+        "Initial": "选择音乐文件夹后扫描入库;标签与时长随文件读取,不改音频。",
+        "RootMissing": "音乐根目录不存在:先在欢迎页选择文件夹。",
+        "Scanning": "扫描中…(TagLib 读标签/时长)",
+        "ScanDoneFormat": "扫描完成:新入库 {0},清理失效 {1},跳过 {2},现 {3} 首",
+        "ScanFailedFormat": "扫描失败:{0}",
+        "AlbumsFormat": "{0} 张专辑;点专辑进曲目列表。",
+        "ArtistsFormat": "{0} 位歌手;点歌手进曲目列表。",
+        "RadioFormat": "{0} 个电台站点,{1} 个 M3U 源;点站点即播(直播态)。",
+        "ListFormat": "{0} {1} 首;双击或点 ▶ 播放。",
+        "PlayingFormat": "正在播放:{0} · {1}",
+        "AlbumOpenFormat": "专辑「{0}」{1} 首(艺术家 {2})。",
+        "ArtistOpenFormat": "歌手「{0}」{1} 首。",
+        "FavOnFormat": "已收藏 {0} 首",
+        "FavOffFormat": "已取消收藏 {0} 首",
+        "SourceUrlRequired": "先填 M3U 地址再添加。",
+        "SourceAddedFormat": "已添加源「{0}」,拉到 {1} 个站点。",
+        "SourceAddedPullFailedFormat": "已添加源「{0}」;本次拉取失败(网络),下次重拉再试。",
+        "PullDoneFormat": "重拉完成:新增 {0} 个站点。",
+        "SourceRemovedFormat": "已删除源「{0}」(站点一并清理)。"
       }
     }
   }
