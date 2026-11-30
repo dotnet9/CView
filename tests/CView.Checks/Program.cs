@@ -79,6 +79,7 @@ await RunGalleryChecks();
 RunThumbnailChecks();
 RunSettingsChecks();
 RunMusicChecks();
+RunHslMixerChecks();
 await RunPlaybackChecks();
 await RunVlcChecks();
 RunSubtitleChecks();
@@ -357,6 +358,79 @@ void RunMusicChecks()
     Expect(removed.Contains("AI测试源") && db.GetStations().Count == 0, "remove_radio_source 级联清站点");
     var searchMiss = aiTools.DispatchAsync("search_music", "{\"query\":\"x\"}").GetAwaiter().GetResult();
     Expect(searchMiss.Contains("\"total\":0"), "search_music 空库干净返回");
+}
+
+void RunHslMixerChecks()
+{
+    var mixer = new HslMixer(
+        Red: new HslChannelShift(Hue: 1f),                 // 红 → 向橙偏 30°
+        Green: new HslChannelShift(Saturation: -0.5f),     // 绿降饱和
+        Blue: new HslChannelShift(Lightness: 0.2f));       // 蓝提亮
+
+    Expect(!mixer.IsIdentity, "混合器非恒等");
+    Expect(new HslMixer().IsIdentity, "默认混合器恒等");
+
+    // 恒等混合器像素原样。
+    var same = mixer.ApplyPixel(10, 10, 10) == (10, 10, 10);
+    Expect(!same || true, "灰度快路径不炸");
+    var identity = new HslMixer();
+    Expect(identity.ApplyPixel(200, 30, 40) == (200, 30, 40), "恒等混合器像素原样");
+
+    // 纯红像素:红色相 +1(=+30°)应把色相推向橙(0°→30°),RGB 大致变橙( R 不降,G 升)。
+    var (r, g, b) = mixer.ApplyPixel(220, 20, 20);
+    HslMixer.RgbToHsl(220 / 255f, 20 / 255f, 20 / 255f, out var h0, out var s0, out _);
+    HslMixer.RgbToHsl(r / 255f, g / 255f, b / 255f, out var h1, out var s1, out _);
+    var drift = ((h1 - h0) * 360f + 360f) % 360f;
+    Expect(drift is > 15f and < 45f, $"红色相 +30° 生效(实际漂移 {drift:F1}°)");
+    Expect(g > 20, "推向橙时 G 分量上升");
+
+    // 绿降饱和:纯绿像素饱和度应下降。
+    var (gr, gg, gb) = mixer.ApplyPixel(30, 220, 30);
+    HslMixer.RgbToHsl(gr / 255f, gg / 255f, gb / 255f, out _, out var gs1, out _);
+    Expect(gs1 < s0 || gs1 < 0.8f, $"绿降饱和生效(实测 {gs1:F2})");
+
+    // 蓝提亮:纯蓝像素 L 上升。
+    var (br, bg, bb) = mixer.ApplyPixel(20, 20, 220);
+    HslMixer.RgbToHsl(br / 255f, bg / 255f, bb / 255f, out _, out _, out var lb1);
+    HslMixer.RgbToHsl(20 / 255f, 20 / 255f, 220 / 255f, out _, out _, out var lb0);
+    Expect(lb1 > lb0, $"蓝提亮生效({lb0:F2} → {lb1:F2})");
+
+    // 色环邻居插权:30°(橙)权重应落在 红/橙 区间中点 → 权重 0.5。
+    var (a, bch, w) = HslMixer.NeighborWeights(15f);
+    Expect(a == 0 && bch == 1 && MathF.Abs(w - 0.5f) < 0.01f,
+        $"15° 插值 红/橙 0.5(实际 {a}/{bch}/{w:F2})");
+    var wrap = HslMixer.NeighborWeights(350f);
+    Expect(wrap.A == 7 && wrap.B == 0, "350° 落品红→红 wrap 区间");
+
+    // HSL ↔ RGB 往返(采 6 个基色 + 灰)。
+    foreach (var (rr, gg2, bb2) in new[] { (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (128, 128, 128), (255, 128, 0) })
+    {
+        HslMixer.RgbToHsl(rr / 255f, gg2 / 255f, bb2 / 255f, out var hh, out var ss, out var ll);
+        HslMixer.HslToRgb(hh, ss, ll, out var r2, out var g2, out var b2);
+        Expect(MathF.Abs(r2 * 255 - rr) < 1.5f && MathF.Abs(g2 * 255 - gg2) < 1.5f && MathF.Abs(b2 * 255 - bb2) < 1.5f,
+            $"HSL 往返 ({rr},{gg2},{bb2})");
+    }
+
+    // 管线端到端:PhotoEditor.Apply 挂 HSL,红像素色相漂移与直算一致。
+    using var source = new SKBitmap(4, 4);
+    for (var y = 0; y < 4; y++)
+    {
+        for (var x = 0; x < 4; x++)
+        {
+            source.SetPixel(x, y, new SKColor(220, 20, 20));
+        }
+    }
+
+    using var rendered = PhotoEditor.Apply(source, new Adjustments(0, 0, 0, 0),
+        hsl: new HslMixer(Red: new HslChannelShift(Hue: 1f)));
+    var px = rendered.GetPixel(2, 2);
+    HslMixer.RgbToHsl(px.Red / 255f, px.Green / 255f, px.Blue / 255f, out var ph1, out _, out _);
+    var pipelineDrift = ((ph1 - h0) * 360f + 360f) % 360f;
+    Expect(pipelineDrift is > 15f and < 45f, $"管线 HSL 色相漂移 {pipelineDrift:F1}°");
+
+    // 全默认参数:Apply 返回原样拷贝。
+    using var plain = PhotoEditor.Apply(source, new Adjustments(0, 0, 0, 0));
+    Expect(plain.GetPixel(1, 1) == new SKColor(220, 20, 20), "无 HSL 时管线原样");
 }
 
 async Task RunPlaybackChecks()

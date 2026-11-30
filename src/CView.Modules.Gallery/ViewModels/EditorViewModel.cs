@@ -66,6 +66,26 @@ public partial class EditorViewModel : ObservableObject
     [ObservableProperty]
     public partial string CubeLabel { get; private set; } = "LUT:无";
 
+    /// <summary>HSL 标签(任一通道非零显示概要)。</summary>
+    [ObservableProperty]
+    public partial string HslLabel { get; private set; } = "HSL:无";
+
+    /// <summary>当前编辑的 HSL 通道(0..7 = 红/橙/黄/绿/青/蓝/紫/品红)。</summary>
+    [ObservableProperty]
+    public partial int HslChannelIndex { get; set; }
+
+    /// <summary>当前通道色相偏移(-1..1 = ∓30°)。</summary>
+    [ObservableProperty]
+    public partial float HslHue { get; set; }
+
+    /// <summary>当前通道饱和度偏移(-1..1)。</summary>
+    [ObservableProperty]
+    public partial float HslSat { get; set; }
+
+    /// <summary>当前通道明度偏移(-1..1)。</summary>
+    [ObservableProperty]
+    public partial float HslLum { get; set; }
+
     /// <summary>操作反馈行。</summary>
     [ObservableProperty]
     public partial string StatusHint { get; set; } = string.Empty;
@@ -76,11 +96,69 @@ public partial class EditorViewModel : ObservableObject
     private bool _flipH;
     private bool _flipV;
     private CView.Core.Imaging.CubeLut? _cube;
+    private readonly CView.Core.Imaging.HslChannelShift[] _hsl =
+        new CView.Core.Imaging.HslChannelShift[8];
+
+    /// <summary>八通道名(与 HslMixer.Centers 同序)。</summary>
+    public static readonly string[] HslChannelNames = ["红", "橙", "黄", "绿", "青", "蓝", "紫", "品红"];
 
     partial void OnBrightnessChanged(float value) => QueuePreview();
     partial void OnContrastChanged(float value) => QueuePreview();
     partial void OnSaturationChanged(float value) => QueuePreview();
     partial void OnTemperatureChanged(float value) => QueuePreview();
+
+    partial void OnHslHueChanged(float value) => SaveHslChannel();
+    partial void OnHslSatChanged(float value) => SaveHslChannel();
+    partial void OnHslLumChanged(float value) => SaveHslChannel();
+
+    /// <summary>切通道:滑杆换载目标通道现值(换载写回同值,幂等)。</summary>
+    partial void OnHslChannelIndexChanged(int value)
+    {
+        var shift = _hsl[Math.Clamp(value, 0, 7)];
+        HslHue = shift.Hue;
+        HslSat = shift.Saturation;
+        HslLum = shift.Lightness;
+    }
+
+    private void SaveHslChannel()
+    {
+        if (HslChannelIndex is < 0 or > 7)
+        {
+            return;
+        }
+
+        _hsl[HslChannelIndex] = new CView.Core.Imaging.HslChannelShift(HslHue, HslSat, HslLum);
+        RefreshHslLabel();
+        QueuePreview();
+    }
+
+    private void RefreshHslLabel()
+    {
+        var touched = HslChannelNames
+            .Select((name, i) => (name, shift: _hsl[i]))
+            .Where(p => !p.shift.IsIdentity)
+            .Select(p => $"{p.name}")
+            .ToList();
+        HslLabel = touched.Count == 0 ? "HSL:无" : $"HSL:{string.Join("/", touched)}";
+    }
+
+    /// <summary>选 HSL 通道(通道芯片)。</summary>
+    [RelayCommand]
+    private void SelectHslChannel(string? name)
+    {
+        var index = Array.FindIndex(HslChannelNames, n => n == name);
+        if (index >= 0)
+        {
+            HslChannelIndex = index;
+        }
+    }
+
+    /// <summary>组装当前 HSL 混合器;全零返回 null(管线跳过像素遍历)。</summary>
+    private CView.Core.Imaging.HslMixer? BuildHsl() =>
+        _hsl.Any(shift => !shift.IsIdentity)
+            ? new CView.Core.Imaging.HslMixer(
+                _hsl[0], _hsl[1], _hsl[2], _hsl[3], _hsl[4], _hsl[5], _hsl[6], _hsl[7])
+            : null;
 
     [RelayCommand]
     private void CycleCurve()
@@ -141,6 +219,9 @@ public partial class EditorViewModel : ObservableObject
         _flipH = _flipV = false;
         _cube = null;
         CubeLabel = "LUT:无";
+        Array.Clear(_hsl);
+        HslHue = HslSat = HslLum = 0;
+        RefreshHslLabel();
         RefreshTransformLabel();
         RenderPreview();
         StatusHint = "已重置。";
@@ -152,12 +233,12 @@ public partial class EditorViewModel : ObservableObject
     {
         StatusHint = "渲染全分辨率中…";
         var source = _filePath;
-        var (adjustments, curve, transform, cube) = CurrentEdit();
+        var (adjustments, curve, transform, cube, hsl) = CurrentEdit();
         try
         {
             var target = await Task.Run(() =>
             {
-                var bytes = PhotoEditor.ApplyToPng(File.ReadAllBytes(source), adjustments, curve, transform, cube);
+                var bytes = PhotoEditor.ApplyToPng(File.ReadAllBytes(source), adjustments, curve, transform, cube, hsl);
                 var directory = Path.GetDirectoryName(source)!;
                 var stem = Path.GetFileNameWithoutExtension(source);
                 var target = Path.Combine(directory, $"{stem}-edited.png");
@@ -182,11 +263,13 @@ public partial class EditorViewModel : ObservableObject
         _previewSource.Dispose();
     }
 
-    private (Adjustments, CurvePoints?, CView.Infrastructure.Imaging.TransformOp, CView.Core.Imaging.CubeLut?) CurrentEdit() =>
+    private (Adjustments, CurvePoints?, CView.Infrastructure.Imaging.TransformOp,
+        CView.Core.Imaging.CubeLut?, CView.Core.Imaging.HslMixer?) CurrentEdit() =>
         (new Adjustments(Brightness, Contrast, Saturation, Temperature),
          _curveIndex == 0 ? null : CurvePoints.Lift(_curveIndex == 1 ? 0.6f : -0.6f),
          new CView.Infrastructure.Imaging.TransformOp(_rotationQuarter, _flipH, _flipV),
-         _cube);
+         _cube,
+         BuildHsl());
 
     /// <summary>滑杆连发事件:150ms 去抖再渲染。</summary>
     private void QueuePreview()
@@ -203,8 +286,8 @@ public partial class EditorViewModel : ObservableObject
 
     private void RenderPreview()
     {
-        var (adjustments, curve, transform, cube) = CurrentEdit();
-        using var rendered = PhotoEditor.Apply(_previewSource, adjustments, curve, transform, cube);
+        var (adjustments, curve, transform, cube, hsl) = CurrentEdit();
+        using var rendered = PhotoEditor.Apply(_previewSource, adjustments, curve, transform, cube, hsl);
         using var data = rendered.Encode(SKEncodedImageFormat.Png, 90);
         Preview = new Bitmap(new MemoryStream(data.ToArray()));
     }
