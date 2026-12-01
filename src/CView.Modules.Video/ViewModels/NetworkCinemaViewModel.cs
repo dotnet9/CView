@@ -114,6 +114,9 @@ public partial class NetworkCinemaViewModel : ObservableObject
     private readonly NetworkCinemaDatabase _db;
     private readonly ResourceDatabase _sources;
     private readonly SettingsStore _settings;
+
+    /// <summary>设置存储(产品分文件;连播等播放偏好直读)。</summary>
+    public SettingsStore Settings => _settings;
     private readonly PlaybackProgressStore _playback;
     private readonly SemaphoreSlim _posterGate = new(4, 4);
     private readonly ConcurrentDictionary<string, Bitmap?> _posterCache = new();

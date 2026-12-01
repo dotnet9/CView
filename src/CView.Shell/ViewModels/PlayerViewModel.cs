@@ -37,7 +37,8 @@ public partial class PlayerViewModel : ObservableObject
         long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
         Func<VideoPlayerSession>? vlcFactory = null,
         IReadOnlyDictionary<string, string>? headers = null,
-        bool introAutoSkip = true)
+        bool introAutoSkip = true,
+        bool autoNext = true)
     {
         _session = session;
         _vlcFactory = vlcFactory;
@@ -48,20 +49,21 @@ public partial class PlayerViewModel : ObservableObject
         IsLive = isLive;
         Headers = headers;
         IntroAutoSkip = introAutoSkip;
+        AutoNext = autoNext;
     }
 
     /// <summary>静态工厂:按片源路由内核。直播/带请求头/forceVlc 固定 libvlc,其余走 PlaybackRouter。</summary>
     public static async Task<PlayerViewModel> CreateAsync(Func<VideoPlayerSession> vlcFactory, string title,
         Uri source, long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
         bool forceVlc = false, IReadOnlyDictionary<string, string>? headers = null,
-        bool introAutoSkip = true)
+        bool introAutoSkip = true, bool autoNext = true)
     {
         var needsVlc = forceVlc || isLive || headers is { Count: > 0 };
         var session = needsVlc
             ? vlcFactory()
             : await PlaybackRouter.OpenAsync(source, isLive, vlcFactory);
         return new PlayerViewModel(session, title, source, resumeMs, persist, isLive, vlcFactory, headers,
-            introAutoSkip);
+            introAutoSkip, autoNext);
     }
 
     public IPlaybackSession Session => _session;
@@ -388,6 +390,7 @@ public partial class PlayerViewModel : ObservableObject
         }
 
         AutoPickSubtitle();
+        TickAutoNext(timeMs, lengthMs);
     }
 
     // —— 字幕中文偏好自动选轨(M43):起播后轨名就绪即按 简>繁>中>英 自动选中一次 ——
@@ -424,6 +427,58 @@ public partial class PlayerViewModel : ObservableObject
         {
             _introAutoSkipped = true;
             _session.TimeMs = (long)(_introEnd * 1000);
+        }
+    }
+
+    // —— 下一集(M44):挂上后片尾出现「下一集」按钮,设置开着时播完自动连播 ——
+
+    private Func<Task>? _playNext;
+    private string? _nextTitle;
+    private bool _autoNextTriggered;
+
+    /// <summary>自动连播(设置 AutoNextEpisode,默认开)。</summary>
+    public bool AutoNext { get; set; } = true;
+
+    /// <summary>「下一集」按钮可见性:挂了下一集且播到最后一分钟。</summary>
+    [ObservableProperty]
+    public partial bool ShowNextEpisode { get; private set; }
+
+    /// <summary>下一集按钮标题(分集名)。</summary>
+    [ObservableProperty]
+    public partial string NextEpisodeTitle { get; private set; } = string.Empty;
+
+    /// <summary>挂下一集:标题 + 打开回调(回调里关当前窗、起新播放器)。</summary>
+    public void AttachNext(string nextTitle, Func<Task> playNext)
+    {
+        _nextTitle = nextTitle;
+        _playNext = playNext;
+        NextEpisodeTitle = nextTitle;
+    }
+
+    /// <summary>手动切下一集。</summary>
+    [RelayCommand]
+    private async Task PlayNextEpisodeAsync()
+    {
+        if (_playNext is not null)
+        {
+            _autoNextTriggered = true; // 手动触发后,自动连播不再重复触发。
+            await _playNext();
+        }
+    }
+
+    private void TickAutoNext(long timeMs, long lengthMs)
+    {
+        if (_playNext is null)
+        {
+            return;
+        }
+
+        var remaining = lengthMs > 0 ? lengthMs - timeMs : long.MaxValue;
+        ShowNextEpisode = remaining < 60_000;
+        if (AutoNext && !_autoNextTriggered && lengthMs > 0 && timeMs >= lengthMs - 800)
+        {
+            _autoNextTriggered = true;
+            _ = _playNext();
         }
     }
 

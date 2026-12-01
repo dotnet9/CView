@@ -67,6 +67,28 @@ public partial class NetworkCinemaView : UserControl
         };
     }
 
+    /// <summary>挂下一集(M44):分集点击时算好相邻集,播放窗口创建后附上;自动连播设置直读 cvideo 配置。</summary>
+    private (string Title, Func<Task> Play)? _pendingNext;
+
+    private void OnEpisodeClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is null || sender is not Avalonia.Controls.Button { DataContext: NCEpisodeItem episode })
+        {
+            return;
+        }
+
+        var episodes = _vm.Episodes;
+        var index = episodes.IndexOf(episode);
+        _pendingNext = null;
+        if (index >= 0 && index + 1 < episodes.Count)
+        {
+            var next = episodes[index + 1];
+            _pendingNext = (next.Episode.Title, (Func<Task>)(() => { _vm.PlayEpisode(next); return Task.CompletedTask; }));
+        }
+
+        _vm.PlayEpisode(episode);
+    }
+
     /// <summary>网页源播放窗口:带请求头起播(进度暂不落库,网页源键与 CMS 不同构)。</summary>
     private async Task OpenWebPlayerAsync(string title, Uri source,
         IReadOnlyDictionary<string, string> headers, Window window)
@@ -104,14 +126,6 @@ public partial class NetworkCinemaView : UserControl
     }
 
     private void OnCloseDetailClicked(object? sender, RoutedEventArgs e) => _vm!.Selected = null;
-
-    private void OnEpisodeClicked(object? sender, RoutedEventArgs e)
-    {
-        if (_vm is not null && sender is Avalonia.Controls.Button { DataContext: NCEpisodeItem episode })
-        {
-            _vm.PlayEpisode(episode);
-        }
-    }
 
     /// <summary>搜索框回车。</summary>
     private void OnSearchSubmitted(object? sender, RoutedEventArgs e)
@@ -163,7 +177,14 @@ public partial class NetworkCinemaView : UserControl
         }
 
         var player = await PlayerViewModel.CreateAsync(Vm.PlayerFactory, title, source,
-            persist: (position, duration) => Vm.SaveProgress(progressKey, position, duration));
+            persist: (position, duration) => Vm.SaveProgress(progressKey, position, duration),
+            autoNext: Vm.Settings.Load().AutoNextEpisode);
+        if (_pendingNext is { } next)
+        {
+            _pendingNext = null;
+            player.AttachNext(next.Title, next.Play);
+        }
+
         _ = new PlayerWindow(player).ShowDialog(window);
     }
 }

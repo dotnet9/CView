@@ -27,7 +27,8 @@ public sealed record AppSettings(
     string? AiRolePrompt = null,
     bool AiPlanMode = true,
     string? Language = null,
-    bool IntroAutoSkip = true)
+    bool IntroAutoSkip = true,
+    bool AutoNextEpisode = true)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];

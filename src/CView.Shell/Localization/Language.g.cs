@@ -158,6 +158,7 @@ public static class Language
         public const string Close = "Localization.CView_Shell.Player.Close";
         public const string LiveBadge = "Localization.CView_Shell.Player.LiveBadge";
         public const string LiveEdgeHint = "Localization.CView_Shell.Player.LiveEdgeHint";
+        public const string NextEpisode = "Localization.CView_Shell.Player.NextEpisode";
         public const string NoLiveWindowHint = "Localization.CView_Shell.Player.NoLiveWindowHint";
         public const string PipEnter = "Localization.CView_Shell.Player.PipEnter";
         public const string PipExit = "Localization.CView_Shell.Player.PipExit";
