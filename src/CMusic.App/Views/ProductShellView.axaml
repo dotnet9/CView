@@ -9,7 +9,7 @@
                x:Class="CMusic.App.Views.ProductShellView"
                x:DataType="vm:MusicAppViewModel">
 
-  <!-- 晰聆壳 = 数据驱动侧栏 + 本产品模块面板(常驻,按导航切可见)。 -->
+  <!-- 卡带壳 = 数据驱动侧栏 + 本产品模块面板(常驻,按导航切可见)。 -->
   <Grid>
     <Grid ColumnDefinitions="248,*">
 
@@ -49,7 +49,7 @@
             IsVisible="{Binding IsAiDockOpen}" ZIndex="90">
       <Grid RowDefinitions="Auto,*,Auto" Margin="10,8,10,10">
         <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,6">
-          <Button DockPanel.Dock="Right" Content="✕" Variant="Ghost"
+          <arc:Button DockPanel.Dock="Right" Content="✕" Variant="Ghost"
                   Command="{Binding CloseAiDockCommand}" ToolTip.Tip="收起" />
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <lucide:LucideIcon Kind="Sparkles" Size="16" VerticalAlignment="Center"

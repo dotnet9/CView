@@ -1,9 +1,9 @@
 {
   "id": "cmusic",
   "brand": "CMusic",
-  "chineseName": "晰聆",
+  "chineseName": "卡带",
   "windowTitle": "本地优先的音乐库",
-  "welcomeTagline": "把声音，听清楚 · 本地优先 · 不迁移、不上传、免账号",
+  "welcomeTagline": "自己的歌，自己收着 · 本地优先 · 不迁移、不上传、免账号",
   "welcomeOpenLabel": "📁  打开音乐库",
   "welcomeCreateLabel": "✨  新建音乐库",
   "welcomeHint": "选择一个音乐文件夹扫描入库;电台 M3U 源随时添加,元数据旁挂,不改音频。",

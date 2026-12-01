@@ -3,7 +3,7 @@
 <plist version="1.0">
   <dict>
     <key>CFBundleDisplayName</key>
-    <string>晰映</string>
+    <string>包场</string>
     <key>CFBundleIdentifier</key>
     <string>com.dotnet9.cvideo</string>
     <key>CFBundleShortVersionString</key>

@@ -8,11 +8,11 @@
 
 | 产品 | 定位 | 模块 | MCP 端口 | 主色 |
 | --- | --- | --- | --- | --- |
-| **晰照 CViewer** | 相册(持续加强) | 图库(照片/视频/相簿/人脸/场景/端侧智能) | 17900 | 晨青 #17A88F |
-| **晰映 CVideo** | 影视 | 影院 / 网络影院 / 网络资源 / 网络电视 | 17910 | 绛紫 #6A48E8 |
-| **晰聆 CMusic** | 音乐 | 本地曲库(TagLib 标签)/ 电台 M3U 源容器 | 17920 | 珊瑚绯 #E85570 |
+| **相纸 CViewer** | 相册(持续加强) | 图库(照片/视频/相簿/人脸/场景/端侧智能) | 17900 | 晨青 #17A88F |
+| **包场 CVideo** | 影视 | 影院 / 网络影院 / 网络资源 / 网络电视 | 17910 | 绛紫 #6A48E8 |
+| **卡带 CMusic** | 音乐 | 本地曲库(TagLib 标签)/ 电台 M3U 源容器 | 17920 | 珊瑚绯 #E85570 |
 
-中文名走「晰」字辈(晰照/晰映/晰聆,与套件晰览同源、音近 C;已搜索查重无同名应用),slogan 统一句式——晰照「把光阴,看清楚」/ 晰映「把片海,看清楚」/ 晰聆「把声音,听清楚」。品牌标识在 `brand/{cviewer,cvideo,cmusic}/`(白「C」取景弧家族,中心为取景框/播放键/声波,由 `tools/make-product-icons` 生成)。每个产品都带 AI 助手与 MCP 服务(工具面按产品模块划分:CViewer=图库 36 件、CVideo=影院/资源/电视 31 件、CMusic=音乐 10 件);数据目录共享(`%LOCALAPPDATA%\CView`),设置按产品分文件,零迁移。
+中文名走「日常物件」路线(相纸/包场/卡带,像小米一样用过日子的词,零解码好记;已搜索查重无同名应用),家族感由英文 C 前缀与三色/取景弧承担,slogan——相纸「照片,像印在纸上一样留着」/ 包场「整座影院,只放给你」/ 卡带「自己的歌,自己收着」。品牌标识在 `brand/{cviewer,cvideo,cmusic}/`(白「C」取景弧家族,中心为取景框/播放键/声波,由 `tools/make-product-icons` 生成)。每个产品都带 AI 助手与 MCP 服务(工具面按产品模块划分:CViewer=图库 36 件、CVideo=影院/资源/电视 31 件、CMusic=音乐 10 件);数据目录共享(`%LOCALAPPDATA%\CView`),设置按产品分文件,零迁移。
 
 
 ## 分层
@@ -100,4 +100,4 @@ dotnet build src/CViewer.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包
 - [x] M35 单仓拆三产品:CViewer(相册)/CVideo(影视)/CMusic(音乐)各自薄壳 exe,共享 Core/Playback/Content/Infrastructure/Shell 功能分层;网盘模块(WebDAV/SMB/阿里云盘)整体移除(CloudCache 目录名保留给人脸裁剪);AI 助手与 MCP 服务按产品划分工具面(AiToolModule 登记 77 件:CViewer 图库 36/CVideo 影视+资源+电视 31/CMusic 音乐 10,fast 27/standard 45/deep 77,高危 7);数据目录共享零迁移,设置按产品分文件(settings.cviewer|cvideo|cmusic.json 旧 settings.json 回落),MCP 端口 17900/17910/17920 审计文件随产品拆分;CMusic 首版(TagLibSharp 标签扫描/专辑歌手归组/播放队列/电台 M3U 源容器,iptv-org 音乐台内置源 curl 实测后内置);MCP 移动端解耦(AspNetCore Kestrel 宿主桌面专属,移动端同签名 stub,三产品 Android 批编译全过);NuGet 同步升级(TKCode.Arc preview.8/SkiaSharp 4.158.0/TagLibSharp 2.3.0);Checks 新增 RunMusicChecks;Snaps 三产品 56 快照;build.ps1 三包
 - [x] M36 相册深水区:编辑器 HSL 八色分通道混合器(红/橙/黄/绿/青/蓝/紫/品红独立色相 ∓30°/饱和/明度,色环邻居插权平滑过渡;管线矩阵/LUT→cube→HSL→几何;8 通道芯片+三滑杆)+框选裁剪(预览拖拽画归一化矩形,几何后所见即所得坐标系,另存生效)+编辑器交互自动化进 Snaps(HSL 芯片真实点击/滑杆/裁剪拖拽三断言,57 快照全绿)
 - [x] M37 AI 工作台一期(对标上游 2.2/2.3):模块开关成为 AI 能力边界(运行时开关收窄候选集+系统提示词只列已开启模块+被关模块工具调用拒绝并给开启路径);ask_user 追问工具(带 2-4 选项问卡,点选/自由输入续跑,恒在候选豁免模块过滤);角色提示词(设置页 ≤800 字,请求组装在前);输入历史 ↑↓ 翻查(草稿暂存)与停止生成(保留半截回答,原提问放回输入框);工具目录 78 件(fast 28/standard 46/deep 78);Snaps 新增 8 项能力边界/ask_user 断言共 22 项交互检查
-- [x] M37.5 本地模型按产品智能推荐:硬件实时探测(nvidia-smi/显卡注册表读显存与型号,GC 读内存;探测失败退 CPU 估算)+LocalLlmAdvisor 纯逻辑适配判定(GPU 加速/CPU 可跑偏慢/资源不足,经验系数含 KV 缓存随上下文修正)+设置页硬件行与档位徽标(★ 推荐);按产品预选推荐档(晰照 Qwen3-VL 4B/晰映 Qwen2.5-VL 3B/晰聆 Qwen2.5 1.5B,首次使用自动选)+Checks 新增 RunLocalLlmAdvisorChecks(家用 4070/核显笔记本/低配三档硬断言+真机探测冒烟)
+- [x] M37.5 本地模型按产品智能推荐:硬件实时探测(nvidia-smi/显卡注册表读显存与型号,GC 读内存;探测失败退 CPU 估算)+LocalLlmAdvisor 纯逻辑适配判定(GPU 加速/CPU 可跑偏慢/资源不足,经验系数含 KV 缓存随上下文修正)+设置页硬件行与档位徽标(★ 推荐);按产品预选推荐档(相纸 Qwen3-VL 4B/包场 Qwen2.5-VL 3B/卡带 Qwen2.5 1.5B,首次使用自动选)+Checks 新增 RunLocalLlmAdvisorChecks(家用 4070/核显笔记本/低配三档硬断言+真机探测冒烟)

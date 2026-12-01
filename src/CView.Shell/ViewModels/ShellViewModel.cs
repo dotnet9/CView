@@ -34,7 +34,7 @@ public sealed record ShellProduct(
     /// <summary>产品中文展示名(窗口标题/欢迎页/设备桌面名)。</summary>
     public string ChineseName { get; init; } = string.Empty;
 
-    /// <summary>按产品需求预选的本地模型档(晰照 4B-VL / 智映 3B-VL / 智聆 1.5B;首次使用自动选)。</summary>
+    /// <summary>按产品需求预选的本地模型档(相纸 4B-VL / 包场 3B-VL / 卡带 1.5B;首次使用自动选)。</summary>
     public string RecommendedModelId { get; init; } = string.Empty;
 
     /// <summary>产品主题种子色(晨青/绛紫/珊瑚),Arc WithTheme 的 accent。</summary>

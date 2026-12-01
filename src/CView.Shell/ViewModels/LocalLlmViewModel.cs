@@ -103,7 +103,7 @@ public partial class LocalLlmViewModel : ObservableObject
         var preferred = app.LocalLlmModel;
         if (string.IsNullOrWhiteSpace(preferred) && !string.IsNullOrWhiteSpace(_main.Product.RecommendedModelId))
         {
-            // 首次使用:按产品需求预选推荐档(晰照 4B-VL / 智映 3B-VL / 智聆 1.5B)。
+            // 首次使用:按产品需求预选推荐档(相纸 4B-VL / 包场 3B-VL / 卡带 1.5B)。
             preferred = _main.Product.RecommendedModelId;
         }
 
