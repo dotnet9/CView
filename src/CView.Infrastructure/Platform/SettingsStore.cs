@@ -26,7 +26,8 @@ public sealed record AppSettings(
     bool McpRequireConfirmation = true,
     string? AiRolePrompt = null,
     bool AiPlanMode = true,
-    string? Language = null)
+    string? Language = null,
+    bool IntroAutoSkip = true)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];

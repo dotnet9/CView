@@ -36,7 +36,8 @@ public partial class PlayerViewModel : ObservableObject
     public PlayerViewModel(IPlaybackSession session, string title, Uri source,
         long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
         Func<VideoPlayerSession>? vlcFactory = null,
-        IReadOnlyDictionary<string, string>? headers = null)
+        IReadOnlyDictionary<string, string>? headers = null,
+        bool introAutoSkip = true)
     {
         _session = session;
         _vlcFactory = vlcFactory;
@@ -46,18 +47,21 @@ public partial class PlayerViewModel : ObservableObject
         Persist = persist;
         IsLive = isLive;
         Headers = headers;
+        IntroAutoSkip = introAutoSkip;
     }
 
     /// <summary>静态工厂:按片源路由内核。直播/带请求头/forceVlc 固定 libvlc,其余走 PlaybackRouter。</summary>
     public static async Task<PlayerViewModel> CreateAsync(Func<VideoPlayerSession> vlcFactory, string title,
         Uri source, long resumeMs = 0, Action<long, long>? persist = null, bool isLive = false,
-        bool forceVlc = false, IReadOnlyDictionary<string, string>? headers = null)
+        bool forceVlc = false, IReadOnlyDictionary<string, string>? headers = null,
+        bool introAutoSkip = true)
     {
         var needsVlc = forceVlc || isLive || headers is { Count: > 0 };
         var session = needsVlc
             ? vlcFactory()
             : await PlaybackRouter.OpenAsync(source, isLive, vlcFactory);
-        return new PlayerViewModel(session, title, source, resumeMs, persist, isLive, vlcFactory, headers);
+        return new PlayerViewModel(session, title, source, resumeMs, persist, isLive, vlcFactory, headers,
+            introAutoSkip);
     }
 
     public IPlaybackSession Session => _session;
@@ -225,6 +229,7 @@ public partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     public void Stop()
     {
+        _introCts?.Cancel();
         _session.Stop();
         PositionLabel = "00:00 / 00:00";
         SeekValue = 0;
@@ -324,6 +329,73 @@ public partial class PlayerViewModel : ObservableObject
             LiveLabel = length <= 0 || length - time < 15_000
                 ? Tr.R(Lang.Player.LiveBadge)
                 : Tr.F(Lang.Player.TimeshiftFormat, Format(length - time));
+        }
+
+        TickIntroSkip(time, length);
+    }
+
+    // —— 片头跳过(M42):本地文件后台 ffmpeg silencedetect 探测,自动/手动跳到片头结束 ——
+
+    private double _introEnd;
+    private bool _introAnalysisStarted;
+    private bool _introAutoSkipped;
+    private CancellationTokenSource? _introCts;
+
+    /// <summary>自动跳过片头(设置可关;仅控制自动,手动按钮恒可用)。</summary>
+    public bool IntroAutoSkip { get; set; } = true;
+
+    /// <summary>「跳过片头」按钮可见性:探测到片头且当前位置仍在片头内。</summary>
+    [ObservableProperty]
+    public partial bool ShowSkipIntro { get; private set; }
+
+    private void TickIntroSkip(long timeMs, long lengthMs)
+    {
+        if (!_introAnalysisStarted && Source.IsFile && !IsLive && lengthMs > 60_000
+            && CView.Playback.Ffmpeg.FfmpegPaths.Resolve() is { } paths)
+        {
+            _introAnalysisStarted = true;
+            _introCts = new CancellationTokenSource();
+            var cts = _introCts;
+            var mediaPath = Source.LocalPath;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var result = await CView.Playback.Ffmpeg.IntroSkipper.AnalyzeAsync(
+                        paths, mediaPath, lengthMs / 1000.0, cts.Token);
+                    if (result?.IntroEnd is { } end)
+                    {
+                        _introEnd = end;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception)
+                {
+                    // 探测失败静默:跳过是增强,不挡播放。
+                }
+            }, cts.Token);
+        }
+
+        var timeSec = timeMs / 1000.0;
+        ShowSkipIntro = _introEnd > 0 && !_introAutoSkipped && timeSec < _introEnd - 0.5;
+        if (IntroAutoSkip && !_introAutoSkipped && _introEnd > 0 && IsPlaying
+            && timeMs < (long)(_introEnd * 1000) - 250)
+        {
+            _introAutoSkipped = true;
+            _session.TimeMs = (long)(_introEnd * 1000);
+        }
+    }
+
+    /// <summary>手动跳过片头(自动跳过关闭时同样可用)。</summary>
+    [RelayCommand]
+    private void SkipIntro()
+    {
+        if (_introEnd > 0)
+        {
+            _introAutoSkipped = true;
+            _session.TimeMs = (long)(_introEnd * 1000);
         }
     }
 

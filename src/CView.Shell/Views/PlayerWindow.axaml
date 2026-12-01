@@ -79,6 +79,9 @@
                 PointerPressed="OnSeekPointerPressed"
                 PointerReleased="OnSeekPointerReleased" />
         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+          <!-- 片头跳过(M42):探测到片头且仍在片头内时出现 -->
+          <arc:Button Content="{codewf:I18n Localization.CView_Shell.Player.SkipIntro}"
+                  Command="{Binding SkipIntroCommand}" IsVisible="{Binding ShowSkipIntro}" />
           <arc:Button x:Name="MuteButton" Content="{Binding MuteLabel}" Width="40"
                   Command="{Binding ToggleMuteCommand}" />
           <arc:Slider Width="90" Minimum="0" Maximum="1" Value="{Binding Volume}"

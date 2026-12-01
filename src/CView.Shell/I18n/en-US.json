@@ -158,7 +158,8 @@
         "PipEnter": "⧉ PiP",
         "PipExit": "⤢ Exit PiP",
         "ToLive": "Back to live",
-        "Close": "Close"
+        "Close": "Close",
+        "SkipIntro": "⏭ Skip Intro"
       },
       "Welcome": {
         "WizardHint": "Pick the modules you need; you can park or restore them anytime in Settings.",

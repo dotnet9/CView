@@ -158,7 +158,8 @@
         "PipEnter": "⧉ 画中画",
         "PipExit": "⤢ 退出画中画",
         "ToLive": "回到直播",
-        "Close": "关闭"
+        "Close": "关闭",
+        "SkipIntro": "⏭ 跳过片头"
       },
       "Welcome": {
         "WizardHint": "把需要的模块拾进来;之后随时能在设置里放下或拾回。",

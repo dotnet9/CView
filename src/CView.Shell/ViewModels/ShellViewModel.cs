@@ -703,7 +703,8 @@ public partial class ShellViewModel : ObservableObject
         Action<long, long>? persist, bool forceVlc = false)
     {
         var player = await PlayerViewModel.CreateAsync(
-            _playerFactory, title, source, resume, persist, forceVlc: forceVlc);
+            _playerFactory, title, source, resume, persist, forceVlc: forceVlc,
+            introAutoSkip: Settings.Load().IntroAutoSkip);
         PlayerReady?.Invoke(this, player);
     }
 

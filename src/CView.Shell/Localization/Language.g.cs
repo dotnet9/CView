@@ -162,6 +162,7 @@ public static class Language
         public const string PipEnter = "Localization.CView_Shell.Player.PipEnter";
         public const string PipExit = "Localization.CView_Shell.Player.PipExit";
         public const string ShiftBackHint = "Localization.CView_Shell.Player.ShiftBackHint";
+        public const string SkipIntro = "Localization.CView_Shell.Player.SkipIntro";
         public const string Subtitle = "Localization.CView_Shell.Player.Subtitle";
         public const string SubtitleFormat = "Localization.CView_Shell.Player.SubtitleFormat";
         public const string SubtitleInternal = "Localization.CView_Shell.Player.SubtitleInternal";
