@@ -125,6 +125,7 @@ await RunPlaybackRouteChecks();
 RunLocalLlmChecks();
 await RunMcpChecks();
 RunLocalizationChecks();
+RunArchitectureChecks();
 
 if (failures.Count == 0)
 {
@@ -287,6 +288,119 @@ void RunLocalizationChecks()
     CView.Shell.Localization.LangBootstrap.SetCulture("zh-CN");
     Expect(mgr.GetResource(CView.Modules.Music.Localization.Language.Settings.Rescan) == "重扫曲库",
         "Music 切回 zh-CN");
+}
+
+void RunArchitectureChecks()
+{
+    // 工程边界断言:依赖矩阵 + 包纯净度 + 共享层产品名零泄漏 + 模块零互引。
+    // 这是「可拆性」的机器化守门:任何越界引用直接红,保证将来按层拆仓可快速执行。
+    var root = new DirectoryInfo(AppContext.BaseDirectory);
+    for (var i = 0; i < 8 && root is not null; i++)
+    {
+        if (File.Exists(Path.Combine(root.FullName, "CView.slnx")))
+        {
+            break;
+        }
+        root = root.Parent;
+    }
+    if (root is null)
+    {
+        Expect(false, "架构检查:未定位仓库根(CView.slnx)");
+        return;
+    }
+
+    var src = Path.Combine(root.FullName, "src");
+    var matrix = new Dictionary<string, string[]>
+    {
+        ["CView.Core"] = [],
+        ["CView.Playback"] = ["CView.Core"],
+        ["CView.Content"] = ["CView.Core", "CView.Playback"],
+        ["CView.Infrastructure"] = ["CView.Core", "CView.Playback", "CView.Content"],
+        ["CView.Shell"] = ["CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure"],
+        ["CView.Modules.Gallery"] = ["CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure", "CView.Shell"],
+        ["CView.Modules.Video"] = ["CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure", "CView.Shell"],
+        ["CView.Modules.Music"] = ["CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure", "CView.Shell"],
+        ["CViewer.App"] = ["CView.Shell", "CView.Modules.Gallery"],
+        ["CVideo.App"] = ["CView.Shell", "CView.Modules.Video"],
+        ["CMusic.App"] = ["CView.Shell", "CView.Modules.Music"],
+    };
+
+    foreach (var (project, allowed) in matrix)
+    {
+        var csproj = Path.Combine(src, project, project + ".csproj");
+        if (!File.Exists(csproj))
+        {
+            Expect(false, $"架构检查:缺少工程 {project}");
+            continue;
+        }
+
+        var xml = System.Xml.Linq.XDocument.Load(csproj);
+        foreach (var reference in xml.Descendants("ProjectReference"))
+        {
+            var name = Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value);
+            Expect(allowed.Contains(name), $"架构检查:{project} 越界引用 {name}(依赖矩阵)");
+        }
+    }
+
+    // 包纯净度:领域/解析/平台层禁 UI 与媒体内核包(Playback 是媒体内核边界,不受限)。
+    var packageBans = new Dictionary<string, string[]>
+    {
+        ["CView.Core"] = ["Avalonia", "TKCode.Arc", "LibVLCSharp"],
+        ["CView.Content"] = ["Avalonia", "TKCode.Arc"],
+        ["CView.Infrastructure"] = ["Avalonia", "TKCode.Arc"],
+    };
+    foreach (var (project, banned) in packageBans)
+    {
+        var text = File.ReadAllText(Path.Combine(src, project, project + ".csproj"));
+        foreach (var package in banned)
+        {
+            Expect(!text.Contains($"Include=\"{package}"), $"架构检查:{project} 引入 {package}*(禁 UI/内核包)");
+        }
+    }
+
+    // 共享层源码零产品名(注释豁免);模块零互引。
+    var shared = new[] { "CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure", "CView.Shell" };
+    var products = new[] { "CViewer", "CVideo", "CMusic" };
+    var modules = new[] { "CView.Modules.Gallery", "CView.Modules.Video", "CView.Modules.Music" };
+    foreach (var project in shared)
+    {
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(src, project), "*.*", SearchOption.AllDirectories))
+        {
+            if (!file.EndsWith(".cs") && !file.EndsWith(".axaml") || file.Contains("obj") || file.Contains("bin"))
+            {
+                continue;
+            }
+
+            foreach (var (line, index) in File.ReadLines(file).Select((l, i) => (l, i)))
+            {
+                var code = line.Contains("//") ? line[..line.IndexOf("//")] : line;
+                foreach (var product in products)
+                {
+                    if (code.Contains(product))
+                    {
+                        Expect(false, $"架构检查:共享层泄漏产品名 {product}({Path.GetRelativePath(src, file)}:{index + 1})");
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    foreach (var project in modules)
+    {
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(src, project), "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains("obj") || file.Contains("bin"))
+            {
+                continue;
+            }
+            var text = File.ReadAllText(file);
+            foreach (var other in modules.Where(m => m != project))
+            {
+                Expect(!text.Contains(other), $"架构检查:模块互引 {Path.GetFileName(project)} → {other}");
+            }
+        }
+    }
 }
 
 void RunMusicChecks()

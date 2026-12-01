@@ -1,0 +1,70 @@
+# 工程划分与可拆性宪章
+
+三个产品(CViewer 晰照 / CVideo 晰映 / CMusic 晰聆)同仓共养一套平台。本文是工程边界的**契约**:
+哪些层允许依赖什么、产品接缝在哪里、什么行为算越界(Checks 自动断言,越界即红)、
+以及触发拆分时如何按周执行。
+
+## 分层与依赖矩阵
+
+```
+产品薄壳   CViewer.App / CVideo.App / CMusic.App      (product.json + 入口类,零业务逻辑)
+功能层     CView.Modules.Gallery / Video / Music       (各产品领域功能,模块间零互引)
+共享UI层   CView.Shell                                 (壳架/AI助手/本地模型/MCP/播放器窗口/i18n引导)
+平台服务   CView.Infrastructure                        (AI工具目录/各库Database/扫描/备份/硬件探测)
+解析层     CView.Content                               (M3U/CMS/网页目录/字幕等外部格式解析)
+媒体内核   CView.Playback                              (libvlc/ffmpeg 封装,唯一允许碰内核的层)
+领域层     CView.Core                                  (成像/匹配/媒体记录,纯计算零依赖)
+测试       CView.Checks / CView.Snaps                  (集成点,允许引用一切)
+```
+
+依赖只准向下,**矩阵以 `tests/CView.Checks/Program.cs → RunArchitectureChecks` 为唯一事实源**:
+
+- Core:无项目引用;禁 Avalonia / TKCode.Arc / LibVLCSharp 任何包
+- Playback:→ Core;允许 LibVLCSharp(媒体内核边界)
+- Content:→ Core, Playback;禁 UI 包
+- Infrastructure:→ Core, Playback, Content;禁 UI 包
+- Shell:→ 四个共享层;**永不**引用任何 Module
+- Modules.*:→ 共享五层;**模块互引零容忍**(横向协作只经 Shell)
+- 宿主:→ Shell + **仅自家** Module
+
+额外红线:`Core/Content/Infrastructure/Shell` 的 .cs/.axaml 源码(注释除外)不得出现
+`CViewer`/`CVideo`/`CMusic` 字样——产品身份只经 `ShellProduct` 配置对象进入共享层。
+
+## 产品接缝点(拆分时的切割线)
+
+所有"因产品而异"的东西都必须落在以下接缝,禁止在共享层写产品分支:
+
+| 接缝 | 载体 |
+|---|---|
+| 产品身份 | `brand/<id>/product.json`(中文名/slogan/主题色/模块集/MCP 端口/向导标签),`ShellProductFileLoader` 加载,用户数据目录可覆盖 |
+| 设置文件 | `settings.<id>.json`(旧 settings.json 首启回落迁移) |
+| MCP 端口/审计 | 17900/17910/17920,审计文件随产品拆分 |
+| AI 工具面 | `AiToolSpec.Module` 登记 + 宿主 `ProductToolModules()` 声明边界,助手候选与 MCP ListTools 按此过滤 |
+| 模块开关 | `ShellProduct.AlwaysModules / OptionalModules` + `AppSettings.EnabledModules` |
+| 数据库门控 | `LibrarySession` 按产品建库(只跳过创建,绝不删已有库) |
+| i18n | 四库各自 `Localization/ + I18n/`,宿主输出按 `I18n/<项目名>/` 子目录防覆盖 |
+| 品牌/图标 | `brand/<id>/`(logo.svg/png/ico 由 tools/make-product-icons 生成) |
+
+## 模块键注册表
+
+`gallery` `tv` `cinema` `resources` `netcinema` `ai` `music`——模块键是**数据**不是逻辑:
+导航项、模块开关、AI 工具面、数据库门控都以字符串键对齐;新增模块先在此注册,
+再加进 `AppSettings.AllModules` 默认集,禁止在共享层按模块键写 if/switch 业务分支
+(键路由表除外,如 `SetEnableOf`)。
+
+## 拆分手册(触发器出现时执行)
+
+**触发器**(任一成立才启动拆分,否则单仓):
+产品要独立运营(issue 区/发布节奏分家)/ 外部协作者只参与单一产品 /
+某产品需要独占重依赖 / 共享层冻结且三产品速度分化。
+
+**步骤(按周计)**:
+1. 共享五层(Core/Playback/Content/Infrastructure/Shell)整体迁入 `cview-platform` 仓,发 NuGet(私有源即可)
+2. 各产品仓 = 自家 Module + 宿主 + `brand/<id>/`,`ProjectReference` 换 `PackageReference`(矩阵不变,只是引用形态变)
+3. `RunArchitectureChecks` 拷入平台仓守护共享层;各产品仓保留自己的 Checks 子集与 Snaps
+4. 历史保留:`git filter-repo --subdirectory-filter` 按 src 子目录切,commit 历史不丢
+
+**为什么敢保证快**:`RunArchitectureChecks` 每次跑 Checks 都在验证矩阵——
+越界依赖进不了 main;产品名不泄漏进共享层,共享层天然产品无关;
+接缝点全部外置为数据(product.json/设置文件/工具面声明),没有藏在代码里的产品分支要理。
+层是干净的,拆就是按目录搬 + 改引用形态。

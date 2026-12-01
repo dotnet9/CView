@@ -28,6 +28,8 @@
 | `CViewer.App / CVideo.App / CMusic.App` | 产品薄壳宿主(桌面 WinExe;Android/iOS 按开关多目标) |
 | `CView.Checks / CView.Snaps` | 逻辑断言自测 / 三产品无头界面快照 |
 
+> 工程边界契约(依赖矩阵/产品接缝/拆分手册)见 [docs/architecture.md](docs/architecture.md);`RunArchitectureChecks` 每次自测自动验证矩阵,越界引用直接红。
+
 ## 构建
 
 需要 .NET 11 SDK。
