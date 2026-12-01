@@ -82,6 +82,7 @@ RunMusicChecks();
 RunLocalLlmAdvisorChecks();
 RunHslMixerChecks();
 RunCropChecks();
+RunExifSummaryChecks();
 await RunPlaybackChecks();
 await RunVlcChecks();
 RunSubtitleChecks();
@@ -626,6 +627,157 @@ void RunHslMixerChecks()
     Expect(plain.GetPixel(1, 1) == new SKColor(220, 20, 20), "无 HSL 时管线原样");
 }
 
+
+void RunExifSummaryChecks()
+{
+    // 合成小端 TIFF(Make+Model 在 IFD0;时间/光圈/快门/ISO/焦距/镜头在 ExifIFD)→ 包成 JPEG APP1。
+    // 断言解析值:相机合并去重、光圈 2.8、快门 1/250s、ISO 200、焦距 35mm、拍摄时间带时区。
+    var little = BuildExifJpeg(littleEndian: true, make: "Canon", model: "Canon EOS R6");
+    var summary = CView.Core.Media.ExifReader.ReadSummary(little);
+    Expect(summary is not null, "合成 EXIF JPEG 解出摘要");
+    Expect(summary!.Camera == "Canon EOS R6", $"相机合并去重({summary.Camera})");
+    Expect(summary.Lens == "RF 35mm", $"镜头名({summary.Lens})");
+    Expect(Math.Abs((summary.Aperture ?? 0) - 2.8) < 0.001, $"光圈 f/2.8({summary.Aperture})");
+    Expect(Math.Abs((summary.ExposureSeconds ?? 0) - 0.004) < 1e-9, $"快门 1/250s({summary.ExposureSeconds})");
+    Expect(summary.Iso == 200, $"ISO 200({summary.Iso})");
+    Expect(Math.Abs((summary.FocalLengthMm ?? 0) - 35) < 0.001, $"焦距 35mm({summary.FocalLengthMm})");
+    Expect(summary.CapturedAt is { } captured
+        && captured.Year == 2024 && captured.Month == 5 && captured.Day == 18
+        && captured.Hour == 14 && captured.Offset == TimeSpan.FromHours(8), $"拍摄时间 +08:00({summary.CapturedAt})");
+
+    // 大端 TIFF 同样解析(端序正确性)。
+    var big = CView.Core.Media.ExifReader.ReadSummary(BuildExifJpeg(littleEndian: false, make: "Sony", model: "ILCE-7M4"));
+    Expect(big?.Camera == "Sony ILCE-7M4" && big?.Iso == 200 && Math.Abs((big?.Aperture ?? 0) - 2.8) < 0.001, "大端 TIFF 解析同值");
+
+    // Model 未含品牌 → 合并为「品牌 型号」;无 EXIF 的 JPEG → null;时间读取回归不破。
+    var joined = CView.Core.Media.ExifReader.ReadSummary(BuildExifJpeg(littleEndian: true, make: "Sony", model: "Alpha 7 IV"));
+    Expect(joined?.Camera == "Sony Alpha 7 IV", $"品牌+型号拼接({joined?.Camera})");
+    Expect(CView.Core.Media.ExifReader.ReadSummary(PlainJpeg()) is null, "无 EXIF JPEG 返回 null");
+    Expect(CView.Core.Media.ExifReader.ReadCaptureTime(little) is { } time
+        && time.Year == 2024 && time.Offset == TimeSpan.FromHours(8), "ReadCaptureTime 回归通过");
+
+    // —— 合成器:最小 JPEG(SOI + APP1「Exif\0\0」+TIFF + 填充) ——
+    static byte[] BuildExifJpeg(bool littleEndian, string make, string model)
+    {
+        // IFD0:Make/Model/ExifIFD 指针;ExifIFD:曝光三要素+时间+镜头。偏移手工线性布局。
+        // ASCII 必须 NUL 结尾:不带 NUL 的 4 字节串会落进 entry 内联路径(偏移被当成内容)。
+        var makeBytes = Ascii(make + "\0");
+        var modelBytes = Ascii(model + "\0");
+        var lensBytes = Ascii("RF 35mm\0");
+
+        // 布局:头 8 | IFD0(2+36+4) | Make | Model | ExifIFD(2+84+4) | ExifIFD 值区(9 个 blob 顺排)
+        var ifd0Offset = 8;
+        var makeOffset = ifd0Offset + 2 + 3 * 12 + 4;
+        var modelOffset = makeOffset + makeBytes.Length;
+        var exifIfdOffset = modelOffset + modelBytes.Length;
+        var valueBase = exifIfdOffset + 2 + 7 * 12 + 4;
+
+        var tiff = new List<byte>();
+        if (littleEndian)
+        {
+            tiff.AddRange([0x49, 0x49]);
+        }
+        else
+        {
+            tiff.AddRange([0x4D, 0x4D]);
+        }
+
+        U16(tiff, littleEndian, 42);
+        U32(tiff, littleEndian, (uint)ifd0Offset);
+
+        // IFD0 @8
+        U16(tiff, littleEndian, 3);
+        Entry(tiff, littleEndian, 0x010F, 2, (uint)makeBytes.Length, (uint)makeOffset);       // Make ASCII
+        Entry(tiff, littleEndian, 0x0110, 2, (uint)modelBytes.Length, (uint)modelOffset);    // Model ASCII
+        Entry(tiff, littleEndian, 0x8769, 4, 1, (uint)exifIfdOffset);                        // ExifIFD 指针 LONG 内联
+        U32(tiff, littleEndian, 0);                                                          // next IFD
+
+        tiff.AddRange(makeBytes);
+        tiff.AddRange(modelBytes);
+
+        // ExifIFD:7 个 entry;RATIONAL 值区按 valueBase 顺排。
+        var exposureOffset = valueBase;
+        var fnumberOffset = valueBase + 8;
+        var focalOffset = valueBase + 16;
+        var dateOffset = valueBase + 24;
+        var offsetOffset = valueBase + 44;
+        var lensOffset = valueBase + 51;
+
+        U16(tiff, littleEndian, 7);
+        Entry(tiff, littleEndian, 0x829A, 5, 1, (uint)exposureOffset);                       // ExposureTime RATIONAL
+        Entry(tiff, littleEndian, 0x829D, 5, 1, (uint)fnumberOffset);                        // FNumber RATIONAL
+        Entry(tiff, littleEndian, 0x8827, 3, 1, 200);                                        // ISO SHORT 内联
+        Entry(tiff, littleEndian, 0x9003, 2, 20, (uint)dateOffset);                          // DateTimeOriginal ASCII
+        Entry(tiff, littleEndian, 0x9011, 2, 7, (uint)offsetOffset);                         // OffsetTimeOriginal ASCII
+        Entry(tiff, littleEndian, 0x920A, 5, 1, (uint)focalOffset);                          // FocalLength RATIONAL
+        Entry(tiff, littleEndian, 0xA434, 2, (uint)lensBytes.Length, (uint)lensOffset);      // LensModel ASCII
+        U32(tiff, littleEndian, 0);
+
+        U32(tiff, littleEndian, 1); U32(tiff, littleEndian, 250);                            // 1/250 s
+        U32(tiff, littleEndian, 28); U32(tiff, littleEndian, 10);                            // f/2.8
+        U32(tiff, littleEndian, 350); U32(tiff, littleEndian, 10);                           // 35 mm
+        tiff.AddRange(Ascii("2024:05:18 14:20:00\0"));
+        tiff.AddRange(Ascii("+08:00\0"));
+        tiff.AddRange(lensBytes);
+        // ISO 内联已写 entry;确保值区后无越界读(补 1 字节余量)。
+        tiff.Add(0);
+
+        // JPEG:SOI + APP1(marker/len +「Exif\0\0」+ TIFF)。
+        var jpeg = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE1 };
+        var segmentLength = 2 + 6 + tiff.Count;
+        jpeg.Add((byte)(segmentLength >> 8));
+        jpeg.Add((byte)(segmentLength & 0xFF));
+        jpeg.AddRange(Ascii("Exif\0\0"));
+        jpeg.AddRange(tiff);
+        jpeg.AddRange([0xFF, 0xD9]);
+        return jpeg.ToArray();
+    }
+
+    static byte[] PlainJpeg() => [0xFF, 0xD8, 0xFF, 0xD9]; // SOI + EOI,无任何段
+
+    static byte[] Ascii(string text) => System.Text.Encoding.ASCII.GetBytes(text);
+
+    static void U16(List<byte> into, bool littleEndian, ushort value)
+    {
+        if (littleEndian)
+        {
+            into.AddRange([(byte)value, (byte)(value >> 8)]);
+        }
+        else
+        {
+            into.AddRange([(byte)(value >> 8), (byte)value]);
+        }
+    }
+
+    static void U32(List<byte> into, bool littleEndian, uint value)
+    {
+        if (littleEndian)
+        {
+            into.AddRange([(byte)value, (byte)(value >> 8), (byte)(value >> 16), (byte)(value >> 24)]);
+        }
+        else
+        {
+            into.AddRange([(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value]);
+        }
+    }
+
+    static void Entry(List<byte> into, bool littleEndian, ushort tag, ushort type, uint count, uint value)
+    {
+        U16(into, littleEndian, tag);
+        U16(into, littleEndian, type);
+        U32(into, littleEndian, count);
+        if (type == 3)
+        {
+            // SHORT 内联:值落 entry[8..] 前 2 字节,端序跟 TIFF 头。
+            U16(into, littleEndian, (ushort)value);
+            U16(into, littleEndian, 0);
+        }
+        else
+        {
+            U32(into, littleEndian, value);
+        }
+    }
+}
 
 void RunCropChecks()
 {

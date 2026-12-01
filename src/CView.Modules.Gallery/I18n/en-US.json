@@ -133,7 +133,20 @@
       },
       "Viewer": {
         "Edit": "✎ Edit",
-        "Close": "Close"
+        "Close": "Close",
+        "Info": "Info",
+        "InfoTitle": "Photo Info",
+        "InfoCaptured": "Captured",
+        "InfoDimensions": "Dimensions",
+        "InfoFileSize": "Size",
+        "InfoCamera": "Camera",
+        "InfoLens": "Lens",
+        "InfoExposure": "Exposure",
+        "InfoKeywords": "Keywords",
+        "InfoRating": "Rating",
+        "InfoClearRating": "Clear rating",
+        "InfoFlag": "Flag",
+        "InfoFavorite": "Favorite"
       },
       "Dialog": {
         "NewAlbumTitle": "New Album",

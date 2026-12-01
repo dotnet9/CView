@@ -26,6 +26,74 @@
                       VerticalAlignment="Center"
                       IsVisible="{Binding IsLoading}" />
 
+    <!-- 右侧信息面板(M39a):元数据行 + 评分/旗标/收藏就地编辑;空行自动隐藏 -->
+    <Border Tag="InfoPanel" HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="272"
+            Margin="0,56,12,88" Padding="16,14" CornerRadius="12" Background="#D91C1C1E"
+            IsVisible="{Binding IsInfoOpen}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoTitle}" Foreground="White"
+                     FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoCaptured}" Foreground="#99FFFFFF" FontSize="11" />
+          <TextBlock Text="{Binding InfoCaptured}" Foreground="White" FontSize="13" />
+
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoDimensions}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,4,0,0" />
+          <TextBlock Text="{Binding InfoDimensions}" Foreground="White" FontSize="13" />
+
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoFileSize}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,4,0,0" />
+          <TextBlock Text="{Binding InfoFileSize}" Foreground="White" FontSize="13" />
+
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoCamera}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,4,0,0"
+                     IsVisible="{Binding InfoCamera, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding InfoCamera}" Foreground="White" FontSize="13" TextWrapping="Wrap"
+                     IsVisible="{Binding InfoCamera, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoLens}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,4,0,0"
+                     IsVisible="{Binding InfoLens, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding InfoLens}" Foreground="White" FontSize="13" TextWrapping="Wrap"
+                     IsVisible="{Binding InfoLens, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoExposure}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,4,0,0"
+                     IsVisible="{Binding InfoExposure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding InfoExposure}" Foreground="White" FontSize="13" TextWrapping="Wrap"
+                     IsVisible="{Binding InfoExposure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoKeywords}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,4,0,0"
+                     IsVisible="{Binding InfoKeywords, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding InfoKeywords}" Foreground="White" FontSize="13" TextWrapping="Wrap"
+                     IsVisible="{Binding InfoKeywords, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <!-- 就地编辑:评分 0-5 / 旗标 / 收藏(写库即时生效) -->
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoRating}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,8,0,0" />
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <arc:Button Content="★" Width="30" Command="{Binding SetRatingCommand}" CommandParameter="1" />
+            <arc:Button Content="★" Width="30" Command="{Binding SetRatingCommand}" CommandParameter="2" />
+            <arc:Button Content="★" Width="30" Command="{Binding SetRatingCommand}" CommandParameter="3" />
+            <arc:Button Content="★" Width="30" Command="{Binding SetRatingCommand}" CommandParameter="4" />
+            <arc:Button Content="★" Width="30" Command="{Binding SetRatingCommand}" CommandParameter="5" />
+            <arc:Button Content="✕" Width="30" Command="{Binding SetRatingCommand}" CommandParameter="0"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Viewer.InfoClearRating}" />
+            <TextBlock Text="{Binding InfoRating}" Foreground="#FFD75A" FontSize="13" VerticalAlignment="Center" Margin="6,0,0,0" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+            <arc:Button Content="{Binding FlagGlyph}" Width="40" Command="{Binding ToggleFlagCommand}"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Viewer.InfoFlag}" />
+            <arc:Button Content="{Binding FavoriteGlyph}" Width="40" Command="{Binding ToggleFavoriteCommand}"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Viewer.InfoFavorite}" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
     <!-- 底部操作条 -->
     <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
             Padding="10,6" CornerRadius="20" Background="#AA222222">
@@ -33,6 +101,7 @@
         <arc:Button Content="‹" Width="36" Command="{Binding PreviousCommand}" />
         <arc:Button Content="›" Width="36" Command="{Binding NextCommand}" />
         <arc:Button Content="{Binding SlideshowLabel}" Width="84" Command="{Binding ToggleSlideshowCommand}" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Viewer.Info}" Width="52" Command="{Binding ToggleInfoCommand}" />
         <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Viewer.Edit}" Width="72" Click="OnEditClicked" />
         <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Viewer.Close}" Command="{Binding CloseCommand}" />
       </StackPanel>

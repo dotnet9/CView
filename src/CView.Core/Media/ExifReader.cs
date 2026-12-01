@@ -3,9 +3,22 @@ using System.Buffers.Binary;
 namespace CView.Core.Media;
 
 /// <summary>
-/// JPEG EXIF 拍摄时间读取:手解 APP1 段的 TIFF 结构,
-/// 只取 DateTimeOriginal(+OffsetTimeOriginal 时区),不引第三方元数据库。
-/// 时间优先级:拍摄时间 &gt; 文件时间(扫描器兜底);非 JPEG / 无 EXIF / 解析失败一律返回 null。
+/// EXIF 摘要:拍摄时间 + 相机/镜头/曝光三要素(信息面板展示用)。
+/// 相机是 Make+Model 合并显示名(模型已含品牌时不重复);数值解不出给 null,ISO 0 = 未知。
+/// </summary>
+public sealed record ExifSummary(
+    DateTimeOffset? CapturedAt,
+    string? Camera,
+    string? Lens,
+    double? Aperture,
+    double? ExposureSeconds,
+    int Iso,
+    double? FocalLengthMm);
+
+/// <summary>
+/// JPEG EXIF 读取:手解 APP1 段的 TIFF 结构(IFD0 取机身,Exif SubIFD 取时间/镜头/曝光),
+/// 不引第三方元数据库。时间优先级:拍摄时间 &gt; 文件时间(扫描器兜底);
+/// 非 JPEG / 无 EXIF / 解析失败一律返回 null。
 /// </summary>
 public static class ExifReader
 {
@@ -55,6 +68,165 @@ public static class ExifReader
     private const ushort TagExifIfdPointer = 0x8769;
     private const ushort TagDateTimeOriginal = 0x9003;
     private const ushort TagOffsetTimeOriginal = 0x9011;
+    private const ushort TagMake = 0x010F;
+    private const ushort TagModel = 0x0110;
+    private const ushort TagLensModel = 0xA434;
+    private const ushort TagFNumber = 0x829D;
+    private const ushort TagExposureTime = 0x829A;
+    private const ushort TagIsoSpeed = 0x8827;
+    private const ushort TagFocalLength = 0x920A;
+
+    /// <summary>IFD0 在 TIFF 头之后的固定偏移。</summary>
+    private const int Ifd0Offset = 8;
+
+    /// <summary>读 JPEG 的 EXIF 摘要(拍摄时间/相机/镜头/光圈/快门/ISO/焦距)。</summary>
+    public static ExifSummary? ReadSummary(string filePath)
+    {
+        try
+        {
+            return ReadSummary(HeadOf(filePath, ProbeBytes));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>读 JPEG 字节的 EXIF 摘要;全空字段返回 null(视为无 EXIF)。</summary>
+    public static ExifSummary? ReadSummary(ReadOnlySpan<byte> jpeg)
+    {
+        var (tiffStart, exifIfd) = LocateExifIfd(jpeg);
+        if (tiffStart < 0)
+        {
+            return null;
+        }
+
+        var tiff = jpeg[tiffStart..];
+        var make = ReadAscii(tiff, Ifd0Offset, TagMake);
+        var model = ReadAscii(tiff, Ifd0Offset, TagModel);
+        var lens = ReadAscii(tiff, exifIfd, TagLensModel);
+        var aperture = ReadRational(tiff, exifIfd, TagFNumber);
+        var exposure = ReadRational(tiff, exifIfd, TagExposureTime);
+        var iso = ReadShort(tiff, exifIfd, TagIsoSpeed);
+        var focal = ReadRational(tiff, exifIfd, TagFocalLength);
+
+        DateTimeOffset? captured = null;
+        var date = ReadAscii(tiff, exifIfd, TagDateTimeOriginal);
+        if (date is not null && TryParseDateTime(date, out var local))
+        {
+            var offsetText = ReadAscii(tiff, exifIfd, TagOffsetTimeOriginal);
+            var offsetMinutes = offsetText is null ? 0 : ParseOffsetMinutes(offsetText);
+            captured = new DateTimeOffset(local, TimeSpan.FromMinutes(offsetMinutes));
+        }
+
+        var camera = MergeCamera(make, model);
+        if (camera is null && lens is null && aperture is null && exposure is null && iso == 0 && focal is null && captured is null)
+        {
+            return null;
+        }
+
+        return new ExifSummary(captured, camera, lens, aperture, exposure, iso, focal);
+    }
+
+    /// <summary>Make+Model 合并显示名:Model 已带品牌前缀则不重复(Canon + Canon EOS R6 → Canon EOS R6)。</summary>
+    private static string? MergeCamera(string? make, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(make))
+        {
+            return NullIfBlank(model);
+        }
+
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            return NullIfBlank(make);
+        }
+
+        return model.StartsWith(make, StringComparison.OrdinalIgnoreCase) ? model : $"{make} {model}";
+    }
+
+    private static string? NullIfBlank(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    /// <summary>读 IFD 里的 RATIONAL 标签第一个值(num/denom);分母 0 或结构坏给 null。</summary>
+    private static double? ReadRational(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
+    {
+        var entry = FindEntry(tiff, ifdOffset, tag);
+        if (entry.IsEmpty)
+        {
+            return null;
+        }
+
+        var littleEndian = tiff[0] == 0x49 && tiff[1] == 0x49;
+        var count = littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(entry[4..])
+            : BinaryPrimitives.ReadUInt32BigEndian(entry[4..]);
+        if (count < 1)
+        {
+            return null;
+        }
+
+        var offset = littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(entry[8..])
+            : BinaryPrimitives.ReadUInt32BigEndian(entry[8..]);
+        var bytes = ReadAt(tiff, offset, count * 8);
+        if (bytes.Length < 8)
+        {
+            return null;
+        }
+
+        var numerator = littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(bytes)
+            : BinaryPrimitives.ReadUInt32BigEndian(bytes);
+        var denominator = littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..])
+            : BinaryPrimitives.ReadUInt32BigEndian(bytes[4..]);
+        return denominator == 0 ? null : (double)numerator / denominator;
+    }
+
+    /// <summary>读 IFD 里的 SHORT 标签第一个值;值 ≤4 字节内联在 entry[8..],结构坏给 0。</summary>
+    private static int ReadShort(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
+    {
+        var entry = FindEntry(tiff, ifdOffset, tag);
+        if (entry.IsEmpty)
+        {
+            return 0;
+        }
+
+        var littleEndian = tiff[0] == 0x49 && tiff[1] == 0x49;
+        return littleEndian
+            ? BinaryPrimitives.ReadUInt16LittleEndian(entry[8..])
+            : BinaryPrimitives.ReadUInt16BigEndian(entry[8..]);
+    }
+
+    /// <summary>在 IFD 里按标签定位 12 字节 entry;越界/找不到给 default。</summary>
+    private static ReadOnlySpan<byte> FindEntry(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
+    {
+        if (tiff.Length < 2 || ifdOffset + 2 > tiff.Length)
+        {
+            return default;
+        }
+
+        var cursor = ifdOffset;
+        var entryCount = ReadU16(tiff, ref cursor, tiff[0] == 0x49 && tiff[1] == 0x49);
+        if (cursor + entryCount * 12 > tiff.Length)
+        {
+            return default;
+        }
+
+        for (var i = 0; i < entryCount; i++)
+        {
+            var entry = tiff.Slice(cursor + i * 12, 12);
+            var entryTag = tiff[0] == 0x49 && tiff[1] == 0x49
+                ? BinaryPrimitives.ReadUInt16LittleEndian(entry)
+                : BinaryPrimitives.ReadUInt16BigEndian(entry);
+            if (entryTag == tag)
+            {
+                return entry;
+            }
+        }
+
+        return default;
+    }
 
     /// <summary>定位 Exif SubIFD;返回 TIFF 在 jpeg 内的绝对偏移与 SubIFD 在 TIFF 内的偏移。</summary>
     private static (int TiffStart, int ExifIfdOffset) LocateExifIfd(ReadOnlySpan<byte> jpeg)

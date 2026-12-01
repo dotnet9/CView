@@ -49,6 +49,148 @@ public partial class ViewerViewModel : ObservableObject
 
     public string PositionLabel => Total == 0 ? string.Empty : $"{Index + 1} / {Total}";
 
+    // —— 信息面板:开关 + 当前资产元数据行 + 评分/旗标/收藏就地编辑(M39a) ——
+
+    /// <summary>右侧信息面板开合;纯视图状态,翻页不重置。</summary>
+    [ObservableProperty]
+    public partial bool IsInfoOpen { get; private set; }
+
+    [RelayCommand]
+    private void ToggleInfo() => IsInfoOpen = !IsInfoOpen;
+
+    public string InfoCaptured => Current is null
+        ? string.Empty
+        : DateTimeOffset.FromUnixTimeSeconds(Current.CapturedAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+
+    public string InfoDimensions => Current is { PixelWidth: > 0 } current
+        ? $"{current.PixelWidth} × {current.PixelHeight} · {current.PixelWidth * (double)current.PixelHeight / 1_000_000:0.0} MP"
+        : string.Empty;
+
+    public string InfoFileSize => Current is null ? string.Empty : FormatFileSize(Current.FileSize);
+
+    public string InfoCamera => Current?.Camera ?? string.Empty;
+
+    public string InfoLens => Current?.Lens ?? string.Empty;
+
+    /// <summary>光圈/快门/ISO/焦距合成一行曝光三要素;全未知给空串(行隐藏)。</summary>
+    public string InfoExposure
+    {
+        get
+        {
+            if (Current is null)
+            {
+                return string.Empty;
+            }
+
+            var parts = new List<string>(4);
+            if (Current.Aperture is { } aperture)
+            {
+                parts.Add($"f/{aperture:0.#}");
+            }
+
+            if (Current.ExposureSeconds is { } seconds)
+            {
+                parts.Add(FormatShutter(seconds));
+            }
+
+            if (Current.Iso > 0)
+            {
+                parts.Add($"ISO {Current.Iso}");
+            }
+
+            if (Current.FocalLengthMm is { } focal)
+            {
+                parts.Add($"{focal:0.#} mm");
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public string InfoKeywords => _infoKeywords;
+
+    /// <summary>评分标签:★n / 空(0 星不显示数字)。</summary>
+    public string InfoRating => Current is { Rating: > 0 } rated ? new string('★', rated.Rating) : string.Empty;
+
+    /// <summary>旗标/收藏字形(语言中立);就地编辑后随 RefreshInfo 刷新。</summary>
+    public string FlagGlyph => Current is { Flag: 1 } ? "⚑" : "⚐";
+
+    public string FavoriteGlyph => Current is { Favorite: true } ? "♥" : "♡";
+
+    private string _infoKeywords = string.Empty;
+
+    /// <summary>评分就地写库;M27 同款批量接口单资产调用。参数走字符串(XAML CommandParameter 免转换坑)。</summary>
+    [RelayCommand]
+    private void SetRating(string? value)
+    {
+        if (Current is not { } current || !int.TryParse(value, out var rating) || rating is < 0 or > 5)
+        {
+            return;
+        }
+
+        _session.Store.SetRatings([current.Id], rating);
+        Current = current with { Rating = rating };
+        OnPropertyChanged(nameof(InfoRating));
+    }
+
+    /// <summary>旗标(0=无 1=标红)就地写库。</summary>
+    [RelayCommand]
+    private void ToggleFlag()
+    {
+        if (Current is not { } current)
+        {
+            return;
+        }
+
+        var flag = current.Flag == 0 ? 1 : 0;
+        _session.Store.SetFlags([current.Id], flag);
+        Current = current with { Flag = flag };
+        OnPropertyChanged(nameof(FlagGlyph));
+    }
+
+    /// <summary>收藏就地写库。</summary>
+    [RelayCommand]
+    private void ToggleFavorite()
+    {
+        if (Current is not { } current)
+        {
+            return;
+        }
+
+        var favorite = !current.Favorite;
+        _session.Store.SetFavorite(current.Id, favorite);
+        Current = current with { Favorite = favorite };
+        OnPropertyChanged(nameof(FavoriteGlyph));
+    }
+
+    private static string FormatFileSize(long bytes) => bytes switch
+    {
+        >= 1 << 30 => $"{bytes / (double)(1 << 30):0.0} GB",
+        >= 1 << 20 => $"{bytes / (double)(1 << 20):0.0} MB",
+        >= 1 << 10 => $"{bytes / (double)(1 << 10):0.0} KB",
+        _ => $"{bytes} B",
+    };
+
+    /// <summary>快门格式:≥1s 直接秒;不足 1s 归整成 1/n s。</summary>
+    private static string FormatShutter(double seconds) => seconds >= 1
+        ? $"{seconds:0.#} s"
+        : $"1/{Math.Round(1 / seconds)} s";
+
+    /// <summary>信息面板各行绑定刷新(Current 换页或就地编辑后调)。</summary>
+    private void RefreshInfo()
+    {
+        OnPropertyChanged(nameof(InfoCaptured));
+        OnPropertyChanged(nameof(InfoDimensions));
+        OnPropertyChanged(nameof(InfoFileSize));
+        OnPropertyChanged(nameof(InfoCamera));
+        OnPropertyChanged(nameof(InfoLens));
+        OnPropertyChanged(nameof(InfoExposure));
+        OnPropertyChanged(nameof(InfoKeywords));
+        OnPropertyChanged(nameof(InfoRating));
+        OnPropertyChanged(nameof(FlagGlyph));
+        OnPropertyChanged(nameof(FavoriteGlyph));
+    }
+
     /// <summary>当前图完整路径(编辑器入口用);视频或空给 null。</summary>
     public string? CurrentFilePath =>
         Current is { Kind: AssetKind.Image } image
@@ -125,9 +267,20 @@ public partial class ViewerViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var page = await Task.Run(() => _session.Store.QueryPage(Index, 1));
-            Current = page.Count > 0 ? page[0] : null;
+            var page = await Task.Run(() =>
+            {
+                var records = _session.Store.QueryPage(Index, 1);
+                if (records.Count == 0)
+                {
+                    return (Records: records, Keywords: Array.Empty<string>());
+                }
+
+                return (Records: records, Keywords: _session.Store.GetKeywords(records[0].Id).ToArray());
+            });
+            Current = page.Records.Count > 0 ? page.Records[0] : null;
+            _infoKeywords = string.Join(" ", page.Keywords);
             OnPropertyChanged(nameof(PositionLabel));
+            RefreshInfo();
 
             _currentBitmap?.Dispose();
             _currentBitmap = null;

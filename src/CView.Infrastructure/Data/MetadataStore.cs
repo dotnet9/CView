@@ -111,6 +111,37 @@ public sealed class MetadataStore
             Execute(connection, "ALTER TABLE assets ADD COLUMN label TEXT NOT NULL DEFAULT '';");
         }
 
+        // M39a:EXIF 提纯列(信息面板);重扫由扫描器回填,列可空 = 未知。
+        if (!ColumnExists(connection, "assets", "camera"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN camera TEXT;");
+        }
+
+        if (!ColumnExists(connection, "assets", "lens"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN lens TEXT;");
+        }
+
+        if (!ColumnExists(connection, "assets", "aperture"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN aperture REAL;");
+        }
+
+        if (!ColumnExists(connection, "assets", "exposure"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN exposure REAL;");
+        }
+
+        if (!ColumnExists(connection, "assets", "iso"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN iso INTEGER NOT NULL DEFAULT 0;");
+        }
+
+        if (!ColumnExists(connection, "assets", "focal"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN focal REAL;");
+        }
+
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_sha ON assets(sha256);");
 
         Execute(connection,
@@ -180,8 +211,8 @@ public sealed class MetadataStore
         command.Transaction = transaction;
         command.CommandText =
             """
-            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, sha256)
-            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL, $sha)
+            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, sha256, camera, lens, aperture, exposure, iso, focal)
+            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL, $sha, $camera, $lens, $aperture, $exposure, $iso, $focal)
             ON CONFLICT(id) DO UPDATE SET
                 filename     = $filename,
                 captured_at  = $captured,
@@ -189,7 +220,13 @@ public sealed class MetadataStore
                 pixel_height = $h,
                 file_size    = $size,
                 deleted_at   = NULL,
-                sha256       = COALESCE($sha, sha256)
+                sha256       = COALESCE($sha, sha256),
+                camera       = COALESCE($camera, camera),
+                lens         = COALESCE($lens, lens),
+                aperture     = COALESCE($aperture, aperture),
+                exposure     = COALESCE($exposure, exposure),
+                iso          = CASE WHEN $iso > 0 THEN $iso ELSE iso END,
+                focal        = COALESCE($focal, focal)
             """;
 
         var id = command.Parameters.Add("$id", SqliteType.Text);
@@ -201,6 +238,12 @@ public sealed class MetadataStore
         var size = command.Parameters.Add("$size", SqliteType.Integer);
         var kind = command.Parameters.Add("$kind", SqliteType.Text);
         var sha = command.Parameters.Add("$sha", SqliteType.Text);
+        var camera = command.Parameters.Add("$camera", SqliteType.Text);
+        var lens = command.Parameters.Add("$lens", SqliteType.Text);
+        var aperture = command.Parameters.Add("$aperture", SqliteType.Real);
+        var exposure = command.Parameters.Add("$exposure", SqliteType.Real);
+        var iso = command.Parameters.Add("$iso", SqliteType.Integer);
+        var focal = command.Parameters.Add("$focal", SqliteType.Real);
 
         foreach (var asset in assets)
         {
@@ -213,6 +256,12 @@ public sealed class MetadataStore
             size.Value = asset.FileSize;
             kind.Value = asset.Kind.ToString();
             sha.Value = (object?)asset.Sha256 ?? DBNull.Value;
+            camera.Value = (object?)asset.Camera ?? DBNull.Value;
+            lens.Value = (object?)asset.Lens ?? DBNull.Value;
+            aperture.Value = (object?)asset.Aperture ?? DBNull.Value;
+            exposure.Value = (object?)asset.ExposureSeconds ?? DBNull.Value;
+            iso.Value = asset.Iso;
+            focal.Value = (object?)asset.FocalLengthMm ?? DBNull.Value;
             command.ExecuteNonQuery();
         }
 
@@ -297,7 +346,7 @@ public sealed class MetadataStore
         using var command = connection.CreateCommand();
         command.CommandText =
             $"""
-            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256, rating, flag, label
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256, rating, flag, label, camera, lens, aperture, exposure, iso, focal
             FROM assets
             {where}
             ORDER BY {SortClause(query.Sort)}
@@ -931,6 +980,12 @@ public sealed class MetadataStore
         var rating = reader.FieldCount > 11 && !reader.IsDBNull(11) ? (int)reader.GetInt64(11) : 0;
         var flag = reader.FieldCount > 12 && !reader.IsDBNull(12) ? (int)reader.GetInt64(12) : 0;
         var label = reader.FieldCount > 13 && !reader.IsDBNull(13) ? reader.GetString(13) : string.Empty;
+        var camera = reader.FieldCount > 14 && !reader.IsDBNull(14) ? reader.GetString(14) : null;
+        var lens = reader.FieldCount > 15 && !reader.IsDBNull(15) ? reader.GetString(15) : null;
+        var aperture = reader.FieldCount > 16 && !reader.IsDBNull(16) ? (double?)reader.GetDouble(16) : null;
+        var exposure = reader.FieldCount > 17 && !reader.IsDBNull(17) ? (double?)reader.GetDouble(17) : null;
+        var iso = reader.FieldCount > 18 ? (int)reader.GetInt64(18) : 0;
+        var focal = reader.FieldCount > 19 && !reader.IsDBNull(19) ? (double?)reader.GetDouble(19) : null;
         return new AssetRecord(
             reader.GetString(0),
             reader.GetString(1),
@@ -945,7 +1000,13 @@ public sealed class MetadataStore
             sha,
             rating,
             flag,
-            label);
+            label,
+            camera,
+            lens,
+            aperture,
+            exposure,
+            iso,
+            focal);
     }
 
     /// <summary>恢复回收站里的资产(撤销删除)。</summary>

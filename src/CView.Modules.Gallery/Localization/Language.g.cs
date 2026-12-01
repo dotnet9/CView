@@ -169,6 +169,19 @@ public static class Language
     {
         public const string Close = "Localization.CView_Gallery.Viewer.Close";
         public const string Edit = "Localization.CView_Gallery.Viewer.Edit";
+        public const string Info = "Localization.CView_Gallery.Viewer.Info";
+        public const string InfoCamera = "Localization.CView_Gallery.Viewer.InfoCamera";
+        public const string InfoCaptured = "Localization.CView_Gallery.Viewer.InfoCaptured";
+        public const string InfoClearRating = "Localization.CView_Gallery.Viewer.InfoClearRating";
+        public const string InfoDimensions = "Localization.CView_Gallery.Viewer.InfoDimensions";
+        public const string InfoExposure = "Localization.CView_Gallery.Viewer.InfoExposure";
+        public const string InfoFavorite = "Localization.CView_Gallery.Viewer.InfoFavorite";
+        public const string InfoFileSize = "Localization.CView_Gallery.Viewer.InfoFileSize";
+        public const string InfoFlag = "Localization.CView_Gallery.Viewer.InfoFlag";
+        public const string InfoKeywords = "Localization.CView_Gallery.Viewer.InfoKeywords";
+        public const string InfoLens = "Localization.CView_Gallery.Viewer.InfoLens";
+        public const string InfoRating = "Localization.CView_Gallery.Viewer.InfoRating";
+        public const string InfoTitle = "Localization.CView_Gallery.Viewer.InfoTitle";
     }
     public static class Vm
     {

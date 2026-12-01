@@ -133,7 +133,20 @@
       },
       "Viewer": {
         "Edit": "✎ 编辑",
-        "Close": "关闭"
+        "Close": "关闭",
+        "Info": "信息",
+        "InfoTitle": "照片信息",
+        "InfoCaptured": "拍摄时间",
+        "InfoDimensions": "尺寸",
+        "InfoFileSize": "大小",
+        "InfoCamera": "相机",
+        "InfoLens": "镜头",
+        "InfoExposure": "曝光",
+        "InfoKeywords": "关键词",
+        "InfoRating": "评分",
+        "InfoClearRating": "清除评分",
+        "InfoFlag": "旗标",
+        "InfoFavorite": "收藏"
       },
       "Dialog": {
         "NewAlbumTitle": "新建相簿",

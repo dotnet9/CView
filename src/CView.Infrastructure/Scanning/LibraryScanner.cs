@@ -110,23 +110,34 @@ public sealed class LibraryScanner
         var relativeId = Path.GetRelativePath(rootFolder, filePath).Replace('\\', '/');
         var captured = new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeSeconds();
 
+        // EXIF 摘要(时间/相机/镜头/曝光)只在图片上读;重扫顺带回填旧库行。
+        CView.Core.Media.ExifSummary? summary = null;
+        if (kind == AssetKind.Image)
+        {
+            summary = CView.Core.Media.ExifReader.ReadSummary(filePath);
+            if (summary?.CapturedAt is { } time)
+            {
+                captured = time.ToUnixTimeSeconds();
+            }
+        }
+
         return new AssetRecord(
             relativeId,
             info.Name,
-            kind == AssetKind.Image ? ReadCaptureTime(filePath) ?? captured : captured,
+            captured,
             captured,
             width,
             height,
             info.Length,
             kind.Value,
-            IsDeleted: false);
+            IsDeleted: false,
+            Camera: summary?.Camera,
+            Lens: summary?.Lens,
+            Aperture: summary?.Aperture,
+            ExposureSeconds: summary?.ExposureSeconds,
+            Iso: summary?.Iso ?? 0,
+            FocalLengthMm: summary?.FocalLengthMm);
     }
-
-    /// <summary>EXIF 拍摄时间;没写 EXIF / 解析失败回落文件修改时间。</summary>
-    private static long? ReadCaptureTime(string filePath) =>
-        CView.Core.Media.ExifReader.ReadCaptureTime(filePath) is { } time
-            ? time.ToUnixTimeSeconds()
-            : null;
 
     private static (int Width, int Height) ReadImageSize(string filePath)
     {

@@ -420,7 +420,8 @@ static async Task<int> SnapAllAsync(string outDir)
         report.AppendLine(saved ? "## video-ui: 保存设置落盘 ✓" : "## video-ui: 保存设置未落盘 ✗");
     }
 
-    var interactionTotal = musicFailures + galleryFailures + videoFailures;
+    var viewerFailures = 0;
+    var interactionTotal = musicFailures + galleryFailures + videoFailures + viewerFailures;
 
     // 独立窗口:欢迎页、查看器、编辑器、MCP 写操作确认弹窗。
     var welcome = new WelcomeWindow { DataContext = galleryVm };
@@ -435,6 +436,58 @@ static async Task<int> SnapAllAsync(string outDir)
     viewer.Show();
     await SettleAsync();
     clippedTotal += await SnapAsync(viewer, "viewer-1360x860", outDir, 1360, 860, report);
+
+    // —— 交互自动化:查看器信息面板(ℹ 开关 / 评分与收藏就地写库) ——
+
+    void ViewerCheck(bool ok, string name)
+    {
+        if (!ok)
+        {
+            viewerFailures++;
+        }
+
+        report.AppendLine(ok ? $"## viewer-ui: {name} ✓" : $"## viewer-ui: {name} ✗");
+    }
+
+    async Task ClickInViewer(Visual control)
+    {
+        var m = control.TransformToVisual(viewer) ?? Matrix.Identity;
+        var c = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2).Transform(m);
+        viewer.MouseMove(c);
+        viewer.MouseDown(c, MouseButton.Left);
+        viewer.MouseUp(c, MouseButton.Left);
+        await SettleAsync();
+    }
+
+    var infoButton = viewer.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .FirstOrDefault(b => b.Command == viewerVm.ToggleInfoCommand && b.IsEffectivelyVisible);
+    if (infoButton is not null)
+    {
+        await ClickInViewer(infoButton);
+    }
+
+    var infoPanel = viewer.GetVisualDescendants().OfType<Border>()
+        .FirstOrDefault(b => (string?)b.Tag == "InfoPanel");
+    ViewerCheck(viewerVm.IsInfoOpen && infoPanel is { IsEffectivelyVisible: true }, "信息面板 ℹ 开关展开");
+    ViewerCheck(!string.IsNullOrEmpty(viewerVm.InfoDimensions) && !string.IsNullOrEmpty(viewerVm.InfoFileSize),
+        "尺寸/大小信息行填充");
+
+    var star3 = infoPanel?.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .FirstOrDefault(b => b.CommandParameter as string == "3" && b.IsEffectivelyVisible);
+    if (star3 is not null)
+    {
+        await ClickInViewer(star3);
+    }
+
+    var stored = galleryVm.Session!.Store.QueryPage(0, 1).FirstOrDefault();
+    ViewerCheck(viewerVm.Current?.Rating == 3 && stored?.Rating == 3, "评分 ★3 就地写库回读");
+
+    viewerVm.ToggleFavoriteCommand.Execute(null);
+    await SettleAsync();
+    var storedFavorite = galleryVm.Session!.Store.QueryPage(0, 1).FirstOrDefault();
+    ViewerCheck(storedFavorite?.Favorite == true, "收藏切换写库回读");
+
+    viewerVm.ToggleInfoCommand.Execute(null); // 收面板再关窗
     viewer.Close();
 
     galleryWindow.Hide();
