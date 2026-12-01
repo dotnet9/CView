@@ -160,7 +160,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Grid.Column="0" Text="{Binding PlayingTitle}" Foreground="White"
                          FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="600" />
-              <Button Grid.Column="1" Content="{codewf:I18n Localization.CView_Video.Tv.Stop}" Padding="8,3" Click="OnCloseInlineClicked" />
+              <arc:Button Grid.Column="1" Content="{codewf:I18n Localization.CView_Video.Tv.Stop}" Padding="8,3" Click="OnCloseInlineClicked" />
             </Grid>
           </Border>
         </Panel>
@@ -177,7 +177,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:TVViewModel+TVTimelineItem">
-              <Button Click="OnTimelineClicked" Width="{Binding Width}" Height="40"
+              <arc:Button Click="OnTimelineClicked" Width="{Binding Width}" Height="40"
                       Padding="6,2" HorizontalAlignment="Left"
                       Background="{Binding IsNow, Converter={x:Static views:TimelineBackgroundConverter.Instance}}"
                       BorderThickness="1"
@@ -190,7 +190,7 @@
                              TextTrimming="CharacterEllipsis"
                              Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                 </StackPanel>
-              </Button>
+              </arc:Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -260,7 +260,7 @@
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Grid.Column="0" Text="{Binding PlayingTitle}" Foreground="White"
                      FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="700" />
-          <Button Grid.Column="1" Content="{codewf:I18n Localization.CView_Video.Tv.ExitFullscreen}" Padding="10,4" Click="OnExitFullscreenClicked" />
+          <arc:Button Grid.Column="1" Content="{codewf:I18n Localization.CView_Video.Tv.ExitFullscreen}" Padding="10,4" Click="OnExitFullscreenClicked" />
         </Grid>
       </Border>
       <Border HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -312,8 +312,8 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[0].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="0" Click="OnPromoteCell" />
-              <Button Content="×" Padding="6,2" Tag="0" Click="OnCloseCell" />
+              <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="0" Click="OnPromoteCell" />
+              <arc:Button Content="×" Padding="6,2" Tag="0" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
         </Border>
@@ -325,8 +325,8 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[1].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="1" Click="OnPromoteCell" />
-              <Button Content="×" Padding="6,2" Tag="1" Click="OnCloseCell" />
+              <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="1" Click="OnPromoteCell" />
+              <arc:Button Content="×" Padding="6,2" Tag="1" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
         </Border>
@@ -338,8 +338,8 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[2].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="2" Click="OnPromoteCell" />
-              <Button Content="×" Padding="6,2" Tag="2" Click="OnCloseCell" />
+              <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="2" Click="OnPromoteCell" />
+              <arc:Button Content="×" Padding="6,2" Tag="2" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
         </Border>
@@ -351,8 +351,8 @@
                         VerticalAlignment="Top" Margin="8">
               <TextBlock Text="{Binding Slots[3].ChannelName}" Foreground="White" FontWeight="SemiBold"
                          MaxWidth="180" TextTrimming="CharacterEllipsis" />
-              <Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="3" Click="OnPromoteCell" />
-              <Button Content="×" Padding="6,2" Tag="3" Click="OnCloseCell" />
+              <arc:Button Content="{codewf:I18n Localization.CView_Video.Tv.PromoteFullscreen}" Padding="6,2" Tag="3" Click="OnPromoteCell" />
+              <arc:Button Content="×" Padding="6,2" Tag="3" Click="OnCloseCell" />
             </StackPanel>
           </Panel>
         </Border>

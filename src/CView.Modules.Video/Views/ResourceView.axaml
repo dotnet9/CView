@@ -192,7 +192,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,8,6">
                           <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
                                       Command="{Binding OpenCommand}" />
-                          <Button Content="{Binding FollowGlyph}" FontSize="11" Padding="4,2"
+                          <arc:Button Content="{Binding FollowGlyph}" FontSize="11" Padding="4,2"
                                   Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
                                   Click="OnActorFollowClicked" />
                         </StackPanel>

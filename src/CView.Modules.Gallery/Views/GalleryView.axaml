@@ -272,11 +272,11 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:FaceCropItemViewModel">
-                            <Button Click="OnFaceClicked" Padding="2" Background="Transparent"
+                            <arc:Button Click="OnFaceClicked" Padding="2" Background="Transparent"
                                     BorderThickness="0">
                               <Image Width="40" Height="40" Stretch="UniformToFill"
                                      Source="{Binding Image}" />
-                            </Button>
+                            </arc:Button>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>

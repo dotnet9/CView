@@ -268,7 +268,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="content:TmdbCastMember">
                       <StackPanel Width="64" Spacing="3">
-                        <Button Click="OnCastClicked" Padding="0" Background="Transparent"
+                        <arc:Button Click="OnCastClicked" Padding="0" Background="Transparent"
                                 BorderThickness="0" HorizontalContentAlignment="Center"
                                 ToolTip.Tip="{codewf:I18n Localization.CView_Video.Cinema.CastTip}">
                           <Border Width="44" Height="44" CornerRadius="22"
@@ -279,7 +279,7 @@
                                        TextAlignment="Center" VerticalAlignment="Center"
                                        Foreground="{arc:ArcDesignTokenResource Foreground}" />
                           </Border>
-                        </Button>
+                        </arc:Button>
                         <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis"
                                    TextAlignment="Center"
                                    Foreground="{arc:ArcDesignTokenResource Foreground}" />

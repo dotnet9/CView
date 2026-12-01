@@ -81,8 +81,8 @@
                   </Border>
                   <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"
                               IsVisible="{Binding IsHovered}">
-                    <Button Content="{codewf:I18n Localization.CView_Shell.Ai.Edit}" Padding="4,1" FontSize="11" Click="OnEditUserClicked" />
-                    <Button Content="{codewf:I18n Localization.CView_Shell.Ai.Copy}" Padding="4,1" FontSize="11" Click="OnCopyClicked" />
+                    <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.Edit}" Padding="4,1" FontSize="11" Click="OnEditUserClicked" />
+                    <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.Copy}" Padding="4,1" FontSize="11" Click="OnCopyClicked" />
                   </StackPanel>
                 </StackPanel>
               </Grid>
@@ -118,10 +118,10 @@
                       <TextBlock Text="{Binding MetaLine}" FontSize="11" Opacity="0.55"
                                  VerticalAlignment="Center" IsVisible="{Binding HasTrajectory}"
                                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      <Button Content="{codewf:I18n Localization.CView_Shell.Ai.RegeneratePlain}" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
+                      <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.RegeneratePlain}" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
                               Margin="12,0,0,0" Command="{Binding $parent[UserControl].DataContext.RegenerateCommand}"
                               IsVisible="{Binding IsLast, FallbackValue=False}" />
-                      <Button Content="{codewf:I18n Localization.CView_Shell.Ai.Copy}" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
+                      <arc:Button Content="{codewf:I18n Localization.CView_Shell.Ai.Copy}" Padding="4,1" FontSize="11" HorizontalAlignment="Right"
                               IsVisible="{Binding IsHovered}" Click="OnCopyClicked" />
                     </StackPanel>
 

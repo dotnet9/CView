@@ -15,10 +15,10 @@
     <arc:TitleBar Title="{Binding Title}">
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
-          <TextBox Width="220" Height="28" Watermark="搜索(回车) · 问 AI(右侧)"
+          <arc:Input Width="220" Height="28" PlaceholderText="搜索(回车) · 问 AI(右侧)"
                    Text="{Binding TitleSearch}"
                    KeyDown="OnSearchKeyDown" />
-          <Button Content="问 AI" Height="28" Click="OnAskAiClicked"
+          <arc:Button Content="问 AI" Height="28" Click="OnAskAiClicked"
                   ToolTip.Tip="把这句话发给 AI 助手" />
         </StackPanel>
       </arc:TitleBar.RightContent>

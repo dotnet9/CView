@@ -109,7 +109,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:AlbumCardViewModel">
-                <Button Click="OnAlbumClicked" Width="170" Margin="6" Padding="12" Cursor="Hand"
+                <arc:Button Click="OnAlbumClicked" Width="170" Margin="6" Padding="12" Cursor="Hand"
                         HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
                   <StackPanel Spacing="4">
                     <Border Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left"
@@ -124,7 +124,7 @@
                     <TextBlock Text="{Binding Summary}" FontSize="10.5" Opacity="0.6"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                   </StackPanel>
-                </Button>
+                </arc:Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -142,7 +142,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ArtistCardViewModel">
-                <Button Click="OnArtistClicked" Width="150" Margin="6" Padding="12" Cursor="Hand"
+                <arc:Button Click="OnArtistClicked" Width="150" Margin="6" Padding="12" Cursor="Hand"
                         HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
                   <StackPanel Spacing="4">
                     <Border Width="126" Height="126" CornerRadius="63" HorizontalAlignment="Left"
@@ -155,7 +155,7 @@
                     <TextBlock Text="{Binding Summary}" FontSize="10.5" Opacity="0.6"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                   </StackPanel>
-                </Button>
+                </arc:Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

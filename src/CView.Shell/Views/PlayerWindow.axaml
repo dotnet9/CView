@@ -29,8 +29,8 @@
     <StackPanel x:Name="PipControls" Orientation="Horizontal" Spacing="6"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
                 IsVisible="{Binding IsPip}">
-      <Button Content="⏯" Width="34" Command="{Binding ToggleCommand}" />
-      <Button Content="{codewf:I18n Localization.CView_Shell.Player.PipExit}" Command="{Binding TogglePipCommand}" />
+      <arc:Button Content="⏯" Width="34" Command="{Binding ToggleCommand}" />
+      <arc:Button Content="{codewf:I18n Localization.CView_Shell.Player.PipExit}" Command="{Binding TogglePipCommand}" />
     </StackPanel>
 
     <!-- 进度条悬停缩略图预览(Arc 直读会话;抓帧由 ArcFrameGrabber 提供) -->
@@ -60,9 +60,9 @@
             Padding="12,6" CornerRadius="16" Background="#AA111111"
             IsVisible="{Binding IsLive}">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button Content="⏪ 30s" Width="64" Command="{Binding ShiftBackCommand}"
+        <arc:Button Content="⏪ 30s" Width="64" Command="{Binding ShiftBackCommand}"
                 CommandParameter="30" />
-        <Button Content="{codewf:I18n Localization.CView_Shell.Player.ToLive}" Command="{Binding ShiftToLiveCommand}" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Shell.Player.ToLive}" Command="{Binding ShiftToLiveCommand}" />
         <TextBlock Text="{Binding StatusHint}" VerticalAlignment="Center"
                    Foreground="#99FFFFFF" MaxWidth="220" TextWrapping="Wrap" />
       </StackPanel>
@@ -79,26 +79,26 @@
                 PointerPressed="OnSeekPointerPressed"
                 PointerReleased="OnSeekPointerReleased" />
         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-          <Button x:Name="MuteButton" Content="{Binding MuteLabel}" Width="40"
+          <arc:Button x:Name="MuteButton" Content="{Binding MuteLabel}" Width="40"
                   Command="{Binding ToggleMuteCommand}" />
           <arc:Slider Width="90" Minimum="0" Maximum="1" Value="{Binding Volume}"
                       IsValueVisible="False" VerticalAlignment="Center" />
-          <Button Content="⏪10s" Width="64" Command="{Binding SeekByCommand}"
+          <arc:Button Content="⏪10s" Width="64" Command="{Binding SeekByCommand}"
                   CommandParameter="-10" />
-          <Button Content="⏯" Width="40" Command="{Binding ToggleCommand}" />
-          <Button Content="⏩10s" Width="64" Command="{Binding SeekByCommand}"
+          <arc:Button Content="⏯" Width="40" Command="{Binding ToggleCommand}" />
+          <arc:Button Content="⏩10s" Width="64" Command="{Binding SeekByCommand}"
                   CommandParameter="10" />
-          <Button Content="⏹" Width="36" Command="{Binding StopCommand}" />
-          <Button Content="{Binding SpeedLabel}" Width="64"
+          <arc:Button Content="⏹" Width="36" Command="{Binding StopCommand}" />
+          <arc:Button Content="{Binding SpeedLabel}" Width="64"
                   Command="{Binding CycleSpeedCommand}" />
-          <Button Content="{Binding AudioTrackLabel}" Width="120"
+          <arc:Button Content="{Binding AudioTrackLabel}" Width="120"
                   Command="{Binding CycleAudioTrackCommand}" />
-          <Button Content="{Binding SubtitleLabel}" Width="110"
+          <arc:Button Content="{Binding SubtitleLabel}" Width="110"
                   Command="{Binding CycleSubtitleTrackCommand}" />
-          <Button Content="{Binding AspectLabel}" Width="90"
+          <arc:Button Content="{Binding AspectLabel}" Width="90"
                   Command="{Binding CycleAspectCommand}" />
-          <Button x:Name="PipButton" Content="{codewf:I18n Localization.CView_Shell.Player.PipEnter}" Command="{Binding TogglePipCommand}" />
-          <Button Content="{codewf:I18n Localization.CView_Shell.Player.Close}" Command="{Binding CloseCommand}" />
+          <arc:Button x:Name="PipButton" Content="{codewf:I18n Localization.CView_Shell.Player.PipEnter}" Command="{Binding TogglePipCommand}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Shell.Player.Close}" Command="{Binding CloseCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>

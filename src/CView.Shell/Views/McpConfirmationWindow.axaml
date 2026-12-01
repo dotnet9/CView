@@ -15,7 +15,7 @@
                Foreground="{arc:ArcDesignTokenResource Foreground}" />
     <TextBlock x:Name="TargetText" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-    <CheckBox x:Name="RememberCheck" Content="{codewf:I18n Localization.CView_Shell.Mcp.RememberChoice}" Margin="0,4,0,0" />
+    <arc:Checkbox x:Name="RememberCheck" Content="{codewf:I18n Localization.CView_Shell.Mcp.RememberChoice}" Margin="0,4,0,0" />
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
       <arc:Button Content="{codewf:I18n Localization.CView_Shell.Mcp.Reject}" Click="OnRejectClicked" />
       <arc:Button Content="{codewf:I18n Localization.CView_Shell.Mcp.Allow}" Variant="Primary" Click="OnAllowClicked" />

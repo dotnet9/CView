@@ -79,9 +79,9 @@
         <StackPanel Spacing="4">
           <TextBlock Text="{codewf:I18n Localization.CView_Shell.Settings.RolePromptLabel}" FontSize="11" Opacity="0.7"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <TextBox MinHeight="60" MaxHeight="120" Text="{Binding AiRolePrompt}"
+          <arc:Input MinHeight="60" MaxHeight="120" Text="{Binding AiRolePrompt}"
                    AcceptsReturn="True" TextWrapping="Wrap" MaxLength="800"
-                   Watermark="{codewf:I18n Localization.CView_Shell.Settings.RolePromptWatermark}" />
+                   PlaceholderText="{codewf:I18n Localization.CView_Shell.Settings.RolePromptWatermark}" />
         </StackPanel>
         <TextBlock Text="{codewf:I18n Localization.CView_Shell.Settings.AiTransportHint}"
                    Opacity="0.6" FontSize="11"
