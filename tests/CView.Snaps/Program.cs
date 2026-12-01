@@ -487,6 +487,19 @@ static async Task<int> SnapAllAsync(string outDir)
     var storedFavorite = galleryVm.Session!.Store.QueryPage(0, 1).FirstOrDefault();
     ViewerCheck(storedFavorite?.Favorite == true, "收藏切换写库回读");
 
+    // 胶片条(M39b):构建数量对账 + 点击跳转 + 高亮同步。
+    ViewerCheck(viewerVm.HasFilmstrip && viewerVm.Filmstrip.Count == galleryVm.Session!.Store.CountVisibleAssets(),
+        $"胶片条构建对账({viewerVm.Filmstrip.Count} 项)");
+    var filmItem7 = viewer.GetVisualDescendants().OfType<Border>()
+        .FirstOrDefault(b => b.Classes.Contains("filmitem") && b.Tag as int? == 7 && b.IsEffectivelyVisible);
+    if (filmItem7 is not null)
+    {
+        await ClickInViewer(filmItem7);
+    }
+
+    ViewerCheck(viewerVm.Index == 7 && viewerVm.Filmstrip.Count > 7 && viewerVm.Filmstrip[7].IsCurrent,
+        "胶片条点击跳转 index=7 + 高亮同步");
+
     viewerVm.ToggleInfoCommand.Execute(null); // 收面板再关窗
     viewer.Close();
 

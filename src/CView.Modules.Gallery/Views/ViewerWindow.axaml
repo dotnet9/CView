@@ -9,6 +9,15 @@
         Background="#111111"
         WindowState="Maximized">
 
+  <Window.Styles>
+    <Style Selector="Border.filmitem">
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
+    </Style>
+    <Style Selector="Border.filmitem.current">
+      <Setter Property="BorderBrush" Value="#FFD75A" />
+    </Style>
+  </Window.Styles>
+
   <Panel>
 
     <Grid>
@@ -28,7 +37,7 @@
 
     <!-- 右侧信息面板(M39a):元数据行 + 评分/旗标/收藏就地编辑;空行自动隐藏 -->
     <Border Tag="InfoPanel" HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="272"
-            Margin="0,56,12,88" Padding="16,14" CornerRadius="12" Background="#D91C1C1E"
+            Margin="0,56,12,160" Padding="16,14" CornerRadius="12" Background="#D91C1C1E"
             IsVisible="{Binding IsInfoOpen}">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="8">
@@ -94,8 +103,32 @@
       </ScrollViewer>
     </Border>
 
-    <!-- 底部操作条 -->
-    <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
+    <!-- 底部胶片条(M39b):Tiny 缩略图横向滚动,当前项金框高亮,点击跳转 -->
+    <Border x:Name="FilmstripHost" VerticalAlignment="Bottom" Background="#A0141414"
+            Padding="8,6" IsVisible="{Binding HasFilmstrip}">
+      <ScrollViewer x:Name="FilmstripScroller" HorizontalScrollBarVisibility="Hidden"
+                    VerticalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Filmstrip}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FilmstripItemViewModel">
+              <Border Classes="filmitem" Classes.current="{Binding IsCurrent}" Tag="{Binding Index}"
+                      Width="56" Height="56" CornerRadius="6" BorderThickness="2"
+                      Tapped="OnFilmstripTapped" Cursor="Hand">
+                <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <!-- 底部操作条(悬在胶片条上方) -->
+    <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,84"
             Padding="10,6" CornerRadius="20" Background="#AA222222">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <arc:Button Content="‹" Width="36" Command="{Binding PreviousCommand}" />

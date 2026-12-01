@@ -55,6 +55,16 @@ public partial class ViewerWindow : Window
             }
         };
 
+        // 胶片条:建好与翻页后把当前项滚到视口中央(等布局完成再滚)。
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ViewerViewModel.HasFilmstrip) ||
+                e.PropertyName == nameof(ViewerViewModel.PositionLabel))
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(CenterFilmstrip);
+            }
+        };
+
         KeyDown += (_, e) =>
         {
             switch (e.Key)
@@ -135,5 +145,27 @@ public partial class ViewerWindow : Window
     {
         _pan.X = 0;
         _pan.Y = 0;
+    }
+
+    /// <summary>胶片条点击跳转:Tag 即查询位次。</summary>
+    private void OnFilmstripTapped(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Border { Tag: int index })
+        {
+            _ = _vm.JumpToAsync(index);
+        }
+    }
+
+    /// <summary>把当前项滚到胶片条视口中央;单项占宽 60(56 卡 + 4 间距)。</summary>
+    private void CenterFilmstrip()
+    {
+        if (FilmstripScroller.Bounds.Width <= 0 || _vm.Filmstrip.Count == 0)
+        {
+            return;
+        }
+
+        const int itemExtent = 60;
+        var target = _vm.Index * itemExtent + itemExtent / 2 - FilmstripScroller.Bounds.Width / 2;
+        FilmstripScroller.Offset = new Vector(Math.Max(0, target), 0);
     }
 }

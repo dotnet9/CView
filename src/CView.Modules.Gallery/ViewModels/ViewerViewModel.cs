@@ -27,6 +27,7 @@ public partial class ViewerViewModel : ObservableObject
         Index = Math.Max(0, startIndex);
         Total = _session.Store.CountVisibleAssets();
         _ = LoadCurrentAsync();
+        _ = BuildFilmstripAsync();
     }
 
     public int Total { get; }
@@ -48,6 +49,64 @@ public partial class ViewerViewModel : ObservableObject
     public event EventHandler? RequestClose;
 
     public string PositionLabel => Total == 0 ? string.Empty : $"{Index + 1} / {Total}";
+
+    // —— 胶片条:底部缩略图快速跳转(M39b),建项即渲染 Tiny 档,点击换 Index ——
+
+    /// <summary>全部可见资产的胶片条项;窗口打开后后台构建一次,与翻页同序。</summary>
+    public IReadOnlyList<FilmstripItemViewModel> Filmstrip { get; private set; } = [];
+
+    /// <summary>胶片条可用(有资产才显示)。</summary>
+    public bool HasFilmstrip => Filmstrip.Count > 0;
+
+    private async Task BuildFilmstripAsync()
+    {
+        var records = await Task.Run(() => _session.Store.QueryPage(0, Total));
+        if (records.Count == 0)
+        {
+            return;
+        }
+
+        Filmstrip = records.Select((asset, index) => new FilmstripItemViewModel(index, asset)).ToList();
+        foreach (var item in Filmstrip)
+        {
+            item.LoadThumbnail(_session.Thumbnails);
+        }
+
+        Filmstrip[Math.Min(Index, Filmstrip.Count - 1)].IsCurrent = true;
+        OnPropertyChanged(nameof(Filmstrip));
+        OnPropertyChanged(nameof(HasFilmstrip));
+    }
+
+    /// <summary>胶片条/自动定位跳页:换 Index 重载当前图。</summary>
+    public async Task JumpToAsync(int index)
+    {
+        if (index < 0 || index >= Total || index == Index)
+        {
+            return;
+        }
+
+        Index = index;
+        await LoadCurrentAsync();
+    }
+
+    /// <summary>翻页后同步胶片条高亮(只对状态变化的项发通知)。</summary>
+    private void SyncFilmstripCurrent()
+    {
+        if (Filmstrip.Count == 0)
+        {
+            return;
+        }
+
+        var clamped = Math.Min(Index, Filmstrip.Count - 1);
+        foreach (var item in Filmstrip)
+        {
+            var shouldBeCurrent = item.Index == clamped;
+            if (item.IsCurrent != shouldBeCurrent)
+            {
+                item.IsCurrent = shouldBeCurrent;
+            }
+        }
+    }
 
     // —— 信息面板:开关 + 当前资产元数据行 + 评分/旗标/收藏就地编辑(M39a) ——
 
@@ -281,6 +340,7 @@ public partial class ViewerViewModel : ObservableObject
             _infoKeywords = string.Join(" ", page.Keywords);
             OnPropertyChanged(nameof(PositionLabel));
             RefreshInfo();
+            SyncFilmstripCurrent();
 
             _currentBitmap?.Dispose();
             _currentBitmap = null;
@@ -316,5 +376,9 @@ public partial class ViewerViewModel : ObservableObject
     {
         _currentBitmap?.Dispose();
         _currentBitmap = null;
+        foreach (var item in Filmstrip)
+        {
+            item.Unload();
+        }
     }
 }
