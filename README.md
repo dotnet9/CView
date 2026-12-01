@@ -117,5 +117,11 @@ dotnet build src/CViewer.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包
 - [x] M47 卡带·播放统计与歌单导出:tracks 表 play_count/last_played 升列(BumpPlay 播放即计,扫描 Upsert 不冲统计),「最常听」分类芯片(次数降序再按最近);「⬇ 导出歌单」M3U(SaveFilePicker,当前列表 #EXTM3U/#EXTINF 秒数/路径反斜杠归一,M3UWriter 纯逻辑);单测 +2(EXTINF 格式/路径归一/空表头行),145 用例+Checks+Snaps+三宿主全绿
 - [x] M48 解析器加固:ExifReader 容忍 GPS-only 库(缺 ExifIFD 不再整体丢弃,LocateExifIfd 保留 tiffStart,各 IFD 读取器负偏移守卫);GetVisibleAssets SELECT 补全 23 列(geo 等新列随库流通,老清单漏列被地图路径抓出);单测 +1 回归锁(GPS-only TIFF 解坐标/相机与时间为空),150 用例;地图浏览视图经评估否决不做(瓦片方案无意义,GPS 提纯与坐标行保留)
 
+- [x] M49 相纸·时间轴年卡拼图形态——2×2 满幅拼贴(UniformGrid 样张 UniformToFill)+标题浮层压角,卡片横向流式排布(WrapPanel;Avalonia WrapPanel 无 Spacing 属性,间距由卡片 Margin 承担)
+- [x] M50 包场·海报手动挑选锁定——movies 表 poster_override/artwork_locked 升列;详情页「🖼 换海报/↩ 恢复默认」(FilePicker 本地图片复制进数据目录 posters/,锁定后 TMDB 匹配不再覆写海报/背景,解锁即回落);CinemaMovie.EffectivePoster 统一展示出口(override>TMDB);单测 +5,155 用例+Checks+Snaps+三宿主全绿
+- [x] M51 相纸·时间轴拼图自适应布局——CollageLayout 纯逻辑(1 满幅/2 对分/3 一大二小/4 均分,上游「按数量加权拼行」等价);CollageCellViewModel 四槽位(位置跨度可变+样张通知转发,Apply 复用);XAML 显式四格 Grid 绑定(UniformGrid 不支持 RowSpan/ColSpan);单测 +6(四档布局/越界兜底),161 用例全绿
+- [x] M52 卡带·均衡器——LibVLCSharp Equalizer 预置循环(关闭→预置 0..N-1→关闭,`Equalizer(preset)`+`MediaPlayer.SetEqualizer/Unset`);播放器「音效」按钮仅 libvlc 会话显示(Arc/MF 内核无 EQ 能力,ShowEq 识别)
+- [x] M53 相纸·人脸聚类合并建议——FaceDecode.MergeSuggestions 纯逻辑(簇均值向量相似度落 [阈值-margin, 阈值) 的簇对提示疑似同人,按相似度降序);重扫完成 StatusLine 提示 N 组疑似同人可到人物页合并;单测 +5(近阈值对/无关不扰/多对排序/空与不匹配安全),166 用例+Checks+Snaps+三宿主全绿
+
 - [x] M49 相纸·时间轴年卡拼图形态——2×2 满幅拼贴(UniformGrid 样张 UniformToFill)+标题浮层压角,卡片横向流式排布(WrapPanel;注意 Avalonia WrapPanel 无 Spacing 属性,间距由卡片 Margin 承担)
 - [x] M50 包场·海报手动挑选锁定——movies 表 poster_override/artwork_locked 升列;详情页「🖼 换海报/↩ 恢复默认」(FilePicker 本地图片复制进数据目录 posters/,锁定后 TMDB 匹配不再覆写海报/背景,解锁即回落);CinemaMovie.EffectivePoster 统一展示出口(override>TMDB);单测 +5(锁定守卫/往返/解锁回落/兜底),155 用例+Checks+Snaps+三宿主全绿
