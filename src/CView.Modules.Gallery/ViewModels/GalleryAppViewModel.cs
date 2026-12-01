@@ -42,6 +42,8 @@ public partial class GalleryAppViewModel : ShellViewModel
     private string _activeKeyword = string.Empty;
     private string? _activeMonth;
     private string? _activeDay;
+    private long _searchFrom;
+    private long _searchTo;
     private string? _activeAlbumId;
     private int? _ratingMin;
     private int? _flagFilter;
@@ -132,9 +134,26 @@ public partial class GalleryAppViewModel : ShellViewModel
     }
 
     /// <summary>标题栏功能搜索:落到图库关键词筛选。</summary>
+    /// <summary>统一搜索路由:自然语言日期(「2024」「去年」「2024年3月」)转拍摄时间筛选,其余回落关键词(M40)。</summary>
     public override async Task RouteSearchAsync(string query)
     {
         await NavigateToAsync("gallery");
+        if (CView.Core.Media.SearchDateParser.TryParse(query, DateTimeOffset.Now, out var range))
+        {
+            _searchFrom = range.FromUnix;
+            _searchTo = range.ToUnix;
+            _activeMonth = null;
+            _activeDay = null;
+            _monthCursor = -1;
+            Keyword = string.Empty;
+            MonthLabel = Tr.R(Lang.Vm.TimeAll);
+            FilterLabel = Tr.F(Lang.Vm.SearchDateFormat, range.Label);
+            await ReloadAsync();
+            return;
+        }
+
+        _searchFrom = 0;
+        _searchTo = 0;
         Keyword = query;
         await ApplyFiltersCommand.ExecuteAsync(null);
     }
@@ -1792,6 +1811,8 @@ public partial class GalleryAppViewModel : ShellViewModel
         _labelFilter = label;
         _hiddenMode = hidden;
         _activeDay = null;
+        _searchFrom = 0;
+        _searchTo = 0;
         IsTrashMode = trash;
         IsHiddenMode = hidden;
         FilterLabel = ComposeFilterLabel();
@@ -2644,7 +2665,8 @@ public partial class GalleryAppViewModel : ShellViewModel
                 _offset, PageSize, _kindFilter, _favoriteFilter,
                 NullIfEmpty(_activeKeyword), _sort, NullIfEmpty(_activeMonth),
                 NullIfEmpty(_activeAlbumId), _ratingMin, _flagFilter, _labelFilter,
-                Hidden: _hiddenMode, Day: NullIfEmpty(_activeDay))));
+                Hidden: _hiddenMode, Day: NullIfEmpty(_activeDay),
+                CapturedFrom: _searchFrom, CapturedTo: _searchTo)));
         }
 
         if (page.Count == 0)

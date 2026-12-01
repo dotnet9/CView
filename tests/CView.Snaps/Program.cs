@@ -471,6 +471,21 @@ static async Task<int> SnapAllAsync(string outDir)
     }
     await galleryVm.CloseTimelineCommand.ExecuteAsync(null);
 
+    // —— 自然语言日期搜索(M40):「2024」转时间筛选;非日期回落关键词;清空回全量 ——
+    await galleryVm.RouteSearchAsync("2024");
+    var dateParsed = CView.Core.Media.SearchDateParser.TryParse("2024",
+        DateTimeOffset.Now, out var range2024);
+    var expected2024 = dateParsed
+        ? galleryVm.Session!.Store.QueryPage(
+            new CView.Infrastructure.Data.AssetQuery(0, 500,
+                CapturedFrom: range2024.FromUnix, CapturedTo: range2024.ToUnix)).Count
+        : 0;
+    GalleryCheck(dateParsed && expected2024 > 0 && galleryVm.FilterLabel.Contains("2024"),
+        $"日期搜索转时间筛选(2024 年库存 {expected2024} 张)");
+    await galleryVm.RouteSearchAsync("海边拉");
+    await galleryVm.RouteSearchAsync(string.Empty);
+    GalleryCheck(galleryVm.Session!.Store.CountVisibleAssets() == 85, "清空搜索回全量(85)");
+
     // —— 交互自动化:影视(设置页保存真实落盘) ——
     var videoFailures = 0;
     galleryWindow.Hide();

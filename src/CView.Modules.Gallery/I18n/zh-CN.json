@@ -382,7 +382,8 @@
         "UnhiddenDoneFormat": "已取消隐藏 {0} 张",
         "TimelinePhotosFormat": "{0} 张",
         "BrowseDayFormat": "浏览:{0}",
-        "TimelineTitle": "时间轴"
+        "TimelineTitle": "时间轴",
+        "SearchDateFormat": "时间:{0}"
       }
     }
   }

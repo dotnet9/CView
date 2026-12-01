@@ -43,7 +43,9 @@ public sealed record AssetQuery(
     int? Flag = null,
     string? Label = null,
     bool Hidden = false,
-    string? Day = null);
+    string? Day = null,
+    long CapturedFrom = 0,
+    long CapturedTo = 0);
 
 /// <summary>
 /// 图库主元数据库访问:assets 表的建表、批量对账、分页查询。
@@ -335,6 +337,16 @@ public sealed class MetadataStore
             where += " AND strftime('%Y-%m-%d', captured_at, 'unixepoch') = $day";
         }
 
+        if (query.CapturedFrom > 0)
+        {
+            where += " AND captured_at >= $from";
+        }
+
+        if (query.CapturedTo > 0)
+        {
+            where += " AND captured_at < $to";
+        }
+
         if (query.AlbumId is { Length: > 0 } album)
         {
             where += " AND id IN (SELECT asset_id FROM album_assets WHERE album_id = $album)";
@@ -386,6 +398,14 @@ public sealed class MetadataStore
         if (query.Day is { Length: > 0 } dayValue)
         {
             command.Parameters.AddWithValue("$day", dayValue);
+        }
+        if (query.CapturedFrom > 0)
+        {
+            command.Parameters.AddWithValue("$from", query.CapturedFrom);
+        }
+        if (query.CapturedTo > 0)
+        {
+            command.Parameters.AddWithValue("$to", query.CapturedTo);
         }
         command.Parameters.AddWithValue("$limit", query.Limit);
         command.Parameters.AddWithValue("$offset", query.Offset);

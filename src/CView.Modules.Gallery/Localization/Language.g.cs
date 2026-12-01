@@ -362,6 +362,7 @@ public static class Language
         public const string ScanProgressFormat = "Localization.CView_Gallery.Vm.ScanProgressFormat";
         public const string SceneEnteredFormat = "Localization.CView_Gallery.Vm.SceneEnteredFormat";
         public const string SceneGroupsHintFormat = "Localization.CView_Gallery.Vm.SceneGroupsHintFormat";
+        public const string SearchDateFormat = "Localization.CView_Gallery.Vm.SearchDateFormat";
         public const string SelectFirst = "Localization.CView_Gallery.Vm.SelectFirst";
         public const string SlideshowStart = "Localization.CView_Gallery.Vm.SlideshowStart";
         public const string SlideshowStopFormat = "Localization.CView_Gallery.Vm.SlideshowStopFormat";

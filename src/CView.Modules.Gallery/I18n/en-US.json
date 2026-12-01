@@ -382,7 +382,8 @@
         "UnhiddenDoneFormat": "Unhid {0}",
         "TimelinePhotosFormat": "{0}",
         "BrowseDayFormat": "Browse: {0}",
-        "TimelineTitle": "Timeline"
+        "TimelineTitle": "Timeline",
+        "SearchDateFormat": "Time: {0}"
       }
     }
   }
