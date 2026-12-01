@@ -416,6 +416,11 @@ public partial class ShellViewModel : ObservableObject
 
     protected virtual List<ShellNavItem> BuildNavItems() => [];
 
+    /// <summary>侧栏动作键(以 action: 前缀的子级行)由产品 VM 解释;壳层默认无动作。</summary>
+    public virtual void RunSidebarAction(string action)
+    {
+    }
+
     /// <summary>把界面上的模块勾选/档位/密钥落盘并即时生效。</summary>
     public void SaveAppSettings()
     {

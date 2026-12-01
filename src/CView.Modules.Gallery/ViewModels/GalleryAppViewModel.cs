@@ -86,8 +86,61 @@ public partial class GalleryAppViewModel : ShellViewModel
         new("gallery", ShellTr.R(ShellLang.Nav.Gallery), "Images"),
         new("welcome", ShellTr.R(ShellLang.Nav.Welcome), "DoorOpen", isSub: true),
         new("rescan", ShellTr.R(ShellLang.Nav.Rescan), "RefreshCw", isSub: true),
+        new("", Tr.R(Lang.Main.SidebarBrowse), "", isSection: true, accent: "CViewModeGallery"),
+        new("action:sidebar-timeline", Tr.R(Lang.Main.Timeline), "Images", isSub: true),
+        new("action:sidebar-people", Tr.R(Lang.Main.PeopleChip), "Users", isSub: true),
+        new("action:sidebar-scenes", Tr.R(Lang.Main.SceneChip), "LayoutGrid", isSub: true),
+        new("action:sidebar-checkup", Tr.R(Lang.Main.HealthLabel), "HeartPulse", isSub: true),
+        new("action:sidebar-trash", Tr.R(Lang.Main.FilterTrash), "Trash2", isSub: true),
+        ..Albums.Select(a => new ShellNavItem($"action:album:{a.Id}", a.Name, "Folder", isSub: true)),
         ..base.BuildNavItems(),
     ];
+
+    /// <summary>侧栏动作:浏览轴切换 / 相簿直达 / 回收站。</summary>
+    public override void RunSidebarAction(string action)
+    {
+        if (_session is null)
+        {
+            StatusLine = Tr.R(Lang.Main.EmptyHint);
+            return;
+        }
+
+        switch (action)
+        {
+            case "sidebar-timeline":
+                if (InPeopleMode)
+                {
+                    ExitPeople();
+                }
+
+                if (InSceneMode)
+                {
+                    CloseScenes();
+                }
+
+                _ = EnterTimelineAsync();
+                break;
+            case "sidebar-people":
+                _ = OpenPeopleAsync();
+                break;
+            case "sidebar-scenes":
+                _ = OpenScenesAsync();
+                break;
+            case "sidebar-checkup":
+                _ = RunHealthScanAsync();
+                break;
+            case "sidebar-trash":
+                _ = SetFilterAsync(null, null, trash: true);
+                break;
+            default:
+                if (action.StartsWith("album:", StringComparison.Ordinal))
+                {
+                    _ = OpenAlbumAsync(action["album:".Length..]);
+                }
+
+                break;
+        }
+    }
 
     public ObservableCollection<PhotoRowViewModel> Rows { get; } = new();
 
@@ -2831,6 +2884,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         SelectedAlbumId = selected;
+        RebuildNavItems();
     }
 
     [RelayCommand]

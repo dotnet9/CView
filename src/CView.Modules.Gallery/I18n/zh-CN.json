@@ -107,7 +107,9 @@
         "ClearSelection": "取消选择",
         "ViewMenu": "视图",
         "MonthBar": "月度条",
-        "DensityCycle": "切换密度"
+        "DensityCycle": "切换密度",
+        "SidebarBrowse": "浏览",
+        "NeedLibrary": "先打开一个图库。"
       },
       "People": {
         "Title": "人物",

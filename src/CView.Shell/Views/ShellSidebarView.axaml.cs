@@ -33,6 +33,12 @@ public partial class ShellSidebarView : UserControl
             return;
         }
 
+        if (key.StartsWith("action:", StringComparison.Ordinal))
+        {
+            Vm.RunSidebarAction(key["action:".Length..]);
+            return;
+        }
+
         switch (key)
         {
             case "welcome":

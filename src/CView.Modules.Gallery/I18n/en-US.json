@@ -107,7 +107,9 @@
         "ClearSelection": "Clear selection",
         "ViewMenu": "View",
         "MonthBar": "Month bar",
-        "DensityCycle": "Cycle density"
+        "DensityCycle": "Cycle density",
+        "SidebarBrowse": "Browse",
+        "NeedLibrary": "Open a library first."
       },
       "People": {
         "Title": "People",

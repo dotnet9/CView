@@ -85,10 +85,12 @@ public static class Language
         public const string MenuRate5 = "Localization.CView_Gallery.Main.MenuRate5";
         public const string MenuRestoreFromTrash = "Localization.CView_Gallery.Main.MenuRestoreFromTrash";
         public const string MonthBar = "Localization.CView_Gallery.Main.MonthBar";
+        public const string NeedLibrary = "Localization.CView_Gallery.Main.NeedLibrary";
         public const string PeopleChip = "Localization.CView_Gallery.Main.PeopleChip";
         public const string SceneChip = "Localization.CView_Gallery.Main.SceneChip";
         public const string SearchPlaceholder = "Localization.CView_Gallery.Main.SearchPlaceholder";
         public const string SelectionCountFormat = "Localization.CView_Gallery.Main.SelectionCountFormat";
+        public const string SidebarBrowse = "Localization.CView_Gallery.Main.SidebarBrowse";
         public const string SmartAlbumTip = "Localization.CView_Gallery.Main.SmartAlbumTip";
         public const string SortCapturedAsc = "Localization.CView_Gallery.Main.SortCapturedAsc";
         public const string SortCapturedDesc = "Localization.CView_Gallery.Main.SortCapturedDesc";
