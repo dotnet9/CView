@@ -12,7 +12,7 @@
 | **包场 CVideo** | 影视 | 影院 / 网络影院 / 网络资源 / 网络电视 | 17910 | 绛紫 #6A48E8 |
 | **卡带 CMusic** | 音乐 | 本地曲库(TagLib 标签)/ 电台 M3U 源容器 | 17920 | 珊瑚绯 #E85570 |
 
-中文名走「日常物件」路线(相纸/包场/卡带,像小米一样用过日子的词,零解码好记;已搜索查重无同名应用),家族感由英文 C 前缀与三色/取景弧承担,slogan——相纸「照片,像印在纸上一样留着」/ 包场「整座影院,只放给你」/ 卡带「自己的歌,自己收着」。品牌标识在 `brand/{cviewer,cvideo,cmusic}/`(白「C」取景弧家族,中心为取景框/播放键/声波,由 `tools/make-product-icons` 生成)。每个产品都带 AI 助手与 MCP 服务(工具面按产品模块划分:CViewer=图库 36 件、CVideo=影院/资源/电视 31 件、CMusic=音乐 10 件);数据目录共享(`%LOCALAPPDATA%\CView`),设置按产品分文件,零迁移。
+中文名走「日常物件」路线(相纸/包场/卡带,像小米一样用过日子的词,零解码好记;已搜索查重无同名应用),家族感由英文 C 前缀与三色/取景弧承担,slogan——相纸「照片,像印在纸上一样留着」/ 包场「整座影院,只放给你」/ 卡带「自己的歌,自己收着」。名字/标题/slogan/配色/模块/端口/推荐模型的**唯一权威源是 `brand/{id}/product.json`**(运行时 `ShellProductFileLoader` 加载,用户目录 `product.{id}.json` 可覆盖);Android/iOS 桌面名由 `tools/sync-product-manifests.ps1` 从 product.json 盖章,勿手改。品牌标识在 `brand/{cviewer,cvideo,cmusic}/`(白「C」取景弧家族,中心为取景框/播放键/声波,由 `tools/make-product-icons` 生成)。每个产品都带 AI 助手与 MCP 服务(工具面按产品模块划分:CViewer=图库 36 件、CVideo=影院/资源/电视 31 件、CMusic=音乐 10 件);数据目录共享(`%LOCALAPPDATA%\CView`),设置按产品分文件,零迁移。
 
 
 ## 分层
