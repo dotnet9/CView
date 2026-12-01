@@ -116,3 +116,6 @@ dotnet build src/CViewer.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包
 - [x] M46 卡带·歌词(LRC 旁挂/内嵌):LrcParser 纯逻辑([mm:ss.xx] 多时间戳一行展开+offset 全局偏移+乱序排序+元数据行跳过);LyricsLookup 同目录同名 .lrc 优先→TagLib 内嵌(USLT/LYRICS/©lyr)→带时间戳按同步解析否则整段纯文本;播放器右侧歌词面板逐行高亮(高亮行随节拍翻动,当前行自动滚到面板中部),电台流/无歌词不显示;单测 +7(多时间戳/offset/乱序/旁挂优先/坏音频回 null/fallback 文本),138 用例+Checks+Snaps+三宿主全绿
 - [x] M47 卡带·播放统计与歌单导出:tracks 表 play_count/last_played 升列(BumpPlay 播放即计,扫描 Upsert 不冲统计),「最常听」分类芯片(次数降序再按最近);「⬇ 导出歌单」M3U(SaveFilePicker,当前列表 #EXTM3U/#EXTINF 秒数/路径反斜杠归一,M3UWriter 纯逻辑);单测 +2(EXTINF 格式/路径归一/空表头行),145 用例+Checks+Snaps+三宿主全绿
 - [x] M48 解析器加固:ExifReader 容忍 GPS-only 库(缺 ExifIFD 不再整体丢弃,LocateExifIfd 保留 tiffStart,各 IFD 读取器负偏移守卫);GetVisibleAssets SELECT 补全 23 列(geo 等新列随库流通,老清单漏列被地图路径抓出);单测 +1 回归锁(GPS-only TIFF 解坐标/相机与时间为空),150 用例;地图浏览视图经评估否决不做(瓦片方案无意义,GPS 提纯与坐标行保留)
+
+- [x] M49 相纸·时间轴年卡拼图形态——2×2 满幅拼贴(UniformGrid 样张 UniformToFill)+标题浮层压角,卡片横向流式排布(WrapPanel;注意 Avalonia WrapPanel 无 Spacing 属性,间距由卡片 Margin 承担)
+- [x] M50 包场·海报手动挑选锁定——movies 表 poster_override/artwork_locked 升列;详情页「🖼 换海报/↩ 恢复默认」(FilePicker 本地图片复制进数据目录 posters/,锁定后 TMDB 匹配不再覆写海报/背景,解锁即回落);CinemaMovie.EffectivePoster 统一展示出口(override>TMDB);单测 +5(锁定守卫/往返/解锁回落/兜底),155 用例+Checks+Snaps+三宿主全绿
