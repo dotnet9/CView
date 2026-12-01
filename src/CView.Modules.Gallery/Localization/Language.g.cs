@@ -56,6 +56,7 @@ public static class Language
         public const string GridSquare = "Localization.CView_Gallery.Main.GridSquare";
         public const string GridWaterfall = "Localization.CView_Gallery.Main.GridWaterfall";
         public const string HealthExit = "Localization.CView_Gallery.Main.HealthExit";
+        public const string HealthKeepTooltip = "Localization.CView_Gallery.Main.HealthKeepTooltip";
         public const string HealthLabel = "Localization.CView_Gallery.Main.HealthLabel";
         public const string HealthRun = "Localization.CView_Gallery.Main.HealthRun";
         public const string KeywordAddSelected = "Localization.CView_Gallery.Main.KeywordAddSelected";
@@ -271,6 +272,8 @@ public static class Language
         public const string HealthDuplicate = "Localization.CView_Gallery.Vm.HealthDuplicate";
         public const string HealthFailedFormat = "Localization.CView_Gallery.Vm.HealthFailedFormat";
         public const string HealthFindingsFormat = "Localization.CView_Gallery.Vm.HealthFindingsFormat";
+        public const string HealthKeepDoneFormat = "Localization.CView_Gallery.Vm.HealthKeepDoneFormat";
+        public const string HealthKeepFormat = "Localization.CView_Gallery.Vm.HealthKeepFormat";
         public const string HealthLiveFormat = "Localization.CView_Gallery.Vm.HealthLiveFormat";
         public const string HealthProgressFormat = "Localization.CView_Gallery.Vm.HealthProgressFormat";
         public const string HealthSimilar = "Localization.CView_Gallery.Vm.HealthSimilar";

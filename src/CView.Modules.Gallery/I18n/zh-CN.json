@@ -97,7 +97,8 @@
         "MenuLabelClear": "清除色标",
         "MenuRestoreFromTrash": "♻ 从回收站恢复",
         "MenuDeleteSelected": "🗑 删除选中",
-        "EmptyHint": "图库是空的:重新扫描,或把照片拖进来(自动查重)。"
+        "EmptyHint": "图库是空的:重新扫描,或把照片拖进来(自动查重)。",
+        "HealthKeepTooltip": "按收藏/评分/分辨率挑出最值得留的一张,其余副本进回收站(可撤销)"
       },
       "People": {
         "Title": "人物",
@@ -367,7 +368,9 @@
         "SavedCopyFormat": "已另存副本:{0};稍后自动进库。",
         "SaveFailedFormat": "另存失败:{0}",
         "SlideshowStart": "▶ 幻灯",
-        "SlideshowStopFormat": "⏸ 幻灯 {0}s"
+        "SlideshowStopFormat": "⏸ 幻灯 {0}s",
+        "HealthKeepFormat": "保留推荐,其余 {0} 张进回收站",
+        "HealthKeepDoneFormat": "已保留建议张,其余 {0} 张进回收站(可撤销)"
       }
     }
   }

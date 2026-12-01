@@ -174,6 +174,11 @@
             </ItemsControl>
             <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HealthExit}" Variant="Ghost" Size="Small" Click="OnExitHealthClicked"
                         IsVisible="{Binding InHealthMode}" />
+            <!-- 查重组保留建议:一键保留推荐张,其余副本进回收站(M39d) -->
+            <arc:Button Content="{Binding HealthKeepLabel}" Variant="Secondary" Size="Small"
+                        Command="{Binding KeepHealthRecommendedCommand}"
+                        IsVisible="{Binding CanKeepHealthRecommended}"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Main.HealthKeepTooltip}" />
           </StackPanel>
         </ScrollViewer>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

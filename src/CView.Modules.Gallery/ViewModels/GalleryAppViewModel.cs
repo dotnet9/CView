@@ -2203,12 +2203,14 @@ public partial class GalleryAppViewModel : ShellViewModel
             foreach (var group in report.Groups)
             {
                 var item = new HealthGroupViewModel(group.Kind, group.Title, group.AssetIds,
-                    g => _ = OpenHealthGroupAsync(g));
+                    g => _ = OpenHealthGroupAsync(g), group.KeepId);
                 item.UpdateLive(session.Store.GetAssetsByIds(group.AssetIds).Count);
                 HealthGroups.Add(item);
             }
 
             OnPropertyChanged(nameof(HasHealthGroups));
+            OnPropertyChanged(nameof(CanKeepHealthRecommended));
+            OnPropertyChanged(nameof(HealthKeepLabel));
 
             StatusLine = report.Groups.Sum(g => g.AssetIds.Count) == 0
                 ? Tr.F(Lang.Vm.HealthCleanFormat, report.Scanned, report.FingerprintsAdded)
@@ -2247,7 +2249,76 @@ public partial class GalleryAppViewModel : ShellViewModel
 
         _activeHealthIds = group.AssetIds;
         _activeHealthKind = group.Kind;
+        OnPropertyChanged(nameof(CanKeepHealthRecommended));
+        OnPropertyChanged(nameof(HealthKeepLabel));
         await LoadHealthWindowAsync();
+    }
+
+    /// <summary>当前体检组是否支持「保留推荐」(查重组且有建议保留张,副本 ≥1 张)。</summary>
+    public bool CanKeepHealthRecommended
+    {
+        get
+        {
+            var group = HealthGroups.FirstOrDefault(g => g.Kind == _activeHealthKind);
+            return group?.KeepId is not null && _activeHealthIds is { Count: > 1 };
+        }
+    }
+
+    /// <summary>保留推荐按钮文案(带副本张数;本地化)。</summary>
+    public string HealthKeepLabel
+    {
+        get
+        {
+            var group = HealthGroups.FirstOrDefault(g => g.Kind == _activeHealthKind);
+            var redundant = (_activeHealthIds?.Count ?? 0) - (group?.KeepId is null ? 0 : 1);
+            return Tr.F(Lang.Vm.HealthKeepFormat, redundant);
+        }
+    }
+
+    /// <summary>
+    /// 保留建议张,其余副本一键软删除进回收站(与普通删除同管线,可撤销);随后刷新体检浏览窗。
+    /// </summary>
+    [RelayCommand]
+    public async Task KeepHealthRecommendedAsync()
+    {
+        var session = _session;
+        var group = HealthGroups.FirstOrDefault(g => g.Kind == _activeHealthKind);
+        var keepId = group?.KeepId;
+        if (session is null || keepId is null || _activeHealthIds is null)
+        {
+            return;
+        }
+
+        var redundant = _activeHealthIds.Where(id => id != keepId).ToList();
+        if (redundant.Count == 0)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await Task.Run(() => session.Store.MarkDeleted(redundant));
+            foreach (var id in redundant)
+            {
+                session.Thumbnails.Evict(id);
+            }
+
+            PushUndo(new UndoEntry(
+                Tr.F(Lang.Vm.DeleteEntryFormat, redundant.Count),
+                () => session.Store.RestoreDeleted(redundant),
+                () => session.Store.MarkDeleted(redundant)));
+
+            _totalVisible = session.Store.CountVisibleAssets();
+            StatusLine = Tr.F(Lang.Vm.HealthKeepDoneFormat, redundant.Count);
+            await LoadHealthWindowAsync();
+            OnPropertyChanged(nameof(CanKeepHealthRecommended));
+            OnPropertyChanged(nameof(HealthKeepLabel));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     /// <summary>把体检分组的资产装进窗口(按体检顺序,不分月份头)。</summary>

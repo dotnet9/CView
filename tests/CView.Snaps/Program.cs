@@ -83,6 +83,8 @@ static async Task<int> SnapAllAsync(string outDir)
     Directory.CreateDirectory(photoRoot);
 
     var photos = GeneratePhotos(photoRoot);
+    // 造一对字节级重复(M39d 查重端到端用):与第一张同字节的副本。
+    File.Copy(photos[0], Path.Combine(photoRoot, "IMG_20230312_0000_dup.jpg"), overwrite: true);
     var movies = Path.Combine(root, "movies");
     GenerateMovies(movies);
     var musicDir = Path.Combine(root, "music");
@@ -393,6 +395,25 @@ static async Task<int> SnapAllAsync(string outDir)
     var navZh = galleryVm.NavItems.FirstOrDefault(i => i.Module == "gallery")?.Label;
     GalleryCheck(navZh == "图库" && galleryVm.SortLabel == "排序:拍摄时间 ↓",
         $"切回 zh-CN(nav={navZh}, sort={galleryVm.SortLabel})");
+
+    // —— 查重保留建议端到端(M39d):体检 → 重复组 → 一键保留推荐 → 撤销找回 ——
+    await galleryVm.RunHealthScanCommand.ExecuteAsync(null);
+    var duplicateGroup = galleryVm.HealthGroups.FirstOrDefault(g => g.Kind == "duplicate");
+    GalleryCheck(duplicateGroup is { KeepId: not null },
+        $"体检发现重复组且带保留建议(组={duplicateGroup?.Title ?? "无"})");
+    if (duplicateGroup is { KeepId: not null })
+    {
+        var beforeCount = galleryVm.Session!.Store.CountVisibleAssets();
+        await galleryVm.OpenHealthGroupAsync(duplicateGroup);
+        GalleryCheck(galleryVm.CanKeepHealthRecommended, "重复组进入浏览且可一键保留");
+        await galleryVm.KeepHealthRecommendedCommand.ExecuteAsync(null);
+        var afterCount = galleryVm.Session!.Store.CountVisibleAssets();
+        GalleryCheck(afterCount == beforeCount - 1, $"保留推荐删冗余(副本 {beforeCount}→{afterCount})");
+        GalleryCheck(galleryVm.CanUndo, "保留推荐入撤销栈");
+        await galleryVm.UndoCommand.ExecuteAsync(null);
+        GalleryCheck(galleryVm.Session!.Store.CountVisibleAssets() == beforeCount, "撤销找回冗余副本");
+        await galleryVm.OpenHealthGroupAsync(null); // 退出体检浏览回常规视图
+    }
 
     // —— 交互自动化:影视(设置页保存真实落盘) ——
     var videoFailures = 0;

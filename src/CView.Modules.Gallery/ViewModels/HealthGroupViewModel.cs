@@ -12,11 +12,12 @@ public partial class HealthGroupViewModel : ObservableObject
     private readonly Action<HealthGroupViewModel> _select;
 
     public HealthGroupViewModel(string kind, string title, IReadOnlyList<string> assetIds,
-        Action<HealthGroupViewModel> select)
+        Action<HealthGroupViewModel> select, string? keepId = null)
     {
         Kind = kind;
         Title = title;
         AssetIds = assetIds;
+        KeepId = keepId;
         _select = select;
     }
 
@@ -24,8 +25,11 @@ public partial class HealthGroupViewModel : ObservableObject
 
     public string Title { get; }
 
-    /// <summary>该组资产 ID(体检时快照;浏览时按库存存活过滤)。</summary>
+    /// <summary>该组资产 ID(体检时快照;浏览时按库存存活过滤;查重组首位即建议保留张)。</summary>
     public IReadOnlyList<string> AssetIds { get; }
+
+    /// <summary>建议保留张(仅查重组有;保留推荐按钮的依据)。</summary>
+    public string? KeepId { get; }
 
     /// <summary>组内当前还在库里的张数(删除后刷新)。</summary>
     [ObservableProperty]

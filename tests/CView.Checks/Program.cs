@@ -2678,6 +2678,9 @@ async Task RunHealthChecks()
     File.WriteAllBytes(Path.Combine(root, "dupB.png"), dupBytes);
     File.WriteAllBytes(Path.Combine(root, "sim1.png"), NoisePng(96, 96, seed: 3));
     File.WriteAllBytes(Path.Combine(root, "sim2.png"), BrightenedPng(96, 96, seed: 3, delta: 2));
+    // 同哈希但字节不同(delta=3 ≠ sim2 的 2)、拍摄时间差多年:时间桶护栏应阻止并簇(M39d)。
+    File.WriteAllBytes(Path.Combine(root, "sim4.png"), BrightenedPng(96, 96, seed: 3, delta: 3));
+    File.SetLastWriteTimeUtc(Path.Combine(root, "sim4.png"), new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
     File.WriteAllBytes(Path.Combine(root, "broken.png"), "not a png at all"u8);
     File.WriteAllBytes(Path.Combine(root, "big.mp4"), new byte[200]);
 
@@ -2685,7 +2688,7 @@ async Task RunHealthChecks()
     var store = new MetadataStore(gallery);
     store.Initialize();
     var scan = await new LibraryScanner().ScanAsync(root, store);
-    Expect(scan.Upserted == 8, "体检图库扫描入库 8 个文件");
+    Expect(scan.Upserted == 9, "体检图库扫描入库 9 个文件");
 
     var scanner = new HealthScanner(store, root);
     var report = await Task.Run(() => scanner.Run(new HealthOptions(BigVideoBytes: 100)));
@@ -2698,7 +2701,21 @@ async Task RunHealthChecks()
     Expect(dup.Count == 2 && dup.Contains("dupA.png") && dup.Contains("dupB.png"), "同字节复制进入重复组");
     var similar = IdsOf("similar");
     Expect(similar.Contains("sim1.png") && similar.Contains("sim2.png"),
-        "亮度微移的图进入相似组(dHash 距离 0;重复对天然也在相似组)");
+        "亮度微移的图进入相似组(dHash 距离 0;同拍摄时段)");
+    Expect(!similar.Contains("dupA.png"), "字节级重复不再混入相似组(归重复组)");
+    Expect(!similar.Contains("sim4.png"), "同哈希但拍摄时间差多年的图不被并簇(时间桶护栏)");
+    var simGroup = report.Groups.FirstOrDefault(g => g.Kind == "similar");
+    Expect(simGroup is not null && simGroup.AssetIds[0] == simGroup.KeepId, "相似组按保留建议排序(建议张首位)");
+
+    // —— 保留建议:收藏/评分改判后重扫,建议张跟着走(M39d) ——
+    store.SetFavorite("dupB.png", true);
+    report = await Task.Run(() => scanner.Run(new HealthOptions(BigVideoBytes: 100)));
+    var dupGroup = report.Groups.FirstOrDefault(g => g.Kind == "duplicate");
+    Expect(dupGroup?.KeepId == "dupB.png", $"收藏副本成为重复组的建议保留张({dupGroup?.KeepId})");
+    store.SetRatings(["sim1.png"], 5);
+    report = await Task.Run(() => scanner.Run(new HealthOptions(BigVideoBytes: 100)));
+    var simGroupAfter = report.Groups.FirstOrDefault(g => g.Kind == "similar");
+    Expect(simGroupAfter?.KeepId == "sim1.png", $"高评分副本成为相似组的建议保留张({simGroupAfter?.KeepId})");
     var blur = IdsOf("blur");
     Expect(blur.Count == 1 && blur[0] == "smooth.png", "平缓渐变判模糊,噪声图不误报");
     var corrupt = IdsOf("corrupt");
@@ -2713,7 +2730,7 @@ async Task RunHealthChecks()
     var records = store.GetAssetsByIds(["dupB.png", "dupA.png", "sharp.png"]);
     Expect(records.Count == 2 && records[0].Id == "dupB.png" && records[1].Id == "sharp.png",
         "GetAssetsByIds 保序并跳过已删除");
-    Expect(store.GetVisibleAssets().Count == 7, "GetVisibleAssets 只给可见集");
+    Expect(store.GetVisibleAssets().Count == 8, "GetVisibleAssets 只给可见集");
 
     try
     {

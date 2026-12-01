@@ -97,7 +97,8 @@
         "MenuLabelClear": "Clear Labels",
         "MenuRestoreFromTrash": "♻ Restore from Trash",
         "MenuDeleteSelected": "🗑 Delete Selected",
-        "EmptyHint": "Gallery is empty: rescan, or drop photos in (auto dedup)."
+        "EmptyHint": "Gallery is empty: rescan, or drop photos in (auto dedup).",
+        "HealthKeepTooltip": "Pick the best shot by favorite/rating/resolution; other copies go to trash (undoable)"
       },
       "People": {
         "Title": "People",
@@ -367,7 +368,9 @@
         "SavedCopyFormat": "Saved copy: {0}; importing shortly.",
         "SaveFailedFormat": "Save failed: {0}",
         "SlideshowStart": "▶ Slideshow",
-        "SlideshowStopFormat": "⏸ Slideshow {0}s"
+        "SlideshowStopFormat": "⏸ Slideshow {0}s",
+        "HealthKeepFormat": "Keep suggested, trash other {0}",
+        "HealthKeepDoneFormat": "Kept suggested, moved {0} copies to trash (undoable)"
       }
     }
   }

@@ -14,10 +14,16 @@ public sealed record HealthOptions(
     /// <summary>拉普拉斯方差低于该值算模糊;默认 60。</summary>
     double BlurVariance = 60.0,
     /// <summary>模糊检测的降采样最长边。</summary>
-    int SampleEdge = 160);
+    int SampleEdge = 160,
+    /// <summary>相似判定的拍摄时间桶(秒):差超此值不并簇,连拍/抓拍才该聚;默认 600。</summary>
+    int SimilarTimeWindowSeconds = 600);
 
-/// <summary>一个体检结论:同类问题资产的集合。</summary>
-public sealed record HealthGroup(string Kind, string Title, IReadOnlyList<string> AssetIds);
+/// <summary>一个体检结论:同类问题资产的集合;查重组带保留建议(首位即建议保留,其余可一键进回收站)。</summary>
+public sealed record HealthGroup(
+    string Kind,
+    string Title,
+    IReadOnlyList<string> AssetIds,
+    string? KeepId = null);
 
 /// <summary>体检进度(状态行展示)。</summary>
 public sealed record HealthProgress(int Scanned, int Total, string Phase);
@@ -48,14 +54,23 @@ public sealed class HealthScanner(MetadataStore store, string photoRoot)
             assets = store.GetVisibleAssets(); // 指纹落库后重取,后续分组直接用列值。
         }
 
-        // —— 重复文件:同 SHA-256 ≥ 2 ——
-        var duplicateIds = assets
+        // —— 重复文件:同 SHA-256 ≥ 2;组内按保留建议排序(建议张首位),组间按可释放体积降序 ——
+        var duplicateGroups = assets
             .Where(a => a.Sha256 is not null)
             .GroupBy(a => a.Sha256!)
             .Where(group => group.Count() >= 2)
-            .SelectMany(group => group)
-            .Select(a => a.Id)
+            .Select(group => group.ToList())
+            .Select(group =>
+            {
+                var (keepId, orderedIds) = DuplicateAdvisor.PickKeep(group);
+                var reclaimable = group.Where(a => a.Id != keepId).Sum(a => a.FileSize);
+                return (Health: new HealthGroup("duplicate", $"重复文件({orderedIds.Count})", orderedIds, keepId),
+                    Reclaimable: reclaimable);
+            })
+            .OrderByDescending(entry => entry.Reclaimable)
+            .Select(entry => entry.Health)
             .ToList();
+        var duplicateIds = duplicateGroups.SelectMany(group => group.AssetIds).ToHashSet();
 
         // —— 超大视频 ——
         var bigVideoIds = assets
@@ -67,7 +82,7 @@ public sealed class HealthScanner(MetadataStore store, string photoRoot)
         var images = assets.Where(a => a.Kind == AssetKind.Image).ToList();
         var blurryIds = new List<string>();
         var corruptIds = new List<string>();
-        var hashes = new List<(string Id, ulong Hash)>(images.Count);
+        var hashes = new List<(string Id, ulong Hash, long CapturedAt, double Ratio, long Pixels)>(images.Count);
         for (var index = 0; index < images.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -95,7 +110,9 @@ public sealed class HealthScanner(MetadataStore store, string photoRoot)
                 if (source.Width >= 9 && source.Height >= 8)
                 {
                     var (tiny, _, _) = ToGrayExact(source, 9, 8);
-                    hashes.Add((image.Id, PerceptualHash.DHash64(tiny)));
+                    hashes.Add((image.Id, PerceptualHash.DHash64(tiny),
+                        image.CapturedAt, source.Width / (double)source.Height,
+                        (long)source.Width * source.Height));
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -106,15 +123,16 @@ public sealed class HealthScanner(MetadataStore store, string photoRoot)
             }
         }
 
-        var similarIds = ClusterSimilar(hashes, opt.SimilarHamming);
+        var byId = images.ToDictionary(a => a.Id, a => a);
+        var similarGroups = ClusterSimilar(hashes, byId, duplicateIds, blurryIds.ToHashSet(), opt);
 
         var groups = new List<HealthGroup>
         {
             new("blur", $"模糊照片({blurryIds.Count})", blurryIds),
             new("bigvideo", $"超大视频(≥{opt.BigVideoBytes / (double)(1 << 30):0.#} GB,共 {bigVideoIds.Count})", bigVideoIds),
-            new("similar", $"相似照片({similarIds.Count})", similarIds),
-            new("duplicate", $"重复文件({duplicateIds.Count})", duplicateIds),
         };
+        groups.AddRange(similarGroups);
+        groups.AddRange(duplicateGroups);
         if (corruptIds.Count > 0)
         {
             groups.Add(new HealthGroup("corrupt", $"损坏/不可解码({corruptIds.Count})", corruptIds));
@@ -155,26 +173,50 @@ public sealed class HealthScanner(MetadataStore store, string photoRoot)
         return entries.Count;
     }
 
-    /// <summary>贪心聚类:与既有簇首距离 ≤ 阈值并入,否则开新簇;只返回成员 ≥ 2 的簇。</summary>
-    private static List<string> ClusterSimilar(IReadOnlyList<(string Id, ulong Hash)> hashes, int threshold)
+    /// <summary>
+    /// 相似聚类(三重护栏对齐上游):字节级重复已归重复组不再进入;同簇需拍摄时间差 ≤
+    /// SimilarTimeWindowSeconds 且宽高比接近(≤1.25)且像素量相近(≤4 倍),再比 dHash ≤ 阈值;
+    /// 贪心并簇,簇 ≥2 成组,组内保留建议排序(模糊副本让位),组间张数降序。
+    /// </summary>
+    private static List<HealthGroup> ClusterSimilar(
+        IReadOnlyList<(string Id, ulong Hash, long CapturedAt, double Ratio, long Pixels)> hashes,
+        IReadOnlyDictionary<string, AssetRecord> byId,
+        IReadOnlySet<string> exactDuplicateIds,
+        IReadOnlySet<string> blurryIds,
+        HealthOptions opt)
     {
         var heads = new List<ulong>();
+        var headTimes = new List<long>();
+        var headRatios = new List<double>();
+        var headPixels = new List<long>();
         var clusters = new List<List<string>>();
-        foreach (var (id, hash) in hashes)
+        foreach (var (id, hash, capturedAt, ratio, pixels) in hashes)
         {
+            if (exactDuplicateIds.Contains(id))
+            {
+                continue; // 字节级完全相同是重复组的事,相似页不再混入。
+            }
+
             var joined = -1;
             for (var i = 0; i < heads.Count; i++)
             {
-                if (PerceptualHash.HammingDistance(heads[i], hash) <= threshold)
+                if (Math.Abs(capturedAt - headTimes[i]) > opt.SimilarTimeWindowSeconds
+                    || !RatioClose(ratio, headRatios[i], pixels, headPixels[i])
+                    || PerceptualHash.HammingDistance(heads[i], hash) > opt.SimilarHamming)
                 {
-                    joined = i;
-                    break;
+                    continue;
                 }
+
+                joined = i;
+                break;
             }
 
             if (joined < 0)
             {
                 heads.Add(hash);
+                headTimes.Add(capturedAt);
+                headRatios.Add(ratio);
+                headPixels.Add(pixels);
                 clusters.Add([id]);
             }
             else
@@ -185,8 +227,22 @@ public sealed class HealthScanner(MetadataStore store, string photoRoot)
 
         return clusters
             .Where(cluster => cluster.Count >= 2)
-            .SelectMany(cluster => cluster)
+            .Select(cluster =>
+            {
+                var members = cluster.Select(id => byId[id]).ToList();
+                var (keepId, orderedIds) = DuplicateAdvisor.PickKeep(members, blurryIds);
+                return new HealthGroup("similar", $"相似照片({orderedIds.Count})", orderedIds, keepId);
+            })
+            .OrderByDescending(group => group.AssetIds.Count)
             .ToList();
+    }
+
+    /// <summary>宽高比 ≤1.25 且像素量 ≤4 倍才算「同一画幅的近似拍」;竖图与横图不并。</summary>
+    private static bool RatioClose(double ratioA, double ratioB, long pixelsA, long pixelsB)
+    {
+        var (loRatio, hiRatio) = ratioA <= ratioB ? (ratioA, ratioB) : (ratioB, ratioA);
+        var (loPixels, hiPixels) = pixelsA <= pixelsB ? (pixelsA, pixelsB) : (pixelsB, pixelsA);
+        return hiRatio / Math.Max(0.01, loRatio) <= 1.25 && hiPixels / Math.Max(1, loPixels) <= 4;
     }
 
     /// <summary>等比缩到最长边不超过 edge,展开为 8 位灰度(模糊检测用)。</summary>
