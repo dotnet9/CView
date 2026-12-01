@@ -419,8 +419,17 @@ public partial class AiViewModel : ObservableObject
                 {
                     CollapseTurn(turnStart);
                     var reply = string.IsNullOrWhiteSpace(result.Content) ? Tr.R(Lang.Ai.NoModelContent) : result.Content;
-                    Messages.Insert(turnStart, AiChatItemViewModel.Assistant(
-                        reply, toolLines, steps, stopwatch.Elapsed.TotalSeconds));
+                    var finalCard = AiChatItemViewModel.Assistant(
+                        reply, toolLines, steps, stopwatch.Elapsed.TotalSeconds);
+                    // 流式活卡原地替换成最终卡(否则活卡残留,一次回答上屏两次)。
+                    if (liveCard is not null && Messages.IndexOf(liveCard) is >= 0 and var liveIdx)
+                    {
+                        Messages[liveIdx] = finalCard;
+                    }
+                    else
+                    {
+                        Messages.Insert(turnStart, finalCard);
+                    }
                     MarkLastAssistant();
                     ExtractActionChoices(reply);
                     RefreshSuggestions();
