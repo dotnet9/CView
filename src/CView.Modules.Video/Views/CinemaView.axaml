@@ -212,6 +212,13 @@
         <DockPanel>
           <arc:Button DockPanel.Dock="Top" Content="{codewf:I18n Localization.CView_Video.Cinema.Close}" Variant="Ghost"
                       HorizontalAlignment="Right" Click="OnCloseDetailClicked" />
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+            <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.ChangePoster}" Variant="Secondary" Size="Small"
+                        Click="OnChangePosterClicked"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Video.Cinema.ChangePosterHint}" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Video.Cinema.ResetPoster}" Variant="Ghost" Size="Small"
+                        Click="OnResetPosterClicked" />
+          </StackPanel>
 
           <ScrollViewer>
             <StackPanel x:Name="DetailPane" Spacing="10" Margin="0,8,0,0">

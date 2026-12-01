@@ -26,9 +26,14 @@ public sealed record CinemaMovie(
     bool Favorite = false,
     string Source = "local",
     bool Want = false,
-    int MyRating = 0)
+    int MyRating = 0,
+    string? PosterOverride = null,
+    bool ArtworkLocked = false)
 {
     public bool IsSeries => Kind == "series";
+
+    /// <summary>展示用海报:手动挑选的本地副本优先,未锁定走 TMDB/旁挂(M50)。</summary>
+    public string? EffectivePoster => PosterOverride ?? PosterPath;
 
     /// <summary>网盘行:FilePath 是「webdav://{账号Id}/{路径}」键,播放走云缓存管线。</summary>
     public bool IsCloud => !string.Equals(Source, "local", StringComparison.Ordinal);
@@ -260,7 +265,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating, poster_override, artwork_locked
             FROM movies
             WHERE tmdb_id IS NOT NULL AND (poster_path IS NULL OR poster_path = '')
             ORDER BY added_at
@@ -296,7 +301,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating, poster_override, artwork_locked
             FROM movies
             WHERE tmdb_id IS NULL
             ORDER BY CASE WHEN series_title IS NOT NULL THEN 1 ELSE 0 END, title, season, episode
@@ -331,7 +336,7 @@ public sealed class CinemaDatabase
         command.CommandText =
             """
             SELECT file_path, title, year, file_size, tmdb_id, poster_path, overview, rating, runtime,
-                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating
+                   kind, series_title, season, episode, backdrop_path, genres, cast_json, added_at, favorite, source, want, my_rating, poster_override, artwork_locked
             FROM movies
             ORDER BY COALESCE(series_title, title), season, episode, title
             """;
@@ -352,7 +357,8 @@ public sealed class CinemaDatabase
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            UPDATE movies SET tmdb_id = $id, poster_path = $poster, backdrop_path = $backdrop,
+            UPDATE movies SET tmdb_id = $id, poster_path = CASE WHEN artwork_locked = 1 THEN poster_path ELSE $poster END,
+                              backdrop_path = CASE WHEN artwork_locked = 1 THEN backdrop_path ELSE $backdrop END,
                               overview = $overview, rating = $rating, runtime = $runtime, title = $title,
                               genres = $genres, cast_json = $cast
             WHERE file_path = $p
@@ -377,7 +383,8 @@ public sealed class CinemaDatabase
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            UPDATE movies SET tmdb_id = $id, poster_path = $poster, backdrop_path = $backdrop,
+            UPDATE movies SET tmdb_id = $id, poster_path = CASE WHEN artwork_locked = 1 THEN poster_path ELSE $poster END,
+                              backdrop_path = CASE WHEN artwork_locked = 1 THEN backdrop_path ELSE $backdrop END,
                               overview = $overview, rating = $rating, title = $title,
                               genres = $genres, cast_json = $cast
             WHERE series_title = $st
@@ -402,6 +409,18 @@ public sealed class CinemaDatabase
         command.CommandText = "UPDATE movies SET favorite = $f WHERE file_path = $p";
         command.Parameters.AddWithValue("$f", favorite ? "1" : "0");
         command.Parameters.AddWithValue("$p", filePath);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>海报手动挑选锁定(M50):本地副本路径入库并锁定;传 null 解锁恢复 TMDB 海报。</summary>
+    public void SetPosterOverride(string filePath, string? overridePath)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "UPDATE movies SET poster_override = $o, artwork_locked = CASE WHEN $o IS NULL THEN 0 ELSE 1 END WHERE file_path = $fp";
+        command.Parameters.AddWithValue("$o", (object?)overridePath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$fp", filePath);
         command.ExecuteNonQuery();
     }
 
@@ -511,6 +530,8 @@ public sealed class CinemaDatabase
         var source = reader.FieldCount > 18 && !reader.IsDBNull(18) ? reader.GetString(18) : "local";
         var want = reader.FieldCount > 19 && !reader.IsDBNull(19) && reader.GetString(19) == "1";
         var myRating = reader.FieldCount > 20 && !reader.IsDBNull(20) ? (int)reader.GetInt64(20) : 0;
+        var posterOverride = reader.FieldCount > 21 && !reader.IsDBNull(21) ? reader.GetString(21) : null;
+        var artworkLocked = reader.FieldCount > 22 && reader.GetInt64(22) != 0;
         return new CinemaMovie(
             reader.GetString(0), reader.GetString(1),
             reader.IsDBNull(2) ? null : (int?)reader.GetInt32(2),
@@ -530,7 +551,9 @@ public sealed class CinemaDatabase
             reader.IsDBNull(17) ? false : reader.GetString(17) == "1",
             source,
             want,
-            myRating);
+            myRating,
+            posterOverride,
+            artworkLocked);
     }
 
     private static long Count(SqliteConnection connection, SqliteTransaction transaction,
@@ -625,6 +648,8 @@ public sealed class CinemaDatabase
                      ("source", "ALTER TABLE movies ADD COLUMN source TEXT NOT NULL DEFAULT 'local'"),
                      ("want", "ALTER TABLE movies ADD COLUMN want TEXT NOT NULL DEFAULT '0'"),
                      ("my_rating", "ALTER TABLE movies ADD COLUMN my_rating INTEGER NOT NULL DEFAULT 0"),
+                     ("poster_override", "ALTER TABLE movies ADD COLUMN poster_override TEXT"),
+                     ("artwork_locked", "ALTER TABLE movies ADD COLUMN artwork_locked INTEGER NOT NULL DEFAULT 0"),
                  })
         {
             if (!existing.Contains(column))

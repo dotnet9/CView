@@ -7,6 +7,8 @@ public static class Language
     {
         public const string CastSection = "Localization.CView_Video.Cinema.CastSection";
         public const string CastTip = "Localization.CView_Video.Cinema.CastTip";
+        public const string ChangePoster = "Localization.CView_Video.Cinema.ChangePoster";
+        public const string ChangePosterHint = "Localization.CView_Video.Cinema.ChangePosterHint";
         public const string Close = "Localization.CView_Video.Cinema.Close";
         public const string Collapse = "Localization.CView_Video.Cinema.Collapse";
         public const string ContinueWatching = "Localization.CView_Video.Cinema.ContinueWatching";
@@ -21,6 +23,7 @@ public static class Language
         public const string Rematch = "Localization.CView_Video.Cinema.Rematch";
         public const string RematchQueryPlaceholder = "Localization.CView_Video.Cinema.RematchQueryPlaceholder";
         public const string RematchTitle = "Localization.CView_Video.Cinema.RematchTitle";
+        public const string ResetPoster = "Localization.CView_Video.Cinema.ResetPoster";
         public const string ScanFolder = "Localization.CView_Video.Cinema.ScanFolder";
         public const string Search = "Localization.CView_Video.Cinema.Search";
         public const string SearchPlaceholder = "Localization.CView_Video.Cinema.SearchPlaceholder";

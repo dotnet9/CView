@@ -94,6 +94,26 @@ public partial class CinemaViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusLine { get; set; } = Tr.R(Lang.Vm.CinemaPickFolderHint);
 
+    /// <summary>海报手动挑选(M50):本地图片复制进数据目录并锁定,TMDB 刮削不再覆写。</summary>
+    public async Task<string> CopyPosterAsync(string pickedImagePath)
+    {
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CView", "posters");
+        Directory.CreateDirectory(dir);
+        var target = Path.Combine(dir, $"{Guid.NewGuid():N}{Path.GetExtension(pickedImagePath)}");
+        await using var source = File.OpenRead(pickedImagePath);
+        await using var targetStream = File.Create(target);
+        await source.CopyToAsync(targetStream);
+        return target;
+    }
+
+    /// <summary>锁定海报入库;传 null 解锁恢复 TMDB 海报。</summary>
+    public void SetPosterOverride(string entryFilePath, string? overridePath)
+    {
+        _db.SetPosterOverride(entryFilePath, overridePath);
+    }
+
     [ObservableProperty]
     public partial string TmdbApiKey { get; set; } = string.Empty;
 

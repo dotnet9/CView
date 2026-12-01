@@ -43,7 +43,10 @@
         "Footer": "Movies come from scanned folders; scraping and progress live only in the library sidecar data.",
         "PickerTitle": "Choose the movie folder",
         "MetaUnmatchedFormat": "{0} · unmatched",
-        "NoOverview": "No synopsis yet: scrape to fill it in automatically."
+        "NoOverview": "No synopsis yet: scrape to fill it in automatically.",
+        "ChangePoster": "🖼 Change Poster",
+        "ResetPoster": "↩ Reset Poster",
+        "ChangePosterHint": "Locked; TMDB scraping won't overwrite"
       },
       "NC": {
         "RefreshAggregates": "⟳ Refresh Aggregates",

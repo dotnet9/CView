@@ -61,7 +61,7 @@ public partial class CinemaCardViewModel : ObservableObject
     public int? Year { get; }
     public double? Rating { get; }
     public int? RuntimeMinutes { get; }
-    public string? PosterPath { get; }
+    public string? PosterPath { get; set; }
     public string? BackdropPath { get; }
     public string? Overview { get; }
     public string? GenresText { get; }

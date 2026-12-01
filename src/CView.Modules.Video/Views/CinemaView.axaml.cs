@@ -46,8 +46,11 @@ public partial class CinemaView : UserControl
         ShowDetail(vm.Selected);
     }
 
+    private CinemaCardViewModel? _detailCard;
+
     private void ShowDetail(CinemaCardViewModel? card)
     {
+        _detailCard = card;
         if (card is null || _vm is null)
         {
             return;
@@ -149,6 +152,43 @@ public partial class CinemaView : UserControl
     }
 
     private void OnCloseActorClicked(object? sender, RoutedEventArgs e) => _vm?.CloseActor();
+
+    /// <summary>手动换海报(M50):本地图片复制入库并锁定,TMDB 刮削不再覆写。</summary>
+    private async void OnChangePosterClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_detailCard is null || _vm is null || TopLevel.GetTopLevel(this) is not Window window)
+        {
+            return;
+        }
+
+        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("图片") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"] }],
+        });
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        var overridePath = await _vm.CopyPosterAsync(files[0].Path.LocalPath);
+        _vm.SetPosterOverride(_detailCard.Head.FilePath, overridePath);
+        _detailCard.PosterPath = overridePath;
+        _vm.LoadImageAsync(overridePath, bitmap => DetailPoster.Source = bitmap);
+    }
+
+    /// <summary>恢复默认海报:解锁并清掉手动副本,刷回 TMDB 海报。</summary>
+    private void OnResetPosterClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_detailCard is null || _vm is null)
+        {
+            return;
+        }
+
+        _vm.SetPosterOverride(_detailCard.Head.FilePath, null);
+        _detailCard.PosterPath = _detailCard.Head.PosterPath;
+        _vm.LoadImageAsync(_detailCard.PosterPath, bitmap => DetailPoster.Source = bitmap);
+    }
 
     private void OnCloseDetailClicked(object? sender, RoutedEventArgs e) => _vm!.Selected = null;
 
