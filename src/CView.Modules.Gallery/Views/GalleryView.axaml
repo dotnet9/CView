@@ -47,6 +47,7 @@
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterVideos}" CommandParameter="video" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterFavorites}" CommandParameter="favorite" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterTrash}" CommandParameter="trash" />
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterHidden}" CommandParameter="hidden" />
               <arc:MenuEntrySeparator />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterRating3}" CommandParameter="rating3" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterRating4}" CommandParameter="rating4" />
@@ -184,6 +185,11 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.TrashRestoreSelected}" Variant="Ghost" Size="Small" Click="OnRestoreSelectedClicked"
                       IsVisible="{Binding IsTrashMode}" />
+          <!-- 隐藏资产(M39e):常规视图藏所选;已隐藏视图取消隐藏 -->
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HideSelected}" Variant="Ghost" Size="Small" Click="OnHideSelectedClicked"
+                      IsVisible="{Binding !IsTrashMode}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.UnhideSelected}" Variant="Ghost" Size="Small" Click="OnUnhideSelectedClicked"
+                      IsVisible="{Binding IsHiddenMode}" />
           <arc:Input Width="120" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Gallery.Main.KeywordPlaceholder}"
                      Text="{Binding NewKeyword}" />
           <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.KeywordAddSelected}" Size="Small" Click="OnKeywordSelectedClicked" />

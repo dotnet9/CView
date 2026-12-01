@@ -48,6 +48,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     private List<string>? _pendingSelectionIds;
     private string? _lastHeaderMonth;
     private bool _trashMode;
+    private bool _hiddenMode;
     private PhotoCellViewModel? _anchor;
 
     // 图库级撤销/重做:删除/恢复/收藏/关键词四类操作入栈。
@@ -113,6 +114,10 @@ public partial class GalleryAppViewModel : ShellViewModel
 
     [ObservableProperty]
     public partial bool IsTrashMode { get; set; }
+
+    /// <summary>正浏览「已隐藏」筛选(M39e)。</summary>
+    [ObservableProperty]
+    public partial bool IsHiddenMode { get; set; }
 
     /// <summary>右键/工具条复用的「新关键词」输入。</summary>
     [ObservableProperty]
@@ -1670,6 +1675,72 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
     }
 
+    /// <summary>选中项隐藏:退出默认浏览与体检,「已隐藏」筛选可找回;可撤销(M39e)。</summary>
+    public async Task HideSelectedAsync()
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0 || _trashMode || _hiddenMode)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await Task.Run(() => session.Store.SetHidden(ids, hidden: true));
+            foreach (var id in ids)
+            {
+                session.Thumbnails.Evict(id);
+            }
+
+            PushUndo(new UndoEntry(
+                Tr.F(Lang.Vm.HideEntryFormat, ids.Count),
+                () => session.Store.SetHidden(ids, hidden: false),
+                () => session.Store.SetHidden(ids, hidden: true)));
+
+            ClearSelection();
+            _totalVisible = session.Store.CountVisibleAssets();
+            StatusLine = Tr.F(Lang.Vm.HiddenDoneFormat, ids.Count);
+            ResetWindow();
+            await LoadNextPageAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>取消隐藏(「已隐藏」筛选里选中后用):恢复默认可见;可撤销。</summary>
+    public async Task UnhideSelectedAsync()
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0 || !_hiddenMode)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await Task.Run(() => session.Store.SetHidden(ids, hidden: false));
+            PushUndo(new UndoEntry(
+                Tr.F(Lang.Vm.UnhideEntryFormat, ids.Count),
+                () => session.Store.SetHidden(ids, hidden: true),
+                () => session.Store.SetHidden(ids, hidden: false)));
+
+            ClearSelection();
+            StatusLine = Tr.F(Lang.Vm.UnhiddenDoneFormat, ids.Count);
+            ResetWindow();
+            await LoadNextPageAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     /// <summary>排序循环:拍摄↓ → 拍摄↑ → 名称 A-Z → 名称 Z-A → 大→小 → 小→大 → 类型 → 拍摄↓。</summary>
     public async Task CycleSortAsync()
     {
@@ -1708,9 +1779,9 @@ public partial class GalleryAppViewModel : ShellViewModel
         await ReloadAsync();
     }
 
-    /// <summary>直达筛选(顶栏菜单用):状态 = 类型 + 收藏 + 回收站。</summary>
+    /// <summary>直达筛选(顶栏菜单用):状态 = 类型 + 收藏 + 回收站(+ 已隐藏)。</summary>
     public async Task SetFilterAsync(AssetKind? kind, bool? favorite, bool trash,
-        int? ratingMin = null, int? flag = null, string? label = null)
+        int? ratingMin = null, int? flag = null, string? label = null, bool hidden = false)
     {
         _kindFilter = kind;
         _favoriteFilter = favorite;
@@ -1718,7 +1789,9 @@ public partial class GalleryAppViewModel : ShellViewModel
         _ratingMin = ratingMin;
         _flagFilter = flag;
         _labelFilter = label;
+        _hiddenMode = hidden;
         IsTrashMode = trash;
+        IsHiddenMode = hidden;
         FilterLabel = ComposeFilterLabel();
         await ReloadAsync();
     }
@@ -1728,7 +1801,9 @@ public partial class GalleryAppViewModel : ShellViewModel
     {
         var basic = _trashMode
             ? Tr.R(Lang.Vm.FilterTrashLabel)
-            : _favoriteFilter == true
+            : _hiddenMode
+                ? Tr.R(Lang.Vm.FilterHiddenLabel)
+                : _favoriteFilter == true
                 ? Tr.R(Lang.Vm.FilterFavLabel)
                 : _kindFilter switch
                 {
@@ -2394,7 +2469,8 @@ public partial class GalleryAppViewModel : ShellViewModel
             page = await Task.Run(() => session.Store.QueryPage(new AssetQuery(
                 _offset, PageSize, _kindFilter, _favoriteFilter,
                 NullIfEmpty(_activeKeyword), _sort, NullIfEmpty(_activeMonth),
-                NullIfEmpty(_activeAlbumId), _ratingMin, _flagFilter, _labelFilter)));
+                NullIfEmpty(_activeAlbumId), _ratingMin, _flagFilter, _labelFilter,
+                Hidden: _hiddenMode)));
         }
 
         if (page.Count == 0)

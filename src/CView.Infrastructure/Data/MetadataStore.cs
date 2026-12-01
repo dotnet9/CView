@@ -41,7 +41,8 @@ public sealed record AssetQuery(
     string? AlbumId = null,
     int? RatingMin = null,
     int? Flag = null,
-    string? Label = null);
+    string? Label = null,
+    bool Hidden = false);
 
 /// <summary>
 /// 图库主元数据库访问:assets 表的建表、批量对账、分页查询。
@@ -142,6 +143,12 @@ public sealed class MetadataStore
             Execute(connection, "ALTER TABLE assets ADD COLUMN focal REAL;");
         }
 
+        // M39e:隐藏资产(默认浏览不可见,「已隐藏」筛选可找回;独立于回收站)。
+        if (!ColumnExists(connection, "assets", "hidden"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;");
+        }
+
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_sha ON assets(sha256);");
 
         Execute(connection,
@@ -211,8 +218,8 @@ public sealed class MetadataStore
         command.Transaction = transaction;
         command.CommandText =
             """
-            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, sha256, camera, lens, aperture, exposure, iso, focal)
-            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL, $sha, $camera, $lens, $aperture, $exposure, $iso, $focal)
+            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, sha256, camera, lens, aperture, exposure, iso, focal, hidden)
+            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL, $sha, $camera, $lens, $aperture, $exposure, $iso, $focal, 0)
             ON CONFLICT(id) DO UPDATE SET
                 filename     = $filename,
                 captured_at  = $captured,
@@ -342,11 +349,14 @@ public sealed class MetadataStore
             where += $" AND label = '{label.Replace('\'', '_')}'";
         }
 
+        // 隐藏资产:默认浏览不可见;Hidden=true 进「已隐藏」筛选找回。
+        where += query.Hidden ? " AND hidden = 1" : " AND (hidden IS NULL OR hidden = 0)";
+
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText =
             $"""
-            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256, rating, flag, label, camera, lens, aperture, exposure, iso, focal
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256, rating, flag, label, camera, lens, aperture, exposure, iso, focal, hidden
             FROM assets
             {where}
             ORDER BY {SortClause(query.Sort)}
@@ -378,6 +388,32 @@ public sealed class MetadataStore
         }
 
         return result;
+    }
+
+    /// <summary>隐藏开关:隐藏资产退出默认浏览与体检,「已隐藏」筛选可找回(独立于回收站)。</summary>
+    public void SetHidden(IReadOnlyList<string> ids, bool hidden)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE assets SET hidden = $v WHERE id = $id";
+        var value = command.Parameters.Add("$v", SqliteType.Integer);
+        var id = command.Parameters.Add("$id", SqliteType.Text);
+
+        foreach (var assetId in ids)
+        {
+            value.Value = hidden ? 1 : 0;
+            id.Value = assetId;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
     }
 
     /// <summary>收藏开关。</summary>
@@ -885,7 +921,7 @@ public sealed class MetadataStore
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL";
+        command.CommandText = "SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL AND (hidden IS NULL OR hidden = 0)";
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
@@ -968,7 +1004,7 @@ public sealed class MetadataStore
             where += $" AND id IN (SELECT asset_id FROM album_assets WHERE album_id = '{a}')";
         }
 
-        command.CommandText = $"SELECT COUNT(*) FROM assets WHERE {where}";
+        command.CommandText = $"SELECT COUNT(*) FROM assets WHERE {where} AND (hidden IS NULL OR hidden = 0)";
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
@@ -986,6 +1022,7 @@ public sealed class MetadataStore
         var exposure = reader.FieldCount > 17 && !reader.IsDBNull(17) ? (double?)reader.GetDouble(17) : null;
         var iso = reader.FieldCount > 18 ? (int)reader.GetInt64(18) : 0;
         var focal = reader.FieldCount > 19 && !reader.IsDBNull(19) ? (double?)reader.GetDouble(19) : null;
+        var isHidden = reader.FieldCount > 20 && reader.GetInt64(20) != 0;
         return new AssetRecord(
             reader.GetString(0),
             reader.GetString(1),
@@ -1006,7 +1043,8 @@ public sealed class MetadataStore
             aperture,
             exposure,
             iso,
-            focal);
+            focal,
+            isHidden);
     }
 
     /// <summary>恢复回收站里的资产(撤销删除)。</summary>
@@ -1074,7 +1112,7 @@ public sealed class MetadataStore
         command.CommandText =
             """
             SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256
-            FROM assets WHERE deleted_at IS NULL
+            FROM assets WHERE deleted_at IS NULL AND (hidden IS NULL OR hidden = 0)
             """;
         using var reader = command.ExecuteReader();
         var list = new List<AssetRecord>();

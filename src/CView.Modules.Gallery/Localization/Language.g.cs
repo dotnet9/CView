@@ -46,6 +46,7 @@ public static class Language
         public const string FilterColorRed = "Localization.CView_Gallery.Main.FilterColorRed";
         public const string FilterFavorites = "Localization.CView_Gallery.Main.FilterFavorites";
         public const string FilterFlagged = "Localization.CView_Gallery.Main.FilterFlagged";
+        public const string FilterHidden = "Localization.CView_Gallery.Main.FilterHidden";
         public const string FilterImages = "Localization.CView_Gallery.Main.FilterImages";
         public const string FilterRating3 = "Localization.CView_Gallery.Main.FilterRating3";
         public const string FilterRating4 = "Localization.CView_Gallery.Main.FilterRating4";
@@ -59,6 +60,7 @@ public static class Language
         public const string HealthKeepTooltip = "Localization.CView_Gallery.Main.HealthKeepTooltip";
         public const string HealthLabel = "Localization.CView_Gallery.Main.HealthLabel";
         public const string HealthRun = "Localization.CView_Gallery.Main.HealthRun";
+        public const string HideSelected = "Localization.CView_Gallery.Main.HideSelected";
         public const string KeywordAddSelected = "Localization.CView_Gallery.Main.KeywordAddSelected";
         public const string KeywordPlaceholder = "Localization.CView_Gallery.Main.KeywordPlaceholder";
         public const string Manage = "Localization.CView_Gallery.Main.Manage";
@@ -92,6 +94,7 @@ public static class Language
         public const string SortTitleAsc = "Localization.CView_Gallery.Main.SortTitleAsc";
         public const string SortTitleDesc = "Localization.CView_Gallery.Main.SortTitleDesc";
         public const string TrashRestoreSelected = "Localization.CView_Gallery.Main.TrashRestoreSelected";
+        public const string UnhideSelected = "Localization.CView_Gallery.Main.UnhideSelected";
     }
     public static class People
     {
@@ -245,6 +248,7 @@ public static class Language
         public const string FilterColorFormat = "Localization.CView_Gallery.Vm.FilterColorFormat";
         public const string FilterFavLabel = "Localization.CView_Gallery.Vm.FilterFavLabel";
         public const string FilterFlagged = "Localization.CView_Gallery.Vm.FilterFlagged";
+        public const string FilterHiddenLabel = "Localization.CView_Gallery.Vm.FilterHiddenLabel";
         public const string FilterJoinFormat = "Localization.CView_Gallery.Vm.FilterJoinFormat";
         public const string FilterPhotosLabel = "Localization.CView_Gallery.Vm.FilterPhotosLabel";
         public const string FilterRatingFormat = "Localization.CView_Gallery.Vm.FilterRatingFormat";
@@ -278,6 +282,8 @@ public static class Language
         public const string HealthProgressFormat = "Localization.CView_Gallery.Vm.HealthProgressFormat";
         public const string HealthSimilar = "Localization.CView_Gallery.Vm.HealthSimilar";
         public const string HealthViewFormat = "Localization.CView_Gallery.Vm.HealthViewFormat";
+        public const string HiddenDoneFormat = "Localization.CView_Gallery.Vm.HiddenDoneFormat";
+        public const string HideEntryFormat = "Localization.CView_Gallery.Vm.HideEntryFormat";
         public const string HslBlue = "Localization.CView_Gallery.Vm.HslBlue";
         public const string HslCyan = "Localization.CView_Gallery.Vm.HslCyan";
         public const string HslGreen = "Localization.CView_Gallery.Vm.HslGreen";
@@ -373,6 +379,8 @@ public static class Language
         public const string Undo = "Localization.CView_Gallery.Vm.Undo";
         public const string UndoFormat = "Localization.CView_Gallery.Vm.UndoFormat";
         public const string UndoneFormat = "Localization.CView_Gallery.Vm.UndoneFormat";
+        public const string UnhiddenDoneFormat = "Localization.CView_Gallery.Vm.UnhiddenDoneFormat";
+        public const string UnhideEntryFormat = "Localization.CView_Gallery.Vm.UnhideEntryFormat";
         public const string UnnamedClusterFormat = "Localization.CView_Gallery.Vm.UnnamedClusterFormat";
         public const string WatchUnsupported = "Localization.CView_Gallery.Vm.WatchUnsupported";
         public const string YoloDoneFormat = "Localization.CView_Gallery.Vm.YoloDoneFormat";

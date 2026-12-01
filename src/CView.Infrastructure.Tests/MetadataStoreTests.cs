@@ -113,4 +113,41 @@ public sealed class MetadataStoreTests : IDisposable
         Assert.Single(highOnly);
         Assert.Equal("b.jpg", highOnly[0].Id);
     }
+
+    [Fact]
+    public void Hidden_ExcludedByDefault_FindableViaHiddenQuery()
+    {
+        _store.UpsertAssets([MakeAsset("a.jpg"), MakeAsset("b.jpg")]);
+
+        _store.SetHidden(["a.jpg"], hidden: true);
+
+        // 默认浏览(可见计数/分页)不含隐藏张;记录带 IsHidden 标记。
+        Assert.Equal(1, _store.CountVisibleAssets());
+        var page = _store.QueryPage(0, 10);
+        var remaining = Assert.Single(page);
+        Assert.Equal("b.jpg", remaining.Id);
+
+        // 「已隐藏」筛选找回;取消隐藏恢复默认可见。
+        var hiddenOnly = _store.QueryPage(new AssetQuery(Offset: 0, Limit: 10, Hidden: true));
+        var hidden = Assert.Single(hiddenOnly);
+        Assert.Equal("a.jpg", hidden.Id);
+        Assert.True(hidden.IsHidden);
+
+        _store.SetHidden(["a.jpg"], hidden: false);
+        Assert.Equal(2, _store.CountVisibleAssets());
+        Assert.False(_store.QueryPage(0, 10).Single(a => a.Id == "a.jpg").IsHidden);
+    }
+
+    [Fact]
+    public void UpsertConflict_PreservesHiddenFlag()
+    {
+        _store.UpsertAssets([MakeAsset("a.jpg")]);
+        _store.SetHidden(["a.jpg"], hidden: true);
+
+        // 重扫刷新资产行时不得把隐藏状态抹掉(重扫 COALESCE 语义)。
+        _store.UpsertAssets([MakeAsset("a.jpg")]);
+
+        Assert.Equal(0, _store.CountVisibleAssets());
+        Assert.Single(_store.QueryPage(new AssetQuery(Offset: 0, Limit: 10, Hidden: true)));
+    }
 }

@@ -415,6 +415,32 @@ static async Task<int> SnapAllAsync(string outDir)
         await galleryVm.OpenHealthGroupAsync(null); // 退出体检浏览回常规视图
     }
 
+    // —— 隐藏资产端到端(M39e):选 1 张 → 隐藏 → 已隐藏筛选找回 → 取消隐藏 → 撤销链 ——
+    var firstCell = galleryVm.Rows.SelectMany(r => r.Cells).FirstOrDefault(c => c is not null);
+    if (firstCell is not null)
+    {
+        firstCell.IsSelected = true;
+        var beforeHide = galleryVm.Session!.Store.CountVisibleAssets();
+        await galleryVm.HideSelectedAsync();
+        GalleryCheck(galleryVm.Session!.Store.CountVisibleAssets() == beforeHide - 1,
+            $"隐藏所选退出默认浏览({beforeHide}→{galleryVm.Session!.Store.CountVisibleAssets()})");
+
+        await galleryVm.SetFilterAsync(null, null, trash: false, hidden: true);
+        GalleryCheck(galleryVm.IsHiddenMode && galleryVm.Session!.Store.QueryPage(
+                new CView.Infrastructure.Data.AssetQuery(0, 500, Hidden: true)).Count == 1,
+            "已隐藏筛选可见隐藏张");
+        // 隐藏命令清了选中;在隐藏视图里重新选中有隐藏张再取消隐藏。
+        var hiddenCell = galleryVm.Rows.SelectMany(r => r.Cells).FirstOrDefault(c => c is not null);
+        if (hiddenCell is not null)
+        {
+            hiddenCell.IsSelected = true;
+        }
+
+        await galleryVm.UnhideSelectedAsync();
+        GalleryCheck(galleryVm.Session!.Store.CountVisibleAssets() == beforeHide, "取消隐藏恢复默认可见");
+        await galleryVm.SetFilterAsync(null, null, trash: false);
+    }
+
     // —— 交互自动化:影视(设置页保存真实落盘) ——
     var videoFailures = 0;
     galleryWindow.Hide();

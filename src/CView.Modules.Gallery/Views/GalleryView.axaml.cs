@@ -282,6 +282,10 @@ public partial class GalleryView : UserControl
 
     private void OnRestoreSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.RestoreSelectedAsync();
 
+    private void OnHideSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.HideSelectedAsync();
+
+    private void OnUnhideSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.UnhideSelectedAsync();
+
     /// <summary>排序菜单:CommandParameter 携带 PhotoSort。</summary>
     private void OnSortMenuClicked(object? sender, MenuEntryClickedEventArgs e)
     {
@@ -300,6 +304,7 @@ public partial class GalleryView : UserControl
             "video" => Vm.SetFilterAsync(CView.Core.Media.AssetKind.Video, null, trash: false),
             "favorite" => Vm.SetFilterAsync(null, true, trash: false),
             "trash" => Vm.SetFilterAsync(null, null, trash: true),
+            "hidden" => Vm.SetFilterAsync(null, null, trash: false, hidden: true),
             "rating3" => Vm.SetFilterAsync(null, null, trash: false, ratingMin: 3),
             "rating4" => Vm.SetFilterAsync(null, null, trash: false, ratingMin: 4),
             "flag" => Vm.SetFilterAsync(null, null, trash: false, flag: 1),
