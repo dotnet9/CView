@@ -386,6 +386,34 @@ public partial class PlayerViewModel : ObservableObject
             _introAutoSkipped = true;
             _session.TimeMs = (long)(_introEnd * 1000);
         }
+
+        AutoPickSubtitle();
+    }
+
+    // —— 字幕中文偏好自动选轨(M43):起播后轨名就绪即按 简>繁>中>英 自动选中一次 ——
+
+    private bool _subtitleAutoSelected;
+
+    private void AutoPickSubtitle()
+    {
+        if (_subtitleAutoSelected)
+        {
+            return;
+        }
+
+        var names = _session.SubtitleTrackNames;
+        if (names.Count == 0)
+        {
+            return; // 轨名可能尚未就绪,等下一个节拍。
+        }
+
+        _subtitleAutoSelected = true;
+        if (CView.Playback.Subtitles.SubtitlePreference.Pick(names) is { } index)
+        {
+            _subtitleIndex = index;
+            var name = _session.SelectSubtitleTrack(index);
+            SubtitleLabel = name is null ? Tr.R(Lang.Player.SubtitleOff) : Tr.F(Lang.Player.SubtitleFormat, name);
+        }
     }
 
     /// <summary>手动跳过片头(自动跳过关闭时同样可用)。</summary>
