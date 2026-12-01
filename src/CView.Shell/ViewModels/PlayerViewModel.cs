@@ -51,6 +51,7 @@ public partial class PlayerViewModel : ObservableObject
         Headers = headers;
         IntroAutoSkip = introAutoSkip;
         AutoNext = autoNext;
+        ShowEq = _session is VideoPlayerSession && !IsLive;
 
         // 直播线路失败换线(M45):转到 UI 线程,窗口自关后由 Shell 用剩余线路重开;只换一次。
         _session.Failed += (_, _) =>
@@ -447,6 +448,42 @@ public partial class PlayerViewModel : ObservableObject
             _introAutoSkipped = true;
             _session.TimeMs = (long)(_introEnd * 1000);
         }
+    }
+
+    // —— 均衡器(M52):仅 libvlc 会话支持(Arc/MF 内核无 EQ);预置循环,关闭回环 ——
+
+    /// <summary>均衡器按钮可见性:当前会话是 libvlc 才有 EQ 能力。</summary>
+    [ObservableProperty]
+    public partial bool ShowEq { get; private set; }
+
+    /// <summary>均衡器按钮文案(预置名/关闭)。</summary>
+    [ObservableProperty]
+    public partial string EqLabel { get; private set; } = Tr.R(Lang.Player.EqOff);
+
+    private int _eqPreset = -1; // -1 = 关闭
+
+    /// <summary>循环音效预置:关闭 → 预置 0..N-1 → 关闭。</summary>
+    [RelayCommand]
+    private void CycleEq()
+    {
+        if (_session is not VideoPlayerSession vlc)
+        {
+            return;
+        }
+
+        var probe = new LibVLCSharp.Shared.Equalizer();
+        var presetCount = probe.PresetCount;
+        _eqPreset = _eqPreset + 1 >= presetCount ? -1 : _eqPreset + 1;
+        if (_eqPreset < 0)
+        {
+            vlc.Player.UnsetEqualizer();
+            EqLabel = Tr.R(Lang.Player.EqOff);
+            return;
+        }
+
+        var eq = new LibVLCSharp.Shared.Equalizer((uint)_eqPreset);
+        vlc.Player.SetEqualizer(eq);
+        EqLabel = Tr.F(Lang.Player.EqFormat, eq.PresetName((uint)_eqPreset));
     }
 
     // —— 下一集(M44):挂上后片尾出现「下一集」按钮,设置开着时播完自动连播 ——

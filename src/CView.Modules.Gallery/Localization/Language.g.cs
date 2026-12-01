@@ -236,6 +236,7 @@ public static class Language
         public const string FaceAllScanned = "Localization.CView_Gallery.Vm.FaceAllScanned";
         public const string FaceFailedFormat = "Localization.CView_Gallery.Vm.FaceFailedFormat";
         public const string FaceGroupsHintFormat = "Localization.CView_Gallery.Vm.FaceGroupsHintFormat";
+        public const string FaceMergeHintFormat = "Localization.CView_Gallery.Vm.FaceMergeHintFormat";
         public const string FaceModelLoadFailed = "Localization.CView_Gallery.Vm.FaceModelLoadFailed";
         public const string FaceMoreRemaining = "Localization.CView_Gallery.Vm.FaceMoreRemaining";
         public const string FaceNoGroups = "Localization.CView_Gallery.Vm.FaceNoGroups";

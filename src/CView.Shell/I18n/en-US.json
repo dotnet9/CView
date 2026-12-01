@@ -160,7 +160,9 @@
         "ToLive": "Back to live",
         "Close": "Close",
         "SkipIntro": "⏭ Skip Intro",
-        "NextEpisode": "⏭ Next Episode"
+        "NextEpisode": "⏭ Next Episode",
+        "EqOff": "EQ: Off",
+        "EqFormat": "EQ: {0}"
       },
       "Welcome": {
         "WizardHint": "Pick the modules you need; you can park or restore them anytime in Settings.",

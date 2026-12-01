@@ -599,8 +599,15 @@ public partial class GalleryAppViewModel : ShellViewModel
                 faces.SetClusters(embeddings.Zip(labels).Select(p => (p.First.Id, (int)p.Second)).ToList());
                 faces.RelinkPersons();
                 var named = faces.GetPeople().Count;
+                // M53:合并建议——阈值边缘的簇对提示人工确认。
+                var suggestions = CView.Core.Imaging.FaceDecode.MergeSuggestions(
+                    embeddings.Select(e => e.Embedding).ToList(), labels,
+                    CView.Infrastructure.Intelligence.FaceEngine.ClusterThreshold);
                 StatusLine = Tr.F(Lang.Vm.FaceReadyFormat, processed, embeddings.Count, named)
-                    + (images.Count == 0 ? Tr.R(Lang.Vm.FaceAllScanned) : Tr.R(Lang.Vm.FaceMoreRemaining));
+                    + (images.Count == 0 ? Tr.R(Lang.Vm.FaceAllScanned) : Tr.R(Lang.Vm.FaceMoreRemaining))
+                    + (suggestions.Count > 0
+                        ? Tr.F(Lang.Vm.FaceMergeHintFormat, suggestions.Count)
+                        : string.Empty);
             }
 
             if (InPeopleMode)

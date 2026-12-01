@@ -156,6 +156,8 @@ public static class Language
         public const string AudioDefault = "Localization.CView_Shell.Player.AudioDefault";
         public const string AudioFormat = "Localization.CView_Shell.Player.AudioFormat";
         public const string Close = "Localization.CView_Shell.Player.Close";
+        public const string EqFormat = "Localization.CView_Shell.Player.EqFormat";
+        public const string EqOff = "Localization.CView_Shell.Player.EqOff";
         public const string LiveBadge = "Localization.CView_Shell.Player.LiveBadge";
         public const string LiveEdgeHint = "Localization.CView_Shell.Player.LiveEdgeHint";
         public const string NextEpisode = "Localization.CView_Shell.Player.NextEpisode";

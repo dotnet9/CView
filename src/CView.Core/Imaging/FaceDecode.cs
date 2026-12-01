@@ -205,4 +205,64 @@ public static class FaceDecode
 
         return labels;
     }
+    /// <summary>
+    /// 合并建议(M53):重聚类后,簇均值向量相似度落在 [阈值-margin, 阈值) 的簇对
+    /// 提示「疑似同一人」;≥阈值本就同簇,< 阈值-margin 视为无关。纯逻辑离线可测。
+    /// 返回簇对(A<B,均为输入 labels 中的簇号)与相似度,按相似度降序。
+    /// </summary>
+    public static IReadOnlyList<(int ClusterA, int ClusterB, double Similarity)> MergeSuggestions(
+        IReadOnlyList<float[]> embeddings, int[] labels, double threshold, double margin = 0.08)
+    {
+        if (embeddings.Count != labels.Length || embeddings.Count == 0)
+        {
+            return [];
+        }
+
+        // 簇均值向量(分量和再归一;全零簇跳过)。
+        var sums = new Dictionary<int, float[]>();
+        var counts = new Dictionary<int, int>();
+        for (var i = 0; i < embeddings.Count; i++)
+        {
+            var cluster = labels[i];
+            if (!sums.TryGetValue(cluster, out var sum))
+            {
+                sums[cluster] = sum = new float[embeddings[i].Length];
+                counts[cluster] = 0;
+            }
+
+            for (var j = 0; j < sum.Length && j < embeddings[i].Length; j++)
+            {
+                sum[j] += embeddings[i][j];
+            }
+
+            counts[cluster]++;
+        }
+
+        var representatives = new Dictionary<int, float[]>();
+        foreach (var (cluster, sum) in sums)
+        {
+            var norm = Math.Sqrt(sum.Select(x => (double)x).Sum(x => x * x));
+            representatives[cluster] = norm < 1e-9
+                ? sum
+                : sum.Select(x => (float)(x / norm)).ToArray();
+        }
+
+        var ordered = representatives.Keys.OrderBy(k => k).ToList();
+        var floor = threshold - margin;
+        var result = new List<(int, int, double)>();
+        for (var a = 0; a < ordered.Count; a++)
+        {
+            for (var b = a + 1; b < ordered.Count; b++)
+            {
+                var similarity = Cosine(representatives[ordered[a]], representatives[ordered[b]]);
+                if (similarity >= floor && similarity < threshold)
+                {
+                    result.Add((ordered[a], ordered[b], similarity));
+                }
+            }
+        }
+
+        return result.OrderByDescending(r => r.Item3).ToList();
+    }
+
 }

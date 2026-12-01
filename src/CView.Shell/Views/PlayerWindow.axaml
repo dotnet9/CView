@@ -124,6 +124,8 @@
           <arc:Button Content="⏩10s" Width="64" Command="{Binding SeekByCommand}"
                   CommandParameter="10" />
           <arc:Button Content="⏹" Width="36" Command="{Binding StopCommand}" />
+          <arc:Button Content="{Binding EqLabel}" IsVisible="{Binding ShowEq}"
+                  Command="{Binding CycleEqCommand}" />
           <arc:Button Content="{Binding SpeedLabel}" Width="64"
                   Command="{Binding CycleSpeedCommand}" />
           <arc:Button Content="{Binding AudioTrackLabel}" Width="120"

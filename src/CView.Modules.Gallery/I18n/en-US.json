@@ -384,7 +384,8 @@
         "TimelinePhotosFormat": "{0}",
         "BrowseDayFormat": "Browse: {0}",
         "TimelineTitle": "Timeline",
-        "SearchDateFormat": "Time: {0}"
+        "SearchDateFormat": "Time: {0}",
+        "FaceMergeHintFormat": "; {0} possible same-person pairs, merge in People page"
       }
     }
   }
