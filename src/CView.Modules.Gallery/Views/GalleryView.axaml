@@ -404,36 +404,50 @@
             <ItemsControl ItemsSource="{Binding TimelineCards}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Spacing="10" />
+                  <WrapPanel Orientation="Horizontal" Spacing="12" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:TimelineCardViewModel">
-                  <Border Classes="panelcard" Padding="12,10" Cursor="Hand"
+                  <!-- 年拼图形态(M49):2×2 满幅拼贴,标题浮层压角 -->
+                  <Border CornerRadius="10" ClipToBounds="True" Background="#22FFFFFF"
+                          Width="252" Height="168" Cursor="Hand"
                           Tapped="OnTimelineCardTapped" Tag="{Binding TapKey}">
-                    <StackPanel Orientation="Horizontal" Spacing="14">
-                      <ItemsControl ItemsSource="{Binding Samples}" VerticalAlignment="Center">
+                    <Grid>
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                      </Grid.RowDefinitions>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <ItemsControl Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" Grid.ColumnSpan="2"
+                                    ItemsSource="{Binding Samples}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                            <UniformGrid Rows="2" Columns="2" />
                           </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:TimelineSampleViewModel">
-                            <Border Width="56" Height="56" CornerRadius="6" Background="#22FFFFFF"
-                                    ClipToBounds="True">
-                              <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                            <Border Background="#22FFFFFF">
+                              <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                             </Border>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                        <TextBlock Text="{Binding CountLabel}" FontSize="12"
-                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      </StackPanel>
-                    </StackPanel>
+                      <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                              VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
+                              Padding="10,6" Background="#AA000000">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                     Foreground="White" />
+                          <TextBlock Text="{Binding CountLabel}" FontSize="12"
+                                     Foreground="#CCFFFFFF" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+                    </Grid>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
