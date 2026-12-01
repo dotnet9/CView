@@ -77,6 +77,56 @@ public sealed class ExifReaderSummaryTests
     }
 
     [Fact]
+    public void GpsOnlyTiff_ParsesCoordinates_WithoutExifIfd()
+    {
+        // GPS-only 库(IFD0 只有 GPS 指针,无 ExifIFD):坐标照常解析,其余字段为空——
+        // 回归锁:LocateExifIfd 曾因缺 ExifIFD 把整个 TIFF 丢弃。
+        var jpeg = BuildGpsOnlyJpeg();
+        var summary = ExifReader.ReadSummary(jpeg);
+
+        Assert.NotNull(summary);
+        Assert.Equal(23.756944, summary!.GeoLat!.Value, precision: 4);
+        Assert.Equal(111.253333, summary.GeoLon!.Value, precision: 4);
+        Assert.Null(summary.Camera);
+        Assert.Null(summary.CapturedAt);
+    }
+
+    /// <summary>最小 GPS-only TIFF:IFD0 单 entry(GPS 指针)→ GPS IFD(半球+度分秒)。</summary>
+    private static byte[] BuildGpsOnlyJpeg()
+    {
+        var tiff = new List<byte>();
+        tiff.AddRange([0x49, 0x49]);
+        U16(tiff, true, 42);
+        U32(tiff, true, 8);
+        U16(tiff, true, 1);
+        U16(tiff, true, 0x8825);
+        U16(tiff, true, 4);
+        U32(tiff, true, 1);
+        U32(tiff, true, 26); // GPS IFD 偏移(IFD0 = 8 + 2 + 12 + 4 = 26)
+        U32(tiff, true, 0);
+
+        var latOffset = 26 + 2 + 4 * 12 + 4;
+        var lonOffset = latOffset + 24;
+        U16(tiff, true, 4);
+        U16(tiff, true, 0x0001); U16(tiff, true, 2); U32(tiff, true, 2); tiff.AddRange("N\0"u8); tiff.AddRange([0, 0]);
+        U16(tiff, true, 0x0002); U16(tiff, true, 5); U32(tiff, true, 3); U32(tiff, true, (uint)latOffset);
+        U16(tiff, true, 0x0003); U16(tiff, true, 2); U32(tiff, true, 2); tiff.AddRange("E\0"u8); tiff.AddRange([0, 0]);
+        U16(tiff, true, 0x0004); U16(tiff, true, 5); U32(tiff, true, 3); U32(tiff, true, (uint)lonOffset);
+        U32(tiff, true, 0);
+        U32(tiff, true, 23); U32(tiff, true, 1); U32(tiff, true, 45); U32(tiff, true, 1); U32(tiff, true, 2500); U32(tiff, true, 100);
+        U32(tiff, true, 111); U32(tiff, true, 1); U32(tiff, true, 15); U32(tiff, true, 1); U32(tiff, true, 1200); U32(tiff, true, 100);
+
+        var jpeg = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE1 };
+        var segmentLength = 2 + 6 + tiff.Count;
+        jpeg.Add((byte)(segmentLength >> 8));
+        jpeg.Add((byte)(segmentLength & 0xFF));
+        jpeg.AddRange(Ascii("Exif\0\0"));
+        jpeg.AddRange(tiff);
+        jpeg.AddRange([0xFF, 0xD9]);
+        return jpeg.ToArray();
+    }
+
+    [Fact]
     public void ReadCaptureTime_StillWorksOnSameFixture()
     {
         var time = ExifReader.ReadCaptureTime(BuildExifJpeg(littleEndian: true, make: "Canon", model: "Canon EOS R6"));

@@ -175,6 +175,11 @@ public static class ExifReader
     /// <summary>读 IFD 里的 RATIONAL 数组(全部值);结构坏返回空数组。</summary>
     private static double[] ReadRationals(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
     {
+        if (ifdOffset < 0)
+        {
+            return [];
+        }
+
         var entry = FindEntry(tiff, ifdOffset, tag);
         if (entry.IsEmpty)
         {
@@ -232,6 +237,11 @@ public static class ExifReader
     /// <summary>读 IFD 里的 RATIONAL 标签第一个值(num/denom);分母 0 或结构坏给 null。</summary>
     private static double? ReadRational(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
     {
+        if (ifdOffset < 0)
+        {
+            return null;
+        }
+
         var entry = FindEntry(tiff, ifdOffset, tag);
         if (entry.IsEmpty)
         {
@@ -268,6 +278,11 @@ public static class ExifReader
     /// <summary>读 IFD 里的 SHORT 标签第一个值;值 ≤4 字节内联在 entry[8..],结构坏给 0。</summary>
     private static int ReadShort(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
     {
+        if (ifdOffset < 0)
+        {
+            return 0;
+        }
+
         var entry = FindEntry(tiff, ifdOffset, tag);
         if (entry.IsEmpty)
         {
@@ -283,6 +298,11 @@ public static class ExifReader
     /// <summary>读 IFD 里的 LONG 标签第一个值(内联 4 字节;结构坏给 0)。</summary>
     private static int ReadLong(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
     {
+        if (ifdOffset < 0)
+        {
+            return 0;
+        }
+
         var entry = FindEntry(tiff, ifdOffset, tag);
         if (entry.IsEmpty)
         {
@@ -298,7 +318,7 @@ public static class ExifReader
     /// <summary>在 IFD 里按标签定位 12 字节 entry;越界/找不到给 default。</summary>
     private static ReadOnlySpan<byte> FindEntry(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
     {
-        if (tiff.Length < 2 || ifdOffset + 2 > tiff.Length)
+        if (ifdOffset < 0 || tiff.Length < 2 || ifdOffset + 2 > tiff.Length)
         {
             return default;
         }
@@ -366,7 +386,8 @@ public static class ExifReader
                 // 段总占用 = 2 + length,余下 TIFF 大小 = length - 10。
                 var tiffStart = position + 10;
                 var exifIfd = FindExifIfdOffset(jpeg[tiffStart..]);
-                return exifIfd < 0 ? (-1, 0) : (tiffStart, exifIfd);
+                // exifIfd 可为 -1(GPS-only 库没有 ExifIFD),各读取函数对负偏移自行守卫。
+                return (tiffStart, exifIfd);
             }
 
             position += 2 + length;
@@ -437,7 +458,7 @@ public static class ExifReader
     /// <summary>在 IFD 里找 ASCII 标签,去掉结尾 \0;端序取自 TIFF 头(SubIFD 不带自己的标记)。</summary>
     private static string? ReadAscii(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
     {
-        if (tiff.Length < 2 || ifdOffset + 2 > tiff.Length)
+        if (ifdOffset < 0 || tiff.Length < 2 || ifdOffset + 2 > tiff.Length)
         {
             return null;
         }
