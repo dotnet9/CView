@@ -9,6 +9,7 @@ public static class Language
         public const string All = "Localization.CView_Music.Category.All";
         public const string Artists = "Localization.CView_Music.Category.Artists";
         public const string Favorites = "Localization.CView_Music.Category.Favorites";
+        public const string MostPlayed = "Localization.CView_Music.Category.MostPlayed";
         public const string Radio = "Localization.CView_Music.Category.Radio";
     }
     public static class Settings
@@ -27,6 +28,8 @@ public static class Language
         public const string AlbumsFormat = "Localization.CView_Music.Status.AlbumsFormat";
         public const string ArtistOpenFormat = "Localization.CView_Music.Status.ArtistOpenFormat";
         public const string ArtistsFormat = "Localization.CView_Music.Status.ArtistsFormat";
+        public const string ExportDoneFormat = "Localization.CView_Music.Status.ExportDoneFormat";
+        public const string ExportEmpty = "Localization.CView_Music.Status.ExportEmpty";
         public const string FavOffFormat = "Localization.CView_Music.Status.FavOffFormat";
         public const string FavOnFormat = "Localization.CView_Music.Status.FavOnFormat";
         public const string Initial = "Localization.CView_Music.Status.Initial";
@@ -52,6 +55,7 @@ public static class Language
     {
         public const string AddSource = "Localization.CView_Music.View.AddSource";
         public const string EmptyHint = "Localization.CView_Music.View.EmptyHint";
+        public const string ExportPlaylist = "Localization.CView_Music.View.ExportPlaylist";
         public const string FavoriteToggle = "Localization.CView_Music.View.FavoriteToggle";
         public const string RefreshSources = "Localization.CView_Music.View.RefreshSources";
         public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";

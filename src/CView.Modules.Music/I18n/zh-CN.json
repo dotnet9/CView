@@ -20,14 +20,16 @@
         "SourceUrlPlaceholder": "M3U 地址(电台/网络音频播放列表)",
         "AddSource": "添加并拉取",
         "RefreshSources": "重拉全部源",
-        "EmptyHint": "曲库是空的:点「重扫曲库」把音乐文件夹里的音频入库;电台页可加 M3U 源。"
+        "EmptyHint": "曲库是空的:点「重扫曲库」把音乐文件夹里的音频入库;电台页可加 M3U 源。",
+        "ExportPlaylist": "⬇ 导出歌单"
       },
       "Category": {
         "All": "全部",
         "Albums": "专辑",
         "Artists": "歌手",
         "Radio": "电台",
-        "Favorites": "收藏"
+        "Favorites": "收藏",
+        "MostPlayed": "最常听"
       },
       "Summary": {
         "AlbumTracksMinutes": "{0} 首 · {1} 分钟",
@@ -52,7 +54,9 @@
         "SourceAddedFormat": "已添加源「{0}」,拉到 {1} 个站点。",
         "SourceAddedPullFailedFormat": "已添加源「{0}」;本次拉取失败(网络),下次重拉再试。",
         "PullDoneFormat": "重拉完成:新增 {0} 个站点。",
-        "SourceRemovedFormat": "已删除源「{0}」(站点一并清理)。"
+        "SourceRemovedFormat": "已删除源「{0}」(站点一并清理)。",
+        "ExportDoneFormat": "已导出 {0} 首到 M3U",
+        "ExportEmpty": "当前列表为空,无可导出"
       }
     }
   }

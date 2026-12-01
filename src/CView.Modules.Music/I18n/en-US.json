@@ -20,14 +20,16 @@
         "SourceUrlPlaceholder": "M3U URL (radio / web audio playlist)",
         "AddSource": "Add & Pull",
         "RefreshSources": "Re-pull All Sources",
-        "EmptyHint": "Library is empty: click “Rescan Library” to import audio files from the music folder; add M3U sources on the Radio page."
+        "EmptyHint": "Library is empty: click “Rescan Library” to import audio files from the music folder; add M3U sources on the Radio page.",
+        "ExportPlaylist": "⬇ Export M3U"
       },
       "Category": {
         "All": "All",
         "Albums": "Albums",
         "Artists": "Artists",
         "Radio": "Radio",
-        "Favorites": "Favorites"
+        "Favorites": "Favorites",
+        "MostPlayed": "Most Played"
       },
       "Summary": {
         "AlbumTracksMinutes": "{0} tracks · {1} min",
@@ -52,7 +54,9 @@
         "SourceAddedFormat": "Source “{0}” added, pulled {1} stations.",
         "SourceAddedPullFailedFormat": "Source “{0}” added; pull failed (network) — retry with Re-pull later.",
         "PullDoneFormat": "Re-pull done: {0} stations added.",
-        "SourceRemovedFormat": "Source “{0}” removed (stations cleaned up too)."
+        "SourceRemovedFormat": "Source “{0}” removed (stations cleaned up too).",
+        "ExportDoneFormat": "Exported {0} tracks to M3U",
+        "ExportEmpty": "Nothing to export"
       }
     }
   }

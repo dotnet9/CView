@@ -114,6 +114,7 @@ public partial class MusicViewModel : ObservableObject
     public const string CategoryArtists = "artists";
     public const string CategoryRadio = "radio";
     public const string CategoryFavorites = "favorites";
+    public const string CategoryMostPlayed = "most-played";
 
     private readonly MusicDatabase _db;
     private readonly Action<string, string> _playFile;
@@ -162,6 +163,7 @@ public partial class MusicViewModel : ObservableObject
     public bool ShowArtists => Category == CategoryArtists;
     public bool ShowRadio => Category == CategoryRadio;
     public bool ShowFavorites => Category == CategoryFavorites;
+    public bool ShowMostPlayed => Category == CategoryMostPlayed;
 
     /// <summary>归组芯片点击(专辑/歌手直达卡片;电台页拉源后进电台)。</summary>
     [RelayCommand]
@@ -202,6 +204,7 @@ public partial class MusicViewModel : ObservableObject
             (CategoryArtists, Tr.R(Lang.Category.Artists)),
             (CategoryRadio, Tr.R(Lang.Category.Radio)),
             (CategoryFavorites, Tr.R(Lang.Category.Favorites)),
+            (CategoryMostPlayed, Tr.R(Lang.Category.MostPlayed)),
         })
         {
             CategoryChips.Add(new CategoryChipViewModel(key, name));
@@ -312,6 +315,9 @@ public partial class MusicViewModel : ObservableObject
             case CategoryFavorites:
                 FillTracks(_db.GetFavoriteTracks(), Tr.R(Lang.Category.Favorites));
                 break;
+            case CategoryMostPlayed:
+                FillTracks(_db.GetMostPlayed(), Tr.R(Lang.Category.MostPlayed));
+                break;
             default:
                 FillTracks(search.Length == 0
                     ? _db.GetAllTracks()
@@ -355,6 +361,7 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>播一首曲目:经外壳播放管线(PlayerWindow 带进度/音轨)。</summary>
     private void PlayTrack(MusicTrackRowViewModel row)
     {
+        _db.BumpPlay(row.Track.FilePath);
         Current = row;
         RefreshCurrentHighlight();
         var fullPath = Path.IsPathRooted(row.Track.FilePath)

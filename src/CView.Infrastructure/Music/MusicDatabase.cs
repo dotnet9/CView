@@ -15,7 +15,9 @@ public sealed record MusicTrack(
     long DurationMs,
     long FileSize,
     long AddedAt,
-    bool Favorite = false)
+    bool Favorite = false,
+    int PlayCount = 0,
+    long LastPlayedAt = 0)
 {
     /// <summary>专辑归组键:专辑名 + 专辑艺术家(合辑不同艺术家分列)。</summary>
     public string AlbumKey => $"{AlbumArtist}\n{Album}";
@@ -61,6 +63,16 @@ public sealed class MusicDatabase
         return connection;
     }
 
+    private bool ColumnExists(string table, string column)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT 1 FROM pragma_table_info('{table}') WHERE name = $col";
+        command.Parameters.AddWithValue("$col", column);
+        return command.ExecuteScalar() is not null;
+    }
+
+
     private void EnsureSchema()
     {
         lock (_gate)
@@ -81,7 +93,9 @@ public sealed class MusicDatabase
                     duration_ms  INTEGER NOT NULL DEFAULT 0,
                     file_size    INTEGER NOT NULL DEFAULT 0,
                     added_at     INTEGER NOT NULL DEFAULT 0,
-                    favorite     INTEGER NOT NULL DEFAULT 0
+                    favorite     INTEGER NOT NULL DEFAULT 0,
+                    play_count   INTEGER NOT NULL DEFAULT 0,
+                    last_played  REAL
                 );
                 CREATE TABLE IF NOT EXISTS sources (
                     id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -99,6 +113,19 @@ public sealed class MusicDatabase
                 );
                 """;
             command.ExecuteNonQuery();
+
+            // M47:老库升列播放统计(新库建表已含)。
+            if (!ColumnExists("tracks", "play_count"))
+            {
+                command.CommandText = "ALTER TABLE tracks ADD COLUMN play_count INTEGER NOT NULL DEFAULT 0;";
+                command.ExecuteNonQuery();
+            }
+
+            if (!ColumnExists("tracks", "last_played"))
+            {
+                command.CommandText = "ALTER TABLE tracks ADD COLUMN last_played REAL;";
+                command.ExecuteNonQuery();
+            }
         }
     }
 
@@ -194,6 +221,29 @@ public sealed class MusicDatabase
     }
 
     /// <summary>收藏/取消收藏一批曲目;返回(操作后收藏态,变更数)。</summary>
+    /// <summary>播放统计:次数 +1、最近播放落库(M47)。</summary>
+    public void BumpPlay(string filePath)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "UPDATE tracks SET play_count = play_count + 1, last_played = $now WHERE file_path = $fp";
+        command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        command.Parameters.AddWithValue("$fp", filePath);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>最常听(次数降序,再按最近播放);零次的琴不进榜。</summary>
+    public IReadOnlyList<MusicTrack> GetMostPlayed(int limit = 100)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT * FROM tracks WHERE play_count > 0 ORDER BY play_count DESC, last_played DESC LIMIT $limit";
+        command.Parameters.AddWithValue("$limit", limit);
+        return ReadTracks(command);
+    }
+
     public (bool Favorite, int Changed) SetTracksFavorite(IReadOnlyList<string> filePaths, bool favorite)
     {
         lock (_gate)
@@ -506,7 +556,9 @@ public sealed class MusicDatabase
                 reader.GetInt64(8),
                 reader.GetInt64(9),
                 reader.GetInt64(10),
-                reader.GetInt64(11) == 1));
+                reader.GetInt64(11) == 1,
+                reader.FieldCount > 12 ? (int)reader.GetInt64(12) : 0,
+                reader.FieldCount > 13 && !reader.IsDBNull(13) ? (long)reader.GetDouble(13) : 0L));
         }
 
         return list;

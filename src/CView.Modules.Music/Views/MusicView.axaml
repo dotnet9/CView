@@ -67,6 +67,8 @@
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,8,0,4">
             <arc:Button Content="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}" Variant="Secondary" Size="Small"
                         Command="{Binding ToggleFavoriteCommand}" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}" Variant="Ghost" Size="Small"
+                        Click="OnExportPlaylistClicked" />
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Tracks}">
             <ItemsControl.ItemTemplate>
