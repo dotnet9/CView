@@ -1,6 +1,7 @@
 using CView.Playback;
 using CView.Playback.Engine;
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
@@ -408,6 +409,7 @@ public partial class PlayerViewModel : ObservableObject
 
         AutoPickSubtitle();
         TickAutoNext(timeMs, lengthMs);
+        TickLyrics(timeMs);
     }
 
     // —— 字幕中文偏好自动选轨(M43):起播后轨名就绪即按 简>繁>中>英 自动选中一次 ——
@@ -491,6 +493,86 @@ public partial class PlayerViewModel : ObservableObject
         {
             _autoNextTriggered = true; // 手动触发后,自动连播不再重复触发。
             await _playNext();
+        }
+    }
+
+    // —— 歌词(M46):本地音频带 .lrc 旁挂或内嵌歌词时,右侧滚动面板逐行高亮 ——
+
+    /// <summary>歌词行(加载后定形;IsCurrent 随播放推进刷新)。</summary>
+    public ObservableCollection<LyricLineViewModel> LyricLines { get; } = new();
+
+    /// <summary>歌词面板可见(有歌词才显示)。</summary>
+    public bool HasLyrics => LyricLines.Count > 0;
+
+    /// <summary>当前高亮行序号(纯文本歌词恒 0;无歌词 -1)。</summary>
+    [ObservableProperty]
+    public partial int LyricCurrentIndex { get; private set; } = -1;
+
+    private IReadOnlyList<long>? _lyricTimes;
+    private bool _lyricsLoaded;
+
+    private void TickLyrics(long timeMs)
+    {
+        if (!_lyricsLoaded && Source.IsFile && _session.LengthMs > 0)
+        {
+            _lyricsLoaded = true;
+            var path = Source.LocalPath;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    return CView.Infrastructure.Music.LyricsLookup.Find(path);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }).ContinueWith(t =>
+            {
+                var lyrics = t.Result;
+                if (lyrics is null || lyrics.Lines.Count == 0)
+                {
+                    return;
+                }
+
+                _lyricTimes = lyrics.Lines.Select(l => l.TimeMs).ToList();
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    foreach (var line in lyrics.Lines)
+                    {
+                        LyricLines.Add(new LyricLineViewModel(line.Text));
+                    }
+
+                    OnPropertyChanged(nameof(HasLyrics));
+                });
+            });
+        }
+
+        if (_lyricTimes is not null && LyricLines.Count > 0 && _lyricTimes.Count == LyricLines.Count)
+        {
+            var index = 0;
+            for (var i = 0; i < _lyricTimes.Count; i++)
+            {
+                if (_lyricTimes[i] <= timeMs)
+                {
+                    index = i;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            if (index != LyricCurrentIndex)
+            {
+                if (LyricCurrentIndex >= 0 && LyricCurrentIndex < LyricLines.Count)
+                {
+                    LyricLines[LyricCurrentIndex].IsCurrent = false;
+                }
+
+                LyricLines[index].IsCurrent = true;
+                LyricCurrentIndex = index;
+            }
         }
     }
 

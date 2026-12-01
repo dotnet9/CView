@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -40,6 +41,15 @@ public partial class PlayerWindow : Window
         {
             HookSession(_vm.Session);
             _vm.Open(_vm.Source);
+        };
+
+        // 歌词高亮行变化:把当前行滚到面板中部(行高约 30px)。
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerViewModel.LyricCurrentIndex))
+            {
+                Dispatcher.UIThread.Post(CenterLyrics);
+            }
         };
         Closed += (_, _) =>
         {
@@ -280,5 +290,18 @@ public partial class PlayerWindow : Window
     private void OnSeekPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _vm.EndSeekCommand.Execute(null);
+    }
+
+    /// <summary>歌词当前行滚到面板中部;行高约 30px(13 号字 + 10 底距)。</summary>
+    private void CenterLyrics()
+    {
+        if (LyricsScroller.Bounds.Height <= 0 || _vm.LyricCurrentIndex < 0)
+        {
+            return;
+        }
+
+        const double lineExtent = 30;
+        var target = _vm.LyricCurrentIndex * lineExtent + lineExtent / 2 - LyricsScroller.Bounds.Height / 2;
+        LyricsScroller.Offset = new Vector(0, Math.Max(0, target));
     }
 }
