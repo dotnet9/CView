@@ -25,7 +25,7 @@ public partial class TVViewModel : ObservableObject
     private readonly System.Net.Http.HttpClient _logoHttp = new();
     private readonly SemaphoreSlim _logoGate = new(4, 4);
     private readonly Action<string, string> _playFile;
-    private readonly Action<string, string>? _playLive;
+    private readonly Action<string, string, IReadOnlyList<string>?>? _playLive;
     private readonly Func<VideoPlayerSession>? _multiviewFactory;
     private readonly ConcurrentDictionary<string, IImage?> _logoMemory = new();
     private readonly List<TVChannelItemViewModel> _allItems = [];
@@ -36,7 +36,7 @@ public partial class TVViewModel : ObservableObject
 
     public TVViewModel(TVDatabase database, Func<VideoPlayerSession> playerFactory,
         Action<string, string> playFile,
-        Action<string, string>? playLive = null,
+        Action<string, string, IReadOnlyList<string>?>? playLive = null,
         Func<VideoPlayerSession>? multiviewFactory = null)
     {
         _db = database;
@@ -817,12 +817,16 @@ public string HelpLine => ChannelCountLine + Tr.R(Lang.Vm.HelpSuffix);
         PlayRequested?.Invoke(this, item.Channel);
     }
 
-    /// <summary>直播播放入口:走时移版播放器(带直播状态与回退),没接时退回普通管线。</summary>
+    /// <summary>直播播放入口:走时移版播放器(带直播状态与回退),没接时退回普通管线。
+    /// M45:同名频道跨源聚合备用线路,起播失败由播放器自动换线。</summary>
     private void PlayLive(string name, string url)
     {
         if (_playLive is not null)
         {
-            _playLive(name, url);
+            var alternates = CView.Infrastructure.TV.TVLinePicker.PickLines(
+                _db.GetAllChannels().Select(c => (c.Name, c.PlaylistId, c.Url)).ToList(),
+                name, url, string.Empty);
+            _playLive(name, url, alternates);
             return;
         }
 

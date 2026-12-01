@@ -123,6 +123,27 @@ public sealed class TVDatabase
         transaction.Commit();
     }
 
+    /// <summary>全库频道(跨源备用线路挑选用;记录很小,千级无压力)。</summary>
+    public IReadOnlyList<TVChannel> GetAllChannels()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT id, playlist_id, name, tvg_id, logo_url, group_title, url, headers_json,
+                   is_hls, catchup_source, catchup_days, sort, favorite
+            FROM channels
+            """;
+        using var reader = command.ExecuteReader();
+        var list = new List<TVChannel>();
+        while (reader.Read())
+        {
+            list.Add(ReadChannel(reader));
+        }
+
+        return list;
+    }
+
     public IReadOnlyList<TVChannel> GetChannels(string playlistId)
     {
         using var connection = Open();

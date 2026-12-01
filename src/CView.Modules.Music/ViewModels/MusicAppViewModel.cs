@@ -50,7 +50,7 @@ public partial class MusicAppViewModel : ShellViewModel
     {
         var session = _session!;
         MusicModule = new MusicViewModel(
-            session.Music, session.PhotoRoot, _settings, PlayFile, PlayLiveTv);
+            session.Music, session.PhotoRoot, _settings, PlayFile, (name, url) => PlayLiveTv(name, url));
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             session.Store, session.PhotoRoot, progress: session.Playback,
             playFile: PlayFile, music: session.Music);

@@ -50,6 +50,23 @@ public partial class PlayerViewModel : ObservableObject
         Headers = headers;
         IntroAutoSkip = introAutoSkip;
         AutoNext = autoNext;
+
+        // 直播线路失败换线(M45):转到 UI 线程,窗口自关后由 Shell 用剩余线路重开;只换一次。
+        _session.Failed += (_, _) =>
+        {
+            if (_lineReopen is null || _lineSwitched)
+            {
+                return;
+            }
+
+            _lineSwitched = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+            {
+                LineFailed?.Invoke(this, EventArgs.Empty);
+                await Task.Delay(200);
+                await _lineReopen();
+            });
+        };
     }
 
     /// <summary>静态工厂:按片源路由内核。直播/带请求头/forceVlc 固定 libvlc,其余走 PlaybackRouter。</summary>
@@ -454,6 +471,17 @@ public partial class PlayerViewModel : ObservableObject
         _playNext = playNext;
         NextEpisodeTitle = nextTitle;
     }
+
+    // —— 直播线路失败换线(M45):播放失败 → 窗口自关 → Shell 用备用线路重开 ——
+
+    private Func<Task>? _lineReopen;
+    private bool _lineSwitched;
+
+    /// <summary>起播失败/流中断信号(仅直播换线用)。</summary>
+    public event EventHandler? LineFailed;
+
+    /// <summary>挂备用线路重开回调(Shell 递归传入剩余线路)。</summary>
+    public void AttachLiveReopen(Func<Task> reopen) => _lineReopen = reopen;
 
     /// <summary>手动切下一集。</summary>
     [RelayCommand]

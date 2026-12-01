@@ -708,20 +708,27 @@ public partial class ShellViewModel : ObservableObject
         PlayerReady?.Invoke(this, player);
     }
 
-    /// <summary>直播电视起播:固定 libvlc(MF 不接 HLS),时移版播放器,不落播放进度。</summary>
-    protected void PlayLiveTv(string title, string url)
+    /// <summary>直播电视起播:固定 libvlc(MF 不接 HLS),时移版播放器,不落播放进度。
+    /// M45:带同名频道备用线路,起播失败播放器自动换线(关当前窗→用剩余线路重开)。</summary>
+    protected void PlayLiveTv(string title, string url, IReadOnlyList<string>? alternateUrls = null)
     {
         if (_session is null)
         {
             return;
         }
 
-        _ = OpenLiveTvAsync(title, url);
+        _ = OpenLiveTvAsync(title, url, alternateUrls);
     }
 
-    private async Task OpenLiveTvAsync(string title, string url)
+    private async Task OpenLiveTvAsync(string title, string url, IReadOnlyList<string>? alternateUrls = null)
     {
         var player = await PlayerViewModel.CreateAsync(_playerFactory, title, new Uri(url), isLive: true);
+        if (alternateUrls is { Count: > 0 })
+        {
+            var rest = alternateUrls.Skip(1).ToList();
+            player.AttachLiveReopen(() => OpenLiveTvAsync(title, alternateUrls[0], rest));
+        }
+
         PlayerReady?.Invoke(this, player);
     }
 
