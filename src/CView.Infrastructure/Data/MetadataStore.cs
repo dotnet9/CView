@@ -42,7 +42,8 @@ public sealed record AssetQuery(
     int? RatingMin = null,
     int? Flag = null,
     string? Label = null,
-    bool Hidden = false);
+    bool Hidden = false,
+    string? Day = null);
 
 /// <summary>
 /// 图库主元数据库访问:assets 表的建表、批量对账、分页查询。
@@ -329,6 +330,11 @@ public sealed class MetadataStore
             where += " AND strftime('%Y-%m', captured_at, 'unixepoch') = $month";
         }
 
+        if (query.Day is { Length: > 0 } day)
+        {
+            where += " AND strftime('%Y-%m-%d', captured_at, 'unixepoch') = $day";
+        }
+
         if (query.AlbumId is { Length: > 0 } album)
         {
             where += " AND id IN (SELECT asset_id FROM album_assets WHERE album_id = $album)";
@@ -376,6 +382,10 @@ public sealed class MetadataStore
         if (query.AlbumId is { Length: > 0 } a)
         {
             command.Parameters.AddWithValue("$album", a);
+        }
+        if (query.Day is { Length: > 0 } dayValue)
+        {
+            command.Parameters.AddWithValue("$day", dayValue);
         }
         command.Parameters.AddWithValue("$limit", query.Limit);
         command.Parameters.AddWithValue("$offset", query.Offset);
@@ -670,7 +680,7 @@ public sealed class MetadataStore
         command.CommandText =
             """
             SELECT strftime('%Y-%m', captured_at, 'unixepoch') AS month, COUNT(*) AS n
-            FROM assets WHERE deleted_at IS NULL
+            FROM assets WHERE deleted_at IS NULL AND (hidden IS NULL OR hidden = 0)
             GROUP BY month ORDER BY month DESC
             """;
         using var reader = command.ExecuteReader();
@@ -678,6 +688,98 @@ public sealed class MetadataStore
         while (reader.Read())
         {
             list.Add((reader.GetString(0), reader.GetInt32(1)));
+        }
+
+        return list;
+    }
+
+    /// <summary>年计数(时间轴年卡片);排除回收站与隐藏。</summary>
+    public IReadOnlyList<(string Year, int Count)> GetYearCounts()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT strftime('%Y', captured_at, 'unixepoch') AS year, COUNT(*) AS n
+            FROM assets WHERE deleted_at IS NULL AND (hidden IS NULL OR hidden = 0)
+            GROUP BY year ORDER BY year DESC
+            """;
+        using var reader = command.ExecuteReader();
+        var list = new List<(string, int)>();
+        while (reader.Read())
+        {
+            list.Add((reader.GetString(0), reader.GetInt32(1)));
+        }
+
+        return list;
+    }
+
+    /// <summary>某月内按日计数(时间轴日卡片);排除回收站与隐藏。</summary>
+    public IReadOnlyList<(string Day, int Count)> GetDayCounts(string month)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT strftime('%Y-%m-%d', captured_at, 'unixepoch') AS day, COUNT(*) AS n
+            FROM assets WHERE deleted_at IS NULL AND (hidden IS NULL OR hidden = 0)
+              AND strftime('%Y-%m', captured_at, 'unixepoch') = $month
+            GROUP BY day ORDER BY day DESC
+            """;
+        command.Parameters.AddWithValue("$month", month);
+        using var reader = command.ExecuteReader();
+        var list = new List<(string, int)>();
+        while (reader.Read())
+        {
+            list.Add((reader.GetString(0), reader.GetInt32(1)));
+        }
+
+        return list;
+    }
+
+    /// <summary>时间轴样张:给定年/月/日(可空)范围,按拍摄时间升序返回全部资产,供等距抽帧。</summary>
+    public IReadOnlyList<AssetRecord> GetTimelineSampleAssets(string? year, string? month, string? day)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        var where = "deleted_at IS NULL AND (hidden IS NULL OR hidden = 0)";
+        if (year is { Length: > 0 })
+        {
+            where += " AND strftime('%Y', captured_at, 'unixepoch') = $year";
+        }
+
+        if (month is { Length: > 0 })
+        {
+            where += " AND strftime('%Y-%m', captured_at, 'unixepoch') = $month";
+        }
+
+        if (day is { Length: > 0 })
+        {
+            where += " AND strftime('%Y-%m-%d', captured_at, 'unixepoch') = $day";
+        }
+
+        command.CommandText =
+            $"SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256 FROM assets WHERE {where} ORDER BY captured_at";
+        if (year is { Length: > 0 })
+        {
+            command.Parameters.AddWithValue("$year", year);
+        }
+
+        if (month is { Length: > 0 })
+        {
+            command.Parameters.AddWithValue("$month", month);
+        }
+
+        if (day is { Length: > 0 })
+        {
+            command.Parameters.AddWithValue("$day", day);
+        }
+
+        using var reader = command.ExecuteReader();
+        var list = new List<AssetRecord>();
+        while (reader.Read())
+        {
+            list.Add(ReadAsset(reader));
         }
 
         return list;

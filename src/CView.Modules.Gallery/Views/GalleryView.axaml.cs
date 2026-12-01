@@ -286,6 +286,17 @@ public partial class GalleryView : UserControl
 
     private void OnUnhideSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.UnhideSelectedAsync();
 
+    private void OnTimelineClicked(object? sender, RoutedEventArgs e) => _ = Vm.EnterTimelineAsync();
+
+    /// <summary>时间轴卡片下钻:Tag 形如 "year:2024"/"month:2024-05"/"day:2024-05-12"。</summary>
+    private void OnTimelineCardTapped(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Border { Tag: string tapKey })
+        {
+            _ = Vm.OpenTimelineCardAsync(tapKey);
+        }
+    }
+
     /// <summary>排序菜单:CommandParameter 携带 PhotoSort。</summary>
     private void OnSortMenuClicked(object? sender, MenuEntryClickedEventArgs e)
     {

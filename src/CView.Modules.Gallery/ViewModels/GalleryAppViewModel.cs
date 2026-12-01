@@ -41,6 +41,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     private bool? _favoriteFilter;
     private string _activeKeyword = string.Empty;
     private string? _activeMonth;
+    private string? _activeDay;
     private string? _activeAlbumId;
     private int? _ratingMin;
     private int? _flagFilter;
@@ -1790,6 +1791,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _flagFilter = flag;
         _labelFilter = label;
         _hiddenMode = hidden;
+        _activeDay = null;
         IsTrashMode = trash;
         IsHiddenMode = hidden;
         FilterLabel = ComposeFilterLabel();
@@ -1846,6 +1848,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             _activeMonth = month;
             MonthLabel = Tr.F(Lang.Vm.TimeMonthFormat, month[..4], month[5..], count);
         }
+        _activeDay = null;
 
         await ReloadAsync();
     }
@@ -1916,6 +1919,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             _activeMonth = month;
             MonthLabel = Tr.F(Lang.Vm.TimeMonthFormat, month[..4], month[5..], count);
         }
+        _activeDay = null;
 
         await ReloadAsync();
     }
@@ -2305,6 +2309,176 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
     }
 
+    // —— 时间轴总览(M39f):年 → 月 → 日三层卡片,点日进入当天浏览 ——
+
+    /// <summary>时间轴总览覆盖层开关。</summary>
+    [ObservableProperty]
+    public partial bool IsTimelineMode { get; private set; }
+
+    /// <summary>时间轴当前层:双 null = 年层;仅年 = 月层;年+月 = 日层。</summary>
+    [ObservableProperty]
+    public partial string? TimelineYear { get; private set; }
+
+    [ObservableProperty]
+    public partial string? TimelineMonth { get; private set; }
+
+    public ObservableCollection<TimelineCardViewModel> TimelineCards { get; } = new();
+
+    public bool HasTimelineCards => TimelineCards.Count > 0;
+
+    /// <summary>层标题:年层「时间轴」;月层 = 年份;日层 = 月份。</summary>
+    public string TimelineLevelLabel => TimelineMonth ?? TimelineYear ?? Tr.R(Lang.Vm.TimelineTitle);
+
+    /// <summary>进入时间轴总览(年层)。</summary>
+    [RelayCommand]
+    public async Task EnterTimelineAsync()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        IsTimelineMode = true;
+        TimelineYear = null;
+        TimelineMonth = null;
+        await LoadTimelineLevelAsync();
+    }
+
+    /// <summary>点卡片下钻/点日进入当天浏览;Tag 形如 "year:2024"/"month:2024-05"/"day:2024-05-12"。</summary>
+    [RelayCommand]
+    public async Task OpenTimelineCardAsync(string? tapKey)
+    {
+        if (!IsTimelineMode || tapKey is null)
+        {
+            return;
+        }
+
+        var separator = tapKey.IndexOf(':');
+        if (separator <= 0)
+        {
+            return;
+        }
+
+        var level = tapKey[..separator];
+        var key = tapKey[(separator + 1)..];
+        switch (level)
+        {
+            case "year":
+                TimelineYear = key;
+                await LoadTimelineLevelAsync();
+                break;
+            case "month":
+                TimelineMonth = key;
+                await LoadTimelineLevelAsync();
+                break;
+            case "day":
+                await OpenTimelineDayAsync(key);
+                break;
+        }
+    }
+
+    /// <summary>返回上一层;年层再退即关闭时间轴。</summary>
+    [RelayCommand]
+    public async Task TimelineBackAsync()
+    {
+        if (TimelineMonth is not null)
+        {
+            TimelineMonth = null;
+            await LoadTimelineLevelAsync();
+        }
+        else if (TimelineYear is not null)
+        {
+            TimelineYear = null;
+            await LoadTimelineLevelAsync();
+        }
+        else
+        {
+            await CloseTimelineAsync();
+        }
+    }
+
+    /// <summary>关闭时间轴回常规浏览(保留现有筛选状态)。</summary>
+    [RelayCommand]
+    public async Task CloseTimelineAsync()
+    {
+        IsTimelineMode = false;
+        UnloadTimelineCards();
+    }
+
+    /// <summary>点日卡:退出时间轴,常规浏览锁定到当天(Day 筛选下推)。</summary>
+    private async Task OpenTimelineDayAsync(string day)
+    {
+        IsTimelineMode = false;
+        UnloadTimelineCards();
+        _activeDay = day;
+        _activeMonth = null;
+        _monthCursor = -1;
+        FilterLabel = Tr.F(Lang.Vm.BrowseDayFormat, day);
+        ResetWindow();
+        await LoadNextPageAsync();
+    }
+
+    private async Task LoadTimelineLevelAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(TimelineLevelLabel));
+        var year = TimelineYear;
+        var month = TimelineMonth;
+        var store = session.Store;
+        var rows = await Task.Run(() =>
+        {
+            if (month is { Length: > 0 })
+            {
+                return store.GetDayCounts(month)
+                    .Select(d => (Title: d.Day, Count: d.Count, Samples: store.GetTimelineSampleAssets(null, month, d.Day)))
+                    .ToList();
+            }
+
+            if (year is { Length: > 0 })
+            {
+                return store.GetMonthCounts()
+                    .Where(m => m.Month.StartsWith(year, StringComparison.Ordinal))
+                    .Select(m => (Title: m.Month, Count: m.Count, Samples: store.GetTimelineSampleAssets(year, m.Month, null)))
+                    .ToList();
+            }
+
+            return store.GetYearCounts()
+                .Select(y => (Title: y.Year, Count: y.Count, Samples: store.GetTimelineSampleAssets(y.Year, null, null)))
+                .ToList();
+        });
+
+        var level = month is { Length: > 0 } ? "day" : year is { Length: > 0 } ? "month" : "year";
+        UnloadTimelineCards();
+        foreach (var (title, count, samples) in rows)
+        {
+            var card = new TimelineCardViewModel(level, title, title, count, samples);
+            foreach (var sample in card.Samples)
+            {
+                sample.LoadThumbnail(session.Thumbnails);
+            }
+
+            TimelineCards.Add(card);
+        }
+
+        OnPropertyChanged(nameof(HasTimelineCards));
+    }
+
+    private void UnloadTimelineCards()
+    {
+        foreach (var card in TimelineCards)
+        {
+            card.Unload();
+        }
+
+        TimelineCards.Clear();
+        OnPropertyChanged(nameof(HasTimelineCards));
+    }
+
     /// <summary>进入某体检分组的浏览模式(null = 退出回常规视图)。</summary>
     public async Task OpenHealthGroupAsync(HealthGroupViewModel? group)
     {
@@ -2470,7 +2644,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                 _offset, PageSize, _kindFilter, _favoriteFilter,
                 NullIfEmpty(_activeKeyword), _sort, NullIfEmpty(_activeMonth),
                 NullIfEmpty(_activeAlbumId), _ratingMin, _flagFilter, _labelFilter,
-                Hidden: _hiddenMode)));
+                Hidden: _hiddenMode, Day: NullIfEmpty(_activeDay))));
         }
 
         if (page.Count == 0)

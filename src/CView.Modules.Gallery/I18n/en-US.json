@@ -101,7 +101,8 @@
         "HealthKeepTooltip": "Pick the best shot by favorite/rating/resolution; other copies go to trash (undoable)",
         "FilterHidden": "Hidden",
         "HideSelected": "🙈 Hide Selected",
-        "UnhideSelected": "Unhide Selected"
+        "UnhideSelected": "Unhide Selected",
+        "Timeline": "Timeline"
       },
       "People": {
         "Title": "People",
@@ -378,7 +379,10 @@
         "HideEntryFormat": "Hide {0}",
         "UnhideEntryFormat": "Unhide {0}",
         "HiddenDoneFormat": "Hid {0} (find via Filter: Hidden)",
-        "UnhiddenDoneFormat": "Unhid {0}"
+        "UnhiddenDoneFormat": "Unhid {0}",
+        "TimelinePhotosFormat": "{0}",
+        "BrowseDayFormat": "Browse: {0}",
+        "TimelineTitle": "Timeline"
       }
     }
   }

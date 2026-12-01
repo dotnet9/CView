@@ -69,6 +69,9 @@
             <arc:Button Content="{Binding DensityLabel}" Variant="Secondary" Size="Small"
                         Command="{Binding CycleDensityCommand}" />
             <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.Timeline}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !IsTimelineMode}"
+                        Click="OnTimelineClicked" />
             <arc:Button Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
                         Classes.chipdim="{Binding !InHealthMode}"
                         Click="OnHealthScanClicked" />
@@ -386,6 +389,58 @@
         <Rectangle x:Name="RubberRect" Fill="#22FFC46B" Stroke="#88FFC46B"
                    StrokeThickness="1" IsVisible="False" />
       </Canvas>
+
+      <!-- 时间轴总览(M39f):年 → 月 → 日三层卡片,样张等距抽取;点日卡回到常规浏览并锁定当天 -->
+      <Border Background="{DynamicResource CViewPanelFill}" IsVisible="{Binding IsTimelineMode}">
+        <Grid RowDefinitions="Auto,*" Margin="16,12">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
+            <arc:Button Content="←" Width="36" Command="{Binding TimelineBackCommand}" />
+            <TextBlock Text="{Binding TimelineLevelLabel}" FontSize="16" FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" Margin="0,12,0,0" HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding TimelineCards}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TimelineCardViewModel">
+                  <Border Classes="panelcard" Padding="12,10" Cursor="Hand"
+                          Tapped="OnTimelineCardTapped" Tag="{Binding TapKey}">
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                      <ItemsControl ItemsSource="{Binding Samples}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:TimelineSampleViewModel">
+                            <Border Width="56" Height="56" CornerRadius="6" Background="#22FFFFFF"
+                                    ClipToBounds="True">
+                              <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                        <TextBlock Text="{Binding CountLabel}" FontSize="12"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
     </Panel>
   </Grid>
 

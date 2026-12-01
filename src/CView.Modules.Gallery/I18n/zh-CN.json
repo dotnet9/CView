@@ -101,7 +101,8 @@
         "HealthKeepTooltip": "按收藏/评分/分辨率挑出最值得留的一张,其余副本进回收站(可撤销)",
         "FilterHidden": "已隐藏",
         "HideSelected": "🙈 隐藏所选",
-        "UnhideSelected": "取消隐藏"
+        "UnhideSelected": "取消隐藏",
+        "Timeline": "时间轴"
       },
       "People": {
         "Title": "人物",
@@ -378,7 +379,10 @@
         "HideEntryFormat": "隐藏 {0} 张",
         "UnhideEntryFormat": "取消隐藏 {0} 张",
         "HiddenDoneFormat": "已隐藏 {0} 张(筛选「已隐藏」可找回)",
-        "UnhiddenDoneFormat": "已取消隐藏 {0} 张"
+        "UnhiddenDoneFormat": "已取消隐藏 {0} 张",
+        "TimelinePhotosFormat": "{0} 张",
+        "BrowseDayFormat": "浏览:{0}",
+        "TimelineTitle": "时间轴"
       }
     }
   }

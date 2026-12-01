@@ -441,6 +441,36 @@ static async Task<int> SnapAllAsync(string outDir)
         await galleryVm.SetFilterAsync(null, null, trash: false);
     }
 
+    // —— 时间轴端到端(M39f):年层 → 月层 → 日层 → 点日进入当天浏览 ——
+    await galleryVm.EnterTimelineCommand.ExecuteAsync(null);
+    GalleryCheck(galleryVm.IsTimelineMode && galleryVm.TimelineCards.Count == 2,
+        $"时间轴年层卡片({galleryVm.TimelineCards.Count} 年)");
+    var year2024 = galleryVm.TimelineCards.FirstOrDefault(c => c.Key == "2024");
+    if (year2024 is not null)
+    {
+        await galleryVm.OpenTimelineCardAsync(year2024.TapKey);
+        GalleryCheck(galleryVm.TimelineYear == "2024" && galleryVm.TimelineCards.Count >= 1,
+            $"2024 年月层卡片({galleryVm.TimelineCards.Count} 月)");
+        var firstMonth = galleryVm.TimelineCards.FirstOrDefault();
+        if (firstMonth is not null)
+        {
+            await galleryVm.OpenTimelineCardAsync(firstMonth.TapKey);
+            GalleryCheck(galleryVm.TimelineMonth is not null && galleryVm.TimelineCards.Count >= 1,
+                $"月层日卡({galleryVm.TimelineCards.Count} 天)");
+            var firstDay = galleryVm.TimelineCards.FirstOrDefault();
+            if (firstDay is not null)
+            {
+                var dayCount = firstDay.Count;
+                await galleryVm.OpenTimelineCardAsync(firstDay.TapKey);
+                var dayStored = galleryVm.Session!.Store.QueryPage(
+                    new CView.Infrastructure.Data.AssetQuery(0, 500, Day: firstDay.Key)).Count;
+                GalleryCheck(!galleryVm.IsTimelineMode && dayStored == dayCount,
+                    $"点日进入当天浏览({firstDay.Key} 库存 {dayStored} 张)");
+            }
+        }
+    }
+    await galleryVm.CloseTimelineCommand.ExecuteAsync(null);
+
     // —— 交互自动化:影视(设置页保存真实落盘) ——
     var videoFailures = 0;
     galleryWindow.Hide();

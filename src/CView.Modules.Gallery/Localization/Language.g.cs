@@ -93,6 +93,7 @@ public static class Language
         public const string SortSizeDesc = "Localization.CView_Gallery.Main.SortSizeDesc";
         public const string SortTitleAsc = "Localization.CView_Gallery.Main.SortTitleAsc";
         public const string SortTitleDesc = "Localization.CView_Gallery.Main.SortTitleDesc";
+        public const string Timeline = "Localization.CView_Gallery.Main.Timeline";
         public const string TrashRestoreSelected = "Localization.CView_Gallery.Main.TrashRestoreSelected";
         public const string UnhideSelected = "Localization.CView_Gallery.Main.UnhideSelected";
     }
@@ -209,6 +210,7 @@ public static class Language
         public const string BarcodeDoneFormat = "Localization.CView_Gallery.Vm.BarcodeDoneFormat";
         public const string BarcodeFailedFormat = "Localization.CView_Gallery.Vm.BarcodeFailedFormat";
         public const string BarcodeProgressFormat = "Localization.CView_Gallery.Vm.BarcodeProgressFormat";
+        public const string BrowseDayFormat = "Localization.CView_Gallery.Vm.BrowseDayFormat";
         public const string CardOverlayOff = "Localization.CView_Gallery.Vm.CardOverlayOff";
         public const string CardOverlayOn = "Localization.CView_Gallery.Vm.CardOverlayOn";
         public const string ClusterIgnored = "Localization.CView_Gallery.Vm.ClusterIgnored";
@@ -375,6 +377,8 @@ public static class Language
         public const string TagAssetsMissing = "Localization.CView_Gallery.Vm.TagAssetsMissing";
         public const string TimeAll = "Localization.CView_Gallery.Vm.TimeAll";
         public const string TimeMonthFormat = "Localization.CView_Gallery.Vm.TimeMonthFormat";
+        public const string TimelinePhotosFormat = "Localization.CView_Gallery.Vm.TimelinePhotosFormat";
+        public const string TimelineTitle = "Localization.CView_Gallery.Vm.TimelineTitle";
         public const string TrashAlready = "Localization.CView_Gallery.Vm.TrashAlready";
         public const string Undo = "Localization.CView_Gallery.Vm.Undo";
         public const string UndoFormat = "Localization.CView_Gallery.Vm.UndoFormat";
