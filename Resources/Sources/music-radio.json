@@ -5,7 +5,29 @@
       "name": "iptv-org 音乐台",
       "kind": "m3u",
       "url": "https://iptv-org.github.io/iptv/categories/music.m3u",
-      "note": "iptv-org 音乐类直播流聚合(2026-11-30 curl 实测 200);含音乐电视与电台流,电台页拉取后即点即播"
+      "note": "iptv-org 音乐类直播流聚合;含音乐电视与电台流"
+    },
+    {
+      "name": "RadioBrowser 社区电台",
+      "kind": "radio-browser",
+      "url": "https://de1.api.radio-browser.info/json/stations/search?limit=200&hidebroken=true",
+      "note": "radio-browser.info 社区电台目录(4.5万+台);免费开源 API,无需密钥"
+    },
+    {
+      "name": "GD音乐台",
+      "kind": "gdmusic",
+      "url": "https://music-api.gdstudio.xyz/api.php",
+      "source": "kuwo",
+      "br": 320,
+      "note": "GD音乐台聚合音源(网易云/酷我/TIDAL/Qobuz/JOOX/B站/Apple Music/YT Music 等10源);在线搜歌"
+    },
+    {
+      "name": "自建聚合音源(Music-Api)",
+      "kind": "musicapi",
+      "url": "http://127.0.0.1:8802",
+      "origin": "cmusic",
+      "quality": "standard",
+      "note": "自建 Music-Api 实例(Docker/Node)聚合网易云/QQ/酷狗/百度;自用学习场景,URL 指向自部署地址"
     }
   ]
 }

@@ -26,7 +26,7 @@ public sealed record MusicTrack(
 }
 
 /// <summary>一个网络电台源(M3U 拉取入口)。</summary>
-public sealed record MusicSource(long Id, string Name, string Url, long AddedAt);
+public sealed record MusicSource(long Id, string Name, string Url, long AddedAt, string Kind = "m3u");
 
 /// <summary>一个电台/网络音频站点(从 M3U 展开入库)。</summary>
 public sealed record MusicStation(
@@ -118,6 +118,12 @@ public sealed class MusicDatabase
             if (!ColumnExists("tracks", "play_count"))
             {
                 command.CommandText = "ALTER TABLE tracks ADD COLUMN play_count INTEGER NOT NULL DEFAULT 0;";
+                command.ExecuteNonQuery();
+            }
+
+            if (!ColumnExists("sources", "kind"))
+            {
+                command.CommandText = "ALTER TABLE sources ADD COLUMN kind TEXT NOT NULL DEFAULT 'm3u';";
                 command.ExecuteNonQuery();
             }
 
@@ -402,14 +408,14 @@ public sealed class MusicDatabase
 
     // —— 电台源与站点 ——
 
-    public MusicSource AddSource(string name, string url)
+    public MusicSource AddSource(string name, string url, string kind = "m3u")
     {
         lock (_gate)
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
             command.CommandText =
-                "INSERT INTO sources (name, url, added_at) VALUES ($n, $u, $at)";
+                "INSERT INTO sources (name, url, added_at, kind) VALUES ($n, $u, $at, $kind)";
             var name2 = string.IsNullOrWhiteSpace(name) ? "电台源" : name.Trim();
             command.Parameters.AddWithValue("$n", name2);
             command.Parameters.AddWithValue("$u", url.Trim());
@@ -426,13 +432,14 @@ public sealed class MusicDatabase
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT id, name, url, added_at FROM sources ORDER BY id";
+            command.CommandText = "SELECT id, name, url, added_at, kind FROM sources ORDER BY id";
             var list = new List<MusicSource>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
                 list.Add(new MusicSource(reader.GetInt64(0), reader.GetString(1),
-                    reader.GetString(2), reader.GetInt64(3)));
+                    reader.GetString(2), reader.GetInt64(3),
+                    ColumnExists("sources", "kind") ? reader.IsDBNull(4) ? "m3u" : reader.GetString(4) : "m3u"));
             }
 
             return list;

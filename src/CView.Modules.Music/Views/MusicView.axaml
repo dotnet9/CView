@@ -187,7 +187,9 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:MusicSourceRow">
                   <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,0">
-                    <arc:Button Content="{Binding Source.Name}" Variant="Ghost" Size="Small" IsEnabled="False" />
+                    <arc:Button Classes="sourcesel" Content="{Binding Source.Name}" Variant="Ghost" Size="Small"
+                                Classes.selected="{Binding IsSelected}"
+                                Command="{Binding SelectCommand}" ToolTip.Tip="点击查看该源资源" />
                     <arc:Button Content="✕" Variant="Ghost" Size="Small" Click="OnRemoveSourceClicked" />
                   </StackPanel>
                 </DataTemplate>
@@ -195,7 +197,41 @@
             </ItemsControl>
           </StackPanel>
         </Border>
-        <ScrollViewer Grid.Row="1">
+        <!-- 在线搜歌(GD/自建API 源):搜索 → 结果点播 -->
+        <StackPanel Grid.Row="1" IsVisible="{Binding IsSearchKindSource}">
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0,8,6">
+            <arc:Input Width="260" PlaceholderText="搜歌(歌名/歌手)" Text="{Binding SearchText}" />
+            <arc:Button Content="搜歌" Variant="Primary" Size="Small"
+                        Command="{Binding SearchOnlineCommand}" VerticalAlignment="Center" />
+            <arc:ProgressRing Width="16" Height="16" IsIndeterminate="True"
+                              IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+          </StackPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="480">
+            <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,6">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MusicViewModel+OnlineSongRow">
+                  <Border Classes="trackrow" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
+                    <Grid ColumnDefinitions="Auto,3*,2*">
+                      <arc:Button Grid.Column="0" Content="▶" Variant="Ghost" Size="Small"
+                                  Command="{Binding PlayCommand}" Margin="0,0,8,0" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                        <TextBlock Text="{Binding Artist}" FontSize="11" Opacity="0.65"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Text="{Binding Song.SourceId}" Opacity="0.5" FontSize="10"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+
+        <!-- 电台站点墙(站点源:M3U/RadioBrowser) -->
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowStationWall}">
           <ItemsControl ItemsSource="{Binding Stations}" Margin="0,6">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MusicStationRowViewModel">

@@ -98,7 +98,16 @@ public partial class MusicAppViewModel : ShellViewModel
                 return;
             }
 
-            var path = Path.Combine(AppContext.BaseDirectory, "Resources", "Sources", "music-radio.json");
+            var bundled = Path.Combine(AppContext.BaseDirectory, "Resources", "Sources", "music-radio.json");
+            var seedDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView", "Sources");
+            Directory.CreateDirectory(seedDir);
+            var path = Path.Combine(seedDir, "music-radio.json");
+            if (!File.Exists(path) && File.Exists(bundled))
+            {
+                File.Copy(bundled, path);
+            }
+
             if (!File.Exists(path))
             {
                 return;
@@ -114,15 +123,16 @@ public partial class MusicAppViewModel : ShellViewModel
             {
                 var name = source.TryGetProperty("name", out var n) ? n.GetString() : null;
                 var url = source.TryGetProperty("url", out var u) ? u.GetString() : null;
+                var kind = source.TryGetProperty("kind", out var k) ? k.GetString() : "m3u";
                 if (string.IsNullOrWhiteSpace(url))
                 {
                     continue;
                 }
 
-                // 走模块的源添加管线(落库 + M3U 拉取;失败静默,下次开库重试)。
+                // 按 kind 走模块源添加管线(m3u 拉取;radio-browser/GD/API 由各自 Provider 解释)。
                 music.NewSourceName = name ?? string.Empty;
                 music.NewSourceUrl = url;
-                await music.AddSourceAsync();
+                await music.AddSourceAsync(kind ?? "m3u");
             }
 
             music.NewSourceName = string.Empty;
