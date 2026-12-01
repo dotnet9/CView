@@ -404,14 +404,14 @@
             <ItemsControl ItemsSource="{Binding TimelineCards}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" Spacing="12" />
+                  <WrapPanel Orientation="Horizontal" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:TimelineCardViewModel">
                   <!-- 年拼图形态(M49):2×2 满幅拼贴,标题浮层压角 -->
                   <Border CornerRadius="10" ClipToBounds="True" Background="#22FFFFFF"
-                          Width="252" Height="168" Cursor="Hand"
+                          Width="252" Height="168" Margin="0,0,12,12" Cursor="Hand"
                           Tapped="OnTimelineCardTapped" Tag="{Binding TapKey}">
                     <Grid>
                       <Grid.RowDefinitions>
