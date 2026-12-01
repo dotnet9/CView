@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
@@ -24,7 +25,7 @@ public partial class App : Avalonia.Application
     /// <summary>应用级宿主:服务注册集中在 <see cref="BuildHost" />,界面只取用。</summary>
     public IHost AppHost { get; private set; } = null!;
 
-    public override void Initialize() { }
+    public override void Initialize() => AvaloniaXamlLoader.Load(this); // XamlIl 要求类型内可见 Load 调用,否则 AVLN3000 跳过整个程序集的 populate 发射
 
     public override void OnFrameworkInitializationCompleted()
     {
