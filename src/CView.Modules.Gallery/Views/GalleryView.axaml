@@ -422,21 +422,28 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                       </Grid.ColumnDefinitions>
-                      <ItemsControl Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" Grid.ColumnSpan="2"
-                                    ItemsSource="{Binding Samples}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <UniformGrid Rows="2" Columns="2" />
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:TimelineSampleViewModel">
-                            <Border Background="#22FFFFFF">
-                              <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                      <Grid>
+                        <Border Grid.Row="{Binding S0.Row}" Grid.Column="{Binding S0.Col}"
+                                Grid.RowSpan="{Binding S0.RowSpan}" Grid.ColumnSpan="{Binding S0.ColSpan}"
+                                Background="#22FFFFFF" IsVisible="{Binding S0.Visible}">
+                          <Image Source="{Binding S0.Image}" Stretch="UniformToFill" />
+                        </Border>
+                        <Border Grid.Row="{Binding S1.Row}" Grid.Column="{Binding S1.Col}"
+                                Grid.RowSpan="{Binding S1.RowSpan}" Grid.ColumnSpan="{Binding S1.ColSpan}"
+                                Background="#22FFFFFF" IsVisible="{Binding S1.Visible}">
+                          <Image Source="{Binding S1.Image}" Stretch="UniformToFill" />
+                        </Border>
+                        <Border Grid.Row="{Binding S2.Row}" Grid.Column="{Binding S2.Col}"
+                                Grid.RowSpan="{Binding S2.RowSpan}" Grid.ColumnSpan="{Binding S2.ColSpan}"
+                                Background="#22FFFFFF" IsVisible="{Binding S2.Visible}">
+                          <Image Source="{Binding S2.Image}" Stretch="UniformToFill" />
+                        </Border>
+                        <Border Grid.Row="{Binding S3.Row}" Grid.Column="{Binding S3.Col}"
+                                Grid.RowSpan="{Binding S3.RowSpan}" Grid.ColumnSpan="{Binding S3.ColSpan}"
+                                Background="#22FFFFFF" IsVisible="{Binding S3.Visible}">
+                          <Image Source="{Binding S3.Image}" Stretch="UniformToFill" />
+                        </Border>
+                      </Grid>
                       <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                               VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
                               Padding="10,6" Background="#AA000000">
