@@ -1,7 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="CVideo.App.App"
-             RequestedThemeVariant="Default">
+             RequestedThemeVariant="Light">
 
   <!-- Arc 主题由 ShellProgram.ConfigureApp 注册;这里只挂 CView 品牌色/画刷字典。 -->
   <Application.Resources>

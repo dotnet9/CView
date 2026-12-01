@@ -149,7 +149,7 @@ public partial class ShellViewModel : ObservableObject
         var mcpHost = new CView.Infrastructure.Mcp.CViewMcpServerHost(() => Mcp.CommittedConfig, mcpDispatcher);
         Mcp = new McpViewModel(settings, mcpHost, mcpGate);
         CurrentModule = product.DefaultModule;
-        Title = product.Brand;
+        Title = string.IsNullOrWhiteSpace(product.ChineseName) ? product.Brand : product.ChineseName;
         RebuildNavItems();
     }
 
