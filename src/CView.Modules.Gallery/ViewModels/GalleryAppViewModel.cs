@@ -1203,6 +1203,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
     }
 
+    [RelayCommand]
     public void ClearSelection()
     {
         _pendingSelectionIds = null;
@@ -1210,6 +1211,8 @@ public partial class GalleryAppViewModel : ShellViewModel
         {
             cell.IsSelected = false;
         }
+
+        RefreshSelectionState();
     }
 
     /// <summary>框选/键盘导航共同维护的锚点(方向键从锚点出发)。</summary>
@@ -1982,6 +1985,44 @@ public partial class GalleryAppViewModel : ShellViewModel
     /// <summary>选中快照:优先取留档(跨相簿切换/重载),否则取当前勾选。</summary>
     private IEnumerable<string> GetSelectedIds() =>
         _pendingSelectionIds ?? VisibleCells().Where(cell => cell.IsSelected).Select(cell => cell.Asset.Id);
+
+    /// <summary>当前选中数量(框选暂存或网格勾选统一计数);选中浮条显隐用。</summary>
+    [ObservableProperty]
+    public partial int SelectionCount { get; private set; }
+
+    /// <summary>情境操作条:体检/回收站/隐藏模式或存在选中时显示。</summary>
+    [ObservableProperty]
+    public partial bool ShowContextStrip { get; set; }
+
+    public bool HasSelection => SelectionCount > 0;
+
+    /// <summary>「已选 N 张」文案(按当前语言格式化)。</summary>
+    [ObservableProperty]
+    public partial string SelectionText { get; private set; } = string.Empty;
+
+    partial void OnSelectionCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasSelection));
+        SelectionText = string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            Tr.R(Lang.Main.SelectionCountFormat), value);
+    }
+
+    /// <summary>由视图定时刷新(框选/勾选两条选择路径统一计数)。</summary>
+    public void RefreshSelectionState()
+    {
+        var count = _pendingSelectionIds?.Count ?? VisibleCells().Count(cell => cell.IsSelected);
+        if (SelectionCount != count)
+        {
+            SelectionCount = count;
+        }
+
+        var strip = InHealthMode || IsTrashMode || IsHiddenMode || HasSelection;
+        if (ShowContextStrip != strip)
+        {
+            ShowContextStrip = strip;
+        }
+    }
 
     /// <summary>刷新智能相簿芯片。</summary>
     private void RefreshSmartAlbums()

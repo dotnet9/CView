@@ -30,8 +30,22 @@
                           VerticalAlignment="Center" />
         <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <arc:DropdownMenu Label="{Binding SortLabel}" Side="Bottom"
-                              ItemClicked="OnSortMenuClicked">
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.Timeline}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !IsTimelineMode}" Click="OnTimelineClicked" />
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.PeopleChip}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !InPeopleMode}" Click="OnPeopleClicked" />
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.SceneChip}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !InSceneMode}" Click="OnScenesClicked" />
+            <arc:Button Classes="tab" Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !InHealthMode}" Click="OnHealthScanClicked" />
+            <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
+            <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.ViewMenu}" Side="Bottom"
+                              ItemClicked="OnViewMenuClicked">
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridSquare}" CommandParameter="{x:Static vm:GridMode.Square}" />
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridAspect}" CommandParameter="{x:Static vm:GridMode.Aspect}" />
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridWaterfall}" CommandParameter="{x:Static vm:GridMode.Waterfall}" />
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridList}" CommandParameter="{x:Static vm:GridMode.List}" />
+              <arc:MenuEntrySeparator />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortCapturedDesc}" CommandParameter="{x:Static data:PhotoSort.CapturedDesc}" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortCapturedAsc}" CommandParameter="{x:Static data:PhotoSort.CapturedAsc}" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortTitleAsc}" CommandParameter="{x:Static data:PhotoSort.TitleAsc}" />
@@ -39,9 +53,7 @@
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortSizeDesc}" CommandParameter="{x:Static data:PhotoSort.SizeDesc}" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortSizeAsc}" CommandParameter="{x:Static data:PhotoSort.SizeAsc}" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortKindAsc}" CommandParameter="{x:Static data:PhotoSort.KindAsc}" />
-            </arc:DropdownMenu>
-            <arc:DropdownMenu Label="{Binding FilterLabel}" Side="Bottom"
-                              ItemClicked="OnFilterMenuClicked">
+              <arc:MenuEntrySeparator />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterAll}" CommandParameter="all" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterImages}" CommandParameter="image" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterVideos}" CommandParameter="video" />
@@ -56,29 +68,11 @@
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterColorOrange}" CommandParameter="label-orange" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterColorGreen}" CommandParameter="label-green" />
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.FilterColorBlue}" CommandParameter="label-blue" />
+              <arc:MenuEntrySeparator />
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MonthBar}" CommandParameter="month" />
+              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.DensityCycle}" CommandParameter="density" />
             </arc:DropdownMenu>
-            <arc:Button Content="{Binding MonthLabel}" Variant="Secondary" Size="Small"
-                        Click="OnCycleMonthClicked" />
-            <arc:DropdownMenu Label="{Binding GridModeLabel}" Side="Bottom"
-                              ItemClicked="OnGridMenuClicked">
-              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridSquare}" CommandParameter="{x:Static vm:GridMode.Square}" />
-              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridAspect}" CommandParameter="{x:Static vm:GridMode.Aspect}" />
-              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridWaterfall}" CommandParameter="{x:Static vm:GridMode.Waterfall}" />
-              <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridList}" CommandParameter="{x:Static vm:GridMode.List}" />
-            </arc:DropdownMenu>
-            <arc:Button Content="{Binding DensityLabel}" Variant="Secondary" Size="Small"
-                        Command="{Binding CycleDensityCommand}" />
-            <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
-            <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.Timeline}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !IsTimelineMode}"
-                        Click="OnTimelineClicked" />
-            <arc:Button Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !InHealthMode}"
-                        Click="OnHealthScanClicked" />
-            <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.PeopleChip}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !InPeopleMode}" Click="OnPeopleClicked" />
-            <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.SceneChip}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !InSceneMode}" Click="OnScenesClicked" />
+
           </StackPanel>
         </ScrollViewer>
       </DockPanel>
@@ -153,8 +147,9 @@
     <!-- 体检 / 关键词 / 撤销行:体检芯片滚动,固定操作靠右 -->
     <Border Grid.Row="2" Height="40" Padding="10,0"
             BorderThickness="0,0,1,0"
-            BorderBrush="{DynamicResource CViewHairline}">
-      <Grid ColumnDefinitions="Auto,*,Auto">
+            BorderBrush="{DynamicResource CViewHairline}"
+            IsVisible="{Binding ShowContextStrip}">
+      <Grid ColumnDefinitions="Auto,*">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.HealthLabel}" FontWeight="SemiBold" VerticalAlignment="Center"
                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
@@ -186,26 +181,6 @@
                         ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Main.HealthKeepTooltip}" />
           </StackPanel>
         </ScrollViewer>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.TrashRestoreSelected}" Variant="Ghost" Size="Small" Click="OnRestoreSelectedClicked"
-                      IsVisible="{Binding IsTrashMode}" />
-          <!-- 隐藏资产(M39e):常规视图藏所选;已隐藏视图取消隐藏 -->
-          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HideSelected}" Variant="Ghost" Size="Small" Click="OnHideSelectedClicked"
-                      IsVisible="{Binding !IsTrashMode}" />
-          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.UnhideSelected}" Variant="Ghost" Size="Small" Click="OnUnhideSelectedClicked"
-                      IsVisible="{Binding IsHiddenMode}" />
-          <arc:Input Width="120" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Gallery.Main.KeywordPlaceholder}"
-                     Text="{Binding NewKeyword}" />
-          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.KeywordAddSelected}" Size="Small" Click="OnKeywordSelectedClicked"
-                      Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
-          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.FavoriteToggleSelected}" Size="Small" Click="OnFavoriteSelectedClicked"
-                      Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
-          <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
-          <arc:Button Content="{Binding UndoLabel}" Variant="Ghost" Size="Small"
-                      Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
-          <arc:Button Content="{Binding RedoLabel}" Variant="Ghost" Size="Small"
-                      Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
-        </StackPanel>
       </Grid>
     </Border>
 
@@ -214,6 +189,35 @@
            PointerPressed="OnGalleryPointerPressed"
            PointerMoved="OnGalleryPointerMoved"
            PointerReleased="OnGalleryPointerReleased">
+      <!-- 选中浮条:仅在有选中时浮现,集中收纳选择操作 -->
+      <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14"
+              Padding="14,8" CornerRadius="22" Background="{DynamicResource CViewOverlayFill}"
+              BorderThickness="1" BorderBrush="{DynamicResource CViewHairline}"
+              IsVisible="{Binding HasSelection}" ZIndex="50">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <arc:Input Width="110" Height="28" VerticalAlignment="Center"
+                     PlaceholderText="{codewf:I18n Localization.CView_Gallery.Main.KeywordPlaceholder}"
+                     Text="{Binding NewKeyword}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.KeywordAddSelected}" Size="Small"
+                      VerticalAlignment="Center" Click="OnKeywordSelectedClicked"
+                      Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.FavoriteToggleSelected}" Size="Small"
+                      VerticalAlignment="Center" Click="OnFavoriteSelectedClicked"
+                      Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HideSelected}" Variant="Secondary" Size="Small"
+                      VerticalAlignment="Center" Click="OnHideSelectedClicked" IsVisible="{Binding !IsTrashMode}" />
+          <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" VerticalAlignment="Center" />
+          <arc:Button Content="{Binding UndoLabel}" Variant="Ghost" Size="Small" VerticalAlignment="Center"
+                      Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
+          <arc:Button Content="{Binding RedoLabel}" Variant="Ghost" Size="Small" VerticalAlignment="Center"
+                      Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
+          <arc:Button Content="✕" Variant="Ghost" Size="Small" VerticalAlignment="Center"
+                      Click="OnClearSelectionClicked" ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Main.ClearSelection}" />
+        </StackPanel>
+      </Border>
+
       <arc:ContextMenu.Menu>
         <arc:MenuSurface>
           <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuOpen}" Command="{Binding OpenSelectedMenuCommand}" />

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CView.Modules.Gallery.ViewModels;
 using CView.Shell.Views;
@@ -29,6 +30,11 @@ public partial class GalleryView : UserControl
     public GalleryView()
     {
         InitializeComponent();
+
+        _selectionTicker = new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background,
+            OnSelectionTickerTick);
+        Loaded += (_, _) => _selectionTicker.Start();
+        Unloaded += (_, _) => _selectionTicker.Stop();
 
         GridScroller.ScrollChanged += (_, _) =>
         {
@@ -325,6 +331,79 @@ public partial class GalleryView : UserControl
             "label-blue" => Vm.SetFilterAsync(null, null, trash: false, label: "blue"),
             _ => Vm.SetFilterAsync(null, null, trash: false),
         };
+    }
+
+    /// <summary>视图菜单统一路由:网格/排序/筛选/月度条/密度。</summary>
+    private async void OnViewMenuClicked(object? sender, MenuEntryClickedEventArgs e)
+    {
+        switch (e.Entry.CommandParameter)
+        {
+            case CView.Infrastructure.Data.PhotoSort sort:
+                await Vm.SetSortAsync(sort);
+                break;
+            case GridMode mode:
+                await Vm.SetGridModeAsync(mode);
+                break;
+            case "month":
+                await Vm.CycleMonthAsync();
+                break;
+            case "density":
+                await Vm.CycleDensityAsync();
+                break;
+            case "all":
+                await Vm.SetFilterAsync(null, null, trash: false);
+                break;
+            case "image":
+                await Vm.SetFilterAsync(CView.Core.Media.AssetKind.Image, null, trash: false);
+                break;
+            case "video":
+                await Vm.SetFilterAsync(CView.Core.Media.AssetKind.Video, null, trash: false);
+                break;
+            case "favorite":
+                await Vm.SetFilterAsync(null, true, trash: false);
+                break;
+            case "trash":
+                await Vm.SetFilterAsync(null, null, trash: true);
+                break;
+            case "hidden":
+                await Vm.SetFilterAsync(null, null, trash: false, hidden: true);
+                break;
+            case "rating3":
+                await Vm.SetFilterAsync(null, null, trash: false, ratingMin: 3);
+                break;
+            case "rating4":
+                await Vm.SetFilterAsync(null, null, trash: false, ratingMin: 4);
+                break;
+            case "flag":
+                await Vm.SetFilterAsync(null, null, trash: false, flag: 1);
+                break;
+            case "label-red":
+                await Vm.SetFilterAsync(null, null, trash: false, label: "red");
+                break;
+            case "label-orange":
+                await Vm.SetFilterAsync(null, null, trash: false, label: "orange");
+                break;
+            case "label-green":
+                await Vm.SetFilterAsync(null, null, trash: false, label: "green");
+                break;
+            case "label-blue":
+                await Vm.SetFilterAsync(null, null, trash: false, label: "blue");
+                break;
+        }
+    }
+
+    private DispatcherTimer? _selectionTicker;
+
+    /// <summary>选中计数刷新:框选/勾选/暂存三条路径统一计数(轻量轮询)。</summary>
+    private void OnSelectionTickerTick(object? sender, EventArgs e)
+    {
+        (DataContext as GalleryAppViewModel)?.RefreshSelectionState();
+    }
+
+    /// <summary>取消选择按钮。</summary>
+    private void OnClearSelectionClicked(object? sender, RoutedEventArgs e)
+    {
+        (DataContext as GalleryAppViewModel)?.ClearSelectionCommand.Execute(null);
     }
 
     /// <summary>网格菜单:CommandParameter 携带 GridMode。</summary>

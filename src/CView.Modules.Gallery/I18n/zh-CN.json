@@ -102,7 +102,12 @@
         "FilterHidden": "已隐藏",
         "HideSelected": "🙈 隐藏所选",
         "UnhideSelected": "取消隐藏",
-        "Timeline": "时间轴"
+        "Timeline": "时间轴",
+        "SelectionCountFormat": "已选 {0} 张",
+        "ClearSelection": "取消选择",
+        "ViewMenu": "视图",
+        "MonthBar": "月度条",
+        "DensityCycle": "切换密度"
       },
       "People": {
         "Title": "人物",

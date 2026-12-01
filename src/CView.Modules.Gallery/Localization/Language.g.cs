@@ -37,6 +37,8 @@ public static class Language
         public const string AlbumRemoveSelected = "Localization.CView_Gallery.Main.AlbumRemoveSelected";
         public const string AlbumSaveSmart = "Localization.CView_Gallery.Main.AlbumSaveSmart";
         public const string AlbumsLabel = "Localization.CView_Gallery.Main.AlbumsLabel";
+        public const string ClearSelection = "Localization.CView_Gallery.Main.ClearSelection";
+        public const string DensityCycle = "Localization.CView_Gallery.Main.DensityCycle";
         public const string EmptyHint = "Localization.CView_Gallery.Main.EmptyHint";
         public const string FavoriteToggleSelected = "Localization.CView_Gallery.Main.FavoriteToggleSelected";
         public const string FilterAll = "Localization.CView_Gallery.Main.FilterAll";
@@ -82,9 +84,11 @@ public static class Language
         public const string MenuRate4 = "Localization.CView_Gallery.Main.MenuRate4";
         public const string MenuRate5 = "Localization.CView_Gallery.Main.MenuRate5";
         public const string MenuRestoreFromTrash = "Localization.CView_Gallery.Main.MenuRestoreFromTrash";
+        public const string MonthBar = "Localization.CView_Gallery.Main.MonthBar";
         public const string PeopleChip = "Localization.CView_Gallery.Main.PeopleChip";
         public const string SceneChip = "Localization.CView_Gallery.Main.SceneChip";
         public const string SearchPlaceholder = "Localization.CView_Gallery.Main.SearchPlaceholder";
+        public const string SelectionCountFormat = "Localization.CView_Gallery.Main.SelectionCountFormat";
         public const string SmartAlbumTip = "Localization.CView_Gallery.Main.SmartAlbumTip";
         public const string SortCapturedAsc = "Localization.CView_Gallery.Main.SortCapturedAsc";
         public const string SortCapturedDesc = "Localization.CView_Gallery.Main.SortCapturedDesc";
@@ -96,6 +100,7 @@ public static class Language
         public const string Timeline = "Localization.CView_Gallery.Main.Timeline";
         public const string TrashRestoreSelected = "Localization.CView_Gallery.Main.TrashRestoreSelected";
         public const string UnhideSelected = "Localization.CView_Gallery.Main.UnhideSelected";
+        public const string ViewMenu = "Localization.CView_Gallery.Main.ViewMenu";
     }
     public static class People
     {

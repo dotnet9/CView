@@ -102,7 +102,12 @@
         "FilterHidden": "Hidden",
         "HideSelected": "🙈 Hide Selected",
         "UnhideSelected": "Unhide Selected",
-        "Timeline": "Timeline"
+        "Timeline": "Timeline",
+        "SelectionCountFormat": "{0} selected",
+        "ClearSelection": "Clear selection",
+        "ViewMenu": "View",
+        "MonthBar": "Month bar",
+        "DensityCycle": "Cycle density"
       },
       "People": {
         "Title": "People",
