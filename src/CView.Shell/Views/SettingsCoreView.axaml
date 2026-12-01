@@ -17,6 +17,8 @@
   <!-- 设置页共享核心:外观 / AI 助手 / 本地语言模型 / MCP 服务。
        产品设置视图(图库/影视/音乐)在自己的分区间嵌入这块,保存各自接 SaveAppSettings。 -->
 
+  <!-- 自带滚动:无论宿主(卡片页/直接嵌入)内容超屏都可滚达 -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
   <StackPanel Spacing="16">
 
     <!-- 外观 -->
@@ -170,4 +172,5 @@
     <arc:Button Content="{codewf:I18n Localization.CView_Shell.Settings.Save}" HorizontalAlignment="Left" Click="OnSaveClicked" />
 
   </StackPanel>
+  </ScrollViewer>
 </UserControl>

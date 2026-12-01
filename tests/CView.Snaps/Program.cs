@@ -753,7 +753,10 @@ static void FindOffenders(TopLevel root, Visual visual, bool inScroll, List<stri
         var type = control.GetType().Name;
         var isText = control is TextBlock { Text: { Length: > 0 } };
         var isInteractive = control is Button or TextBox or ToggleButton or Slider;
-        if (!scroll && (isText || isInteractive))
+        // 滚动容器内的元素(含折叠区/压线)可滚动到达,不算越界。
+        var hasScrollAncestor = inScroll || control.GetVisualAncestors()
+            .OfType<Visual>().Any(a => a is ScrollViewer or ScrollContentPresenter);
+        if (!scroll && !hasScrollAncestor && (isText || isInteractive))
         {
             var origin = control.TranslatePoint(default, root);
             if (origin is { } point)
