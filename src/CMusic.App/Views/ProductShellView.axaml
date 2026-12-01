@@ -42,7 +42,7 @@
     </arc:Button>
 
     <!-- AI 浮窗:右下角展开的助手对话卡片 -->
-    <Border Width="430" Height="640" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+    <Border Grid.Column="1" Width="430" Height="640" HorizontalAlignment="Right" VerticalAlignment="Bottom"
             Margin="0,0,16,16" CornerRadius="14" BorderThickness="1"
             Background="{DynamicResource CViewSidebarFill}"
             BorderBrush="{DynamicResource CViewHairline}"
