@@ -151,7 +151,8 @@
         "InfoRating": "评分",
         "InfoClearRating": "清除评分",
         "InfoFlag": "旗标",
-        "InfoFavorite": "收藏"
+        "InfoFavorite": "收藏",
+        "InfoLocation": "位置"
       },
       "Dialog": {
         "NewAlbumTitle": "新建相簿",

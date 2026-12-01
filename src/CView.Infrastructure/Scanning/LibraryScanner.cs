@@ -136,7 +136,9 @@ public sealed class LibraryScanner
             Aperture: summary?.Aperture,
             ExposureSeconds: summary?.ExposureSeconds,
             Iso: summary?.Iso ?? 0,
-            FocalLengthMm: summary?.FocalLengthMm);
+            FocalLengthMm: summary?.FocalLengthMm,
+            GeoLat: summary?.GeoLat,
+            GeoLon: summary?.GeoLon);
     }
 
     private static (int Width, int Height) ReadImageSize(string filePath)

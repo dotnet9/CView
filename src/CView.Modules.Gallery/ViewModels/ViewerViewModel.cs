@@ -131,6 +131,11 @@ public partial class ViewerViewModel : ObservableObject
 
     public string InfoLens => Current?.Lens ?? string.Empty;
 
+    /// <summary>GPS 坐标(十进制度 + 半球);无坐标给空串(行隐藏)。</summary>
+    public string InfoLocation => Current is { GeoLat: { } lat, GeoLon: { } lon }
+        ? $"{Math.Abs(lat):0.####}°{(lat >= 0 ? "N" : "S")} · {Math.Abs(lon):0.####}°{(lon >= 0 ? "E" : "W")}"
+        : string.Empty;
+
     /// <summary>光圈/快门/ISO/焦距合成一行曝光三要素;全未知给空串(行隐藏)。</summary>
     public string InfoExposure
     {
@@ -243,6 +248,7 @@ public partial class ViewerViewModel : ObservableObject
         OnPropertyChanged(nameof(InfoFileSize));
         OnPropertyChanged(nameof(InfoCamera));
         OnPropertyChanged(nameof(InfoLens));
+        OnPropertyChanged(nameof(InfoLocation));
         OnPropertyChanged(nameof(InfoExposure));
         OnPropertyChanged(nameof(InfoKeywords));
         OnPropertyChanged(nameof(InfoRating));

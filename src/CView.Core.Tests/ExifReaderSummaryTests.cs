@@ -6,7 +6,7 @@ using Xunit;
 namespace CView.Core.Tests;
 
 /// <summary>
-/// EXIF 摘要解析:合成 JPEG(SOI+APP1「Exif\0\0」+TIFF)驱动。
+/// EXIF 摘要解析:合成 JPEG(SOI+APP1「Exif\0\0」+TIFF)驱动,含 GPS IFD(度分秒+半球引用)。
 /// ASCII 必须 NUL 结尾——缺 NUL 的 4 字节串会落 entry 内联路径,把偏移当内容(回归陷阱)。
 /// </summary>
 public sealed class ExifReaderSummaryTests
@@ -26,6 +26,30 @@ public sealed class ExifReaderSummaryTests
         Assert.Equal(35.0, summary.FocalLengthMm!.Value, precision: 3);
         var captured = Assert.NotNull(summary.CapturedAt);
         Assert.Equal(new DateTimeOffset(2024, 5, 18, 14, 20, 0, TimeSpan.FromHours(8)), captured);
+    }
+
+    [Fact]
+    public void GpsCoordinates_ParseWithHemisphere()
+    {
+        // 23°45'25"N, 111°15'12"E → 23.756944, 111.253333;南纬/西经记负。
+        var north = ExifReader.ReadSummary(BuildExifJpeg(true, "Canon", "Canon EOS R6"));
+        Assert.NotNull(north);
+        Assert.Equal(23.756944, north!.GeoLat!.Value, precision: 4);
+        Assert.Equal(111.253333, north.GeoLon!.Value, precision: 4);
+
+        var south = ExifReader.ReadSummary(BuildExifJpeg(true, "Canon", "Canon EOS R6",
+            latRef: "S", lonRef: "W"));
+        Assert.Equal(-23.756944, south!.GeoLat!.Value, precision: 4);
+        Assert.Equal(-111.253333, south.GeoLon!.Value, precision: 4);
+    }
+
+    [Fact]
+    public void WithoutGpsIfd_GeoFieldsNull()
+    {
+        var summary = ExifReader.ReadSummary(BuildExifJpeg(true, "Canon", "Canon EOS R6", includeGps: false));
+        Assert.NotNull(summary);
+        Assert.Null(summary!.GeoLat);
+        Assert.Null(summary.GeoLon);
     }
 
     [Fact]
@@ -60,17 +84,19 @@ public sealed class ExifReaderSummaryTests
         Assert.Equal(TimeSpan.FromHours(8), time!.Value.Offset);
     }
 
-    // —— 合成器:最小 JPEG + 手工线性布局的 TIFF(IFD0:Make/Model/ExifIFD 指针;ExifIFD:曝光三要素+时间+镜头) ——
+    // —— 合成器:最小 JPEG(SOI + APP1「Exif\0\0」+TIFF:IFD0(Make/Model/ExifIFD/GPS 指针)+ExifIFD+GPS IFD) ——
 
-    private static byte[] BuildExifJpeg(bool littleEndian, string make, string model)
+    private static byte[] BuildExifJpeg(bool littleEndian, string make, string model,
+        string latRef = "N", string lonRef = "E", bool includeGps = true)
     {
         // ASCII 全带 NUL 结尾,确保走 offset 路径而非 4 字节内联。
         var makeBytes = Ascii(make + "\0");
         var modelBytes = Ascii(model + "\0");
         var lensBytes = Ascii("RF 35mm\0");
 
+        var ifd0Entries = includeGps ? 4 : 3;
         var ifd0Offset = 8;
-        var makeOffset = ifd0Offset + 2 + 3 * 12 + 4;
+        var makeOffset = ifd0Offset + 2 + ifd0Entries * 12 + 4;
         var modelOffset = makeOffset + makeBytes.Length;
         var exifIfdOffset = modelOffset + modelBytes.Length;
         var valueBase = exifIfdOffset + 2 + 7 * 12 + 4;
@@ -80,10 +106,16 @@ public sealed class ExifReaderSummaryTests
         U16(tiff, littleEndian, 42);
         U32(tiff, littleEndian, (uint)ifd0Offset);
 
-        U16(tiff, littleEndian, 3);
+        U16(tiff, littleEndian, (ushort)ifd0Entries);
         Entry(tiff, littleEndian, 0x010F, 2, (uint)makeBytes.Length, (uint)makeOffset);
         Entry(tiff, littleEndian, 0x0110, 2, (uint)modelBytes.Length, (uint)modelOffset);
         Entry(tiff, littleEndian, 0x8769, 4, 1, (uint)exifIfdOffset);
+        if (includeGps)
+        {
+            var gpsIfdOffset = valueBase + 59;
+            Entry(tiff, littleEndian, 0x8825, 4, 1, (uint)gpsIfdOffset);
+        }
+
         U32(tiff, littleEndian, 0);
 
         tiff.AddRange(makeBytes);
@@ -112,8 +144,28 @@ public sealed class ExifReaderSummaryTests
         tiff.AddRange(Ascii("2024:05:18 14:20:00\0"));
         tiff.AddRange(Ascii("+08:00\0"));
         tiff.AddRange(lensBytes);
-        tiff.Add(0);
 
+        if (includeGps)
+        {
+            // GPS IFD @ valueBase+59:LatRef/Lat(3 RATIONAL)/LonRef/Lon(3 RATIONAL)。
+            var gpsIfdOffset = valueBase + 59;
+            var gpsValueBase = gpsIfdOffset + 2 + 4 * 12 + 4;
+            var latOffset = gpsValueBase;
+            var lonOffset = gpsValueBase + 24;
+
+            U16(tiff, littleEndian, 4);
+            EntryAscii(tiff, littleEndian, 0x0001, Ascii(latRef));         // LatitudeRef 内联
+            Entry(tiff, littleEndian, 0x0002, 5, 3, (uint)latOffset);      // Latitude 度分秒
+            EntryAscii(tiff, littleEndian, 0x0003, Ascii(lonRef));         // LongitudeRef 内联
+            Entry(tiff, littleEndian, 0x0004, 5, 3, (uint)lonOffset);      // Longitude 度分秒
+            U32(tiff, littleEndian, 0);
+
+            // 度/分/秒各占一个 RATIONAL(分子,分母):23/1, 45/1, 2500/100 → 23°45'25";111°15'12" → 111.253333。
+            U32(tiff, littleEndian, 23); U32(tiff, littleEndian, 1); U32(tiff, littleEndian, 45); U32(tiff, littleEndian, 1); U32(tiff, littleEndian, 2500); U32(tiff, littleEndian, 100);
+            U32(tiff, littleEndian, 111); U32(tiff, littleEndian, 1); U32(tiff, littleEndian, 15); U32(tiff, littleEndian, 1); U32(tiff, littleEndian, 1200); U32(tiff, littleEndian, 100);
+        }
+
+        // JPEG:SOI + APP1(marker/len +「Exif\0\0」+ TIFF)。
         var jpeg = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE1 };
         var segmentLength = 2 + 6 + tiff.Count;
         jpeg.Add((byte)(segmentLength >> 8));
@@ -164,6 +216,20 @@ public sealed class ExifReaderSummaryTests
         else
         {
             U32(into, littleEndian, value);
+        }
+    }
+
+    /// <summary>短 ASCII(≤4 字节)内联:8 字节头 + 值字节原样落 entry[8..],补 0 到 12 字节整(端序无关)。</summary>
+    private static void EntryAscii(List<byte> into, bool littleEndian, ushort tag, byte[] text)
+    {
+        var before = into.Count;
+        U16(into, littleEndian, tag);
+        U16(into, littleEndian, 2);
+        U32(into, littleEndian, (uint)text.Length);
+        into.AddRange(text);
+        while (into.Count - before < 12)
+        {
+            into.Add(0);
         }
     }
 }

@@ -152,6 +152,17 @@ public sealed class MetadataStore
             Execute(connection, "ALTER TABLE assets ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;");
         }
 
+        // M41:GPS 坐标(十进制度,南纬/西经为负;可空 = 拍摄地未知)。
+        if (!ColumnExists(connection, "assets", "geo_lat"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN geo_lat REAL;");
+        }
+
+        if (!ColumnExists(connection, "assets", "geo_lon"))
+        {
+            Execute(connection, "ALTER TABLE assets ADD COLUMN geo_lon REAL;");
+        }
+
         Execute(connection, "CREATE INDEX IF NOT EXISTS idx_assets_sha ON assets(sha256);");
 
         Execute(connection,
@@ -221,8 +232,8 @@ public sealed class MetadataStore
         command.Transaction = transaction;
         command.CommandText =
             """
-            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, sha256, camera, lens, aperture, exposure, iso, focal, hidden)
-            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL, $sha, $camera, $lens, $aperture, $exposure, $iso, $focal, 0)
+            INSERT INTO assets (id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, sha256, camera, lens, aperture, exposure, iso, focal, hidden, geo_lat, geo_lon)
+            VALUES ($id, $filename, $captured, $added, $w, $h, $size, $kind, NULL, $sha, $camera, $lens, $aperture, $exposure, $iso, $focal, 0, $geoLat, $geoLon)
             ON CONFLICT(id) DO UPDATE SET
                 filename     = $filename,
                 captured_at  = $captured,
@@ -236,7 +247,9 @@ public sealed class MetadataStore
                 aperture     = COALESCE($aperture, aperture),
                 exposure     = COALESCE($exposure, exposure),
                 iso          = CASE WHEN $iso > 0 THEN $iso ELSE iso END,
-                focal        = COALESCE($focal, focal)
+                focal        = COALESCE($focal, focal),
+                geo_lat      = COALESCE($geoLat, geo_lat),
+                geo_lon      = COALESCE($geoLon, geo_lon)
             """;
 
         var id = command.Parameters.Add("$id", SqliteType.Text);
@@ -254,6 +267,8 @@ public sealed class MetadataStore
         var exposure = command.Parameters.Add("$exposure", SqliteType.Real);
         var iso = command.Parameters.Add("$iso", SqliteType.Integer);
         var focal = command.Parameters.Add("$focal", SqliteType.Real);
+        var geoLat = command.Parameters.Add("$geoLat", SqliteType.Real);
+        var geoLon = command.Parameters.Add("$geoLon", SqliteType.Real);
 
         foreach (var asset in assets)
         {
@@ -272,6 +287,8 @@ public sealed class MetadataStore
             exposure.Value = (object?)asset.ExposureSeconds ?? DBNull.Value;
             iso.Value = asset.Iso;
             focal.Value = (object?)asset.FocalLengthMm ?? DBNull.Value;
+            geoLat.Value = (object?)asset.GeoLat ?? DBNull.Value;
+            geoLon.Value = (object?)asset.GeoLon ?? DBNull.Value;
             command.ExecuteNonQuery();
         }
 
@@ -374,7 +391,7 @@ public sealed class MetadataStore
         using var command = connection.CreateCommand();
         command.CommandText =
             $"""
-            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256, rating, flag, label, camera, lens, aperture, exposure, iso, focal, hidden
+            SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256, rating, flag, label, camera, lens, aperture, exposure, iso, focal, hidden, geo_lat, geo_lon
             FROM assets
             {where}
             ORDER BY {SortClause(query.Sort)}
@@ -1145,6 +1162,8 @@ public sealed class MetadataStore
         var iso = reader.FieldCount > 18 ? (int)reader.GetInt64(18) : 0;
         var focal = reader.FieldCount > 19 && !reader.IsDBNull(19) ? (double?)reader.GetDouble(19) : null;
         var isHidden = reader.FieldCount > 20 && reader.GetInt64(20) != 0;
+        var geoLat = reader.FieldCount > 21 && !reader.IsDBNull(21) ? (double?)reader.GetDouble(21) : null;
+        var geoLon = reader.FieldCount > 22 && !reader.IsDBNull(22) ? (double?)reader.GetDouble(22) : null;
         return new AssetRecord(
             reader.GetString(0),
             reader.GetString(1),
@@ -1166,7 +1185,9 @@ public sealed class MetadataStore
             exposure,
             iso,
             focal,
-            isHidden);
+            isHidden,
+            geoLat,
+            geoLon);
     }
 
     /// <summary>恢复回收站里的资产(撤销删除)。</summary>

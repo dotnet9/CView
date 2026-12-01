@@ -151,7 +151,8 @@
         "InfoRating": "Rating",
         "InfoClearRating": "Clear rating",
         "InfoFlag": "Flag",
-        "InfoFavorite": "Favorite"
+        "InfoFavorite": "Favorite",
+        "InfoLocation": "Location"
       },
       "Dialog": {
         "NewAlbumTitle": "New Album",

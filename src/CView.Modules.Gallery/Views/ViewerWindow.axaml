@@ -67,6 +67,12 @@
           <TextBlock Text="{Binding InfoLens}" Foreground="White" FontSize="13" TextWrapping="Wrap"
                      IsVisible="{Binding InfoLens, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoLocation}" Foreground="#99FFFFFF" FontSize="11"
+                     Margin="0,4,0,0"
+                     IsVisible="{Binding InfoLocation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding InfoLocation}" Foreground="White" FontSize="13" TextWrapping="Wrap"
+                     IsVisible="{Binding InfoLocation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
           <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Viewer.InfoExposure}" Foreground="#99FFFFFF" FontSize="11"
                      Margin="0,4,0,0"
                      IsVisible="{Binding InfoExposure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

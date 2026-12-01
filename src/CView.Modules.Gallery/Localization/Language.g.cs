@@ -185,6 +185,7 @@ public static class Language
         public const string InfoFlag = "Localization.CView_Gallery.Viewer.InfoFlag";
         public const string InfoKeywords = "Localization.CView_Gallery.Viewer.InfoKeywords";
         public const string InfoLens = "Localization.CView_Gallery.Viewer.InfoLens";
+        public const string InfoLocation = "Localization.CView_Gallery.Viewer.InfoLocation";
         public const string InfoRating = "Localization.CView_Gallery.Viewer.InfoRating";
         public const string InfoTitle = "Localization.CView_Gallery.Viewer.InfoTitle";
     }

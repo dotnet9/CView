@@ -26,7 +26,9 @@ public sealed record AssetRecord(
     double? ExposureSeconds = null,
     int Iso = 0,
     double? FocalLengthMm = null,
-    bool IsHidden = false)
+    bool IsHidden = false,
+    double? GeoLat = null,
+    double? GeoLon = null)
 {
     /// <summary>未删除资产才参与浏览;回收站由 deleted_at 承载。</summary>
     public bool IsVisible => !IsDeleted;

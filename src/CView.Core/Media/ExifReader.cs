@@ -3,8 +3,9 @@ using System.Buffers.Binary;
 namespace CView.Core.Media;
 
 /// <summary>
-/// EXIF 摘要:拍摄时间 + 相机/镜头/曝光三要素(信息面板展示用)。
-/// 相机是 Make+Model 合并显示名(模型已含品牌时不重复);数值解不出给 null,ISO 0 = 未知。
+/// EXIF 摘要:拍摄时间 + 相机/镜头/曝光三要素 + GPS 坐标(信息面板展示用)。
+/// 相机是 Make+Model 合并显示名(模型已含品牌时不重复);数值解不出给 null,ISO 0 = 未知;
+/// 坐标十进制度,南纬/西经为负。
 /// </summary>
 public sealed record ExifSummary(
     DateTimeOffset? CapturedAt,
@@ -13,7 +14,9 @@ public sealed record ExifSummary(
     double? Aperture,
     double? ExposureSeconds,
     int Iso,
-    double? FocalLengthMm);
+    double? FocalLengthMm,
+    double? GeoLat = null,
+    double? GeoLon = null);
 
 /// <summary>
 /// JPEG EXIF 读取:手解 APP1 段的 TIFF 结构(IFD0 取机身,Exif SubIFD 取时间/镜头/曝光),
@@ -66,6 +69,7 @@ public static class ExifReader
     }
 
     private const ushort TagExifIfdPointer = 0x8769;
+    private const ushort TagGpsInfoPointer = 0x8825;
     private const ushort TagDateTimeOriginal = 0x9003;
     private const ushort TagOffsetTimeOriginal = 0x9011;
     private const ushort TagMake = 0x010F;
@@ -75,6 +79,12 @@ public static class ExifReader
     private const ushort TagExposureTime = 0x829A;
     private const ushort TagIsoSpeed = 0x8827;
     private const ushort TagFocalLength = 0x920A;
+
+    // GPS IFD(由 IFD0 的 0x8825 指针指向)。
+    private const ushort GpsLatitudeRef = 0x0001;
+    private const ushort GpsLatitude = 0x0002;
+    private const ushort GpsLongitudeRef = 0x0003;
+    private const ushort GpsLongitude = 0x0004;
 
     /// <summary>IFD0 在 TIFF 头之后的固定偏移。</summary>
     private const int Ifd0Offset = 8;
@@ -110,6 +120,20 @@ public static class ExifReader
         var iso = ReadShort(tiff, exifIfd, TagIsoSpeed);
         var focal = ReadRational(tiff, exifIfd, TagFocalLength);
 
+        // GPS IFD:经 IFD0 的指针定位(LONG);南纬/西经记负。
+        double? geoLat = null, geoLon = null;
+        var gpsPointer = ReadLong(tiff, Ifd0Offset, TagGpsInfoPointer);
+        if (gpsPointer > 0)
+        {
+            var lat = ReadDms(tiff, gpsPointer, GpsLatitude, GpsLatitudeRef);
+            var lon = ReadDms(tiff, gpsPointer, GpsLongitude, GpsLongitudeRef);
+            if (lat is not null && lon is not null)
+            {
+                geoLat = lat;
+                geoLon = lon;
+            }
+        }
+
         DateTimeOffset? captured = null;
         var date = ReadAscii(tiff, exifIfd, TagDateTimeOriginal);
         if (date is not null && TryParseDateTime(date, out var local))
@@ -120,12 +144,70 @@ public static class ExifReader
         }
 
         var camera = MergeCamera(make, model);
-        if (camera is null && lens is null && aperture is null && exposure is null && iso == 0 && focal is null && captured is null)
+        if (camera is null && lens is null && aperture is null && exposure is null && iso == 0 && focal is null
+            && captured is null && geoLat is null)
         {
             return null;
         }
 
-        return new ExifSummary(captured, camera, lens, aperture, exposure, iso, focal);
+        return new ExifSummary(captured, camera, lens, aperture, exposure, iso, focal, geoLat, geoLon);
+    }
+
+    /// <summary>读 GPS 度分秒(RATIONAL×3)+ 半球引用 → 十进制度;结构不全给 null。</summary>
+    private static double? ReadDms(ReadOnlySpan<byte> tiff, int ifdOffset, ushort valueTag, ushort refTag)
+    {
+        var parts = ReadRationals(tiff, ifdOffset, valueTag);
+        if (parts.Length < 3)
+        {
+            return null;
+        }
+
+        var reference = ReadAscii(tiff, ifdOffset, refTag);
+        if (reference is not ("N" or "S" or "E" or "W"))
+        {
+            return null;
+        }
+
+        var degrees = parts[0] + parts[1] / 60 + parts[2] / 3600;
+        return reference is "S" or "W" ? -degrees : degrees;
+    }
+
+    /// <summary>读 IFD 里的 RATIONAL 数组(全部值);结构坏返回空数组。</summary>
+    private static double[] ReadRationals(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
+    {
+        var entry = FindEntry(tiff, ifdOffset, tag);
+        if (entry.IsEmpty)
+        {
+            return [];
+        }
+
+        var littleEndian = tiff[0] == 0x49 && tiff[1] == 0x49;
+        var count = littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(entry[4..])
+            : BinaryPrimitives.ReadUInt32BigEndian(entry[4..]);
+        if (count == 0)
+        {
+            return [];
+        }
+
+        var offset = littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(entry[8..])
+            : BinaryPrimitives.ReadUInt32BigEndian(entry[8..]);
+        var bytes = ReadAt(tiff, offset, count * 8);
+        var values = new double[count];
+        for (var i = 0; i < count; i++)
+        {
+            var slice = bytes.Slice(i * 8, 8);
+            var numerator = littleEndian
+                ? BinaryPrimitives.ReadUInt32LittleEndian(slice)
+                : BinaryPrimitives.ReadUInt32BigEndian(slice);
+            var denominator = littleEndian
+                ? BinaryPrimitives.ReadUInt32LittleEndian(slice[4..])
+                : BinaryPrimitives.ReadUInt32BigEndian(slice[4..]);
+            values[i] = denominator == 0 ? 0 : (double)numerator / denominator;
+        }
+
+        return values;
     }
 
     /// <summary>Make+Model 合并显示名:Model 已带品牌前缀则不重复(Canon + Canon EOS R6 → Canon EOS R6)。</summary>
@@ -196,6 +278,21 @@ public static class ExifReader
         return littleEndian
             ? BinaryPrimitives.ReadUInt16LittleEndian(entry[8..])
             : BinaryPrimitives.ReadUInt16BigEndian(entry[8..]);
+    }
+
+    /// <summary>读 IFD 里的 LONG 标签第一个值(内联 4 字节;结构坏给 0)。</summary>
+    private static int ReadLong(ReadOnlySpan<byte> tiff, int ifdOffset, ushort tag)
+    {
+        var entry = FindEntry(tiff, ifdOffset, tag);
+        if (entry.IsEmpty)
+        {
+            return 0;
+        }
+
+        var littleEndian = tiff[0] == 0x49 && tiff[1] == 0x49;
+        return (int)(littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(entry[8..])
+            : BinaryPrimitives.ReadUInt32BigEndian(entry[8..]));
     }
 
     /// <summary>在 IFD 里按标签定位 12 字节 entry;越界/找不到给 default。</summary>
