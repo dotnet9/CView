@@ -135,7 +135,8 @@
           </StackPanel>
         </ScrollViewer>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Manage}" Side="Bottom">
+          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Manage}" Side="Bottom"
+                            Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}">
 
                 <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.AlbumNew}" Command="{Binding RequestCreateAlbumCommand}" />
                 <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.AlbumAddSelected}" Command="{Binding AddSelectedToAlbumCommand}" />
@@ -195,8 +196,10 @@
                       IsVisible="{Binding IsHiddenMode}" />
           <arc:Input Width="120" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Gallery.Main.KeywordPlaceholder}"
                      Text="{Binding NewKeyword}" />
-          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.KeywordAddSelected}" Size="Small" Click="OnKeywordSelectedClicked" />
-          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.FavoriteToggleSelected}" Size="Small" Click="OnFavoriteSelectedClicked" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.KeywordAddSelected}" Size="Small" Click="OnKeywordSelectedClicked"
+                      Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.FavoriteToggleSelected}" Size="Small" Click="OnFavoriteSelectedClicked"
+                      Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
           <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
           <arc:Button Content="{Binding UndoLabel}" Variant="Ghost" Size="Small"
                       Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />

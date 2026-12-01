@@ -12,7 +12,7 @@
 
   <!-- ArcWindow 自绘标题栏:PerMonitorV2 清单 + NativeControlHost(电视页)依赖此宿主。 -->
   <ArcWindow.TitleBar>
-    <arc:TitleBar Title="{Binding Title}">
+    <arc:TitleBar Title="{Binding Title}" Icon="/Assets/logo.ico">
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
           <arc:Input Width="220" Height="28" PlaceholderText="搜索(回车) · 问 AI(右侧)"

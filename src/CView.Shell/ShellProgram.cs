@@ -31,8 +31,8 @@ public static class ShellProgram
 #endif
                 // 不发布具体外观,懒加载的控制主题不会落盘,控件就会"裸奔"。
                 // CView(拾光)视觉复刻:amber 种子 + CView 预设(深浅双主题令牌覆盖)。
-                .WithTheme(t => t.Appearance(ArcAppearance.System)
+                .WithTheme(t => t.Appearance(ArcAppearance.Light)
                     .Accent(Color.Parse(accentHex ?? CViewThemePreset.AccentHex))
-                    .Preset(CViewThemePreset.Create())));
+                    .Preset(CViewThemePreset.Create(accentHex ?? CViewThemePreset.AccentHex))));
     }
 }

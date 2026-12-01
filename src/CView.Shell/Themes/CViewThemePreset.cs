@@ -15,7 +15,7 @@ public static class CViewThemePreset
     /// <summary>徽标 .current 的文字色:amber 底上永远用深字(CView 惯例)。</summary>
     private const string AccentTextHex = "#2A1D06";
 
-    public static ArcThemePreset Create() => ArcThemePreset.Create("cview", b =>
+    public static ArcThemePreset Create(string accentHex = AccentHex) => ArcThemePreset.Create("cview", b =>
     {
         // —— 深色(默认外观):CSS 原型 :root 精确值 ——
         b.ForDark(x => x
@@ -30,9 +30,9 @@ public static class CViewThemePreset
             .Token("Border", "#1AFFFFFF")           // 发丝线 10%
             .Token("BorderSubtle", "#11FFFFFF")     // 6.5%
             .Token("BorderStrong", "#29FFFFFF")     // 16%
-            .Token("Accent", AccentHex)
-            .Token("AccentStrong", "#FFD88F")       // 徽标渐变亮端
-            .Token("AccentSubtle", "#24FFC46B")     // accent-soft 14%
+            .Token("Accent", accentHex)
+            .Token("AccentStrong", accentHex)       // 徽标渐变亮端
+            .Token("AccentSubtle", "#24" + accentHex.TrimStart('#'))     // accent-soft 14%
             .Token("AccentForeground", AccentTextHex)
             .Token("ControlOn", AccentTextHex)
             .Token("ControlOnSubtle", "#E9ECF2")
@@ -40,7 +40,7 @@ public static class CViewThemePreset
             .Token("ControlTrack", "#14FFFFFF")
             .Token("ControlTrackHover", "#1FFFFFFF")
             .Token("ControlThumb", "#F2F4F8")
-            .Token("ControlThumbOn", AccentHex)
+            .Token("ControlThumbOn", accentHex)
             .Token("ControlFill", "#0EFFFFFF")      // 行悬停 5.5%
             .Token("Success", "#34C759")            // TVBrand 深色信号组
             .Token("Warning", "#FF9F0A")
@@ -48,8 +48,8 @@ public static class CViewThemePreset
             .Token("SuccessSubtle", "#2434C759")
             .Token("WarningSubtle", "#24FF9F0A")
             .Token("DangerSubtle", "#24FF453A")
-            .Token("FocusRing", AccentHex)
-            .Token("Series1", "#FFC46B")
+            .Token("FocusRing", accentHex)
+            .Token("Series1", accentHex)
             .Token("Series2", "#5ED9FF")
             .Token("Series3", "#A88CFF")
             .Token("Series4", "#FF7AC7")
@@ -79,7 +79,7 @@ public static class CViewThemePreset
             .Token("Border", "#14000000")           // 浅色发丝线 8% 黑
             .Token("BorderSubtle", "#0D000000")
             .Token("BorderStrong", "#24000000")
-            .Token("Accent", AccentHex)
+            .Token("Accent", accentHex)
             .Token("AccentStrong", "#F2B34C")       // 浅色下压深一档保证可读
             .Token("AccentSubtle", "#2EFFC46B")
             .Token("AccentForeground", AccentTextHex)
@@ -89,7 +89,7 @@ public static class CViewThemePreset
             .Token("ControlTrack", "#0F000000")
             .Token("ControlTrackHover", "#16000000")
             .Token("ControlThumb", "#FFFFFF")
-            .Token("ControlThumbOn", AccentHex)
+            .Token("ControlThumbOn", accentHex)
             .Token("ControlFill", "#0F000000")
             .Token("Success", "#248A3D")
             .Token("Warning", "#B45309")
@@ -98,7 +98,7 @@ public static class CViewThemePreset
             .Token("WarningSubtle", "#1FB45309")
             .Token("DangerSubtle", "#1FB42318")
             .Token("FocusRing", "#F2B34C")
-            .Token("Series1", "#FFC46B")
+            .Token("Series1", accentHex)
             .Token("Series2", "#0E7C99")
             .Token("Series3", "#7C5CE0")
             .Token("Series4", "#D63384")
