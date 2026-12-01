@@ -420,9 +420,10 @@ public sealed class MusicDatabase
             command.Parameters.AddWithValue("$n", name2);
             command.Parameters.AddWithValue("$u", url.Trim());
             command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            command.Parameters.AddWithValue("$kind", kind);
             command.ExecuteNonQuery();
             return new MusicSource(LastInsertId(connection), name2, url.Trim(),
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), kind);
         }
     }
 
