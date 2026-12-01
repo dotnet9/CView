@@ -29,6 +29,12 @@ public partial class MusicAppViewModel : ShellViewModel
     public override AiViewModel? AiModule { get; set; }
 
     /// <summary>CMusic 工具箱:只暴露音乐模块。</summary>
+    /// <summary>产品配置的 AI 欢迎案例(product.json 的 welcomeCases);未配置返回 null 走默认集。</summary>
+    public IReadOnlyList<CView.Shell.ViewModels.WelcomeCaseViewModel>? ProductWelcomeCases() =>
+        Product.WelcomeCases.Count == 0
+            ? null
+            : Product.WelcomeCases.Select(w => new CView.Shell.ViewModels.WelcomeCaseViewModel(w.Title, w.Detail, w.Prompt)).ToList();
+
     public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>
         new HashSet<CView.Infrastructure.Intelligence.AiToolModule>
         {
@@ -55,7 +61,7 @@ public partial class MusicAppViewModel : ShellViewModel
             session.Store, session.PhotoRoot, progress: session.Playback,
             playFile: PlayFile, music: session.Music);
         _aiTools = aiTools;
-        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules());
+        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
         OnPropertyChanged(nameof(MusicModule));
         OnPropertyChanged(nameof(AiModule));
     }
@@ -146,6 +152,7 @@ public partial class MusicAppViewModel : ShellViewModel
     protected override async Task OnLanguageChanged()
     {
         await base.OnLanguageChanged();
+        AiModule?.WelcomeCasesApplyLanguage(IsChineseLanguage);
         if (MusicModule is not null)
         {
             await MusicModule.RefreshLocalized();

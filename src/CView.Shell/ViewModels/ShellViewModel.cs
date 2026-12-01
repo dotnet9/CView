@@ -7,6 +7,8 @@ using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
+using CView.Shell.Product;
+
 namespace CView.Shell.ViewModels;
 
 /// <summary>产品身份:品牌文案、默认模块、恒开/可插拔模块集、MCP 端口与数据路径。三个薄壳 exe 各自声明。</summary>
@@ -39,6 +41,10 @@ public sealed record ShellProduct(
 
     /// <summary>产品主题种子色(晨青/绛紫/珊瑚),Arc WithTheme 的 accent。</summary>
     public string AccentHex { get; init; } = "#FFC46B";
+
+    /// <summary>AI 欢迎页案例卡(按产品定制;缺省用 AiViewModel 内置的通用集)。</summary>
+    public IReadOnlyList<ShellWelcomeCase> WelcomeCases { get; init; } =
+        Array.Empty<ShellWelcomeCase>();
 }
 
 /// <summary>建库向导的模块勾选项(Label 展示,IsChecked 读写产品的 Enable* 开关)。</summary>

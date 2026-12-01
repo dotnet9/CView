@@ -68,11 +68,13 @@ public partial class AiViewModel : ObservableObject
     private AiChatItemViewModel? _pendingCard;
 
     public AiViewModel(AiTools tools, SettingsStore settings,
-        IReadOnlySet<AiToolModule>? modules = null)
+        IReadOnlySet<AiToolModule>? modules = null,
+        IReadOnlyList<WelcomeCaseViewModel>? welcomeCases = null)
     {
         _tools = tools;
         _settings = settings;
         _modules = modules;
+        _welcomeCases = welcomeCases;
         _history = [AiMessage.System(CurrentSystemPrompt())];
         Messages.Add(new AiChatItemViewModel("assistant",
             Tr.F(Lang.Ai.Welcome, tools.Specs.Count)));
@@ -195,8 +197,12 @@ public partial class AiViewModel : ObservableObject
         Input = _inputHistory[_historyIndex];
     }
 
-    /// <summary>欢迎页案例卡(覆盖五模块的高频动作)。</summary>
-    public IReadOnlyList<WelcomeCaseViewModel> WelcomeCases { get; } =
+    private readonly IReadOnlyList<WelcomeCaseViewModel>? _welcomeCases;
+
+    /// <summary>欢迎页案例卡:产品配置优先(product.json 的 welcomeCases),缺省用内置通用集。</summary>
+    public IReadOnlyList<WelcomeCaseViewModel> WelcomeCases => _welcomeCases ?? DefaultWelcomeCases;
+
+    private static IReadOnlyList<WelcomeCaseViewModel> DefaultWelcomeCases { get; } =
     [
         new(Tr.R(Lang.Ai.CaseNewTitle), Tr.R(Lang.Ai.CaseNewDetail), Tr.R(Lang.Ai.CaseNewPrompt)),
         new(Tr.R(Lang.Ai.CaseCheckupTitle), Tr.R(Lang.Ai.CaseCheckupDetail), Tr.R(Lang.Ai.CaseCheckupPrompt)),
@@ -205,6 +211,15 @@ public partial class AiViewModel : ObservableObject
         new(Tr.R(Lang.Ai.CaseSearchTitle), Tr.R(Lang.Ai.CaseSearchDetail), Tr.R(Lang.Ai.CaseSearchPrompt)),
         new(Tr.R(Lang.Ai.CaseCleanupTitle), Tr.R(Lang.Ai.CaseCleanupDetail), Tr.R(Lang.Ai.CaseCleanupPrompt)),
     ];
+
+    /// <summary>语言切换:欢迎案例卡切到对应语言文案。</summary>
+    public void WelcomeCasesApplyLanguage(bool isChinese)
+    {
+        foreach (var welcomeCase in WelcomeCases)
+        {
+            welcomeCase.ApplyLanguage(isChinese);
+        }
+    }
 
     /// <summary>编辑最后一条用户消息:截断该轮(历史与对话流同步),文本回填输入框。</summary>
     [RelayCommand]
@@ -832,4 +847,44 @@ public static class AiChatItemFactory
 }
 
 /// <summary>欢迎页案例卡:标题 + 说明 + 提示词。</summary>
-public sealed record WelcomeCaseViewModel(string Title, string Detail, string Prompt);
+/// <summary>欢迎页案例卡:中英双文案,按界面语言切换显示。</summary>
+public sealed partial class WelcomeCaseViewModel : ObservableObject
+{
+    private readonly string _title;
+    private readonly string _detail;
+    private readonly string _prompt;
+    private readonly string? _titleEn;
+    private readonly string? _detailEn;
+    private readonly string? _promptEn;
+
+    public WelcomeCaseViewModel(string title, string detail, string prompt,
+        string? titleEn = null, string? detailEn = null, string? promptEn = null)
+    {
+        _title = title;
+        _detail = detail;
+        _prompt = prompt;
+        _titleEn = titleEn;
+        _detailEn = detailEn;
+        _promptEn = promptEn;
+        Title = _title;
+        Detail = _detail;
+        Prompt = _prompt;
+    }
+
+    [ObservableProperty]
+    public partial string Title { get; private set; }
+
+    [ObservableProperty]
+    public partial string Detail { get; private set; }
+
+    [ObservableProperty]
+    public partial string Prompt { get; private set; }
+
+    /// <summary>语言切换:英文界面用 En 文案,En 缺省回落中文。</summary>
+    public void ApplyLanguage(bool isChinese)
+    {
+        Title = isChinese || string.IsNullOrEmpty(_titleEn) ? _title : _titleEn;
+        Detail = isChinese || string.IsNullOrEmpty(_detailEn) ? _detail : _detailEn;
+        Prompt = isChinese || string.IsNullOrEmpty(_promptEn) ? _prompt : _promptEn;
+    }
+}

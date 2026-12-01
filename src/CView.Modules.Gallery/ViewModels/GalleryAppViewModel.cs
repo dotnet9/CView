@@ -69,6 +69,12 @@ public partial class GalleryAppViewModel : ShellViewModel
     }
 
     /// <summary>CViewer 工具箱:只暴露图库模块。</summary>
+    /// <summary>产品配置的 AI 欢迎案例(product.json 的 welcomeCases);未配置返回 null 走默认集。</summary>
+    public IReadOnlyList<CView.Shell.ViewModels.WelcomeCaseViewModel>? ProductWelcomeCases() =>
+        Product.WelcomeCases.Count == 0
+            ? null
+            : Product.WelcomeCases.Select(w => new CView.Shell.ViewModels.WelcomeCaseViewModel(w.Title, w.Detail, w.Prompt)).ToList();
+
     public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>
     new HashSet<CView.Infrastructure.Intelligence.AiToolModule>
         { CView.Infrastructure.Intelligence.AiToolModule.Gallery };
@@ -1433,6 +1439,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     protected override async Task OnLanguageChanged()
     {
         await base.OnLanguageChanged();
+        AiModule?.WelcomeCasesApplyLanguage(IsChineseLanguage);
         await ApplySortAsync(_sort); // 排序标签 + ReloadAsync(月份头/计数行随载重译)
         MonthLabel = _activeMonth is null
             ? Tr.R(Lang.Vm.TimeAll)
@@ -2177,7 +2184,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             session.Store, session.PhotoRoot, progress: session.Playback, playFile: PlayFile);
         _aiTools = aiTools;
-        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules());
+        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
         OnPropertyChanged(nameof(AiModule));
     }
 

@@ -9,10 +9,64 @@
   "welcomeHint": "打开一个照片文件夹,元数据旁挂保存,不改你的照片。",
   "wizardHeadline": "这个图库想拾起哪些能力?",
   "defaultModule": "gallery",
-  "alwaysModules": ["gallery"],
-  "optionalModules": ["ai"],
+  "alwaysModules": [
+    "gallery"
+  ],
+  "optionalModules": [
+    "ai"
+  ],
   "accentHex": "#17A88F",
   "defaultMcpPort": 17900,
   "recommendedModelId": "cview-qwen3vl:4b",
-  "wizardLabels": []
+  "wizardLabels": [],
+  "welcomeCases": [
+    {
+      "title": "体检我的图库",
+      "detail": "模糊片/大视频/相似照片",
+      "prompt": "给图库做一次体检,汇总问题清单",
+      "titleEn": "Check my library",
+      "detailEn": "Blurry / large videos / similar photos",
+      "promptEn": "Run a library checkup and summarize the issues"
+    },
+    {
+      "title": "整理去年照片",
+      "detail": "相簿 · 按月份归档",
+      "prompt": "把去年拍的照片按月份整理成相簿",
+      "titleEn": "Organize last year",
+      "detailEn": "Albums by month",
+      "promptEn": "Organize last year's photos into albums by month"
+    },
+    {
+      "title": "清理重复照片",
+      "detail": "相似照片先列后删",
+      "prompt": "找出图库里的重复照片,先列出来不要删",
+      "titleEn": "Clean duplicates",
+      "detailEn": "List before delete",
+      "promptEn": "Find duplicate photos in my library, list them but do not delete"
+    },
+    {
+      "title": "最近拍了什么",
+      "detail": "最近浏览",
+      "prompt": "列出最近 3 天拍摄的照片",
+      "titleEn": "Recent shots",
+      "detailEn": "Recently captured",
+      "promptEn": "Show photos taken in the last 3 days"
+    },
+    {
+      "title": "搜索一张照片",
+      "detail": "关键词检索",
+      "prompt": "搜索海边度假的照片",
+      "titleEn": "Find a photo",
+      "detailEn": "Keyword search",
+      "promptEn": "Search for beach vacation photos"
+    },
+    {
+      "title": "批量加关键词",
+      "detail": "截图/资料归档",
+      "prompt": "把今年的截图都加上「截图」关键词",
+      "titleEn": "Tag screenshots",
+      "detailEn": "Batch tagging",
+      "promptEn": "Add the keyword \"screenshot\" to this year's screenshots"
+    }
+  ]
 }

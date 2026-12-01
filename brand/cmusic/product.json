@@ -9,10 +9,47 @@
   "welcomeHint": "选择一个音乐文件夹扫描入库;电台 M3U 源随时添加,元数据旁挂,不改音频。",
   "wizardHeadline": "这个音乐库想拾起哪些能力?",
   "defaultModule": "music",
-  "alwaysModules": ["music", "ai"],
+  "alwaysModules": [
+    "music",
+    "ai"
+  ],
   "optionalModules": [],
   "accentHex": "#E85570",
   "defaultMcpPort": 17920,
   "recommendedModelId": "cview-qwen2.5:1.5b",
-  "wizardLabels": []
+  "wizardLabels": [],
+  "welcomeCases": [
+    {
+      "title": "盘点我的音乐库",
+      "detail": "曲目/专辑统计",
+      "prompt": "统计一下我的音乐库,告诉我有哪些专辑和曲目数量",
+      "titleEn": "Library stats",
+      "detailEn": "Tracks & albums",
+      "promptEn": "Summarize my music library with album and track counts"
+    },
+    {
+      "title": "搜一首歌",
+      "detail": "曲目检索",
+      "prompt": "帮我搜一下有没有周杰伦的歌",
+      "titleEn": "Find a song",
+      "detailEn": "Track search",
+      "promptEn": "Search for songs and show me the results"
+    },
+    {
+      "title": "电台有哪些",
+      "detail": "电台列表",
+      "prompt": "列出可用的电台",
+      "titleEn": "Radio stations",
+      "detailEn": "Station list",
+      "promptEn": "List the available radio stations"
+    },
+    {
+      "title": "新建听歌歌单",
+      "detail": "歌单整理",
+      "prompt": "把我最常听的歌整理成一个歌单",
+      "titleEn": "Build a playlist",
+      "detailEn": "Playlist curation",
+      "promptEn": "Organize my most played tracks into a playlist"
+    }
+  ]
 }

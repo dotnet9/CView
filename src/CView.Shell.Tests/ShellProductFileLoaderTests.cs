@@ -61,6 +61,29 @@ public sealed class ShellProductFileLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Load_WelcomeCases_MappedToProduct()
+    {
+        Directory.CreateDirectory(_userDataDir);
+        var embedded = Path.Combine(_userDataDir, "embedded-welcome.json");
+        File.WriteAllText(embedded, """
+            { "id": "cviewer",
+              "welcomeCases": [
+                { "title": "体检我的图库", "detail": "模糊片/相似照片", "prompt": "给图库做一次体检",
+                  "titleEn": "Check my library", "detailEn": "Blurry/similar", "promptEn": "Run a library checkup" },
+                { "title": "搜一首歌", "detail": "曲目检索", "prompt": "搜一首歌" }
+              ] }
+            """);
+
+        var product = ShellProductFileLoader.Load(embedded, _userDataDir, "cviewer");
+
+        Assert.Equal(2, product.WelcomeCases.Count);
+        Assert.Equal("体检我的图库", product.WelcomeCases[0].Title);
+        Assert.Equal("给图库做一次体检", product.WelcomeCases[0].Prompt);
+        Assert.Equal("Check my library", product.WelcomeCases[0].TitleEn);
+        Assert.Equal(string.Empty, product.WelcomeCases[1].TitleEn);
+    }
+
+    [Fact]
     public void Load_MissingBothFiles_Throws()
     {
         var embedded = Path.Combine(_userDataDir, "no-such.json");

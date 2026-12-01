@@ -31,13 +31,32 @@ public sealed class ShellProductFile
     public string RecommendedModelId { get; set; } = "";
     public WizardLabelItem[] WizardLabels { get; set; } = [];
 
+    /// <summary>AI 欢迎页案例卡(title/detail/prompt);缺省用内置默认。</summary>
+    public List<WelcomeCaseFile> WelcomeCases { get; set; } = [];
+
     /// <summary>向导勾选项(JSON 友好的扁平结构)。</summary>
     public sealed class WizardLabelItem
     {
         public string Key { get; set; } = "";
         public string Label { get; set; } = "";
     }
+
+    /// <summary>AI 欢迎案例卡条目(JSON 友好的扁平结构);En 字段供英文界面,缺省回落中文。</summary>
+    public sealed class WelcomeCaseFile
+    {
+        public string Title { get; set; } = "";
+        public string Detail { get; set; } = "";
+        public string Prompt { get; set; } = "";
+        public string TitleEn { get; set; } = "";
+        public string DetailEn { get; set; } = "";
+        public string PromptEn { get; set; } = "";
+    }
 }
+
+/// <summary>AI 欢迎案例卡:标题/说明/提示词(点按填入输入框)。</summary>
+public sealed record ShellWelcomeCase(
+    string Title, string Detail, string Prompt,
+    string TitleEn = "", string DetailEn = "", string PromptEn = "");
 
 /// <summary>ShellProductFile ⇄ ShellProduct 的双向转换 + 文件加载/用户目录回写。</summary>
 public static class ShellProductFileLoader
@@ -120,6 +139,9 @@ public static class ShellProductFileLoader
             AccentHex = dto.AccentHex,
             RecommendedModelId = dto.RecommendedModelId,
             WizardLabels = wizardLabels,
+            WelcomeCases = dto.WelcomeCases
+                .Select(w => new ShellWelcomeCase(w.Title, w.Detail, w.Prompt, w.TitleEn, w.DetailEn, w.PromptEn))
+                .ToArray(),
         };
     }
 
