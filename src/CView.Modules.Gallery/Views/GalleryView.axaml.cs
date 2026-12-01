@@ -400,6 +400,12 @@ public partial class GalleryView : UserControl
         (DataContext as GalleryAppViewModel)?.RefreshSelectionState();
     }
 
+    /// <summary>生成回忆影片(当前选中或可见前 30 张)。</summary>
+    private void OnMemoryMovieClicked(object? sender, RoutedEventArgs e)
+    {
+        (DataContext as GalleryAppViewModel)?.GenerateMemoryMovieCommand.Execute(null);
+    }
+
     /// <summary>取消选择按钮。</summary>
     private void OnClearSelectionClicked(object? sender, RoutedEventArgs e)
     {

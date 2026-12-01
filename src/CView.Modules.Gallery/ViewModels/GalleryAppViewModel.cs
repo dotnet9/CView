@@ -6,6 +6,8 @@ using CView.Infrastructure.Interop;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Scanning;
 using CView.Playback.Engine;
+using CView.Playback.Ffmpeg;
+using CView.Modules.Gallery.MemoryMovie;
 using CView.Shell.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -1253,6 +1255,67 @@ public partial class GalleryAppViewModel : ShellViewModel
         foreach (var cell in VisibleCells())
         {
             cell.IsSelected = true;
+        }
+    }
+
+    /// <summary>回忆影片:当前选中(或可见前 30 张)拼成交叉淡化 MP4,完成后自动起播。</summary>
+    [RelayCommand]
+    public async Task GenerateMemoryMovieAsync()
+    {
+        if (_session is null)
+        {
+            StatusLine = Tr.R(Lang.Main.NeedLibrary);
+            return;
+        }
+
+        var ffmpegPath = FfmpegPaths.Resolve()?.Ffmpeg;
+        if (ffmpegPath is null)
+        {
+            StatusLine = Tr.R(Lang.Main.MemoryNoFfmpeg);
+            return;
+        }
+
+        // 选 ≥2 张用选中;否则按可见时间序取前 30 张。
+        var cells = VisibleCells();
+        var selected = cells.Where(c => c.IsSelected).ToList();
+        var sources = (selected.Count >= 2 ? selected : cells)
+            .OrderBy(c => c.Asset.CapturedAt)
+            .Take(30)
+            .Select(c => Path.Combine(_session.PhotoRoot, c.Asset.Id))
+            .Where(File.Exists)
+            .ToList();
+        if (sources.Count < 1)
+        {
+            StatusLine = Tr.R(Lang.Main.MemoryNeedTwo);
+            return;
+        }
+
+        var outputDir = Path.Combine(_session.PhotoRoot, ".cview", "exports");
+        Directory.CreateDirectory(outputDir);
+        var output = Path.Combine(outputDir, $"memory-{DateTime.Now:yyyyMMdd-HHmmss}.mp4");
+
+        IsBusy = true;
+        try
+        {
+            var plan = MemoryMovieBuilder.BuildPlan(sources, output);
+            var progress = new Progress<double>(p =>
+            {
+                StatusLine = Tr.F(Lang.Main.MemoryProgress, (int)Math.Round(p * 100));
+            });
+            StatusLine = Tr.R(Lang.Main.MemoryRunning);
+            await MemoryMovieRunner.RunAsync(ffmpegPath, MemoryMovieBuilder.BuildArgs(plan), plan,
+                progress, CancellationToken.None);
+            StatusLine = Tr.R(Lang.Main.MemoryDone);
+            PlayFile(Tr.R(Lang.Main.MemoryTitle), output);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException
+            or OperationCanceledException)
+        {
+            StatusLine = $"回忆影片失败:{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 

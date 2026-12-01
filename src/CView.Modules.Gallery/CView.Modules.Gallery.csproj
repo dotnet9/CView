@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" />
+    <ProjectReference Include="..\CView.Playback\CView.Playback.csproj" />
   </ItemGroup>
 
   <ItemGroup>

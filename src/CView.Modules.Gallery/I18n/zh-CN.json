@@ -109,7 +109,13 @@
         "MonthBar": "月度条",
         "DensityCycle": "切换密度",
         "SidebarBrowse": "浏览",
-        "NeedLibrary": "先打开一个图库。"
+        "NeedLibrary": "先打开一个图库。",
+        "MemoryTitle": "回忆影片",
+        "MemoryRunning": "回忆影片生成中…",
+        "MemoryProgress": "回忆影片生成中 {0}%…",
+        "MemoryDone": "回忆影片已生成,正在播放。",
+        "MemoryNoFfmpeg": "回忆影片需要 ffmpeg:运行 tools/fetch-ffmpeg.ps1 获取。",
+        "MemoryNeedTwo": "至少需要一张照片才能生成回忆影片。"
       },
       "People": {
         "Title": "人物",

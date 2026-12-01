@@ -39,6 +39,10 @@
             <arc:Button Classes="tab" Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
                         Classes.chipdim="{Binding !InHealthMode}" Click="OnHealthScanClicked" />
             <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
+            <arc:Button Classes="tab" Content="🎬 {codewf:I18n Localization.CView_Gallery.Main.MemoryRun}"
+                        Variant="Secondary" Size="Small" Click="OnMemoryMovieClicked"
+                        IsVisible="{Binding ShowPhotoGrid}" />
+            <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
             <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.ViewMenu}" Side="Bottom"
                               ItemClicked="OnViewMenuClicked">
               <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridSquare}" CommandParameter="{x:Static vm:GridMode.Square}" />

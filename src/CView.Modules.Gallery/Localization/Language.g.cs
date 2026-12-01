@@ -66,6 +66,12 @@ public static class Language
         public const string KeywordAddSelected = "Localization.CView_Gallery.Main.KeywordAddSelected";
         public const string KeywordPlaceholder = "Localization.CView_Gallery.Main.KeywordPlaceholder";
         public const string Manage = "Localization.CView_Gallery.Main.Manage";
+        public const string MemoryDone = "Localization.CView_Gallery.Main.MemoryDone";
+        public const string MemoryNeedTwo = "Localization.CView_Gallery.Main.MemoryNeedTwo";
+        public const string MemoryNoFfmpeg = "Localization.CView_Gallery.Main.MemoryNoFfmpeg";
+        public const string MemoryProgress = "Localization.CView_Gallery.Main.MemoryProgress";
+        public const string MemoryRunning = "Localization.CView_Gallery.Main.MemoryRunning";
+        public const string MemoryTitle = "Localization.CView_Gallery.Main.MemoryTitle";
         public const string MenuAddToAlbum = "Localization.CView_Gallery.Main.MenuAddToAlbum";
         public const string MenuClearRating = "Localization.CView_Gallery.Main.MenuClearRating";
         public const string MenuDeleteSelected = "Localization.CView_Gallery.Main.MenuDeleteSelected";

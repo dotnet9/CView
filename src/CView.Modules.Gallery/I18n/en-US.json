@@ -109,7 +109,13 @@
         "MonthBar": "Month bar",
         "DensityCycle": "Cycle density",
         "SidebarBrowse": "Browse",
-        "NeedLibrary": "Open a library first."
+        "NeedLibrary": "Open a library first.",
+        "MemoryTitle": "Memory movie",
+        "MemoryRunning": "Building memory movie…",
+        "MemoryProgress": "Building memory movie {0}%…",
+        "MemoryDone": "Memory movie ready, now playing.",
+        "MemoryNoFfmpeg": "Memory movie needs ffmpeg: run tools/fetch-ffmpeg.ps1 first.",
+        "MemoryNeedTwo": "At least one photo is required for a memory movie."
       },
       "People": {
         "Title": "People",
