@@ -141,4 +141,14 @@ public partial class MusicAppViewModel : ShellViewModel
             await base.RescanAsync();
         }
     }
+
+    /// <summary>语言切换:刷新曲库归组芯片、当前墙面与状态行文案。</summary>
+    protected override async Task OnLanguageChanged()
+    {
+        await base.OnLanguageChanged();
+        if (MusicModule is not null)
+        {
+            await MusicModule.RefreshLocalized();
+        }
+    }
 }

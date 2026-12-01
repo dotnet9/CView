@@ -227,10 +227,8 @@ public partial class TVViewModel : ObservableObject
         foreach (var channel in channels)
         {
             number++;
-            var now = nowMap.TryGetValue(channel.Id, out var program)
-                ? Tr.F(Lang.Vm.TvPlayingNowFormat, HHmm(program.StartMs), program.Title)
-                : Tr.R(Lang.Vm.TvNoSchedule);
-            _allItems.Add(new TVChannelItemViewModel(channel, number, now));
+            nowMap.TryGetValue(channel.Id, out var program);
+            _allItems.Add(new TVChannelItemViewModel(channel, number, FormatNowText(program)));
         }
 
         RebuildGroups(channels);
@@ -239,10 +237,15 @@ public partial class TVViewModel : ObservableObject
         SelectedItem = ChannelItems.FirstOrDefault();
     }
 
-    private void RebuildGroups(IReadOnlyList<TVChannel> channels)
+    private static string FormatNowText(TVProgram? program) => program is not null
+        ? Tr.F(Lang.Vm.TvPlayingNowFormat, HHmm(program.StartMs), program.Title)
+        : Tr.R(Lang.Vm.TvNoSchedule);
+
+    private void RebuildGroups(IReadOnlyList<TVChannel> channels, string? selectedValue = null)
     {
         GroupChips.Clear();
-        GroupChips.Add(new CinemaChipViewModel(Tr.R(Lang.Vm.TvGroupAll), true, chip => SelectGroup(chip), string.Empty));
+        var allChip = new CinemaChipViewModel(Tr.R(Lang.Vm.TvGroupAll), true, chip => SelectGroup(chip), string.Empty);
+        GroupChips.Add(allChip);
         OnPropertyChanged(nameof(HasGroupChips));
 
         if (DimensionIndex == 1)
@@ -265,19 +268,31 @@ public partial class TVViewModel : ObservableObject
                 GroupChips.Add(new CinemaChipViewModel(Tr.F(Lang.Vm.TvRegionOthersFormat, others), false,
                     chip => SelectGroup(chip), "r:其他"));
             }
-
-            return;
+        }
+        else
+        {
+            foreach (var group in channels
+                         .Select(c => c.GroupTitle?.Trim())
+                         .Where(g => !string.IsNullOrEmpty(g))
+                         .GroupBy(g => g!)
+                         .OrderByDescending(g => g.Count())
+                         .Take(24))
+            {
+                GroupChips.Add(new CinemaChipViewModel(
+                    $"{group.Key} {group.Count()}", false, chip => SelectGroup(chip), $"g:{group.Key}"));
+            }
         }
 
-        foreach (var group in channels
-                     .Select(c => c.GroupTitle?.Trim())
-                     .Where(g => !string.IsNullOrEmpty(g))
-                     .GroupBy(g => g!)
-                     .OrderByDescending(g => g.Count())
-                     .Take(24))
+        if (!string.IsNullOrEmpty(selectedValue)
+            && GroupChips.FirstOrDefault(c => c.Value == selectedValue) is { } restored)
         {
-            GroupChips.Add(new CinemaChipViewModel(
-                $"{group.Key} {group.Count()}", false, chip => SelectGroup(chip), $"g:{group.Key}"));
+            allChip.SetSelected(false);
+            restored.SetSelected(true);
+            _selectedGroupChip = restored;
+        }
+        else
+        {
+            _selectedGroupChip = null;
         }
     }
 
@@ -289,12 +304,60 @@ public partial class TVViewModel : ObservableObject
         _selectedGroupChip = null;
         RebuildGroups(_allItems.Select(i => i.Channel).ToList());
         RebuildWall();
-        OnPropertyChanged(nameof(DimensionLabel));
+        RefreshDimensionLabel();
     }
 
     public IReadOnlyList<string> DimensionLabels => [Tr.R(Lang.Vm.TvDimensionByGroup), Tr.R(Lang.Vm.TvDimensionByRegion)];
 
     public string DimensionLabel => DimensionLabels[DimensionIndex];
+
+    private void RefreshFilterLabel()
+    {
+        OnPropertyChanged(nameof(FilterLabels));
+        OnPropertyChanged(nameof(FilterLabel));
+    }
+
+    private void RefreshViewModeLabel()
+    {
+        OnPropertyChanged(nameof(ViewModeLabels));
+        OnPropertyChanged(nameof(ViewModeLabel));
+    }
+
+    private void RefreshDimensionLabel()
+    {
+        OnPropertyChanged(nameof(DimensionLabels));
+        OnPropertyChanged(nameof(DimensionLabel));
+    }
+
+    /// <summary>语言切换:刷新筛选/视图/维度标签、分组芯片、频道卡节目与角标文案,并重建频道墙与计数提示行。</summary>
+    public void RefreshLocalized()
+    {
+        RefreshFilterLabel();
+        RefreshViewModeLabel();
+        RefreshDimensionLabel();
+
+        // ChannelItems 复用 _allItems 实例,逐卡重算 NowText 并通知 BadgeText/Favorite 刷新。
+        if (_allItems.Count > 0)
+        {
+            var nowMap = SelectedPlaylist is { } playlist
+                ? _db.GetNowPrograms(playlist.Id, DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                : null;
+            foreach (var item in _allItems)
+            {
+                TVProgram? program = null;
+                nowMap?.TryGetValue(item.Id, out program);
+                item.SetNow(FormatNowText(program));
+                item.RefreshLocalizedTexts();
+            }
+
+            RebuildGroups(_allItems.Select(i => i.Channel).ToList(), _selectedGroupChip?.Value);
+        }
+
+        RebuildWall();
+        RefreshNowNext();
+        OnPropertyChanged(nameof(ChannelCountLine));
+        OnPropertyChanged(nameof(HelpLine));
+    }
 
     [ObservableProperty]
     public partial int DimensionIndex { get; set; }

@@ -494,7 +494,7 @@ public partial class ShellViewModel : ObservableObject
 
     /// <summary>切换界面语言:即时生效(XAML 标记扩展绑 Culture 热刷新),重建导航标签并落盘。</summary>
     [RelayCommand]
-    public void ApplyLanguage(string culture)
+    public async Task ApplyLanguage(string culture)
     {
         if (string.IsNullOrWhiteSpace(culture) || culture == LanguagePreference)
         {
@@ -504,11 +504,29 @@ public partial class ShellViewModel : ObservableObject
         LanguagePreference = culture;
         Localization.LangBootstrap.SetCulture(culture);
         OnPropertyChanged(nameof(IsChineseLanguage));
-        RebuildNavItems();
-        OnPropertyChanged(nameof(LibraryStatusLine));
+        // XAML 标记扩展绑 Culture 即时热刷新;VM 生成的标签/芯片/可见墙等待子类重算完再落盘。
+        await RaiseLanguageChanged();
         // 只落语言偏好,不把设置页未保存的草稿一起写盘。
         var app = _settings.Load();
         _settings.Save(app with { Language = culture });
+    }
+
+    /// <summary>界面语言切换后触发;订阅方(如窗口级组件)可在此重译自身快照文案。</summary>
+    public event EventHandler? LanguageChanged;
+
+    /// <summary>语言切换核心:基类刷新导航/库状态行/本地模型推荐,子类覆写刷自家模块。</summary>
+    protected virtual Task OnLanguageChanged()
+    {
+        _ = LocalLlm.RefreshAsync();
+        return Task.CompletedTask;
+    }
+
+    private async Task RaiseLanguageChanged()
+    {
+        RebuildNavItems();
+        OnPropertyChanged(nameof(LibraryStatusLine));
+        await OnLanguageChanged();
+        LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     partial void OnLanguagePreferenceChanged(string value) => OnPropertyChanged(nameof(IsChineseLanguage));

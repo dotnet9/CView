@@ -44,6 +44,15 @@ public partial class CinemaViewModel : ObservableObject
         _playback = playback;
         PlayerFactory = playerFactory;
         _playFile = playFile;
+        BuildCategoryChips();
+
+        Reload();
+    }
+
+    /// <summary>按当前语言重建分类芯片(稳定键保留,选中态按当前 Category 恢复)。</summary>
+    private void BuildCategoryChips()
+    {
+        CategoryChips.Clear();
         foreach (var (key, name) in new[]
         {
             (CategoryAll, Tr.R(Lang.Vm.CinemaCategoryAll)),
@@ -55,11 +64,9 @@ public partial class CinemaViewModel : ObservableObject
             (CategoryUnmatched, Tr.R(Lang.Vm.CinemaCategoryUnmatched)),
         })
         {
-            CategoryChips.Add(new CinemaChipViewModel(name, key == CategoryAll,
+            CategoryChips.Add(new CinemaChipViewModel(name, key == Category,
                 chip => SetCategory(chip.Value), key));
         }
-
-        Reload();
     }
 
     public Func<VideoPlayerSession> PlayerFactory { get; }
@@ -123,6 +130,40 @@ public partial class CinemaViewModel : ObservableObject
     public IReadOnlyList<string> SortLabels => [Tr.R(Lang.Vm.SortRecent), Tr.R(Lang.Vm.SortTitle), Tr.R(Lang.Vm.SortYear), Tr.R(Lang.Vm.SortRating), Tr.R(Lang.Vm.SortRuntime)];
     public IReadOnlyList<string> FilterLabels => [Tr.R(Lang.Vm.FilterAllStates), Tr.R(Lang.Vm.StateUnwatched), Tr.R(Lang.Vm.StateWatching), Tr.R(Lang.Vm.StateWatched), Tr.R(Lang.Vm.FilterFavorites), Tr.R(Lang.Vm.FilterThisWeek)];
     public IReadOnlyList<string> ViewModeLabels => [Tr.R(Lang.Vm.ViewShelf), Tr.R(Lang.Vm.ViewPosters), Tr.R(Lang.Vm.ViewCards), Tr.R(Lang.Vm.ViewList)];
+
+    private void RefreshViewModeLabel()
+    {
+        OnPropertyChanged(nameof(ViewModeLabels));
+        OnPropertyChanged(nameof(ViewModeLabel));
+    }
+
+    private void RefreshSortLabel()
+    {
+        OnPropertyChanged(nameof(SortLabels));
+        OnPropertyChanged(nameof(SortLabel));
+    }
+
+    private void RefreshFilterLabel()
+    {
+        OnPropertyChanged(nameof(FilterLabels));
+        OnPropertyChanged(nameof(FilterLabel));
+    }
+
+    /// <summary>语言切换:重建分类芯片、刷新视图/排序/筛选标签、逐卡刷新本地化文案并重建可见墙。</summary>
+    public void RefreshLocalized()
+    {
+        BuildCategoryChips();
+        RefreshViewModeLabel();
+        RefreshSortLabel();
+        RefreshFilterLabel();
+        // VisibleCards / ContinueWatching / ActorWorks 复用 Cards 实例,逐卡通知本地化属性重译。
+        foreach (var card in Cards)
+        {
+            card.RefreshLocalizedTexts();
+        }
+
+        RebuildVisible();
+    }
 
     /// <summary>详情变化(收藏/进度)通知外壳刷新。</summary>
     public event EventHandler? LibraryChanged;

@@ -52,4 +52,11 @@ public partial class TVChannelItemViewModel : ObservableObject
     }
 
     public void SetNow(string nowText) => NowText = nowText;
+
+    /// <summary>语言切换:通知本地化角标与收藏按钮转换器刷新。</summary>
+    public void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(BadgeText));
+        OnPropertyChanged(nameof(Favorite));
+    }
 }

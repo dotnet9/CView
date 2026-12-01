@@ -131,6 +131,16 @@ public partial class VideoAppViewModel : ShellViewModel
         _ = SeedBuiltinSourcesAsync();
     }
 
+    /// <summary>语言切换:同步刷新影院/网络影院/网络资源/电视四模块的标签与可见墙。</summary>
+    protected override async Task OnLanguageChanged()
+    {
+        await base.OnLanguageChanged();
+        CinemaModule?.RefreshLocalized();
+        NetworkCinemaModule?.RefreshLocalized();
+        ResourceModule?.RefreshLocalized();
+        TvModule?.RefreshLocalized();
+    }
+
     /// <summary>
     /// 内置源播种:清单文件首次运行复制到数据目录(之后以数据目录为准,更新不覆盖);
     /// 库里对应表为空时才导入 —— 用户手动删过的源不会复活。

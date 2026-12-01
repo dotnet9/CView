@@ -702,4 +702,16 @@ public partial class ResourceViewModel : ObservableObject
         SelectedSource = Sources.FirstOrDefault();
         RefreshBookmarks();
     }
+
+    /// <summary>
+    /// 语言切换:站点/条目/多数分类为远端数据名(不译);仅重译本地生成的「全部」分类芯片(Id == 0)。
+    /// 状态行与报错属瞬态消息,随下次操作自然更新。
+    /// </summary>
+    public void RefreshLocalized()
+    {
+        if (Categories.Count > 0 && Categories[0].Id == 0)
+        {
+            Categories[0] = new CmsCategory(0, Tr.R(Lang.Vm.ResAllCategories));
+        }
+    }
 }

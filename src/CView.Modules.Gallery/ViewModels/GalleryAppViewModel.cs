@@ -1373,17 +1373,63 @@ public partial class GalleryAppViewModel : ShellViewModel
             -2 => 2,
             _ => 0,
         };
-        DensityLabel = _densityOffset switch
-        {
-            -2 => Tr.R(Lang.Vm.DensityCompact),
-            2 => Tr.R(Lang.Vm.DensityLoose),
-            _ => Tr.R(Lang.Vm.DensityStandard),
-        };
+        RefreshDensityLabel();
         await ReloadAsync();
     }
 
     [ObservableProperty]
     public partial string DensityLabel { get; set; } = Tr.R(Lang.Vm.DensityStandard);
+
+    /// <summary>按当前密度偏移重算标签(语言切换复用)。</summary>
+    private void RefreshDensityLabel() => DensityLabel = _densityOffset switch
+    {
+        -2 => Tr.R(Lang.Vm.DensityCompact),
+        2 => Tr.R(Lang.Vm.DensityLoose),
+        _ => Tr.R(Lang.Vm.DensityStandard),
+    };
+
+    /// <summary>按当前网格形态重算标签(语言切换复用)。</summary>
+    private void RefreshGridModeLabel() => GridModeLabel = _gridMode switch
+    {
+        GridMode.Aspect => Tr.R(Lang.Vm.GridAspectLabel),
+        GridMode.Waterfall => Tr.R(Lang.Vm.GridWaterfallLabel),
+        GridMode.List => Tr.R(Lang.Vm.GridListLabel),
+        _ => Tr.R(Lang.Vm.GridSquareLabel),
+    };
+
+    /// <summary>语言切换:重算工具行标签 + 体检芯片显示 + 重载可见墙(月份头/计数行重译)。</summary>
+    protected override async Task OnLanguageChanged()
+    {
+        await base.OnLanguageChanged();
+        await ApplySortAsync(_sort); // 排序标签 + ReloadAsync(月份头/计数行随载重译)
+        MonthLabel = _activeMonth is null
+            ? Tr.R(Lang.Vm.TimeAll)
+            : Tr.F(Lang.Vm.TimeMonthFormat, _activeMonth[..4], _activeMonth[5..],
+                Months.FirstOrDefault(m => m.Month == _activeMonth).Count);
+        FilterLabel = ComposeFilterLabel();
+        RefreshGridModeLabel();
+        RefreshDensityLabel();
+        AlbumLabel = _activeAlbumId is null
+            ? Tr.R(Lang.Vm.AlbumAllLabel)
+            : Tr.F(Lang.Vm.AlbumNamedFormat,
+                Albums.FirstOrDefault(a => a.Id == _activeAlbumId)?.Name ?? Tr.R(Lang.Vm.AlbumFallback));
+        if (_activeHealthIds is null)
+        {
+            HealthLabel = Tr.R(Lang.Vm.Health);
+        }
+        else
+        {
+            await LoadHealthWindowAsync(); // 体检标签 + 浏览墙重译
+        }
+
+        foreach (var group in HealthGroups)
+        {
+            group.UpdateLive(group.LiveCount); // 芯片「·在库 n」重译
+        }
+
+        RefreshUndoLabels();
+        RefreshMergeLabels();
+    }
 
     /// <summary>卡片文字浮层开关(文件名)。</summary>
     [ObservableProperty]
@@ -1733,13 +1779,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     public async Task SetGridModeAsync(GridMode mode)
     {
         _gridMode = mode;
-        GridModeLabel = mode switch
-        {
-            GridMode.Aspect => Tr.R(Lang.Vm.GridAspectLabel),
-            GridMode.Waterfall => Tr.R(Lang.Vm.GridWaterfallLabel),
-            GridMode.List => Tr.R(Lang.Vm.GridListLabel),
-            _ => Tr.R(Lang.Vm.GridSquareLabel),
-        };
+        RefreshGridModeLabel();
         await ReloadAsync();
     }
 
@@ -1818,13 +1858,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             GridMode.Waterfall => GridMode.List,
             _ => GridMode.Square,
         };
-        GridModeLabel = _gridMode switch
-        {
-            GridMode.Aspect => Tr.R(Lang.Vm.GridAspectLabel),
-            GridMode.Waterfall => Tr.R(Lang.Vm.GridWaterfallLabel),
-            GridMode.List => Tr.R(Lang.Vm.GridListLabel),
-            _ => Tr.R(Lang.Vm.GridSquareLabel),
-        };
+        RefreshGridModeLabel();
         await ReloadAsync();
     }
 

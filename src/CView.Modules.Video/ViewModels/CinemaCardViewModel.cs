@@ -306,6 +306,22 @@ public partial class CinemaCardViewModel : ObservableObject
 
     public string FavoriteText => Tr.R(Favorite ? Lang.Vm.FavoritedLabel : Lang.Vm.FavoriteLabel);
 
+    /// <summary>语言切换:通知所有本地化计算属性刷新,剧集同步重建当前季分集文案。</summary>
+    public void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(WantText));
+        OnPropertyChanged(nameof(MyRatingText));
+        OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(ProgressText));
+        OnPropertyChanged(nameof(MetaLine));
+        OnPropertyChanged(nameof(PlayButtonText));
+        OnPropertyChanged(nameof(FavoriteText));
+        if (IsSeries)
+        {
+            RebuildSeasonEpisodes();
+        }
+    }
+
     /// <summary>剧集:全部季号;电影为空。</summary>
     public IReadOnlyList<int> Seasons => IsSeries
         ? Episodes.Select(e => e.Season ?? 1).Distinct().OrderBy(s => s).ToList()

@@ -130,10 +130,7 @@ public partial class MusicViewModel : ObservableObject
         _playFile = playFile;
         _playLive = playLive;
         MusicRoot = musicRoot;
-        foreach (var chip in CategoryChips)
-        {
-            chip.IsCurrent = chip.Key == Category;
-        }
+        BuildCategoryChips();
     }
 
     /// <summary>音乐根目录(设置页展示)。</summary>
@@ -192,23 +189,45 @@ public partial class MusicViewModel : ObservableObject
     public partial string NewSourceUrl { get; set; } = string.Empty;
 
     /// <summary>归组芯片(选中态随 Category 刷新)。</summary>
-    public ObservableCollection<CategoryChipViewModel> CategoryChips { get; } =
-        new(new[]
-        {
-            new CategoryChipViewModel(CategoryAll, Tr.R(Lang.Category.All)),
-            new CategoryChipViewModel(CategoryAlbums, Tr.R(Lang.Category.Albums)),
-            new CategoryChipViewModel(CategoryArtists, Tr.R(Lang.Category.Artists)),
-            new CategoryChipViewModel(CategoryRadio, Tr.R(Lang.Category.Radio)),
-            new CategoryChipViewModel(CategoryFavorites, Tr.R(Lang.Category.Favorites)),
-        });
+    public ObservableCollection<CategoryChipViewModel> CategoryChips { get; } = [];
 
-    partial void OnCategoryChanged(string value)
+    /// <summary>按当前语言重建归组芯片(稳定键保留,选中态按当前 Category 恢复)。</summary>
+    private void BuildCategoryChips()
+    {
+        CategoryChips.Clear();
+        foreach (var (key, name) in new[]
+        {
+            (CategoryAll, Tr.R(Lang.Category.All)),
+            (CategoryAlbums, Tr.R(Lang.Category.Albums)),
+            (CategoryArtists, Tr.R(Lang.Category.Artists)),
+            (CategoryRadio, Tr.R(Lang.Category.Radio)),
+            (CategoryFavorites, Tr.R(Lang.Category.Favorites)),
+        })
+        {
+            CategoryChips.Add(new CategoryChipViewModel(key, name));
+        }
+
+        SyncCategoryChipSelection();
+    }
+
+    private void SyncCategoryChipSelection()
     {
         foreach (var chip in CategoryChips)
         {
-            chip.IsCurrent = chip.Key == value;
+            chip.IsCurrent = chip.Key == Category;
         }
+    }
 
+    /// <summary>语言切换:重建归组芯片显示名并重载当前墙面与状态行。</summary>
+    public async Task RefreshLocalized()
+    {
+        BuildCategoryChips();
+        await ReloadAsync();
+    }
+
+    partial void OnCategoryChanged(string value)
+    {
+        SyncCategoryChipSelection();
         _ = ReloadAsync();
     }
 

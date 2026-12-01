@@ -382,6 +382,18 @@ static async Task<int> SnapAllAsync(string outDir)
     GalleryCheck(restored, $"回收站恢复(status={galleryVm.StatusLine})");
     await galleryVm.SetFilterAsync(null, null, trash: false);
 
+    // —— 语言切换端到端:VM 标签与导航即时重译,切回恢复 ——
+    await galleryVm.ApplyLanguage("en-US");
+    var navEn = galleryVm.NavItems.FirstOrDefault(i => i.Module == "gallery")?.Label;
+    var sortEn = galleryVm.SortLabel;
+    var filterEn = galleryVm.FilterLabel;
+    GalleryCheck(navEn == "Gallery" && sortEn == "Sort: captured ↓" && filterEn == "Filter: all",
+        $"语言切换 en-US(nav={navEn}, sort={sortEn}, filter={filterEn})");
+    await galleryVm.ApplyLanguage("zh-CN");
+    var navZh = galleryVm.NavItems.FirstOrDefault(i => i.Module == "gallery")?.Label;
+    GalleryCheck(navZh == "图库" && galleryVm.SortLabel == "排序:拍摄时间 ↓",
+        $"切回 zh-CN(nav={navZh}, sort={galleryVm.SortLabel})");
+
     // —— 交互自动化:影视(设置页保存真实落盘) ——
     var videoFailures = 0;
     galleryWindow.Hide();

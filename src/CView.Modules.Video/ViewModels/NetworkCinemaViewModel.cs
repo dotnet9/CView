@@ -86,6 +86,13 @@ public sealed partial class NCItemViewModel(NCItem item, NetworkCinemaViewModel 
     }
 
     internal void SetPoster(Bitmap? bitmap) => Poster = bitmap;
+
+    /// <summary>语言切换:通知本地化计算属性刷新。</summary>
+    public void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(SourceLine));
+        OnPropertyChanged(nameof(BadgeText));
+    }
 }
 
 /// <summary>
@@ -100,6 +107,9 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public const string CategorySeries = "series";
     public const string CategoryFollows = "follows";
     public const string CategoryContinue = "continue";
+
+    private const string WebChipKeyHome = "__home__";
+    private const string WebChipKeySearch = "__search__";
 
     private readonly NetworkCinemaDatabase _db;
     private readonly ResourceDatabase _sources;
@@ -182,7 +192,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
             (CategoryContinue, Tr.R(Lang.Vm.NcCategoryContinue)),
         })
         {
-            CategoryChips.Add(new CinemaChipViewModel(name, key == CategoryAll,
+            CategoryChips.Add(new CinemaChipViewModel(name, key == Category,
                 chip => SetCategory(chip.Value), key));
         }
 
@@ -192,9 +202,45 @@ public partial class NetworkCinemaViewModel : ObservableObject
     public void SetCategory(string category)
     {
         Category = category;
+        foreach (var chip in CategoryChips)
+        {
+            chip.SetSelected(chip.Value == Category);
+        }
+
         if (category == CategoryContinue)
         {
             RebuildContinueWatching();
+        }
+
+        RebuildVisible();
+    }
+
+    private void RefreshFollowLabel() =>
+        FollowLabel = Tr.R(Selected?.IsFollowed == true ? Lang.Vm.NcFollowOn : Lang.Vm.NcFollowOff);
+
+    /// <summary>语言切换:重建分类/选源/网页源芯片与关注标签,逐卡刷新本地化属性并重建可见墙。</summary>
+    public void RefreshLocalized()
+    {
+        BuildCategories();
+        RefreshFollowLabel();
+        if (Selected is { } selected)
+        {
+            RebuildSourceChips(selected.Item, SelectedSource?.SourceId);
+        }
+
+        RefreshWebCategoryChipsLocalized();
+        // VisibleCards 复用 Cards 实例,逐卡通知本地化属性重译;日历卡同步刷新。
+        foreach (var card in Cards)
+        {
+            card.RefreshLocalizedTexts();
+        }
+
+        foreach (var day in CalendarDays)
+        {
+            foreach (var card in day.Items)
+            {
+                card.RefreshLocalizedTexts();
+            }
         }
 
         RebuildVisible();
@@ -383,7 +429,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         Selected = card;
         _currentSlug = card.Slug;
         DetailMeta = BuildMetaLine(card.Item);
-        FollowLabel = Tr.R(card.IsFollowed ? Lang.Vm.NcFollowOn : Lang.Vm.NcFollowOff);
+        RefreshFollowLabel();
         RebuildSourceChips(card.Item);
         Episodes.Clear();
         IsLoadingDetail = true;
@@ -609,20 +655,22 @@ public partial class NetworkCinemaViewModel : ObservableObject
         }
     }
 
-    private void RebuildSourceChips(NCItem item)
+    private void RebuildSourceChips(NCItem item, string? selectedSourceId = null)
     {
         SourceChips.Clear();
-        var first = true;
+        var activeId = selectedSourceId is not null && item.Sources.Any(s => s.SourceId == selectedSourceId)
+            ? selectedSourceId
+            : item.Sources.FirstOrDefault()?.SourceId;
         foreach (var source in item.Sources)
         {
             var captured = source;
             SourceChips.Add(new CinemaChipViewModel(
-                Tr.F(Lang.Vm.NcSourceChipFormat, source.SourceName, source.EpisodeCount), first,
+                Tr.F(Lang.Vm.NcSourceChipFormat, source.SourceName, source.EpisodeCount),
+                source.SourceId == activeId,
                 chip => _ = SelectSourceAsync(chip), captured.SourceId));
-            first = false;
         }
 
-        SelectedSource = item.Sources.FirstOrDefault();
+        SelectedSource = item.Sources.FirstOrDefault(s => s.SourceId == activeId);
     }
 
     private static string BuildMetaLine(NCItem item) => string.Join(" · ",
@@ -660,7 +708,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
         var target = !Selected.IsFollowed;
         _db.SetFollow(Selected.Item.TitleNorm, Selected.Title, target);
         Selected.IsFollowed = target;
-        FollowLabel = Tr.R(target ? Lang.Vm.NcFollowOn : Lang.Vm.NcFollowOff);
+        RefreshFollowLabel();
         if (Category == CategoryFollows)
         {
             RebuildVisible();
@@ -908,7 +956,8 @@ public partial class NetworkCinemaViewModel : ObservableObject
         {
             var categories = await found.Provider.CategoriesAsync(found.Source).ConfigureAwait(true);
             WebCategoryChips.Clear();
-            WebCategoryChips.Add(new CinemaChipViewModel(Tr.R(Lang.Vm.NcWebHome), true, _ => SelectWebCategoryAsync(null)));
+            WebCategoryChips.Add(new CinemaChipViewModel(Tr.R(Lang.Vm.NcWebHome), true,
+                _ => SelectWebCategoryAsync(null), WebChipKeyHome));
             string? currentGroup = null;
             foreach (var category in categories)
             {
@@ -927,7 +976,7 @@ public partial class NetworkCinemaViewModel : ObservableObject
             }
 
             WebCategoryChips.Add(new CinemaChipViewModel(Tr.R(Lang.Vm.NcWebSearchChip), false,
-                _ => WebSearchAsync()));
+                _ => WebSearchAsync(), WebChipKeySearch));
             await SelectWebCategoryAsync(null).ConfigureAwait(true);
         }
         catch (Exception ex)
@@ -1151,17 +1200,38 @@ public partial class NetworkCinemaViewModel : ObservableObject
         OnPropertyChanged(nameof(HasWebCards));
     }
 
+    /// <summary>语言切换:仅重译网页源芯片里的本地固定项(首页/搜索),保留远端分类与选中态。</summary>
+    private void RefreshWebCategoryChipsLocalized()
+    {
+        for (var i = 0; i < WebCategoryChips.Count; i++)
+        {
+            var chip = WebCategoryChips[i];
+            if (chip.Value == WebChipKeyHome)
+            {
+                WebCategoryChips[i] = new CinemaChipViewModel(
+                    Tr.R(Lang.Vm.NcWebHome), chip.IsSelected, _ => SelectWebCategoryAsync(null), WebChipKeyHome);
+            }
+            else if (chip.Value == WebChipKeySearch)
+            {
+                WebCategoryChips[i] = new CinemaChipViewModel(
+                    Tr.R(Lang.Vm.NcWebSearchChip), chip.IsSelected, _ => WebSearchAsync(), WebChipKeySearch);
+            }
+        }
+    }
+
     /// <summary>芯片高亮:分类模式(首页/分类)互斥;搜索态全部熄灭。</summary>
     private void MarkWebChips(WCCategory? category)
     {
-        var selectedName = category is null ? Tr.R(Lang.Vm.NcWebHome) : WebChipLabel(category);
+        var selectedName = category is null ? null : WebChipLabel(category);
         foreach (var chip in WebCategoryChips)
         {
             chip.IsSelected = category is not null
+                && chip.Value != WebChipKeyHome
+                && chip.Value != WebChipKeySearch
                 && chip.Name == selectedName;
         }
 
-        var homeChip = WebCategoryChips.FirstOrDefault(c => c.Name == Tr.R(Lang.Vm.NcWebHome));
+        var homeChip = WebCategoryChips.FirstOrDefault(c => c.Value == WebChipKeyHome);
         if (homeChip is not null)
         {
             homeChip.IsSelected = category is null;
