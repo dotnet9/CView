@@ -1,0 +1,89 @@
+using CView.Shell.Product;
+
+using Xunit;
+
+namespace CView.Shell.Tests;
+
+/// <summary>
+/// 产品配置加载语义:内置缺省 → 用户目录可覆盖(优先读用户版);两边都缺抛异常;
+/// FromJson/ToJson 往返不丢字段。名字/配色/端口的唯一权威源是 product.json(单源化机制)。
+/// </summary>
+public sealed class ShellProductFileLoaderTests : IDisposable
+{
+    private readonly string _userDataDir = Path.Combine(Path.GetTempPath(), "cview-shell-tests", Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_userDataDir, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
+    public void FromJsonToJson_RoundTrips()
+    {
+        const string json = """
+            {
+              "id": "cviewer",
+              "brand": "CViewer",
+              "chineseName": "相纸",
+              "windowTitle": "本地优先的相册",
+              "welcomeTagline": "照片，像印在纸上一样留着",
+              "welcomeOpenLabel": "打开图库",
+              "welcomeCreateLabel": "新建图库",
+              "welcomeHint": "提示",
+              "wizardHeadline": "标题",
+              "defaultModule": "gallery",
+              "alwaysModules": ["gallery"],
+              "optionalModules": ["ai"],
+              "accentHex": "#17A88F",
+              "defaultMcpPort": 17900,
+              "recommendedModelId": "cview-qwen3vl:4b",
+              "wizardLabels": [{ "key": "tv", "label": "电视" }]
+            }
+            """;
+
+        var product = ShellProductFileLoader.FromJson(json);
+        Assert.Equal("cviewer", product.Id);
+        Assert.Equal("相纸", product.ChineseName);
+        Assert.Equal(17900, product.DefaultMcpPort);
+
+        var roundTrip = ShellProductFileLoader.FromJson(ShellProductFileLoader.ToJson(product));
+        Assert.Equal(product.Id, roundTrip.Id);
+        Assert.Equal(product.ChineseName, roundTrip.ChineseName);
+        Assert.Equal(product.DefaultMcpPort, roundTrip.DefaultMcpPort);
+        Assert.Equal(product.AccentHex, roundTrip.AccentHex);
+        Assert.Equal(product.WizardLabels.Count, roundTrip.WizardLabels.Count);
+    }
+
+    [Fact]
+    public void Load_MissingBothFiles_Throws()
+    {
+        var embedded = Path.Combine(_userDataDir, "no-such.json");
+        Assert.Throws<FileNotFoundException>(
+            () => ShellProductFileLoader.Load(embedded, _userDataDir, "cviewer"));
+    }
+
+    [Fact]
+    public void Load_EmbeddedExists_CopiesToUserDirectoryOnce()
+    {
+        Directory.CreateDirectory(_userDataDir);
+        var embedded = Path.Combine(_userDataDir, "embedded-product.json");
+        File.WriteAllText(embedded, """{ "id": "cviewer", "brand": "CViewer", "chineseName": "相纸" }""");
+
+        var first = ShellProductFileLoader.Load(embedded, _userDataDir, "cviewer");
+        Assert.Equal("相纸", first.ChineseName);
+
+        var userCopy = Path.Combine(_userDataDir, "product.cviewer.json");
+        Assert.True(File.Exists(userCopy), "首载应把内置版复制到用户目录");
+
+        // 用户改了覆盖版:此后以用户版为准(更新不覆盖用户编辑)。
+        File.WriteAllText(userCopy, """{ "id": "cviewer", "brand": "CViewer", "chineseName": "自定义名" }""");
+        var second = ShellProductFileLoader.Load(embedded, _userDataDir, "cviewer");
+        Assert.Equal("自定义名", second.ChineseName);
+    }
+}

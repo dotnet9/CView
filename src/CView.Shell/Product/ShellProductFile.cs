@@ -45,6 +45,8 @@ public static class ShellProductFileLoader
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
+        // brand/*/product.json 是 camelCase;不开大小写不敏感会把权威源反序列化成全空(单测抓出的真 bug)。
+        PropertyNameCaseInsensitive = true,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 

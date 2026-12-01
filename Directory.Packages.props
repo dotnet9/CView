@@ -33,6 +33,10 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
     <PackageVersion Include="SkiaSharp" Version="4.158.0" />
+    <!-- 单元测试:xunit.v3(Vex 同款:每工程一个 X.Tests,与源码同目录) -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <!-- 网络存储:SMB2/3 客户端(纯托管,netstandard2.0) -->
     <!-- 播放:libvlc 家族 -->
     <PackageVersion Include="LibVLCSharp" Version="3.10.2" />

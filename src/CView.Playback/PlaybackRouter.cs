@@ -51,10 +51,11 @@ public static class PlaybackRouter
                 : PlaybackEngineKind.Vlc;
         }
 
-        // 网络直链:按扩展名探 MIME(剥掉查询串);HLS 显式落 Vlc(桌面 MF 不接 HLS),
+        // 网络直链:按扩展名探 MIME(剥掉查询串);HLS 与 mkv(Matroska) 显式落 Vlc(M26 规格),
         // 其余不可识别或 CanPlay=No 落 Vlc。
         var urlMime = ArcMime.ForPath(source.ToString());
-        return urlMime is not null && urlMime != ArcMime.Hls && canPlay(urlMime) != VideoSupport.No
+        return urlMime is not null && urlMime != ArcMime.Hls && urlMime != ArcMime.Matroska
+            && canPlay(urlMime) != VideoSupport.No
             ? PlaybackEngineKind.Arc
             : PlaybackEngineKind.Vlc;
     }

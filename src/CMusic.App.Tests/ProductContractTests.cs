@@ -1,0 +1,59 @@
+using System.Text.Json;
+using CView.Shell.Product;
+
+using Xunit;
+
+namespace CMusic.App.Tests;
+
+/// <summary>
+/// 卡带(CMusic)产品契约:brand/cmusic/product.json 是名字/端口/配色的唯一权威源;
+/// Android/iOS 桌面名必须与它一致(sync-product-manifests 盖章正确性的守护)。
+/// </summary>
+public sealed class ProductContractTests
+{
+    [Fact]
+    public void ProductJson_HoldsCanonicalContract()
+    {
+        var root = FindRepoRoot();
+        var json = File.ReadAllText(Path.Combine(root, "brand", "cmusic", "product.json"));
+
+        var product = ShellProductFileLoader.FromJson(json);
+
+        Assert.Equal("cmusic", product.Id);
+        Assert.Equal("CMusic", product.Brand);
+        Assert.Equal("卡带", product.ChineseName);
+        Assert.Equal(17920, product.DefaultMcpPort);
+        Assert.Equal("music", product.DefaultModule);
+        Assert.Matches("^#[0-9A-Fa-f]{6}$", product.AccentHex);
+        Assert.Contains("music", product.AlwaysModules);
+    }
+
+    [Fact]
+    public void PlatformManifests_AgreeWithChineseName()
+    {
+        var root = FindRepoRoot();
+        var chineseName = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(root, "brand", "cmusic", "product.json")))
+            .RootElement.GetProperty("chineseName").GetString();
+
+        var activity = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "Platforms", "Android", "MainActivity.cs"));
+        var manifest = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "Platforms", "Android", "AndroidManifest.xml"));
+        var plist = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "Platforms", "iOS", "Info.plist"));
+
+        Assert.Contains($"Label = \"{chineseName}\"", activity);
+        Assert.Contains($"android:label=\"{chineseName}\"", manifest);
+        Assert.Contains($"<string>{chineseName}</string>", plist);
+    }
+
+    internal static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CView.slnx")))
+        {
+            dir = dir.Parent!;
+        }
+
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+}

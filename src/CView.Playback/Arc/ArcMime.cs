@@ -10,6 +10,9 @@ public static class ArcMime
     /// <summary>HLS 播放列表的 MIME;桌面 Media Foundation 不接 HLS,路由层显式落 libvlc。</summary>
     public const string Hls = "application/vnd.apple.mpegurl";
 
+    /// <summary>Matroska 的 MIME;M26 规格「mkv 一律 libvlc」,路由层网络直链同样排除。</summary>
+    public const string Matroska = "video/x-matroska";
+
     /// <summary>容器映射,数组顺序即优先级:mp4 排在 mov 之前——
     /// ffprobe 对 .mp4 报的 format_name 是「mov,mp4,m4a,3gp」,同一串按主流变体 video/mp4 选。</summary>
     private static readonly (string Key, string Mime)[] Containers =
