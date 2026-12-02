@@ -8,12 +8,9 @@ public sealed record OnlineSong(
     string SourceId, string SongId, string UrlId, string Name, string Artist,
     string Album = "", string PicId = "", string LyricId = "");
 
-/// <summary>GD音乐台榜单条目(types=toplist;id 供 toplistdetail 拉歌)。</summary>
-public sealed record GdToplistEntry(string Id, string Name);
-
 /// <summary>
 /// GD音乐台提供者:music-api.gdstudio.xyz/api.php,
-/// types=search(歌曲检索)/types=url(播放地址解析,br=码率档)/types=toplist(榜单目录)/types=toplistdetail(榜单内歌曲)。
+/// types=search(歌曲检索)/types=url(播放地址解析,br=码率档)。
 /// 响应字段形态对齐官方实现:id/url_id/name/lyric_id/artist[]/source。
 /// 上游支持的 source 随时间变化(2026-12 实测:netease/joox/bilibili),
 /// 由清单 source 字段指定,空回落 netease。
@@ -35,25 +32,6 @@ public sealed class GdMusicProvider : IMusicSourceProvider
                   $"&count=20&pages=1&name={Uri.EscapeDataString(keyword)}";
         var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         return ParseSongs(body, source.SourceId);
-    }
-
-    /// <summary>榜单目录(切搜歌源时的推荐入口);上游不支持/失败由调用方降级为纯搜索。</summary>
-    public async Task<IReadOnlyList<GdToplistEntry>> FetchToplistsAsync(
-        MusicSourceConfig source, CancellationToken cancellationToken = default)
-    {
-        var url = $"{source.Url.TrimEnd('/')}?types=toplist&source={Uri.EscapeDataString(SourceIdOf(source))}";
-        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return ParseToplists(body);
-    }
-
-    /// <summary>榜单内歌曲(types=toplistdetail&id=榜单id;字段形态与搜索结果一致)。</summary>
-    public async Task<IReadOnlyList<OnlineSong>> FetchToplistSongsAsync(
-        MusicSourceConfig source, string listId, CancellationToken cancellationToken = default)
-    {
-        var url = $"{source.Url.TrimEnd('/')}?types=toplistdetail&source={Uri.EscapeDataString(SourceIdOf(source))}" +
-                  $"&id={Uri.EscapeDataString(listId)}";
-        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return ParseToplistSongs(body, source.SourceId);
     }
 
     public async Task<string> ResolvePlayUrlAsync(
@@ -160,81 +138,6 @@ public sealed class GdMusicProvider : IMusicSourceProvider
         catch (JsonException)
         {
             return null;
-        }
-    }
-
-    /// <summary>
-    /// 解析榜单目录(纯逻辑可测):宽容取 [{id,name} …] 或 {list:[…]}(服务端形态未定稿,两种都收)。
-    /// </summary>
-    public static IReadOnlyList<GdToplistEntry> ParseToplists(string body)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(body);
-            var list = document.RootElement;
-            if (list.ValueKind == JsonValueKind.Object)
-            {
-                list = list.TryGetProperty("list", out var nested) ? nested
-                    : list.TryGetProperty("data", out var data) ? data
-                    : list;
-            }
-
-            if (list.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
-
-            var result = new List<GdToplistEntry>();
-            foreach (var row in list.EnumerateArray())
-            {
-                if (row.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                var id = Str(row, "id") ?? Str(row, "listId");
-                var name = Str(row, "name") ?? Str(row, "title");
-                if (id is null || name is null)
-                {
-                    continue;
-                }
-
-                result.Add(new GdToplistEntry(id, name));
-            }
-
-            return result;
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
-
-    /// <summary>解析榜单歌曲:歌曲数组(裸数组或 {songs/list/data:[…]})走搜索同款字段解析。</summary>
-    public static IReadOnlyList<OnlineSong> ParseToplistSongs(string body, string fallbackSource)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(body);
-            var list = document.RootElement;
-            if (list.ValueKind == JsonValueKind.Object)
-            {
-                list = list.TryGetProperty("songs", out var songs) ? songs
-                    : list.TryGetProperty("list", out var nested) ? nested
-                    : list.TryGetProperty("data", out var data) ? data
-                    : list;
-            }
-
-            if (list.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
-
-            return ParseSongs(list.GetRawText(), fallbackSource);
-        }
-        catch (JsonException)
-        {
-            return [];
         }
     }
 

@@ -302,6 +302,8 @@ public partial class MusicViewModel : ObservableObject
             }
 
             HasSearchedOnline = true;
+            _selectedRecommendKey = null; // 手动搜索离开推荐态:芯片全暗,列表以搜索词为准。
+            SyncRecommendChipSelection();
             OnPropertyChanged(nameof(ShowOnlineEmpty));
             OnPropertyChanged(nameof(ShowOnlineWelcome));
             StatusLine = Tr.F(Lang.Status.OnlineSearchDoneFormat, OnlineSongs.Count);
@@ -474,88 +476,77 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(HasGroupChips));
     }
 
-    // —— 推荐榜单(GD 等搜歌源:切源自动拉,失败静默降级为纯搜索) ——
+    // —— 推荐歌手(GD 等搜歌源:切源自动搜首位歌手填充列表,QQ音乐式开屏;失败静默降级纯搜索) ——
+    // GD api 仅 search/url/pic/lyric 四端点(实测 types=toplist 不支持),推荐走预设歌手×搜索。
+    private static readonly string[] RecommendArtists =
+        ["周杰伦", "林俊杰", "邓紫棋", "陈奕迅", "五月天", "Taylor Swift", "薛之谦", "张惠妹", "Coldplay", "李荣浩"];
 
-    private string? _loadedToplistsForSourceId;
-    private string? _selectedToplistId;
+    private string? _loadedRecommendsForSourceId;
+    private string? _selectedRecommendKey;
 
-    /// <summary>右栏推荐榜单芯片(搜歌源专属:榜单目录,点击拉该榜歌曲填列表)。</summary>
-    public ObservableCollection<CategoryChipViewModel> ToplistChips { get; } = [];
+    /// <summary>右栏推荐歌手芯片(搜歌源专属;点击换歌手重填列表)。</summary>
+    public ObservableCollection<CategoryChipViewModel> RecommendChips { get; } = [];
 
-    /// <summary>榜单芯片行可见性(搜歌源且拉到榜单才显示)。</summary>
-    public bool HasToplistChips => IsSearchKindSource && ToplistChips.Count > 0;
+    /// <summary>推荐歌手芯片行可见性(搜歌源才显示)。</summary>
+    public bool HasRecommendChips => IsSearchKindSource && RecommendChips.Count > 0;
 
-    /// <summary>榜单芯片点击:拉该榜歌曲入列表(点播/封面/歌词与搜索结果同管线)。</summary>
+    /// <summary>推荐歌手芯片点击:搜该歌手,填列表(点播/封面/歌词与搜索结果同管线)。</summary>
     [RelayCommand]
-    private Task ApplyToplist(string? key) =>
-        SelectedSource is null || string.IsNullOrEmpty(key)
+    private Task ApplyRecommend(string? artist) =>
+        SelectedSource is null || string.IsNullOrWhiteSpace(artist)
             ? Task.CompletedTask
-            : LoadToplistSongsAsync(MusicSourceConfig.FromSource(SelectedSource.Source), key);
+            : LoadRecommendSongsAsync(MusicSourceConfig.FromSource(SelectedSource.Source), artist);
 
-    private void SyncToplistChipSelection()
+    private void SyncRecommendChipSelection()
     {
-        foreach (var chip in ToplistChips)
+        foreach (var chip in RecommendChips)
         {
-            chip.IsCurrent = chip.Key == _selectedToplistId;
+            chip.IsCurrent = chip.Key == _selectedRecommendKey;
         }
     }
 
-    private void ClearToplists()
+    private void ClearRecommends()
     {
-        ToplistChips.Clear();
-        _selectedToplistId = null;
-        _loadedToplistsForSourceId = null;
-        OnPropertyChanged(nameof(HasToplistChips));
+        RecommendChips.Clear();
+        _selectedRecommendKey = null;
+        _loadedRecommendsForSourceId = null;
+        OnPropertyChanged(nameof(HasRecommendChips));
     }
 
-    /// <summary>拉榜单目录并默认装载首榜(每源只拉一次;上游 503/不支持时静默降级纯搜索)。</summary>
-    private async Task LoadToplistsAsync(MusicSourceConfig config, string guardKey)
+    /// <summary>切搜歌源装载推荐歌手芯片并默认搜首位(每源只装一次;打字过滤/重载不重装)。</summary>
+    private Task LoadRecommendsAsync(string guardKey)
     {
-        if (_loadedToplistsForSourceId == guardKey)
+        if (_loadedRecommendsForSourceId == guardKey)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        _loadedToplistsForSourceId = guardKey;
-        if (MusicSourceProviders.Resolve(config.Kind) is not GdMusicProvider gd)
+        _loadedRecommendsForSourceId = guardKey;
+        foreach (var artist in RecommendArtists)
         {
-            return;
+            RecommendChips.Add(new CategoryChipViewModel(artist, artist));
         }
 
-        try
-        {
-            var lists = await gd.FetchToplistsAsync(config, CancellationToken.None);
-            foreach (var entry in lists.Take(15))
-            {
-                ToplistChips.Add(new CategoryChipViewModel(entry.Id, entry.Name));
-            }
-
-            OnPropertyChanged(nameof(HasToplistChips));
-            if (ToplistChips.Count > 0)
-            {
-                _selectedToplistId = ToplistChips[0].Key;
-                SyncToplistChipSelection();
-                await LoadToplistSongsAsync(config, ToplistChips[0].Key);
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
-            or MusicSourceException or TaskCanceledException)
-        {
-            // 上游不可达(503 抽风常见):保持纯搜索态,不打扰。
-        }
+        OnPropertyChanged(nameof(HasRecommendChips));
+        _selectedRecommendKey = RecommendArtists[0];
+        SyncRecommendChipSelection();
+        return SelectedSource is { } selected
+            ? LoadRecommendSongsAsync(MusicSourceConfig.FromSource(selected.Source), RecommendArtists[0])
+            : Task.CompletedTask;
     }
 
-    /// <summary>拉单榜歌曲填列表(与搜索结果同构:点播解析/封面/歌词全复用)。</summary>
-    private async Task LoadToplistSongsAsync(MusicSourceConfig config, string listId)
+    /// <summary>搜推荐歌手填列表(与手动搜索同构:点播解析/封面/歌词全复用)。</summary>
+    private async Task LoadRecommendSongsAsync(MusicSourceConfig config, string artist)
     {
-        if (MusicSourceProviders.Resolve(config.Kind) is not GdMusicProvider gd)
+        var provider = MusicSourceProviders.Resolve(config.Kind);
+        if (provider is null)
         {
             return;
         }
 
         try
         {
-            var songs = await gd.FetchToplistSongsAsync(config, listId, CancellationToken.None);
+            var songs = await provider.SearchAsync(config, artist, CancellationToken.None);
             OnlineSongs.Clear();
             _onlineItems.Clear();
             foreach (var song in songs)
@@ -568,11 +559,12 @@ public partial class MusicViewModel : ObservableObject
             HasSearchedOnline = songs.Count > 0;
             OnPropertyChanged(nameof(ShowOnlineEmpty));
             OnPropertyChanged(nameof(ShowOnlineWelcome));
-            SyncToplistChipSelection();
+            SyncRecommendChipSelection();
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException
             or MusicSourceException or TaskCanceledException)
         {
+            // 上游不可达:保持纯搜索态,不打扰。
         }
     }
 
@@ -849,17 +841,15 @@ public partial class MusicViewModel : ObservableObject
 
                 RebuildGroupChips();
 
-                // 搜歌源(GD 等):切到即拉推荐榜单,默认填首榜歌曲(QQ音乐式开屏);
-                // 防重拉哨兵按源 id,打字过滤/重载不重复拉。非搜歌源(站点源/全部电台)清榜。
+                // 搜歌源(GD 等):切到即装推荐歌手并默认搜首位(QQ音乐式开屏);
+                // 防重装哨兵按源 id,打字过滤/重载不重装。非搜歌源(站点源/全部电台)清推荐。
                 if (IsSearchKindSource && SelectedSource is { } searchSource)
                 {
-                    _ = LoadToplistsAsync(
-                        MusicSourceConfig.FromSource(searchSource.Source),
-                        searchSource.Source.Id.ToString());
+                    _ = LoadRecommendsAsync(searchSource.Source.Id.ToString());
                 }
                 else
                 {
-                    ClearToplists();
+                    ClearRecommends();
                 }
 
                 // 侧栏在线源直达:重载完成后按 pending id 选中(带组则同时应用过滤)。

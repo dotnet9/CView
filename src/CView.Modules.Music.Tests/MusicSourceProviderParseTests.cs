@@ -270,39 +270,4 @@ public sealed class MusicSourceProviderParseTests
             new CView.Infrastructure.Music.MusicSource(3, "gd", "http://x", 0, "gdmusic", "{broken"));
         Assert.Equal("standard", broken.Quality);
     }
-
-    [Theory]
-    [InlineData("""[{"id":"37","name":"热歌榜"},{"id":"105","name":"新歌榜"}]""", 2)]
-    [InlineData("""{"list":[{"id":"1","title":"飙升榜"}]}""", 1)]
-    [InlineData("""{"data":[{"id":"9","name":"原创榜"}]}""", 1)]
-    [InlineData("""{"detail":"Value of `types` is not supported."}""", 0)]
-    [InlineData("""not-json""", 0)]
-    public void ParseToplists_AcceptsArrayAndWrappedShapes(string body, int expected)
-    {
-        var lists = GdMusicProvider.ParseToplists(body);
-
-        Assert.Equal(expected, lists.Count);
-        if (expected > 0)
-        {
-            Assert.False(string.IsNullOrWhiteSpace(lists[0].Id));
-            Assert.False(string.IsNullOrWhiteSpace(lists[0].Name));
-        }
-    }
-
-    [Theory]
-    [InlineData("""{"songs":[{"id":"1","name":"晴天","artist":["周杰伦"],"album":"叶惠美"}]}""", 1)]
-    [InlineData("""[{"id":"2","name":"屋顶","artist":["周杰伦","温岚"]}]""", 1)]
-    [InlineData("""{"list":[{"id":"3","name":"七里香","url_id":"3x","pic_id":"p1","lyric_id":"l1","source":"netease"}]}""", 1)]
-    [InlineData("""{"detail":"Value of `types` is not supported."}""", 0)]
-    public void ParseToplistSongs_ReusesSearchFieldParsing(string body, int expected)
-    {
-        var songs = GdMusicProvider.ParseToplistSongs(body, "netease");
-
-        Assert.Equal(expected, songs.Count);
-        if (expected > 0)
-        {
-            Assert.Equal("netease", songs[0].SourceId);
-            Assert.False(string.IsNullOrWhiteSpace(songs[0].Name));
-        }
-    }
 }

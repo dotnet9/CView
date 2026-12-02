@@ -226,11 +226,11 @@
               <arc:ProgressRing Width="16" Height="16" IsIndeterminate="True"
                                 IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
             </StackPanel>
-            <!-- 推荐榜单芯片(拉到才显示;点击换榜重填列表) -->
+            <!-- 推荐歌手芯片(搜歌源开屏;点击换歌手重填列表) -->
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                          IsVisible="{Binding HasToplistChips}" Margin="0,0,0,6">
+                          IsVisible="{Binding HasRecommendChips}" Margin="0,0,0,6">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <ItemsControl ItemsSource="{Binding ToplistChips}">
+                <ItemsControl ItemsSource="{Binding RecommendChips}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                       <StackPanel Orientation="Horizontal" Spacing="6" />
@@ -240,7 +240,7 @@
                     <DataTemplate x:DataType="vm:CategoryChipViewModel">
                       <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
                                   Classes.chipdim="{Binding !IsCurrent}"
-                                  Command="{Binding $parent[UserControl].DataContext.ApplyToplistCommand}"
+                                  Command="{Binding $parent[UserControl].DataContext.ApplyRecommendCommand}"
                                   CommandParameter="{Binding Key}" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
