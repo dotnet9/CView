@@ -5,7 +5,11 @@
       "name": "iptv-org 音乐台",
       "kind": "m3u",
       "url": "https://iptv-org.github.io/iptv/categories/music.m3u",
-      "note": "iptv-org 音乐类直播流聚合;含音乐电视与电台流"
+      "note": "iptv-org 音乐类直播流聚合;含音乐电视与电台流",
+      "nameByLang": {
+        "zh": "iptv-org 音乐台",
+        "en": "iptv-org Music TV"
+      }
     },
     {
       "name": "RadioBrowser Community Radio",
@@ -27,55 +31,91 @@
       "url": "https://music-api.gdstudio.xyz/api.php",
       "source": "netease",
       "br": 999,
-      "note": "GD音乐台聚合音源(实测可用:网易云/JOOX/B站);在线搜歌,默认网易云;br=999 自动取最高码率(无损 FLAC)"
+      "note": "GD音乐台聚合音源(实测可用:网易云/JOOX/B站);在线搜歌,默认网易云;br=999 自动取最高码率(无损 FLAC)",
+      "nameByLang": {
+        "zh": "GD音乐台",
+        "en": "GD Music Station"
+      }
     },
     {
       "name": "Pop 流行电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/Pop.m3u",
-      "note": "junguler 社区电台库·流行(GitHub Pages 直连)"
+      "note": "junguler 社区电台库·流行(GitHub Pages 直连)",
+      "nameByLang": {
+        "zh": "Pop 流行电台",
+        "en": "Pop Radio"
+      }
     },
     {
       "name": "Rock 摇滚电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/Rock.m3u",
-      "note": "junguler 社区电台库·摇滚"
+      "note": "junguler 社区电台库·摇滚",
+      "nameByLang": {
+        "zh": "Rock 摇滚电台",
+        "en": "Rock Radio"
+      }
     },
     {
       "name": "Jazz 爵士电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/jazz.m3u",
-      "note": "junguler 社区电台库·爵士"
+      "note": "junguler 社区电台库·爵士",
+      "nameByLang": {
+        "zh": "Jazz 爵士电台",
+        "en": "Jazz Radio"
+      }
     },
     {
       "name": "Electronic 电子电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/electronic.m3u",
-      "note": "junguler 社区电台库·电子"
+      "note": "junguler 社区电台库·电子",
+      "nameByLang": {
+        "zh": "Electronic 电子电台",
+        "en": "Electronic Radio"
+      }
     },
     {
       "name": "Chill 氛围电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/chill.m3u",
-      "note": "junguler 社区电台库·氛围/放松"
+      "note": "junguler 社区电台库·氛围/放松",
+      "nameByLang": {
+        "zh": "Chill 氛围电台",
+        "en": "Chill Radio"
+      }
     },
     {
       "name": "Classical 古典电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/classical.m3u",
-      "note": "junguler 社区电台库·古典"
+      "note": "junguler 社区电台库·古典",
+      "nameByLang": {
+        "zh": "Classical 古典电台",
+        "en": "Classical Radio"
+      }
     },
     {
       "name": "80s 八零年代电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/80s.m3u",
-      "note": "junguler 社区电台库·80s 年代"
+      "note": "junguler 社区电台库·80s 年代",
+      "nameByLang": {
+        "zh": "80s 八零年代电台",
+        "en": "80s Radio"
+      }
     },
     {
       "name": "90s 九零年代电台",
       "kind": "m3u",
       "url": "https://junguler.github.io/m3u-radio-music-playlists/internet-radio/90s.m3u",
-      "note": "junguler 社区电台库·90s 年代"
+      "note": "junguler 社区电台库·90s 年代",
+      "nameByLang": {
+        "zh": "90s 九零年代电台",
+        "en": "90s Radio"
+      }
     },
     {
       "name": "自建聚合音源(Music-Api)",
@@ -83,7 +123,11 @@
       "url": "http://127.0.0.1:8802",
       "origin": "cmusic",
       "quality": "standard",
-      "note": "自建 Music-Api 实例(Docker/Node)聚合网易云/QQ/酷狗/百度;URL 指向自部署地址"
+      "note": "自建 Music-Api 实例(Docker/Node)聚合网易云/QQ/酷狗/百度;URL 指向自部署地址",
+      "nameByLang": {
+        "zh": "自建聚合音源(Music-Api)",
+        "en": "Self-hosted Music-Api"
+      }
     }
   ]
 }
