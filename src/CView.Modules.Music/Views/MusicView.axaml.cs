@@ -171,6 +171,51 @@ public partial class MusicView : UserControl
             _ = vm.SearchOnlineCommand.ExecuteAsync(null);
         }
     }
+
+    /// <summary>搜索历史浮层:代码装填芯片(Popup 跨视觉树边界,与「⋯」菜单同法不经绑定)。</summary>
+    private void OnHistoryClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm)
+        {
+            return;
+        }
+
+        HistoryChips.Items.Clear();
+        foreach (var keyword in vm.GetSearchHistory())
+        {
+            var captured = keyword;
+            HistoryChips.Items.Add(new TKCode.Arc.Button
+            {
+                Content = captured,
+                Variant = TKCode.Arc.ButtonVariant.Secondary,
+                Height = 28,
+                Margin = new Avalonia.Thickness(0, 0, 6, 6),
+                Command = new ActionCommand(() => _ = ApplyHistoryKeywordAsync(vm, captured)),
+            });
+        }
+
+        HistoryPopup.IsOpen = HistoryChips.Items.Count > 0;
+    }
+
+    /// <summary>点历史词:收浮层并直接搜。</summary>
+    private async Task ApplyHistoryKeywordAsync(MusicViewModel vm, string keyword)
+    {
+        HistoryPopup.IsOpen = false;
+        await vm.ApplyOnlineSearchAsync(keyword);
+    }
+
+    /// <summary>清空搜索历史:落库清空并收浮层。</summary>
+    private void OnClearHistoryClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm)
+        {
+            return;
+        }
+
+        vm.ClearSearchHistory();
+        HistoryChips.Items.Clear();
+        HistoryPopup.IsOpen = false;
+    }
     /// <summary>导出当前曲目列表为 M3U 歌单(M47;SaveFilePicker 先例对齐 TVView)。</summary>
     private async void OnExportPlaylistClicked(object? sender, RoutedEventArgs e)
     {

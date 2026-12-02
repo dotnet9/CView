@@ -64,6 +64,7 @@ public static class Language
         public const string ExportEmpty = "Localization.CView_Music.Status.ExportEmpty";
         public const string FavOffFormat = "Localization.CView_Music.Status.FavOffFormat";
         public const string FavOnFormat = "Localization.CView_Music.Status.FavOnFormat";
+        public const string HistoryCleared = "Localization.CView_Music.Status.HistoryCleared";
         public const string Initial = "Localization.CView_Music.Status.Initial";
         public const string ListFormat = "Localization.CView_Music.Status.ListFormat";
         public const string OnlineKeywordRequired = "Localization.CView_Music.Status.OnlineKeywordRequired";
@@ -103,6 +104,7 @@ public static class Language
         public const string AddToPlaylist = "Localization.CView_Music.View.AddToPlaylist";
         public const string AllStations = "Localization.CView_Music.View.AllStations";
         public const string Cancel = "Localization.CView_Music.View.Cancel";
+        public const string ClearHistory = "Localization.CView_Music.View.ClearHistory";
         public const string CreatePlaylist = "Localization.CView_Music.View.CreatePlaylist";
         public const string DeletePlaylist = "Localization.CView_Music.View.DeletePlaylist";
         public const string EmptyHint = "Localization.CView_Music.View.EmptyHint";
@@ -119,6 +121,7 @@ public static class Language
         public const string PlaylistEmptyHint = "Localization.CView_Music.View.PlaylistEmptyHint";
         public const string RefreshSources = "Localization.CView_Music.View.RefreshSources";
         public const string RemoveFromPlaylistRow = "Localization.CView_Music.View.RemoveFromPlaylistRow";
+        public const string SearchHistory = "Localization.CView_Music.View.SearchHistory";
         public const string SearchOnline = "Localization.CView_Music.View.SearchOnline";
         public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";
         public const string SourceNamePlaceholder = "Localization.CView_Music.View.SourceNamePlaceholder";

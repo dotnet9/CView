@@ -320,6 +320,7 @@ public partial class MusicViewModel : ObservableObject
             SyncRecommendChipSelection();
             OnPropertyChanged(nameof(ShowOnlineEmpty));
             OnPropertyChanged(nameof(ShowOnlineWelcome));
+            _db.AddSearchHistory(keyword); // QQ 音乐式搜索历史:成功一次记一条。
             StatusLine = Tr.F(Lang.Status.OnlineSearchDoneFormat, OnlineSongs.Count);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException
@@ -345,6 +346,25 @@ public partial class MusicViewModel : ObservableObject
         _ = _nowPlaying.PlayQueueAsync(_onlineItems, index);
         StatusLine = Tr.F(Lang.Status.PlayingFormat, row.Name, row.Artist);
         return Task.CompletedTask;
+    }
+
+    // —— 搜索历史(QQ 音乐式:在线搜歌框旁时钟钮展开历史浮层;存取在 app_kv) ——
+
+    /// <summary>搜索历史读库(浮层装填)。</summary>
+    public IReadOnlyList<string> GetSearchHistory() => _db.GetSearchHistory();
+
+    /// <summary>清空搜索历史(浮层清空钮)。</summary>
+    public void ClearSearchHistory()
+    {
+        _db.ClearSearchHistory();
+        StatusLine = Tr.R(Lang.Status.HistoryCleared);
+    }
+
+    /// <summary>按历史词直接搜:填词并走同一搜索管线。</summary>
+    public async Task ApplyOnlineSearchAsync(string keyword)
+    {
+        OnlineSearchText = keyword;
+        await SearchOnlineAsync();
     }
 
     /// <summary>在线歌曲行封面解析:按歌曲 pic_id 取直链(行内懒加载用;失败返回 null 走占位)。</summary>

@@ -128,6 +128,10 @@ public sealed class MusicDatabase
                     source_id INTEGER NOT NULL DEFAULT 0,
                     favorite  INTEGER NOT NULL DEFAULT 0
                 );
+                CREATE TABLE IF NOT EXISTS app_kv (
+                    key   TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
                 """;
             command.ExecuteNonQuery();
 
@@ -473,6 +477,86 @@ public sealed class MusicDatabase
             "SELECT * FROM tracks WHERE last_played > 0 ORDER BY last_played DESC LIMIT $limit";
         command.Parameters.AddWithValue("$limit", limit);
         return ReadTracks(command);
+    }
+
+    // —— 搜索历史(app_kv 单行 JSON 数组;QQ 音乐式搜索历史,在线搜歌用) ——
+
+    private const string SearchHistoryKey = "music.search_history";
+
+    /// <summary>搜索历史(最新在前,去重,上限 10)。</summary>
+    public IReadOnlyList<string> GetSearchHistory()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT value FROM app_kv WHERE key = $key";
+            command.Parameters.AddWithValue("$key", SearchHistoryKey);
+            var raw = command.ExecuteScalar() as string;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return [];
+            }
+
+            try
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(raw);
+                return document.RootElement.EnumerateArray()
+                    .Select(e => e.GetString() ?? string.Empty)
+                    .Where(s => s.Length > 0)
+                    .ToList();
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return []; // 坏数据当无历史,下次写入即覆盖。
+            }
+        }
+    }
+
+    /// <summary>记一条搜索历史:去重置顶,超限截尾。</summary>
+    public void AddSearchHistory(string keyword)
+    {
+        var trimmed = keyword.Trim();
+        if (trimmed.Length == 0)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            var history = GetSearchHistory().ToList();
+            history.RemoveAll(h => string.Equals(h, trimmed, StringComparison.OrdinalIgnoreCase));
+            history.Insert(0, trimmed);
+            if (history.Count > 10)
+            {
+                history = history.Take(10).ToList();
+            }
+
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                INSERT INTO app_kv(key, value) VALUES ($key, $value)
+                ON CONFLICT(key) DO UPDATE SET value = $value
+                """;
+            command.Parameters.AddWithValue("$key", SearchHistoryKey);
+            command.Parameters.AddWithValue("$value",
+                System.Text.Json.JsonSerializer.Serialize(history));
+            command.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>清空搜索历史。</summary>
+    public void ClearSearchHistory()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM app_kv WHERE key = $key";
+            command.Parameters.AddWithValue("$key", SearchHistoryKey);
+            command.ExecuteNonQuery();
+        }
     }
 
     public (bool Favorite, int Changed) SetTracksFavorite(IReadOnlyList<string> filePaths, bool favorite)

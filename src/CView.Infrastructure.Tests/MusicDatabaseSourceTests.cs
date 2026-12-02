@@ -102,4 +102,28 @@ public sealed class MusicDatabaseSourceTests : IDisposable
         Assert.Equal("Pop FM", stations[0].Name);
         Assert.DoesNotContain(db.GetSources(), s => s.Id == gone.Id);
     }
+
+    [Fact]
+    public void SearchHistory_DedupesTrimsAndClears()
+    {
+        var db = new MusicDatabase(_path);
+        Assert.Empty(db.GetSearchHistory());
+
+        db.AddSearchHistory("周杰伦");
+        db.AddSearchHistory("林俊杰");
+        db.AddSearchHistory(" 周杰伦 "); // 去重置顶(去首尾空白)。
+        var history = db.GetSearchHistory();
+        Assert.Equal(2, history.Count);
+        Assert.Equal("周杰伦", history[0]);
+
+        for (var i = 0; i < 12; i++)
+        {
+            db.AddSearchHistory($"词{i}");
+        }
+
+        Assert.Equal(10, db.GetSearchHistory().Count); // 超限截尾。
+
+        db.ClearSearchHistory();
+        Assert.Empty(db.GetSearchHistory());
+    }
 }
