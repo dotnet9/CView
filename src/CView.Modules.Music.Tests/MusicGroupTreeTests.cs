@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CView.Modules.Music.Tests;
 
-/// <summary>侧栏源树:分组子项数据、点组过滤右侧、清选中清组过滤、标题三态。</summary>
+/// <summary>侧栏源导航与分组过滤:源扁平列表、右栏分组芯片(归一化组名)、点组过滤、标题三态。</summary>
 public sealed class MusicGroupTreeTests : IDisposable
 {
     private readonly string _dir;
@@ -97,5 +97,53 @@ public sealed class MusicGroupTreeTests : IDisposable
         Assert.Equal("iptv-org", _vm.SelectedSource?.Source.Name); // 源 1 被选中
         Assert.Single(_vm.Stations);
         Assert.Equal("Religious", _vm.GroupFilter); // 组过滤生效
+    }
+
+    [Fact]
+    public void NormalizeGroupKey_TakesFirstSegmentOfCompoundTags()
+    {
+        // iptv-org 组名是分号串:过滤与芯片都按首段归一化。
+        Assert.Equal("Entertainment", MusicViewModel.NormalizeGroupKey("Entertainment;Music"));
+        Assert.Equal("Music", MusicViewModel.NormalizeGroupKey("Music"));
+        Assert.Equal("未分组", MusicViewModel.NormalizeGroupKey(null));
+        Assert.Equal("未分组", MusicViewModel.NormalizeGroupKey(" ; ;"));
+    }
+
+    [Fact]
+    public async Task GroupChips_PopulateNormalized_OnSourceSelected_AndFilter()
+    {
+        var sourceId = _vm.Sources.First(s => s.Source.Name == "iptv-org").Source.Id;
+        _vm.OpenSourceById(sourceId);
+
+        Assert.True(_vm.HasGroupChips);
+        var chips = _vm.GroupChips.Select(c => c.Key).ToList();
+        Assert.Equal("all", chips[0]);
+        Assert.Contains("Music", chips);
+        Assert.Contains("Religious", chips);
+
+        await _vm.ApplyGroupFilterCommand.ExecuteAsync("Religious");
+        Assert.Equal("Religious", _vm.GroupFilter);
+        Assert.Single(_vm.Stations);
+        Assert.True(_vm.GroupChips.Single(c => c.Key == "Religious").IsCurrent);
+        Assert.Contains("Religious", _vm.RadioTitle); // 标题三态:源名 · 分组
+
+        await _vm.ApplyGroupFilterCommand.ExecuteAsync("all");
+        Assert.Null(_vm.GroupFilter);
+        Assert.Equal(3, _vm.Stations.Count);
+        Assert.True(_vm.GroupChips.Single(c => c.Key == "all").IsCurrent);
+    }
+
+    [Fact]
+    public async Task GroupChips_HiddenForAllStations_AndSearchKindSources()
+    {
+        _vm.ClearSourceSelection(); // 全部电台态
+        Assert.False(_vm.HasGroupChips);
+        Assert.Empty(_vm.GroupChips);
+
+        var gd = _db.AddSource("GD", "http://gd.example/api.php", "gdmusic");
+        await _vm.ReloadAsync();
+        _vm.OpenSourceById(gd.Id); // 搜歌源:无分组芯片
+        Assert.True(_vm.IsSearchKindSource);
+        Assert.False(_vm.HasGroupChips);
     }
 }

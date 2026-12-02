@@ -394,6 +394,7 @@ public partial class MusicViewModel : ObservableObject
             _groupFilter = value;
             OnPropertyChanged(nameof(GroupFilter));
             OnPropertyChanged(nameof(RadioTitle));
+            SyncGroupChipSelection();
         }
     }
 
@@ -401,6 +402,69 @@ public partial class MusicViewModel : ObservableObject
 
     private long? _pendingGroupId;
     private string? _pendingGroup;
+
+    /// <summary>组名归一化:iptv-org 等源组名是分号串("Entertainment;Music"),取首段作展示与过滤键。</summary>
+    public static string NormalizeGroupKey(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group))
+        {
+            return "未分组";
+        }
+
+        var first = group.Split(';')[0].Trim();
+        return first.Length == 0 ? "未分组" : first;
+    }
+
+    /// <summary>右栏分组芯片(选中站点源后出现:全部 + 该源分组);null 键 = 全部。</summary>
+    public ObservableCollection<CategoryChipViewModel> GroupChips { get; } = [];
+
+    /// <summary>分组芯片行可见性(选中站点源才出;搜歌源/全部电台不显示)。</summary>
+    public bool HasGroupChips => SelectedSource is not null && !IsSearchKindSource && GroupChips.Count > 0;
+
+    /// <summary>分组芯片点击:按归一化组键过滤右侧站点(null/空 = 该源全部)。</summary>
+    [RelayCommand]
+    private async Task ApplyGroupFilter(string? key)
+    {
+        GroupFilter = string.IsNullOrEmpty(key) || key == "all" ? null : key;
+        SyncGroupChipSelection();
+        await ReloadAsync();
+    }
+
+    private void SyncGroupChipSelection()
+    {
+        foreach (var chip in GroupChips)
+        {
+            chip.IsCurrent = chip.Key == "all"
+                ? GroupFilter is null
+                : chip.Key == GroupFilter;
+        }
+    }
+
+    /// <summary>选中源变化后重建分组芯片(该源站点按归一化组聚合,组数上限 40,站点数降序)。</summary>
+    private void RebuildGroupChips()
+    {
+        GroupChips.Clear();
+        var sourceId = SelectedSource?.Source.Id;
+        if (sourceId is null || IsSearchKindSource)
+        {
+            OnPropertyChanged(nameof(HasGroupChips));
+            return;
+        }
+
+        GroupChips.Add(new CategoryChipViewModel("all", Tr.R(Lang.Category.All)));
+        foreach (var group in _db.GetStations()
+            .Where(s => s.SourceId == sourceId)
+            .GroupBy(s => NormalizeGroupKey(s.Group))
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Take(40))
+        {
+            GroupChips.Add(new CategoryChipViewModel(group.Key, group.Key));
+        }
+
+        SyncGroupChipSelection();
+        OnPropertyChanged(nameof(HasGroupChips));
+    }
 
     /// <summary>侧栏树点分组:选中源 + 按组过滤右侧站点列表。</summary>
     public void OpenSourceGroup(long id, string group)
@@ -482,6 +546,7 @@ public partial class MusicViewModel : ObservableObject
         HasSearchedOnline = false;
         OnPropertyChanged(nameof(SelectedSource));
         OnPropertyChanged(nameof(IsSearchKindSource));
+        OnPropertyChanged(nameof(HasGroupChips));
         OnPropertyChanged(nameof(ShowOnlineEmpty));
         OnPropertyChanged(nameof(ShowOnlineWelcome));
         OnPropertyChanged(nameof(SelectedSourceName));
@@ -645,7 +710,7 @@ public partial class MusicViewModel : ObservableObject
             case CategoryRadio:
                 foreach (var station in _db.GetStations()
                     .Where(s => (SelectedSource is null || s.SourceId == SelectedSource.Source.Id)
-                        && (GroupFilter is null || s.Group == GroupFilter)
+                        && (GroupFilter is null || NormalizeGroupKey(s.Group) == GroupFilter)
                         && (search.Length == 0
                         || s.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
                         || s.Group.Contains(search, StringComparison.OrdinalIgnoreCase))))
@@ -670,6 +735,8 @@ public partial class MusicViewModel : ObservableObject
                 {
                     SyncSourceSelection();
                 }
+
+                RebuildGroupChips();
 
                 // 侧栏在线源直达:重载完成后按 pending id 选中(带组则同时应用过滤)。
                 if (_pendingSourceId is { } pid)
