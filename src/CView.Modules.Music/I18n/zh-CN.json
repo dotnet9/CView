@@ -109,6 +109,11 @@
         "RemoveFromQueue": "从队列移除",
         "PlayNow": "立即播放",
         "DeskLyrics": "桌面歌词"
+      },
+      "Sidebar": {
+        "LocalMusic": "本地音乐",
+        "SwitchFolder": "切换音乐文件夹",
+        "SourcesSection": "在线源"
       }
     }
   }

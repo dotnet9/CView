@@ -349,6 +349,35 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>回「全部电台」:清除源选中,站点墙恢复全源聚合。</summary>
     public void ClearSourceSelection() => SelectedSource = null;
 
+    /// <summary>源表变化(添加/删除源)通知:产品外壳据它重建侧栏源导航。</summary>
+    public event EventHandler? SourcesChanged;
+
+    private void RaiseSourcesChanged() => SourcesChanged?.Invoke(this, EventArgs.Empty);
+
+    private long? _pendingSourceId;
+
+    /// <summary>侧栏在线源点击:直达该源资源(跨组先切电台组,重载后按 id 选中)。</summary>
+    public void OpenSourceById(long id)
+    {
+        if (Category != CategoryRadio)
+        {
+            _pendingSourceId = id;
+            Category = CategoryRadio;
+            return;
+        }
+
+        SelectSourceById(id);
+    }
+
+    private void SelectSourceById(long id)
+    {
+        var row = Sources.FirstOrDefault(s => s.Source.Id == id);
+        if (row is not null)
+        {
+            SelectSource(row);
+        }
+    }
+
     /// <summary>「全部电台」行选中态(未选任何源)。</summary>
     public bool IsAllStationsSelected => SelectedSource is null;
 
@@ -548,6 +577,13 @@ public partial class MusicViewModel : ObservableObject
                 else
                 {
                     SyncSourceSelection();
+                }
+
+                // 侧栏在线源直达:重载完成后按 pending id 选中。
+                if (_pendingSourceId is { } pid)
+                {
+                    _pendingSourceId = null;
+                    SelectSourceById(pid);
                 }
 
                 StatusLine = Tr.F(Lang.Status.RadioFormat, Stations.Count, Sources.Count);
@@ -775,6 +811,7 @@ public partial class MusicViewModel : ObservableObject
         try
         {
             var source = _db.AddSource(config.Name, config.Url, config.Kind, config.EncodeParams());
+            RaiseSourcesChanged();
             var added = await PullSourceAsync(source);
             // 先重载再写状态:ReloadAsync 会覆盖状态行,添加结果要最后落。
             await ReloadAsync();
@@ -921,6 +958,7 @@ public partial class MusicViewModel : ObservableObject
     {
         _db.RemoveSource(row.Source.Id);
         Sources.Remove(row);
+        RaiseSourcesChanged();
         StatusLine = Tr.F(Lang.Status.SourceRemovedFormat, row.Source.Name);
         if (ReferenceEquals(SelectedSource, row))
         {

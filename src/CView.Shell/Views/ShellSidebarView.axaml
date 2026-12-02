@@ -110,11 +110,11 @@
           <!-- 当前图库卡(CView SidebarView 963-1056 行语义) -->
           <Border Classes="panelcard" Padding="10,8" Margin="0,2,0,0">
             <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-              <lucide:LucideIcon Grid.Row="0" Grid.Column="0" Kind="Images" Size="16"
+              <lucide:LucideIcon Grid.Row="0" Grid.Column="0" Kind="{Binding LibraryCardIcon, Converter={StaticResource LucideKind}}" Size="16"
                                  Foreground="{DynamicResource CViewModeGallery}"
                                  VerticalAlignment="Center" />
               <TextBlock Grid.Row="0" Grid.Column="1" Margin="8,0,0,0"
-                         Text="{Binding LibraryLabel}"
+                         Text="{Binding LibraryCardTitle}"
                          FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                          VerticalAlignment="Center"
                          Foreground="{arc:ArcDesignTokenResource Foreground}"
@@ -130,7 +130,7 @@
                       Click="OnChooseLibraryClicked">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <lucide:LucideIcon Kind="FolderOpen" Size="14" />
-                  <TextBlock Text="{codewf:I18n Localization.CView_Shell.Sidebar.ChooseLibrary}" />
+                  <TextBlock Text="{Binding ChooseLibraryLabel}" />
                 </StackPanel>
               </Button>
             </Grid>

@@ -109,6 +109,11 @@
         "RemoveFromQueue": "Remove from queue",
         "PlayNow": "Play now",
         "DeskLyrics": "Desktop lyrics"
+      },
+      "Sidebar": {
+        "LocalMusic": "Local Music",
+        "SwitchFolder": "Switch music folder",
+        "SourcesSection": "Online sources"
       }
     }
   }

@@ -5,6 +5,8 @@ using CView.Shell.ViewModels;
 using CommunityToolkit.Mvvm.Input;
 using ShellLang = CView.Shell.Localization.Language;
 using ShellTr = CView.Shell.Localization.Tr;
+using MusicLang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.ViewModels;
 
@@ -45,15 +47,64 @@ public partial class MusicAppViewModel : ShellViewModel
             CView.Infrastructure.Intelligence.AiToolModule.Music,
         };
 
-    /// <summary>CMusic 侧栏:媒体(音乐)分区 + 更多。</summary>
-    protected override List<ShellNavItem> BuildNavItems() =>
-    [
-        new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeTv"),
-        new("music", ShellTr.R(ShellLang.Nav.Music), "Music"),
-        new("welcome", ShellTr.R(ShellLang.Nav.Welcome), "DoorOpen", isSub: true),
-        new("rescan", ShellTr.R(ShellLang.Nav.Rescan), "RefreshCw", isSub: true),
-        ..base.BuildNavItems(),
-    ];
+    /// <summary>
+    /// CMusic 侧栏 = 音乐源导航:本地音乐 + 在线源(库源表动态生成,点源直达其资源)
+    /// + 库操作 + 更多(AI/设置)。
+    /// </summary>
+    protected override List<ShellNavItem> BuildNavItems()
+    {
+        var items = new List<ShellNavItem>
+        {
+            new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeTv"),
+            new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "Music"),
+            new("welcome", ShellTr.R(ShellLang.Nav.Welcome), "DoorOpen", isSub: true),
+            new("rescan", ShellTr.R(ShellLang.Nav.Rescan), "RefreshCw", isSub: true),
+        };
+
+        if (_session is { } session)
+        {
+            var sources = session.Music.GetSources();
+            if (sources.Count > 0)
+            {
+                items.Add(new("", Tr.R(MusicLang.Sidebar.SourcesSection), "", isSection: true, accent: "CViewModeTv"));
+                foreach (var source in sources)
+                {
+                    items.Add(new ShellNavItem($"action:source:{source.Id}", source.Name,
+                        SourceIcon(source.Kind), isSub: true));
+                }
+            }
+        }
+
+        items.AddRange(base.BuildNavItems());
+        return items;
+    }
+
+    /// <summary>在线源图标:电台类 Radio,搜歌类 Globe。</summary>
+    private static string SourceIcon(string kind) =>
+        kind is "gdmusic" or "musicapi" ? "Globe" : "Radio";
+
+    /// <summary>侧栏源项点击(action:source:{id}):进音乐页并直达该源资源。</summary>
+    public override void RunSidebarAction(string action)
+    {
+        if (action.StartsWith("source:", StringComparison.Ordinal)
+            && long.TryParse(action["source:".Length..], out var id))
+        {
+            _ = OpenMusicSourceAsync(id);
+        }
+    }
+
+    private async Task OpenMusicSourceAsync(long id)
+    {
+        await NavigateToAsync("music");
+        MusicModule?.OpenSourceById(id);
+    }
+
+    /// <summary>侧栏顶部库卡:显示「本地音乐」而非完整路径(路径悬停可见)。</summary>
+    public override string LibraryCardTitle => Tr.R(MusicLang.Sidebar.LocalMusic);
+
+    public override string LibraryCardIcon => "LibraryBig";
+
+    public override string ChooseLibraryLabel => Tr.R(MusicLang.Sidebar.SwitchFolder);
 
     /// <summary>模块随库重建:播放中心 + 音乐库 + AI(工具面 = 音乐)。</summary>
     protected override void ConstructModules()
@@ -66,6 +117,7 @@ public partial class MusicAppViewModel : ShellViewModel
             playFile: PlayFile, music: session.Music);
         _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
+        MusicModule.SourcesChanged += (_, _) => RebuildNavItems();
         OnPropertyChanged(nameof(MusicModule));
         OnPropertyChanged(nameof(AiModule));
         OnPropertyChanged(nameof(NowPlaying));

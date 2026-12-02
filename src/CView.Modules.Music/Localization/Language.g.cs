@@ -43,6 +43,12 @@ public static class Language
         public const string Rescan = "Localization.CView_Music.Settings.Rescan";
         public const string Title = "Localization.CView_Music.Settings.Title";
     }
+    public static class Sidebar
+    {
+        public const string LocalMusic = "Localization.CView_Music.Sidebar.LocalMusic";
+        public const string SourcesSection = "Localization.CView_Music.Sidebar.SourcesSection";
+        public const string SwitchFolder = "Localization.CView_Music.Sidebar.SwitchFolder";
+    }
     public static class Status
     {
         public const string AddedToPlaylistFormat = "Localization.CView_Music.Status.AddedToPlaylistFormat";

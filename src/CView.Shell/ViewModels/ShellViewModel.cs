@@ -361,6 +361,12 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>当前库根目录(设置页展示)。</summary>
     public string? LibraryPath => _session?.PhotoRoot;
 
+    /// <summary>侧栏顶部库卡主行(产品可覆写;音乐产品显示「本地音乐」而非完整路径)。</summary>
+    public virtual string LibraryCardTitle => LibraryLabel;
+
+    /// <summary>侧栏顶部库卡图标(Lucide kind;产品可覆写)。</summary>
+    public virtual string LibraryCardIcon => "Images";
+
     /// <summary>侧栏图库卡标题;未开库走资源兜底文案。</summary>
     public string LibraryLabel => string.IsNullOrWhiteSpace(LibraryPath)
         ? Tr.R(Lang.Sidebar.LibraryEmpty)
