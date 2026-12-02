@@ -107,6 +107,7 @@ public partial class NowPlayingViewModel : ObservableObject
         var saved = settings.Load();
         Mode = ParseMode(saved.MusicPlayMode);
         Volume = Math.Clamp(saved.Volume, 0.0, 1.0);
+        ShowDeskLyrics = saved.DeskLyricsEnabled;
     }
 
     /// <summary>播放队列(顺序 = 播放顺序;随机模式下由洗牌序列决定游标)。</summary>
@@ -119,6 +120,18 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>播放页展开态(点底部条向上展开)。</summary>
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
+
+    /// <summary>桌面歌词开关(持久化;悬浮窗由产品宿主按此开关挂/摘)。</summary>
+    [ObservableProperty]
+    public partial bool ShowDeskLyrics { get; set; }
+
+    /// <summary>桌面歌词当前行(无歌词/无会话为空串=窗体自适应隐藏)。</summary>
+    [ObservableProperty]
+    public partial string DeskLyricsLine { get; private set; } = string.Empty;
+
+    /// <summary>桌面歌词下一行(弱化显示)。</summary>
+    [ObservableProperty]
+    public partial string DeskLyricsNextLine { get; private set; } = string.Empty;
 
     /// <summary>队列当前位置(无 -1)。</summary>
     [ObservableProperty]
@@ -141,6 +154,9 @@ public partial class NowPlayingViewModel : ObservableObject
     public partial Avalonia.Media.Imaging.Bitmap? CoverImage { get; private set; }
 
     public bool HasSession => Session is not null;
+
+    /// <summary>设置存取(悬浮窗位置记忆等旁路读写)。</summary>
+    public SettingsStore Settings => _settings;
 
     /// <summary>当前播放条目(封面/歌名/歌手显示用;无则 null)。</summary>
     public NowPlayingItem? CurrentItem =>
@@ -180,6 +196,12 @@ public partial class NowPlayingViewModel : ObservableObject
             session.Volume = value;
         }
 
+        SaveSettings();
+    }
+
+    partial void OnShowDeskLyricsChanged(bool value)
+    {
+        UpdateDeskLyrics();
         SaveSettings();
     }
 
@@ -275,6 +297,60 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>静音切换(转发当前会话;静音态随会话,音量值单独持久化)。</summary>
     [RelayCommand]
     private void ToggleMute() => Session?.ToggleMuteCommand.Execute(null);
+
+    /// <summary>桌面歌词开关。</summary>
+    [RelayCommand]
+    private void ToggleDeskLyrics() => ShowDeskLyrics = !ShowDeskLyrics;
+
+    private PlayerViewModel? _hookedForLyrics;
+
+    /// <summary>挂当前会话的歌词推进:逐拍刷新桌面歌词两行文本(换会话退订旧的)。</summary>
+    private void HookDeskLyrics(PlayerViewModel? player)
+    {
+        if (ReferenceEquals(_hookedForLyrics, player))
+        {
+            return;
+        }
+
+        if (_hookedForLyrics is { } old)
+        {
+            old.PropertyChanged -= OnSessionLyricPropertyChanged;
+        }
+
+        _hookedForLyrics = player;
+        if (player is not null)
+        {
+            player.PropertyChanged += OnSessionLyricPropertyChanged;
+        }
+    }
+
+    private void OnSessionLyricPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlayerViewModel.LyricCurrentIndex))
+        {
+            UpdateDeskLyrics();
+        }
+    }
+
+    /// <summary>按当前会话歌词行刷新桌面歌词(无会话/无歌词清空)。</summary>
+    private void UpdateDeskLyrics()
+    {
+        var session = Session;
+        if (session is null || session.LyricLines.Count == 0)
+        {
+            DeskLyricsLine = string.Empty;
+            DeskLyricsNextLine = string.Empty;
+            return;
+        }
+
+        var index = session.LyricCurrentIndex;
+        DeskLyricsLine = index >= 0 && index < session.LyricLines.Count
+            ? session.LyricLines[index].Text
+            : string.Empty;
+        DeskLyricsNextLine = index + 1 >= 0 && index + 1 < session.LyricLines.Count
+            ? session.LyricLines[index + 1].Text
+            : string.Empty;
+    }
 
     // —— 内部:统一入口 ——
 
@@ -505,6 +581,8 @@ public partial class NowPlayingViewModel : ObservableObject
         _current = player;
         Session = player;
         EnsureTicker();
+        HookDeskLyrics(player);
+        UpdateDeskLyrics();
         player.RefreshFromPlayer();
     }
 
@@ -563,7 +641,12 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         try
         {
-            _settings.Save(_settings.Load() with { Volume = Volume, MusicPlayMode = ModeKey(Mode) });
+            _settings.Save(_settings.Load() with
+            {
+                Volume = Volume,
+                MusicPlayMode = ModeKey(Mode),
+                DeskLyricsEnabled = ShowDeskLyrics,
+            });
         }
         catch (Exception)
         {

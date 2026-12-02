@@ -16,6 +16,7 @@ public static class Language
     public static class Player
     {
         public const string CollapsePlayer = "Localization.CView_Music.Player.CollapsePlayer";
+        public const string DeskLyrics = "Localization.CView_Music.Player.DeskLyrics";
         public const string ExpandPlayer = "Localization.CView_Music.Player.ExpandPlayer";
         public const string ModeLoop = "Localization.CView_Music.Player.ModeLoop";
         public const string ModeOneLoop = "Localization.CView_Music.Player.ModeOneLoop";

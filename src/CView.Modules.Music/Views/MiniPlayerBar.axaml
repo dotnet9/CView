@@ -69,6 +69,10 @@
       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
         <arc:Button Content="{Binding ModeGlyph}" Variant="Ghost" Size="Small"
                     Command="{Binding CycleModeCommand}" ToolTip.Tip="{Binding ModeTip}" />
+        <arc:Button Content="词" Variant="Ghost" Size="Small"
+                    Classes.chipdim="{Binding !ShowDeskLyrics}"
+                    Command="{Binding ToggleDeskLyricsCommand}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.DeskLyrics}" />
         <arc:Button Content="{Binding Session.MuteLabel}" Variant="Ghost" Size="Small"
                     Command="{Binding ToggleMuteCommand}"
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.MuteTip}" />

@@ -104,7 +104,8 @@
         "VolumeTip": "音量",
         "MuteTip": "静音",
         "RemoveFromQueue": "从队列移除",
-        "PlayNow": "立即播放"
+        "PlayNow": "立即播放",
+        "DeskLyrics": "桌面歌词"
       }
     }
   }

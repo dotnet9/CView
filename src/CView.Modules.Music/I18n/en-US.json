@@ -104,7 +104,8 @@
         "VolumeTip": "Volume",
         "MuteTip": "Mute",
         "RemoveFromQueue": "Remove from queue",
-        "PlayNow": "Play now"
+        "PlayNow": "Play now",
+        "DeskLyrics": "Desktop lyrics"
       }
     }
   }

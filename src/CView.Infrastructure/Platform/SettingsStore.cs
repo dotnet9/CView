@@ -30,7 +30,10 @@ public sealed record AppSettings(
     bool IntroAutoSkip = true,
     bool AutoNextEpisode = true,
     double Volume = 1.0,
-    string MusicPlayMode = "loop")
+    string MusicPlayMode = "loop",
+    bool DeskLyricsEnabled = false,
+    double DeskLyricsX = -1,
+    double DeskLyricsY = -1)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];

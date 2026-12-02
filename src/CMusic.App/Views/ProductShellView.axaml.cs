@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using CView.Shell.ViewModels;
 using CView.Modules.Music.ViewModels;
+using CView.Modules.Music.Views;
 using CView.Shell.Views;
 
 namespace CMusic.App.Views;
@@ -12,6 +13,7 @@ namespace CMusic.App.Views;
 public partial class ProductShellView : UserControl
 {
     private ShellViewModel Vm => (ShellViewModel)DataContext!;
+    private DeskLyricsWindow? _deskLyrics;
 
     public ProductShellView()
     {
@@ -44,8 +46,50 @@ public partial class ProductShellView : UserControl
                 // 播放器就绪收编进常驻播放条(QQ 音乐式),不再弹模态窗。
                 viewModel.PlayerReady += (_, player) => _ = viewModel.AdoptPlayerAsync(player);
                 viewModel.RequestWelcome += (_, _) => ShowWelcome();
+                // 桌面歌词:随播放中心的开关挂/摘悬浮窗(换库重建模块后重新挂钩)。
+                viewModel.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(MusicAppViewModel.NowPlaying))
+                    {
+                        HookDeskLyrics(viewModel);
+                    }
+                };
+                HookDeskLyrics(viewModel);
             }
         };
+    }
+
+    /// <summary>桌面歌词开关 ↔ 悬浮窗单例;移动端无独立窗口模型,不挂(布局专项处理)。</summary>
+    private void HookDeskLyrics(MusicAppViewModel viewModel)
+    {
+        if (viewModel.NowPlaying is not { } nowPlaying || CView.Shell.Views.AppDialogs.IsMobile)
+        {
+            return;
+        }
+
+        nowPlaying.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(NowPlayingViewModel.ShowDeskLyrics))
+            {
+                SyncDeskLyrics(nowPlaying);
+            }
+        };
+        SyncDeskLyrics(nowPlaying);
+    }
+
+    private void SyncDeskLyrics(NowPlayingViewModel nowPlaying)
+    {
+        if (nowPlaying.ShowDeskLyrics && _deskLyrics is null)
+        {
+            _deskLyrics = new DeskLyricsWindow(nowPlaying);
+            _deskLyrics.Closed += (_, _) => _deskLyrics = null;
+            _deskLyrics.Show();
+        }
+        else if (!nowPlaying.ShowDeskLyrics && _deskLyrics is not null)
+        {
+            _deskLyrics.Close();
+            _deskLyrics = null;
+        }
     }
 
     /// <summary>欢迎窗:模态;库就绪(VM.LibraryOpened)后自动关闭。</summary>
