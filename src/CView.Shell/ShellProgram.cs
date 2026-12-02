@@ -29,7 +29,7 @@ public static class ShellProgram
             // 走系统 sans-serif(否则渲染为灰条缺字方块)。Avalonia 12 的 FontFallback 用 CodepointRange。
             .With(new FontManagerOptions
             {
-                DefaultFamilyName = "Inter",
+                DefaultFamilyName = "Noto Sans CJK",
                 FontFallbacks = new[]
                 {
                     // CJK 统一表意+标点走系统 sans-serif(Inter 无中文字形,否则渲染灰条方块)。
