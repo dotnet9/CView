@@ -705,21 +705,24 @@ public partial class MusicViewModel : ObservableObject
 
     /// <summary>
     /// 页面大标题(QQ 音乐式页面语法):本地组显示「本地音乐」;电台组跟随源/分组标题;
-    /// 歌单详情显示歌单名。
+    /// 歌单详情显示歌单名;头图卡在场时让位给上下文标题(专辑/歌手名等)。
     /// </summary>
-    public string PageTitle => Category switch
-    {
-        CategoryAlbums => Tr.R(Lang.Category.Albums),
-        CategoryArtists => Tr.R(Lang.Category.Artists),
-        CategoryRadio => RadioTitle,
-        CategoryFavorites => Tr.R(Lang.Category.Favorites),
-        CategoryMostPlayed => Tr.R(Lang.Category.MostPlayed),
-        CategoryPlaylists => Tr.R(Lang.Category.Playlists),
-        var detail when detail.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal) =>
-            _db.GetPlaylists().FirstOrDefault(p => p.Id == CurrentPlaylistId)?.Name
-                ?? Tr.R(Lang.Category.Playlists),
-        _ => Tr.R(Lang.Sidebar.LocalMusic),
-    };
+    public string PageTitle =>
+        IsContextHeader && ContextTitle.Length > 0
+            ? ContextTitle
+            : Category switch
+            {
+                CategoryAlbums => Tr.R(Lang.Category.Albums),
+                CategoryArtists => Tr.R(Lang.Category.Artists),
+                CategoryRadio => RadioTitle,
+                CategoryFavorites => Tr.R(Lang.Category.Favorites),
+                CategoryMostPlayed => Tr.R(Lang.Category.MostPlayed),
+                CategoryPlaylists => Tr.R(Lang.Category.Playlists),
+                var detail when detail.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal) =>
+                    _db.GetPlaylists().FirstOrDefault(p => p.Id == CurrentPlaylistId)?.Name
+                        ?? Tr.R(Lang.Category.Playlists),
+                _ => Tr.R(Lang.Sidebar.LocalMusic),
+            };
 
     /// <summary>标题旁计数(QQ 音乐式裸数字;随重载广播)。</summary>
     public string PageCount => Category switch
@@ -730,6 +733,33 @@ public partial class MusicViewModel : ObservableObject
         CategoryPlaylists => Playlists.Count.ToString(),
         _ => Tracks.Count.ToString(),
     };
+
+    // —— 详情上下文头(QQ 音乐式:进专辑/歌手/歌单详情,页头让位给头图卡=大封面+标题+元信息) ——
+
+    [ObservableProperty]
+    public partial bool IsContextHeader { get; private set; }
+
+    [ObservableProperty]
+    public partial string ContextTitle { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ContextSubtitle { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ContextCoverPath { get; private set; }
+
+    [ObservableProperty]
+    public partial string ContextIcon { get; private set; } = "Disc3";
+
+    /// <summary>头图卡一次落位并广播;title null = 退出头图态(页头恢复常规大标题)。</summary>
+    private void SetContextHeader(string? title, string subtitle = "", string? cover = null, string icon = "Disc3")
+    {
+        IsContextHeader = title is not null;
+        ContextTitle = title ?? string.Empty;
+        ContextSubtitle = subtitle;
+        ContextCoverPath = cover;
+        ContextIcon = icon;
+    }
 
     /// <summary>标题/计数联动广播(组切换、源切换、重载后统一调用)。</summary>
     private void NotifyPageHeader()
@@ -875,6 +905,7 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(IsInPlaylistDetail));
         OnPropertyChanged(nameof(IsAllStationsSelected));
         SyncCategoryChipSelection();
+        SetContextHeader(null); // 离开专辑/歌手/歌单详情:页头恢复常规大标题。
         NotifyPageHeader();
         _ = ReloadAsync();
     }
@@ -1027,6 +1058,9 @@ public partial class MusicViewModel : ObservableObject
                     Tracks.Add(TrackRow(track));
                 }
 
+                // 头图卡(QQ 音乐歌单详情):歌单名 + 曲目数 + 封面(封面缓存有则用)。
+                SetContextHeader(playlist.Name, Tr.F(Lang.Summary.PlaylistTracks, playlist.TrackCount),
+                    NullIfEmpty(playlist.CoverPath), "ListMusic");
                 StatusLine = Tr.F(Lang.Status.PlaylistDetailFormat, playlist.Name, Tracks.Count);
                 break;
             }
@@ -1191,6 +1225,9 @@ public partial class MusicViewModel : ObservableObject
         }
 
         StatusLine = Tr.F(Lang.Status.AlbumOpenFormat, album.Album, Tracks.Count, album.Artist);
+        // 头图卡(QQ 音乐专辑详情):专辑名 + 曲数/时长 + 封面。
+        SetContextHeader(album.Album, Tr.F(Lang.Summary.AlbumTracksMinutes, Tracks.Count, album.DurationMs / 60000),
+            album.CoverPath, "Disc3");
         NotifyPageHeader(); // 专辑直达改变了 Tracks 计数(标题旁数字跟随)。
         await Task.CompletedTask;
     }
@@ -1207,6 +1244,8 @@ public partial class MusicViewModel : ObservableObject
         }
 
         StatusLine = Tr.F(Lang.Status.ArtistOpenFormat, artist.Name, Tracks.Count);
+        // 头图卡(QQ 音乐歌手页):歌手名 + 专辑/曲目统计,无封面给话筒占位。
+        SetContextHeader(artist.Name, artist.Summary, null, "Mic2");
         NotifyPageHeader();
         await Task.CompletedTask;
     }

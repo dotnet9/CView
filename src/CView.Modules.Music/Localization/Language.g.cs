@@ -94,6 +94,7 @@ public static class Language
     {
         public const string AlbumTracksMinutes = "Localization.CView_Music.Summary.AlbumTracksMinutes";
         public const string ArtistAlbumsTracks = "Localization.CView_Music.Summary.ArtistAlbumsTracks";
+        public const string PlaylistTracks = "Localization.CView_Music.Summary.PlaylistTracks";
     }
     public static class View
     {
@@ -111,6 +112,7 @@ public static class Language
         public const string OnlineEmptyHint = "Localization.CView_Music.View.OnlineEmptyHint";
         public const string OnlineSearchPlaceholder = "Localization.CView_Music.View.OnlineSearchPlaceholder";
         public const string OnlineWelcomeHint = "Localization.CView_Music.View.OnlineWelcomeHint";
+        public const string PlayAll = "Localization.CView_Music.View.PlayAll";
         public const string PlaylistDeleteConfirmFormat = "Localization.CView_Music.View.PlaylistDeleteConfirmFormat";
         public const string PlaylistDeleteTitle = "Localization.CView_Music.View.PlaylistDeleteTitle";
         public const string PlaylistEmptyHint = "Localization.CView_Music.View.PlaylistEmptyHint";

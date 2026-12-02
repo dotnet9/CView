@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                xmlns:vm="using:CView.Modules.Music.ViewModels"
+               xmlns:views="using:CView.Shell.Views"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:codewf="https://codewf.com"
@@ -81,6 +82,7 @@
   </UserControl.Styles>
 
   <UserControl.Resources>
+    <views:LucideKindConverter x:Key="LucideKind" />
     <!-- 曲库行共享模板:全部/收藏/歌单详情三视图共用;封面缩略图 + 标题/歌手双行 + 悬停播放(QQ 音乐式) -->
     <DataTemplate x:Key="TrackRowTemplate" x:DataType="vm:MusicTrackRowViewModel">
       <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
@@ -143,14 +145,39 @@
 
   <Grid RowDefinitions="Auto,Auto,*">
 
-    <!-- 页头:大标题 + 裸数字计数 | 视图动作 + 重扫(QQ 音乐式页面语法) -->
+    <!-- 页头:常规大标题+计数 | 详情头图卡(专辑/歌手/歌单详情,QQ 音乐式) | 视图动作+重扫 -->
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="20,14,16,2">
-      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+      <!-- 常规:大标题 + 裸数字计数 -->
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                  IsVisible="{Binding !IsContextHeader}">
         <TextBlock Text="{Binding PageTitle}" FontSize="22" FontWeight="Bold" MaxWidth="420"
                    TextTrimming="CharacterEllipsis"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <TextBlock Text="{Binding PageCount}" FontSize="12" Opacity="0.5" VerticalAlignment="Center" Margin="0,5,0,0"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+      <!-- 详情头图卡:封面/占位 + 标题 + 元信息 -->
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                  IsVisible="{Binding IsContextHeader}">
+        <Border Width="60" Height="60" CornerRadius="10" ClipToBounds="True"
+                Background="{DynamicResource CViewPanelFill}">
+          <Panel>
+            <Image Source="{Binding ContextCoverPath}" Width="60" Height="60" Stretch="UniformToFill"
+                   IsVisible="{Binding ContextCoverPath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <lucide:LucideIcon Kind="{Binding ContextIcon, Converter={StaticResource LucideKind}}" Size="24"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding ContextCoverPath, Converter={x:Static ObjectConverters.IsNull}}"
+                               Foreground="{DynamicResource CViewModeTv}" />
+          </Panel>
+        </Border>
+        <StackPanel VerticalAlignment="Center" Spacing="3">
+          <TextBlock Text="{Binding ContextTitle}" FontSize="18" FontWeight="Bold" MaxWidth="380"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock Text="{Binding ContextSubtitle}" FontSize="12" Opacity="0.65"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
         <!-- 收藏切换(本地曲库组) -->

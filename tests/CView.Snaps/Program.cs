@@ -463,6 +463,22 @@ static async Task<int> SnapAllAsync(string outDir)
     music.Category = "all";
     await SettleAsync();
 
+    // M80 详情头图卡:专辑墙 → 点专辑卡 → 上下文头落位 + 快照(QQ 音乐式详情页头)。
+    music.Category = "albums";
+    await SettleAsync();
+    var albumCard = musicWindow.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .FirstOrDefault(b => b.DataContext is AlbumCardViewModel && b.IsEffectivelyVisible);
+    if (albumCard is not null)
+    {
+        await Click(musicWindow, albumCard);
+    }
+
+    MusicCheck(music.IsContextHeader && music.ContextTitle.Length > 0,
+        $"专辑详情头图卡(ctx={music.ContextTitle}, sub={music.ContextSubtitle})");
+    clippedTotal += await SnapAsync(musicWindow, "cmusic-album-detail-1360x860", outDir, 1360, 860, report);
+    music.Category = "all";
+    await SettleAsync();
+
     // M78 播放页快照:常驻播放条有会话后展开覆盖层(氛围渐变底/大封面/歌词/队列版式)。
     musicVm.NowPlaying!.IsExpanded = true;
     await SettleAsync();
