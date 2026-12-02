@@ -451,6 +451,12 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>库内是否已有音乐源(内置清单播种按此判断;Sources 是当前组 UI 集合,开库时恒空不可用)。</summary>
     public bool HasAnySource => _db.GetSources().Count > 0;
 
+    /// <summary>是否已有同类型同地址的源(出厂清单幂等播种判据:同 kind+url 视为已在场)。</summary>
+    public bool HasSource(string kind, string url) =>
+        _db.GetSources().Any(s =>
+            string.Equals(s.Kind, kind, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(s.Url, url, StringComparison.Ordinal));
+
     [ObservableProperty]
     public partial string NewSourceName { get; set; } = string.Empty;
 

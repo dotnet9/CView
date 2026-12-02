@@ -208,6 +208,19 @@ public sealed class MusicViewModelSourceTests : IDisposable
         Assert.True(_vm.HasAnySource);
     }
 
+    [Fact]
+    public void HasSource_MatchesKindAndUrlOnly()
+    {
+        _db.AddSource("GD", "http://gd.example/api.php", "gdmusic");
+
+        // 同 kind+url 视为已在场(kind 大小写不敏感);同址不同源/同源不同址都不算。
+        Assert.True(_vm.HasSource("gdmusic", "http://gd.example/api.php"));
+        Assert.True(_vm.HasSource("GDMUSIC", "http://gd.example/api.php"));
+        Assert.False(_vm.HasSource("m3u", "http://gd.example/api.php"));
+        Assert.False(_vm.HasSource("gdmusic", "http://other.example/api.php"));
+        Assert.False(_vm.HasSource("gdmusic", "http://gd.example/api.php/"));
+    }
+
     // —— 歌单(M55) ——
 
     private void SeedLibraryTracks()

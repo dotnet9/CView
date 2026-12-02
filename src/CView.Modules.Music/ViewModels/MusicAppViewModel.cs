@@ -219,7 +219,7 @@ public partial class MusicAppViewModel : ShellViewModel
         }
     }
 
-    /// <summary>开库首扫:自动扫一遍曲库 + 内置电台源播种(表空才导,删过不复活)。</summary>
+    /// <summary>开库首扫:自动扫一遍曲库 + 出厂电台源逐条确保(按「新开」对待:缺了就补,清单升级随包触达存量安装)。</summary>
     protected override async Task OnLibraryOpenedAsync()
     {
         if (MusicModule is { } music)
@@ -230,15 +230,14 @@ public partial class MusicAppViewModel : ShellViewModel
         }
     }
 
-    /// <summary>内置电台源:应用内置清单首次播种并拉取(网络失败留给下次开库重试)。</summary>
+    /// <summary>内置电台源:出厂清单逐条确保在场(同 kind+url 已在即跳过;网络失败留给下次开库重试)。</summary>
     private async Task SeedBuiltinRadioAsync(MusicViewModel music)
     {
         try
         {
-            // 按库内源表判断(而非 UI 集合:开库时 Category=Radio 才装 Sources,恒空会每次启动重复播种)。
-            if (music.HasAnySource || string.IsNullOrWhiteSpace(Product.DataRoot))
+            // Product.DataRoot 空 = Snaps/测试态:不播种,路径相对 cwd 会写脏工作目录。
+            if (string.IsNullOrWhiteSpace(Product.DataRoot))
             {
-                // Product.DataRoot 空 = Snaps/测试态:不播种,路径相对 cwd 会写脏工作目录。
                 return;
             }
 
@@ -246,8 +245,8 @@ public partial class MusicAppViewModel : ShellViewModel
             var seedDir = Path.Combine(Product.DataRoot, "Sources");
             Directory.CreateDirectory(seedDir);
             var path = Path.Combine(seedDir, "music-radio.json");
-            // 内置清单是出厂资产:随包覆盖 seedDir(源表非空时下面判据本来就不播种;
-            // 用户自改清单无 UI 支持,手改源走界面添加),保证清单升级触达存量安装。
+            // 内置清单是出厂资产:随包覆盖 seedDir,清单升级随包触达存量安装
+            // (用户自改清单无 UI 支持,手改源走界面添加)。
             if (File.Exists(bundled))
             {
                 File.Copy(bundled, path, overwrite: true);
@@ -265,18 +264,22 @@ public partial class MusicAppViewModel : ShellViewModel
             }
 
             // 语言感知清单:radio-browser 等条目按界面语言取 nameByLang/urlByLang(中文界面播中文台)。
+            // 逐条确保(同 kind+url 已在即跳过):清单升级随包触达存量安装,用户同址自加源天然幂等。
             var lang = IsChineseLanguage ? "zh" : "en";
             foreach (var source in sources.EnumerateArray())
             {
-                if (CView.Modules.Music.Sources.BuiltinSeedManifest.ToConfig(source, lang) is { } config)
+                if (CView.Modules.Music.Sources.BuiltinSeedManifest.ToConfig(source, lang) is not { } config
+                    || music.HasSource(config.Kind, config.Url))
                 {
-                    await music.AddConfiguredSourceAsync(config);
+                    continue;
                 }
+
+                await music.AddConfiguredSourceAsync(config);
             }
         }
         catch (Exception)
         {
-            // 播种失败不阻塞开库;表空时下次开库自动重试。
+            // 播种失败不阻塞开库;缺的源下次开库逐条重试(判据是逐条在场)。
         }
     }
 
