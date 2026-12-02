@@ -47,6 +47,10 @@ public partial class ShellSidebarView : UserControl
             case "rescan":
                 await Vm.RescanAsync();
                 break;
+            case "addlibrary":
+                // 产品自定义「添加本地音乐」:选目录即开库(换库同路)。
+                await ChooseLibraryAsync();
+                break;
             default:
                 await Vm.NavigateToAsync(key);
                 break;
@@ -54,6 +58,12 @@ public partial class ShellSidebarView : UserControl
     }
 
     private async void OnChooseLibraryClicked(object? sender, RoutedEventArgs e)
+    {
+        await ChooseLibraryAsync();
+    }
+
+    /// <summary>选目录并开库(顶部卡按钮与产品「添加本地音乐」共用)。</summary>
+    private async Task ChooseLibraryAsync()
     {
         // UserControl 不带 StorageProvider,从宿主 TopLevel 取(移动端也是同一入口)。
         if (TopLevel.GetTopLevel(this) is not { } topLevel)

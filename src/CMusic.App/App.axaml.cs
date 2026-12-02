@@ -16,11 +16,28 @@ public partial class App : Avalonia.Application
 {
     /// <summary>产品身份:品牌文案/模块集/MCP 端口;三个产品各不相同。</summary>
     /// <summary>产品配置:从应用输出目录 product.json 加载,用户目录可覆盖。</summary>
-    public static readonly ShellProduct Product =
-        CView.Shell.Product.ShellProductFileLoader.Load(
+    public static readonly ShellProduct Product = LoadProduct();
+
+    private static ShellProduct LoadProduct()
+    {
+        var userDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView");
+#if ANDROID
+        // Android:product.json 以 asset(assets/brand/cmusic/product.json)随包,文件式加载前先落盘到用户目录
+        Directory.CreateDirectory(userDataDir);
+        var embeddedPath = Path.Combine(userDataDir, "product.json");
+        using var asset = Android.App.Application.Context.Assets!.Open("brand/cmusic/product.json");
+        using (var file = File.Create(embeddedPath))
+        {
+            asset.CopyTo(file);
+        }
+        return CView.Shell.Product.ShellProductFileLoader.Load(embeddedPath, userDataDir, "cmusic");
+#else
+        return CView.Shell.Product.ShellProductFileLoader.Load(
             Path.Combine(AppContext.BaseDirectory, "product.json"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView"),
+            userDataDir,
             "cmusic");
+#endif
+    }
 
     /// <summary>应用级宿主:服务注册集中在 <see cref="BuildHost" />,界面只取用。</summary>
     public IHost AppHost { get; private set; } = null!;

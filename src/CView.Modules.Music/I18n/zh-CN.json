@@ -113,7 +113,8 @@
       "Sidebar": {
         "LocalMusic": "本地音乐",
         "SwitchFolder": "切换音乐文件夹",
-        "SourcesSection": "在线源"
+        "SourcesSection": "在线源",
+        "AddLocalMusic": "添加本地音乐"
       }
     }
   }

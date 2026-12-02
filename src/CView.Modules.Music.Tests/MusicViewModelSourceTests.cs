@@ -270,6 +270,34 @@ public sealed class MusicViewModelSourceTests : IDisposable
         Assert.True(_vm.CategoryChips.Single(c => c.Key == MusicViewModel.CategoryPlaylists).IsCurrent); // 详情态芯片保持亮
     }
 
+    // —— 侧栏源直达(M60/M61) ——
+
+    [Fact]
+    public void OpenSourceById_FromAllView_LandsRadioAndSelects()
+    {
+        SeedStationSources();
+        _vm.Category = MusicViewModel.CategoryAll; // 默认曲库视图
+
+        _vm.OpenSourceById(1);
+
+        Assert.Equal(MusicViewModel.CategoryRadio, _vm.Category); // 跨组先切电台组
+        Assert.Equal("源A", _vm.SelectedSource!.Source.Name);     // 重载后按 id 选中
+        Assert.Equal(2, _vm.Stations.Count);                      // 右栏该源站点
+    }
+
+    [Fact]
+    public async Task OpenSourceById_InRadioView_SelectsDirectly()
+    {
+        SeedStationSources();
+        _vm.Category = MusicViewModel.CategoryRadio;
+        await _vm.ReloadAsync();
+
+        _vm.OpenSourceById(2);
+
+        Assert.Equal("源B", _vm.SelectedSource!.Source.Name);
+        Assert.Single(_vm.Stations);
+    }
+
     [Fact]
     public void SourceRow_KindBadge_MapsByKind()
     {

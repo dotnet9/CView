@@ -382,9 +382,11 @@ public partial class NowPlayingViewModel : ObservableObject
                 _ = LoadCoverAsync(item, index);
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException
-                or InvalidOperationException or MusicSourceException or TaskCanceledException)
+                or InvalidOperationException or MusicSourceException or TaskCanceledException
+                || ex.GetType().Name == "VLCException")
             {
                 // 失败链:先放锁再递进下一首(await 链,整圈全失败才停)。
+                // VLCException(libvlc 打不开/初始化失败)按类型名匹配:编译闭包无 LibVLCSharp 引用。
                 _advancing = false;
                 HandleFailure(item, ex);
                 if (_consecutiveFailures < Queue.Count && Queue.Count > 0)

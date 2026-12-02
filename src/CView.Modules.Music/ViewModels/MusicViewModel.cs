@@ -791,7 +791,7 @@ public partial class MusicViewModel : ObservableObject
         }
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed)
-            || parsed.Scheme is not ("http" or "https"))
+            || parsed.Scheme is not ("http" or "https" or "file"))
         {
             StatusLine = Tr.R(Lang.Status.SourceUrlInvalid);
             return;

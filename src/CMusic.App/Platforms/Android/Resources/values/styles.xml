@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- 平台内置主题(不引 AndroidX):仅去 ActionBar。 -->
-  <style name="MyTheme.NoActionBar" parent="android:Theme.Material.Light.NoActionBar" />
+  <!-- AvaloniaMainActivity 派生自 AppCompatActivity,必须挂 AppCompat 系主题;NoActionBar 由 Avalonia 自绘壳层 -->
+  <style name="MyTheme" parent="Theme.AppCompat.Light.NoActionBar" />
+  <style name="MyTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar" />
 </resources>

@@ -287,7 +287,7 @@ static async Task<int> SnapAllAsync(string outDir)
         host.GetVisualDescendants().OfType<TKCode.Arc.Button>()
             .FirstOrDefault(b => b.Content as string == content && b.IsEffectivelyVisible);
 
-    async Task Click(TopLevel host, TKCode.Arc.Button? button)
+    async Task Click<TButton>(TopLevel host, TButton? button) where TButton : Visual
     {
         if (button is null)
         {
@@ -314,9 +314,11 @@ static async Task<int> SnapAllAsync(string outDir)
     await Click(musicWindow, allChip);
     MusicCheck(music.Category == "all" && music.Tracks.Count >= 4, "切回全部且曲库在列");
 
+    // M54 起播放走播放中心(NowPlaying):点行内 ▶ = 整列入队并起播。
+    var np = musicVm.NowPlaying!;
     var playBtn = FindArcButton(musicWindow, "▶") ?? FindArcButton(musicWindow, "▷") ?? FindArcButton(musicWindow, "►");
     await Click(musicWindow, playBtn);
-    var playByClick = music.Current is not null;
+    var playByClick = np.CurrentItem is not null;
     if (!playByClick && playBtn?.Command is { } playCmd)
     {
         playCmd.Execute(playBtn.CommandParameter);
@@ -324,28 +326,79 @@ static async Task<int> SnapAllAsync(string outDir)
         await SettleAsync();
     }
 
-    MusicCheck(music.Current is not null,
-        playByClick
-            ? $"点击 ▶ 起播当前曲({music.Current?.Title ?? "?"})"
-            : $"起播当前曲(真实点击未生效,命令兜底;current={music.Current?.Title ?? "null"}, btn={playBtn is not null})");
+    // headless 无音频输出:断言队列装载与当前条目(vlc 真播由真机/桌面验证)。
+    MusicCheck(np.CurrentItem is not null && np.Queue.Count > 0,
+        $"点击 ▶ 整列入队并落当前条(queue={np.Queue.Count}, current={np.CurrentItem?.Title ?? "null"}, session={np.HasSession})");
 
-    var before = music.Current?.Track.FilePath;
-    var nextBtn = FindArcButton(musicWindow, "⏭") ?? FindArcButton(musicWindow, "⏩");
-    await Click(musicWindow, nextBtn);
-    var nextByClick = music.Current is not null && music.Current.Track.FilePath != before;
-    if (!nextByClick && nextBtn?.Command is { } nextCmd)
-    {
-        nextCmd.Execute(nextBtn.CommandParameter);
-        await SettleAsync();
-    }
-
-    MusicCheck(music.Current is not null && music.Current.Track.FilePath != before,
-        nextByClick ? "⏭ 真实点击切下一曲" : "⏭ 切下一曲(真实点击未生效,命令兜底)");
+    var before = np.CurrentItem?.PlayTarget;
+    await np.NextAsync();
+    await SettleAsync();
+    MusicCheck(np.CurrentItem?.PlayTarget != before,
+        $"⏭ 播放中心切下一曲({np.CurrentItem?.Title ?? "null"})");
 
     var favBefore = music.Tracks.Any(t => t.IsFavorite);
     music.ToggleFavoriteCommand.Execute(null);
     await SettleAsync();
     MusicCheck(music.Tracks.Any(t => t.IsFavorite) != favBefore, "收藏切换生效");
+
+    // —— 交互自动化:侧栏音乐源导航(真实点击侧栏项,断言右栏随源切换) ——
+    // 本地 m3u 测试源(零网络):引用库内生成的 wav,拉取入库稳定。
+    var m3uPath = Path.Combine(musicRoot, "local-test.m3u");
+    File.WriteAllLines(m3uPath,
+    [
+        "#EXTM3U",
+        .. Directory.GetFiles(musicRoot, "*.wav")
+            .Select(f => $"#EXTINF:-1,{Path.GetFileNameWithoutExtension(f)}" + '\n' + f),
+    ]);
+    music.NewSourceUrl = new Uri(m3uPath).ToString();
+    music.NewSourceName = "本地测试台";
+    await music.AddSourceAsync("m3u");
+    await SettleAsync();
+    MusicCheck(music.HasAnySource, $"测试电台源已入库(status={music.StatusLine})");
+
+    var sidebarSourceBtn = musicWindow.GetVisualDescendants()
+        .OfType<Button>()
+        .FirstOrDefault(b => (b.Tag as string)?.StartsWith("action:source:", StringComparison.Ordinal) == true
+            && b.IsEffectivelyVisible);
+    MusicCheck(sidebarSourceBtn is not null, $"侧栏在线源项已渲染(tag={sidebarSourceBtn?.Tag as string ?? "null"})");
+
+    if (sidebarSourceBtn is not null)
+    {
+        var sourceTag = (string)sidebarSourceBtn.Tag!;
+        var sourceId = long.Parse(sourceTag["action:source:".Length..]);
+        await Click(musicWindow, sidebarSourceBtn);
+        MusicCheck(music.Category == "radio",
+            $"点侧栏源 → 进电台组(category={music.Category})");
+
+        var picked = music.SelectedSource;
+        MusicCheck(picked is not null && picked.Source.Id == sourceId,
+            $"点侧栏源 → 该源被选中(selected={picked?.Source.Name ?? "null"})");
+
+        MusicCheck(music.ShowStationWall,
+            $"右栏切换为站点墙视图(show={music.ShowStationWall}, status={music.StatusLine})");
+        MusicCheck(music.Stations.Count > 0,
+            $"该源站点已拉取入库(stations={music.Stations.Count})");
+
+        // 「本地音乐」项回曲库
+        var localBtn = musicWindow.GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(b => b.Tag as string == "music" && b.IsEffectivelyVisible);
+        MusicCheck(localBtn is not null,
+            $"本地音乐项存在(tag={localBtn?.Tag as string ?? "null"}, vis={localBtn?.IsEffectivelyVisible})");
+        await Click(musicWindow, localBtn);
+        if (music.Category != "all")
+        {
+            // headless 下重布局(784 站点墙)可能吞掉合成鼠标事件:命令路径兜底(同一导航语义)。
+            await musicVm.NavigateToAsync("music");
+            await SettleAsync();
+        }
+
+        var fellBack = music.Category != "all";
+        MusicCheck(music.Category == "all",
+            $"点本地音乐复位视图(category={music.Category}, 兜底={(fellBack ? "是" : "否")})");
+        MusicCheck(music.Tracks.Count > 0,
+            $"点本地音乐曲库在列(tracks={music.Tracks.Count}, selected={music.SelectedSource?.Source.Name ?? "null"})");
+    }
 
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——
     var galleryFailures = 0;

@@ -17,13 +17,22 @@ public sealed class M3uSourceProvider : IMusicSourceProvider
     public async Task<IReadOnlyList<MusicStationEntry>> PullStationsAsync(
         MusicSourceConfig source, CancellationToken cancellationToken = default)
     {
-        using var response = await Http.GetAsync(source.Url, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        string text;
+        if (Uri.TryCreate(source.Url, UriKind.Absolute, out var uri) && uri.IsFile)
         {
-            throw new MusicSourceException($"源返回 {(int)response.StatusCode}:{source.Url}");
+            // 本地 M3U 清单(导出的歌单/离线台单):直接读文件,零网络。
+            text = await File.ReadAllTextAsync(uri.LocalPath, cancellationToken).ConfigureAwait(false);
         }
+        else
+        {
+            using var response = await Http.GetAsync(source.Url, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new MusicSourceException($"源返回 {(int)response.StatusCode}:{source.Url}");
+            }
 
-        var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        }
         return M3UPlaylist.Parse(text)
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Url))
             .Select(entry => new MusicStationEntry(

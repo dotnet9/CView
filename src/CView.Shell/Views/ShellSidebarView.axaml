@@ -107,8 +107,9 @@
                     VerticalScrollBarVisibility="Hidden">
         <StackPanel Spacing="2">
 
-          <!-- 当前图库卡(CView SidebarView 963-1056 行语义) -->
-          <Border Classes="panelcard" Padding="10,8" Margin="0,2,0,0">
+          <!-- 当前库卡(产品可隐:音乐产品的源导航走下方列表) -->
+          <Border Classes="panelcard" Padding="10,8" Margin="0,2,0,0"
+                  IsVisible="{Binding ShowLibraryCard}">
             <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
               <lucide:LucideIcon Grid.Row="0" Grid.Column="0" Kind="{Binding LibraryCardIcon, Converter={StaticResource LucideKind}}" Size="16"
                                  Foreground="{DynamicResource CViewModeGallery}"

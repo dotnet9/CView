@@ -57,8 +57,7 @@ public partial class MusicAppViewModel : ShellViewModel
         {
             new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeTv"),
             new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "Music"),
-            new("welcome", ShellTr.R(ShellLang.Nav.Welcome), "DoorOpen", isSub: true),
-            new("rescan", ShellTr.R(ShellLang.Nav.Rescan), "RefreshCw", isSub: true),
+            new("addlibrary", Tr.R(MusicLang.Sidebar.AddLocalMusic), "FolderPlus", isSub: true),
         };
 
         if (_session is { } session)
@@ -95,9 +94,20 @@ public partial class MusicAppViewModel : ShellViewModel
 
     private async Task OpenMusicSourceAsync(long id)
     {
-        await NavigateToAsync("music");
-        MusicModule?.OpenSourceById(id);
+        try
+        {
+            await NavigateToAsync("music");
+            MusicModule?.OpenSourceById(id);
+        }
+        catch (Exception ex)
+        {
+            // 侧栏点击绝不无声失败:任何异常落状态行可见。
+            StatusLine = $"打开音乐源失败:{ex.Message}";
+        }
     }
+
+    /// <summary>侧栏顶部库卡不显示(源导航走下方列表;换库走「添加本地音乐」)。</summary>
+    public override bool ShowLibraryCard => false;
 
     /// <summary>侧栏顶部库卡:显示「本地音乐」而非完整路径(路径悬停可见)。</summary>
     public override string LibraryCardTitle => Tr.R(MusicLang.Sidebar.LocalMusic);
@@ -126,6 +136,17 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>收编 PlayerReady 旧路径(AI 工具播歌/电台直开)进常驻播放条,不再弹模态窗。</summary>
     public Task AdoptPlayerAsync(PlayerViewModel player) =>
         NowPlaying?.AdoptAsync(player) ?? Task.CompletedTask;
+
+    /// <summary>侧栏「本地音乐」:进音乐模块并复位默认曲库视图(否则电台页点它无反应)。</summary>
+    protected override Task OnNavigateModuleAsync(string module)
+    {
+        if (module == "music" && MusicModule is { } m && m.Category != MusicViewModel.CategoryAll)
+        {
+            m.Category = MusicViewModel.CategoryAll;
+        }
+
+        return Task.CompletedTask;
+    }
 
     /// <summary>移动端壳判定(无侧栏,底部 Tab 导航;桌面走侧栏)。</summary>
     public bool IsMobileShell => CView.Shell.Views.AppDialogs.IsMobile;
