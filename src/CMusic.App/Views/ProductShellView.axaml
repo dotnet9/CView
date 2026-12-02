@@ -17,8 +17,10 @@
       <shell:ShellSidebarView Grid.Column="0" IsVisible="{Binding !IsMobileShell}" />
 
       <Panel Grid.Column="1">
-        <!-- 播放页覆盖内容区(不盖侧栏);展开态由播放中心驱动 -->
-        <module:NowPlayingPanel DataContext="{Binding NowPlaying}" />
+        <!-- 播放页覆盖内容区(不盖侧栏);展开态由播放中心驱动。
+             ZIndex 必须落在 Panel 子级(UserControl)上:写进面板内部 Border 不参与兄弟排序,
+             曲库内容会整层压在播放页上(快照 cmusic-nowplaying 暴露的存量 bug)。 -->
+        <module:NowPlayingPanel DataContext="{Binding NowPlaying}" ZIndex="50" />
 
         <Panel IsVisible="{Binding ShowMusic}">
           <module:MusicView DataContext="{Binding MusicModule}" />

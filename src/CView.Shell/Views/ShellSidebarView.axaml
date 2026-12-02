@@ -12,10 +12,10 @@
     <views:LucideKindConverter x:Key="LucideKind" />
     <views:ResourceKeyToBrushConverter x:Key="ResBrush" />
     <views:NavIconSizeConverter x:Key="NavIconSize" />
-    <!-- ===== CView 侧栏行:27px 高、圆角 8、悬停白 5.5%、选中 accent 渐变 + inset 描边 ===== -->
+    <!-- ===== CView 侧栏行:32px 高、圆角 8、悬停白 5.5%、选中 accent 渐变 + inset 描边 ===== -->
     <ControlTheme x:Key="NavRow" TargetType="Button">
-      <Setter Property="Height" Value="28" />
-      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="10,3" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
@@ -48,22 +48,22 @@
     <Style Selector="Button.nav">
       <Setter Property="Theme" Value="{StaticResource NavRow}" />
     </Style>
-    <!-- 子级行(库操作):缩进 14px、字号 12、次级色 -->
+    <!-- 子级行(库操作):缩进、字号 12、次级色 -->
     <Style Selector="Button.navsub">
       <Setter Property="Theme" Value="{StaticResource NavRow}" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="Padding" Value="22,2" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="24,3" />
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="Button.navsub TextBlock">
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
     </Style>
 
-    <!-- ===== CView 分区头:模式色竖胶囊 2.5×14 + 11px 半粗次级标题;分区前顶 10px ===== -->
+    <!-- ===== CView 分区头:模式色竖胶囊 2.5×14 + 11px 半粗次级标题;分区前顶 14px ===== -->
     <Style Selector="StackPanel.sectionhead">
       <Setter Property="Orientation" Value="Horizontal" />
       <Setter Property="Spacing" Value="8" />
-      <Setter Property="Margin" Value="4,10,0,3" />
+      <Setter Property="Margin" Value="6,14,0,4" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="StackPanel.sectionhead TextBlock">
@@ -105,7 +105,7 @@
 
       <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Hidden">
-        <StackPanel Spacing="2">
+        <StackPanel Spacing="4">
 
           <!-- 当前库卡(产品可隐:音乐产品的源导航走下方列表) -->
           <Border Classes="panelcard" Padding="10,8" Margin="0,2,0,0"

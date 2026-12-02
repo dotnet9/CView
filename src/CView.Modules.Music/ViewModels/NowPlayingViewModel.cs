@@ -56,12 +56,12 @@ public sealed partial class QueueRowViewModel : ObservableObject
     public string Title => Item.Title;
     public string Artist => Item.Artist;
 
-    /// <summary>类型徽标:📻 电台 / 🌐 在线 / 🎵 本地。</summary>
-    public string KindBadge => Item.Kind switch
+    /// <summary>类型徽标:电台 Radio / 在线 Globe / 本地 Music(QQ 音乐式弱化小图标,视图经转换器渲染)。</summary>
+    public string KindIcon => Item.Kind switch
     {
-        NowPlayingKinds.Station => "📻",
-        NowPlayingKinds.Online => "🌐",
-        _ => "🎵",
+        NowPlayingKinds.Station => "Radio",
+        NowPlayingKinds.Online => "Globe",
+        _ => "Music2",
     };
 
     [RelayCommand]
@@ -180,6 +180,11 @@ public partial class NowPlayingViewModel : ObservableObject
         _ => "🔁",
     };
 
+    /// <summary>播放模式三态(Lucide 图标可见性绑定;QQ 音乐式单色控制排)。</summary>
+    public bool IsLoopMode => Mode == MusicPlayMode.Loop;
+    public bool IsOneLoopMode => Mode == MusicPlayMode.OneLoop;
+    public bool IsShuffleMode => Mode == MusicPlayMode.Shuffle;
+
     public string ModeTip => Mode switch
     {
         MusicPlayMode.OneLoop => Tr.R(Lang.Player.ModeOneLoop),
@@ -195,6 +200,9 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ModeGlyph));
         OnPropertyChanged(nameof(ModeTip));
+        OnPropertyChanged(nameof(IsLoopMode));
+        OnPropertyChanged(nameof(IsOneLoopMode));
+        OnPropertyChanged(nameof(IsShuffleMode));
         ShuffleAnchorCurrent();
         SaveSettings();
     }

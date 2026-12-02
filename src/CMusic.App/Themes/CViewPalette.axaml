@@ -75,6 +75,12 @@
         <GradientStop Color="#FFFFD88F" Offset="0" />
         <GradientStop Color="#FFFFB45E" Offset="1" />
       </LinearGradientBrush>
+      <!-- 播放页氛围底:品牌 amber→pink 烘焙进深色底的对角渐变(全屏面板须不透明,否则内容透出) -->
+      <LinearGradientBrush x:Key="CViewPlayerBackdrop" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF3D3420" Offset="0" />
+        <GradientStop Color="#FF14171E" Offset="0.45" />
+        <GradientStop Color="#FF33202B" Offset="1" />
+      </LinearGradientBrush>
       <!-- 品牌全渐变(amber→coral→pink→violet→cyan) -->
       <LinearGradientBrush x:Key="CViewBrandGradient" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#FFFFC46B" Offset="0" />
@@ -143,6 +149,12 @@
       <LinearGradientBrush x:Key="CViewAccentBadgeFill" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#FFFFD88F" Offset="0" />
         <GradientStop Color="#FFFFB45E" Offset="1" />
+      </LinearGradientBrush>
+      <!-- 播放页氛围底:浅色暖沙→樱粉烘焙渐变(全屏面板不透明,保持白底可读) -->
+      <LinearGradientBrush x:Key="CViewPlayerBackdrop" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FFF3E2C4" Offset="0" />
+        <GradientStop Color="#FFFCFBFD" Offset="0.45" />
+        <GradientStop Color="#FFFADCEB" Offset="1" />
       </LinearGradientBrush>
       <LinearGradientBrush x:Key="CViewBrandGradient" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#FFE8A93D" Offset="0" />

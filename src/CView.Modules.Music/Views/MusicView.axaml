@@ -19,95 +19,183 @@
     <Style Selector="Border.trackcurrent">
       <Setter Property="Background" Value="{DynamicResource CViewRowSelectedFill}" />
     </Style>
-    <!-- 电台源选中态:包一层 Border 高亮(arc Button 模板背景不可外覆) -->
-    <Style Selector="Border.sourcesel.selected">
-      <Setter Property="Background" Value="{DynamicResource CViewRowSelectedFill}" />
+    <!-- 行内工具钮(⋯/✕):常态弱化,行悬停提亮(QQ 音乐式) -->
+    <Style Selector="arc|Button.rowtool">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Border.trackrow:pointerover arc|Button.rowtool">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <!-- 行内封面悬停播放键:默认隐形,行悬停浮现 -->
+    <Style Selector="arc|Button.rowplay">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="arc|Button.rowplay:pointerover">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.trackrow:pointerover arc|Button.rowplay">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <!-- 页头图标钮:单色,悬停提亮 -->
+    <Style Selector="arc|Button.headtool lucide|LucideIcon">
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Style>
+    <Style Selector="arc|Button.headtool:pointerover lucide|LucideIcon">
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+    </Style>
+    <!-- 归组 Tab(QQ 音乐式文字 + accent 下划线):透明底无边框,未选中次级色,选中主文本色加粗 -->
+    <Style Selector="arc|Button.tab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,5" />
+    </Style>
+    <Style Selector="arc|Button.tab TextBlock">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Style>
+    <Style Selector="arc|Button.tab:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+    </Style>
+    <Style Selector="arc|Button.tabcur TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
     </Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
-    <!-- 曲库行共享模板:全部/收藏/歌单详情三视图共用;⋯ 加歌单,详情态显示 ✕ 移出 -->
+    <!-- 曲库行共享模板:全部/收藏/歌单详情三视图共用;封面缩略图 + 标题/歌手双行 + 悬停播放(QQ 音乐式) -->
     <DataTemplate x:Key="TrackRowTemplate" x:DataType="vm:MusicTrackRowViewModel">
       <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
-              Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
-        <Grid ColumnDefinitions="28,3*,2*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-          <arc:Button Grid.Column="0" Content="▶" Variant="Ghost" Size="Small"
-                      Command="{Binding PlayCommand}" />
-          <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
-                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <TextBlock Grid.Column="2" Text="{Binding Artist}" VerticalAlignment="Center"
-                     Opacity="0.75" TextTrimming="CharacterEllipsis"
+              Padding="14,7" CornerRadius="10" Margin="10,1" Background="Transparent"
+              PointerPressed="OnTrackRowPointerPressed">
+        <Grid ColumnDefinitions="44,3*,2*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+          <!-- 封面缩略图:悬停浮现播放键 -->
+          <Border Grid.Column="0" Width="42" Height="42" CornerRadius="6" ClipToBounds="True"
+                  Background="{DynamicResource CViewHairline}">
+            <Panel>
+              <Image Source="{Binding CoverPath}" Width="42" Height="42" Stretch="UniformToFill"
+                     IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock Text="♪" FontSize="15" Opacity="0.4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
+                         Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              <arc:Button Classes="rowplay" Width="26" Height="26" Padding="0" CornerRadius="999"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Background="#C81A1C22" BorderThickness="0"
+                          Command="{Binding PlayCommand}"
+                          ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
+                <lucide:LucideIcon Kind="Play" Size="12" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </arc:Button>
+            </Panel>
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <TextBlock Text="{Binding Artist}" FontSize="11" Opacity="0.7"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          </StackPanel>
+          <TextBlock Grid.Column="2" Text="{Binding Album}" VerticalAlignment="Center" FontSize="12" Opacity="0.7"
+                     TextTrimming="CharacterEllipsis"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center" Width="170"
-                     TextAlignment="Left" Opacity="0.75" TextTrimming="CharacterEllipsis"
+          <TextBlock Grid.Column="3" Text="{Binding Duration}" VerticalAlignment="Center" FontSize="11" Opacity="0.55"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <TextBlock Grid.Column="4" Text="{Binding Duration}" VerticalAlignment="Center"
-                     Opacity="0.6" FontSize="11"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <arc:Button Grid.Column="5" Content="⋯" Variant="Ghost" Size="Small" Click="OnTrackMenuClicked"
+          <arc:Button Grid.Column="4" Classes="rowtool" Content="⋯" Variant="Ghost" Size="Small" Click="OnTrackMenuClicked"
                       ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.AddToPlaylist}" />
-          <arc:Button Grid.Column="6" Content="✕" Variant="Ghost" Size="Small" Click="OnRemoveFromPlaylistClicked"
+          <arc:Button Grid.Column="5" Classes="rowtool" Content="✕" Variant="Ghost" Size="Small" Click="OnRemoveFromPlaylistClicked"
                       IsVisible="{Binding $parent[UserControl].DataContext.IsInPlaylistDetail}"
                       ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.RemoveFromPlaylistRow}" />
-          <TextBlock Grid.Column="7" Text="{Binding FavoriteGlyph}" VerticalAlignment="Center"
+          <TextBlock Grid.Column="6" Text="{Binding FavoriteGlyph}" VerticalAlignment="Center" FontSize="13"
                      Foreground="{DynamicResource CViewModeResource}" />
         </Grid>
       </Border>
     </DataTemplate>
   </UserControl.Resources>
 
-  <Grid RowDefinitions="Auto,*">
+  <Grid RowDefinitions="Auto,Auto,*">
 
-    <!-- 工具行:归组芯片 + 搜索 + 重扫 -->
-    <Border Grid.Row="0" Height="46" Padding="10,0"
-            BorderThickness="0,0,1,0" BorderBrush="{DynamicResource CViewHairline}">
-      <DockPanel LastChildFill="True">
-        <arc:SearchField DockPanel.Dock="Right" Width="185" VerticalAlignment="Center"
-                         Placeholder="{codewf:I18n Localization.CView_Music.View.SearchPlaceholder}"
-                         Text="{Binding SearchText}" />
-        <arc:ProgressRing DockPanel.Dock="Right" Width="18" Height="18" Margin="8,0,0,0"
+    <!-- 页头:大标题 + 裸数字计数 | 视图动作 + 重扫(QQ 音乐式页面语法) -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="20,14,16,2">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="{Binding PageTitle}" FontSize="22" FontWeight="Bold" MaxWidth="420"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock Text="{Binding PageCount}" FontSize="12" Opacity="0.5" VerticalAlignment="Center" Margin="0,5,0,0"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+        <!-- 收藏切换(本地曲库组) -->
+        <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
+                    Command="{Binding ToggleFavoriteCommand}" IsVisible="{Binding ShowAll}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
+          <lucide:LucideIcon Kind="Heart" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </arc:Button>
+        <!-- 导出歌单(曲库组 / 歌单详情) -->
+        <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
+                    Click="OnExportPlaylistClicked" IsVisible="{Binding ShowAll}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}">
+          <lucide:LucideIcon Kind="Download" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </arc:Button>
+        <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
+                    Click="OnExportPlaylistClicked" IsVisible="{Binding ShowPlaylistDetail}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}">
+          <lucide:LucideIcon Kind="Download" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </arc:Button>
+        <!-- 删除歌单(歌单详情) -->
+        <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
+                    Click="OnDeletePlaylistClicked" IsVisible="{Binding ShowPlaylistDetail}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.DeletePlaylist}">
+          <lucide:LucideIcon Kind="Trash2" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </arc:Button>
+        <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
+                    Command="{Binding RescanCommand}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.Settings.Rescan}">
+          <lucide:LucideIcon Kind="RefreshCw" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </arc:Button>
+        <arc:ProgressRing Width="16" Height="16" Margin="6,0,2,0"
                           IsIndeterminate="True" IsVisible="{Binding IsBusy}"
                           VerticalAlignment="Center" />
-        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <ItemsControl ItemsSource="{Binding CategoryChips}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="6" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:CategoryChipViewModel">
-                  <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
-                              Classes.chipdim="{Binding !IsCurrent}"
-                              Command="{Binding $parent[UserControl].DataContext.SelectCategoryCommand}"
-                              CommandParameter="{Binding Key}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
-            <arc:Button Content="{codewf:I18n Localization.CView_Music.Settings.Rescan}" Variant="Secondary" Size="Small"
-                        Command="{Binding RescanCommand}" />
-          </StackPanel>
-        </ScrollViewer>
-      </DockPanel>
-    </Border>
+      </StackPanel>
+    </Grid>
+
+    <!-- 归组 Tab 行:文字 + accent 下划线 | 搜索框右置 -->
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="14,4,16,4">
+      <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ItemsControl ItemsSource="{Binding CategoryChips}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="2" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CategoryChipViewModel">
+                <arc:Button Classes="tab" Classes.tabcur="{Binding IsCurrent}" Padding="12,5"
+                            Command="{Binding $parent[UserControl].DataContext.SelectCategoryCommand}"
+                            CommandParameter="{Binding Key}">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Name}" />
+                    <Rectangle Height="2.5" RadiusX="2" RadiusY="2" Width="22" HorizontalAlignment="Center"
+                               Fill="{arc:ArcDesignTokenResource Accent}" IsVisible="{Binding IsCurrent}" />
+                  </StackPanel>
+                </arc:Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      <arc:SearchField Grid.Column="1" Width="230" VerticalAlignment="Center"
+                       Placeholder="{codewf:I18n Localization.CView_Music.View.SearchPlaceholder}"
+                       Text="{Binding SearchText}" />
+    </Grid>
 
     <!-- 内容区:按组切换 -->
-    <Grid Grid.Row="1">
+    <Grid Grid.Row="2">
 
       <!-- 全部:曲目列表 -->
       <ScrollViewer IsVisible="{Binding ShowAll}">
-        <StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,8,0,4">
-            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}" Variant="Secondary" Size="Small"
-                        Command="{Binding ToggleFavoriteCommand}" />
-            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}" Variant="Ghost" Size="Small"
-                        Click="OnExportPlaylistClicked" />
-          </StackPanel>
-          <ItemsControl ItemsSource="{Binding Tracks}" ItemTemplate="{StaticResource TrackRowTemplate}" />
-        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4" ItemTemplate="{StaticResource TrackRowTemplate}" />
       </ScrollViewer>
 
       <!-- 专辑墙 -->
@@ -179,26 +267,43 @@
       </ScrollViewer>
 
       <!-- 电台:当前源资源(源导航在主侧栏;站点墙/在线搜歌) -->
-      <Grid IsVisible="{Binding ShowRadio}" RowDefinitions="Auto,*">
+      <Grid IsVisible="{Binding ShowRadio}" Margin="8,0,8,8" RowDefinitions="Auto,*">
 
-        <!-- 右栏:当前源资源 -->
-        <Grid Grid.Row="1" Margin="8,0,8,8" RowDefinitions="Auto,Auto,*">
-          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="8,8,2,6">
-            <TextBlock Text="{Binding RadioTitle}" FontSize="15" FontWeight="SemiBold"
-                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
-            <TextBlock Text="{Binding Stations.Count}" FontSize="12" Opacity="0.6" VerticalAlignment="Center"
-                       IsVisible="{Binding ShowStationWall}"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-            <TextBlock Text="{Binding OnlineSongs.Count}" FontSize="12" Opacity="0.6" VerticalAlignment="Center"
-                       IsVisible="{Binding IsSearchKindSource}"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <!-- 分组芯片行(选中站点源后出现:全部 + 该源分组,归一化组名) -->
+        <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                      IsVisible="{Binding HasGroupChips}" Margin="8,4,2,6">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ItemsControl ItemsSource="{Binding GroupChips}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CategoryChipViewModel">
+                  <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
+                              Classes.chipdim="{Binding !IsCurrent}"
+                              Command="{Binding $parent[UserControl].DataContext.ApplyGroupFilterCommand}"
+                              CommandParameter="{Binding Key}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
+        </ScrollViewer>
 
-          <!-- 分组芯片行(选中站点源后出现:全部 + 该源分组,归一化组名) -->
+        <!-- 在线搜歌(GD/自建API 源):推荐歌手开屏 + 搜索;独立搜索词不污染站点过滤 -->
+        <Grid Grid.Row="1" IsVisible="{Binding IsSearchKindSource}" RowDefinitions="Auto,Auto,*,Auto">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="8,4,0,6">
+            <arc:Input Width="260" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Music.View.OnlineSearchPlaceholder}"
+                       Text="{Binding OnlineSearchText}" KeyDown="OnOnlineSearchKeyDown" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.SearchOnline}" Variant="Primary" Size="Small"
+                        Command="{Binding SearchOnlineCommand}" VerticalAlignment="Center" />
+          </StackPanel>
+          <!-- 推荐歌手芯片(搜歌源开屏;点击换歌手重填列表) -->
           <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                        IsVisible="{Binding HasGroupChips}" Margin="8,0,2,6">
+                        IsVisible="{Binding HasRecommendChips}" Margin="8,0,2,6">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <ItemsControl ItemsSource="{Binding GroupChips}">
+              <ItemsControl ItemsSource="{Binding RecommendChips}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" Spacing="6" />
@@ -208,121 +313,103 @@
                   <DataTemplate x:DataType="vm:CategoryChipViewModel">
                     <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
                                 Classes.chipdim="{Binding !IsCurrent}"
-                                Command="{Binding $parent[UserControl].DataContext.ApplyGroupFilterCommand}"
+                                Command="{Binding $parent[UserControl].DataContext.ApplyRecommendCommand}"
                                 CommandParameter="{Binding Key}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
           </ScrollViewer>
-
-          <!-- 在线搜歌(GD/自建API 源):推荐榜单开屏 + 搜索;独立搜索词不污染站点过滤 -->
-          <Grid Grid.Row="2" IsVisible="{Binding IsSearchKindSource}" RowDefinitions="Auto,Auto,*,Auto">
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
-              <arc:Input Width="260" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Music.View.OnlineSearchPlaceholder}"
-                         Text="{Binding OnlineSearchText}" KeyDown="OnOnlineSearchKeyDown" />
-              <arc:Button Content="{codewf:I18n Localization.CView_Music.View.SearchOnline}" Variant="Primary" Size="Small"
-                          Command="{Binding SearchOnlineCommand}" VerticalAlignment="Center" />
-              <arc:ProgressRing Width="16" Height="16" IsIndeterminate="True"
-                                IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
-            </StackPanel>
-            <!-- 推荐歌手芯片(搜歌源开屏;点击换歌手重填列表) -->
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                          IsVisible="{Binding HasRecommendChips}" Margin="0,0,0,6">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ItemsControl ItemsSource="{Binding RecommendChips}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Orientation="Horizontal" Spacing="6" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CategoryChipViewModel">
-                      <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
-                                  Classes.chipdim="{Binding !IsCurrent}"
-                                  Command="{Binding $parent[UserControl].DataContext.ApplyRecommendCommand}"
-                                  CommandParameter="{Binding Key}" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </ScrollViewer>
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,6">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:MusicViewModel+OnlineSongRow">
-                    <Border Classes="trackrow" Padding="12,5" CornerRadius="8" Margin="8,1" Background="Transparent">
-                      <Grid ColumnDefinitions="34,44,3*,170,Auto" ColumnSpacing="10">
-                        <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.45" FontSize="12"
-                                   VerticalAlignment="Center" TextAlignment="Center"
-                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                        <!-- 封面缩略图(懒加载);未就绪时 ♪ 占位 -->
-                        <Border Grid.Column="1" Width="40" Height="40" CornerRadius="6"
-                                Background="{DynamicResource CViewHairline}">
-                          <Panel>
-                            <Image Source="{Binding CoverImage}" Width="40" Height="40" Stretch="UniformToFill"
-                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                            <TextBlock Text="♪" FontSize="16" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
-                                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                          </Panel>
-                        </Border>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                          <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65"
-                                     TextTrimming="CharacterEllipsis"
-                                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center" Opacity="0.7"
-                                   TextTrimming="CharacterEllipsis" FontSize="12"
-                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                        <arc:Button Grid.Column="4" Content="▶" Variant="Ghost" Size="Small"
-                                    Command="{Binding PlayCommand}" VerticalAlignment="Center" />
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-            <TextBlock Grid.Row="3" Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center"
-                       IsVisible="{Binding ShowOnlineEmpty}"
-                       Text="{codewf:I18n Localization.CView_Music.View.OnlineEmptyHint}"
-                       FontSize="{arc:ArcDesignTokenResource TypeLG}"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-            <TextBlock Grid.Row="3" Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center"
-                       IsVisible="{Binding ShowOnlineWelcome}"
-                       Text="{codewf:I18n Localization.CView_Music.View.OnlineWelcomeHint}"
-                       FontSize="{arc:ArcDesignTokenResource TypeLG}"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          </Grid>
-
-          <!-- 电台站点墙(站点源:M3U/RadioBrowser) -->
-          <ScrollViewer Grid.Row="2" IsVisible="{Binding ShowStationWall}">
-            <ItemsControl ItemsSource="{Binding Stations}" Margin="0,6">
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,6">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:MusicStationRowViewModel">
-                  <Border Classes="trackrow" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
-                    <Grid ColumnDefinitions="28,3*,2*,Auto,Auto" ColumnSpacing="8">
-                      <arc:Button Grid.Column="0" Content="▶" Variant="Ghost" Size="Small"
-                                  Command="{Binding PlayCommand}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold"
-                                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                      <TextBlock Grid.Column="2" Text="{Binding Group}" VerticalAlignment="Center"
-                                 Opacity="0.7" TextTrimming="CharacterEllipsis"
+                <DataTemplate x:DataType="vm:MusicViewModel+OnlineSongRow">
+                  <Border Classes="trackrow" Padding="12,5" CornerRadius="8" Margin="8,1" Background="Transparent">
+                    <Grid ColumnDefinitions="34,44,3*,170,Auto" ColumnSpacing="10">
+                      <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.45" FontSize="12"
+                                 VerticalAlignment="Center" TextAlignment="Center"
                                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      <arc:Button Grid.Column="3" Content="{Binding FavoriteGlyph}" Variant="Ghost" Size="Small"
-                                  Command="{Binding ToggleFavoriteCommand}" />
-                      <lucide:LucideIcon Grid.Column="4" Kind="Radio" Size="14" VerticalAlignment="Center"
-                                         Foreground="{DynamicResource CViewModeTv}" />
+                      <!-- 封面缩略图(懒加载);未就绪时 ♪ 占位 -->
+                      <Border Grid.Column="1" Width="40" Height="40" CornerRadius="6"
+                              Background="{DynamicResource CViewHairline}">
+                        <Panel>
+                          <Image Source="{Binding CoverImage}" Width="40" Height="40" Stretch="UniformToFill"
+                                 IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          <TextBlock Text="♪" FontSize="16" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
+                                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                        </Panel>
+                      </Border>
+                      <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                        <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center" Opacity="0.7"
+                                 TextTrimming="CharacterEllipsis" FontSize="12"
+                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      <arc:Button Grid.Column="4" Content="▶" Variant="Ghost" Size="Small"
+                                  Command="{Binding PlayCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          <TextBlock Grid.Row="3" Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center"
+                     IsVisible="{Binding ShowOnlineEmpty}"
+                     Text="{codewf:I18n Localization.CView_Music.View.OnlineEmptyHint}"
+                     FontSize="{arc:ArcDesignTokenResource TypeLG}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <TextBlock Grid.Row="3" Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center"
+                     IsVisible="{Binding ShowOnlineWelcome}"
+                     Text="{codewf:I18n Localization.CView_Music.View.OnlineWelcomeHint}"
+                     FontSize="{arc:ArcDesignTokenResource TypeLG}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </Grid>
+
+        <!-- 电台站点墙(站点源:M3U/RadioBrowser) -->
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowStationWall}">
+          <ItemsControl ItemsSource="{Binding Stations}" Margin="0,6">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MusicStationRowViewModel">
+                <Border Classes="trackrow" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
+                  <Grid ColumnDefinitions="44,3*,2*,Auto,Auto" ColumnSpacing="8">
+                    <Border Grid.Column="0" Width="40" Height="40" CornerRadius="6"
+                            Background="{DynamicResource CViewHairline}">
+                      <lucide:LucideIcon Kind="Radio" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         Foreground="{DynamicResource CViewModeTv}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                 TextTrimming="CharacterEllipsis"
+                                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                      <TextBlock Text="{Binding Group}" FontSize="11" Opacity="0.7"
+                                 TextTrimming="CharacterEllipsis"
+                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                    </StackPanel>
+                    <arc:Button Grid.Column="2" Classes="rowtool" Content="" Variant="Ghost" Size="Small"
+                                HorizontalAlignment="Right" Command="{Binding ToggleFavoriteCommand}"
+                                ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
+                      <TextBlock Text="{Binding FavoriteGlyph}" FontSize="13"
+                                 Foreground="{DynamicResource CViewModeResource}" />
+                    </arc:Button>
+                    <arc:Button Grid.Column="3" Classes="rowplay" Width="30" Height="30" Padding="0" CornerRadius="999"
+                                VerticalAlignment="Center" Background="{arc:ArcDesignTokenResource AccentSubtle}"
+                                BorderThickness="0" Command="{Binding PlayCommand}"
+                                ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
+                      <lucide:LucideIcon Kind="Play" Size="13"
+                                         Foreground="{arc:ArcDesignTokenResource Foreground}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </arc:Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </Grid>
 
       <!-- 收藏列表(共享曲库行模板) -->
@@ -334,14 +421,14 @@
       <!-- 歌单墙:新建行 + 卡片墙 -->
       <ScrollViewer IsVisible="{Binding ShowPlaylists}">
         <StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,8,0,4">
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="14,6,0,4">
             <arc:Input Width="220" Size="Small" MaxLength="40"
                        PlaceholderText="{codewf:I18n Localization.CView_Music.View.NewPlaylistPlaceholder}"
                        Text="{Binding NewPlaylistName}" />
             <arc:Button Content="{codewf:I18n Localization.CView_Music.View.CreatePlaylist}" Variant="Secondary" Size="Small"
                         Command="{Binding CreatePlaylistCommand}" />
           </StackPanel>
-          <TextBlock Margin="14,4,0,0" TextWrapping="Wrap" FontSize="12" Opacity="0.6"
+          <TextBlock Margin="16,4,0,0" TextWrapping="Wrap" FontSize="12" Opacity="0.6"
                      Text="{codewf:I18n Localization.CView_Music.View.PlaylistEmptyHint}"
                      IsVisible="{Binding IsPlaylistsEmpty}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
@@ -377,25 +464,23 @@
         </StackPanel>
       </ScrollViewer>
 
-      <!-- 歌单详情:操作条 + 曲目列表(共享行模板) -->
+      <!-- 歌单详情:曲目列表(共享行模板;删除/导出在页头) -->
       <ScrollViewer IsVisible="{Binding ShowPlaylistDetail}">
-        <StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,8,0,4">
-            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.DeletePlaylist}" Variant="Ghost" Size="Small"
-                        Click="OnDeletePlaylistClicked" />
-            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}" Variant="Ghost" Size="Small"
-                        Click="OnExportPlaylistClicked" />
-          </StackPanel>
-          <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
-                        ItemTemplate="{StaticResource TrackRowTemplate}" />
-        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
+                      ItemTemplate="{StaticResource TrackRowTemplate}" />
       </ScrollViewer>
 
-      <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
-                 Text="{codewf:I18n Localization.CView_Music.View.EmptyHint}"
-                 FontSize="{arc:ArcDesignTokenResource TypeLG}"
-                 Foreground="{arc:ArcDesignTokenResource TextSecondary}"
-                 IsVisible="{Binding IsEmpty}" />
+      <!-- 空态:QQ 音乐式大线条图标 + 指引 + 动作(曲库/收藏空) -->
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="0,0,0,60"
+                  IsVisible="{Binding IsEmpty}">
+        <lucide:LucideIcon Kind="Disc3" Size="72" HorizontalAlignment="Center" Opacity="0.4"
+                           Foreground="{DynamicResource CViewModeTv}" />
+        <TextBlock Text="{codewf:I18n Localization.CView_Music.View.EmptyHint}" TextWrapping="Wrap"
+                   TextAlignment="Center" MaxWidth="420" FontSize="{arc:ArcDesignTokenResource TypeSM}" Opacity="0.8"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Music.Settings.Rescan}" Variant="Primary" Size="Small"
+                    HorizontalAlignment="Center" Command="{Binding RescanCommand}" />
+      </StackPanel>
 
     </Grid>
 

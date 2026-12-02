@@ -31,6 +31,9 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     public bool IsFavorite => Track.Favorite;
     public string FavoriteGlyph => IsFavorite ? "♥" : "♡";
 
+    /// <summary>内嵌封面缓存路径(QQ 音乐式行内缩略图;缺失回落 ♪ 占位)。</summary>
+    public string? CoverPath => string.IsNullOrWhiteSpace(Track.CoverPath) ? null : Track.CoverPath;
+
     [ObservableProperty]
     public partial bool IsCurrent { get; set; }
 
@@ -489,6 +492,7 @@ public partial class MusicViewModel : ObservableObject
             _groupFilter = value;
             OnPropertyChanged(nameof(GroupFilter));
             OnPropertyChanged(nameof(RadioTitle));
+            NotifyPageHeader(); // 电台组标题跟随源·分组。
             SyncGroupChipSelection();
         }
     }
@@ -692,6 +696,41 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 页面大标题(QQ 音乐式页面语法):本地组显示「本地音乐」;电台组跟随源/分组标题;
+    /// 歌单详情显示歌单名。
+    /// </summary>
+    public string PageTitle => Category switch
+    {
+        CategoryAlbums => Tr.R(Lang.Category.Albums),
+        CategoryArtists => Tr.R(Lang.Category.Artists),
+        CategoryRadio => RadioTitle,
+        CategoryFavorites => Tr.R(Lang.Category.Favorites),
+        CategoryMostPlayed => Tr.R(Lang.Category.MostPlayed),
+        CategoryPlaylists => Tr.R(Lang.Category.Playlists),
+        var detail when detail.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal) =>
+            _db.GetPlaylists().FirstOrDefault(p => p.Id == CurrentPlaylistId)?.Name
+                ?? Tr.R(Lang.Category.Playlists),
+        _ => Tr.R(Lang.Sidebar.LocalMusic),
+    };
+
+    /// <summary>标题旁计数(QQ 音乐式裸数字;随重载广播)。</summary>
+    public string PageCount => Category switch
+    {
+        CategoryAlbums => Albums.Count.ToString(),
+        CategoryArtists => Artists.Count.ToString(),
+        CategoryRadio => IsSearchKindSource ? OnlineSongs.Count.ToString() : Stations.Count.ToString(),
+        CategoryPlaylists => Playlists.Count.ToString(),
+        _ => Tracks.Count.ToString(),
+    };
+
+    /// <summary>标题/计数联动广播(组切换、源切换、重载后统一调用)。</summary>
+    private void NotifyPageHeader()
+    {
+        OnPropertyChanged(nameof(PageTitle));
+        OnPropertyChanged(nameof(PageCount));
+    }
+
     /// <summary>「全部电台」行选中态(未选任何源)。</summary>
     public bool IsAllStationsSelected => SelectedSource is null;
 
@@ -736,6 +775,7 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSearchKindSource));
         OnPropertyChanged(nameof(HasGroupChips));
         OnPropertyChanged(nameof(RadioTitle)); // 选中源即换右栏标题(全部电台 ⇄ 源名)。
+        NotifyPageHeader();
         OnPropertyChanged(nameof(ShowOnlineEmpty));
         OnPropertyChanged(nameof(ShowOnlineWelcome));
         OnPropertyChanged(nameof(SelectedSourceName));
@@ -828,6 +868,7 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(IsInPlaylistDetail));
         OnPropertyChanged(nameof(IsAllStationsSelected));
         SyncCategoryChipSelection();
+        NotifyPageHeader();
         _ = ReloadAsync();
     }
 
@@ -998,6 +1039,7 @@ public partial class MusicViewModel : ObservableObject
         RefreshCurrentHighlight();
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(IsPlaylistsEmpty));
+        NotifyPageHeader(); // 计数随重载落定(QQ 音乐式标题旁裸数字)。
         return Task.CompletedTask;
     }
 
@@ -1107,6 +1149,7 @@ public partial class MusicViewModel : ObservableObject
         }
 
         StatusLine = Tr.F(Lang.Status.AlbumOpenFormat, album.Album, Tracks.Count, album.Artist);
+        NotifyPageHeader(); // 专辑直达改变了 Tracks 计数(标题旁数字跟随)。
         await Task.CompletedTask;
     }
 
@@ -1122,6 +1165,7 @@ public partial class MusicViewModel : ObservableObject
         }
 
         StatusLine = Tr.F(Lang.Status.ArtistOpenFormat, artist.Name, Tracks.Count);
+        NotifyPageHeader();
         await Task.CompletedTask;
     }
 

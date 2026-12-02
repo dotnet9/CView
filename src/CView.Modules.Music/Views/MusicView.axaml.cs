@@ -24,6 +24,15 @@ public partial class MusicView : UserControl
         // 芯片走 SelectCategoryCommand;此处理未用(保留以兼容后续右键扩展)。
     }
 
+    /// <summary>曲库行双击即播(QQ 音乐行为;行内 ▶ 悬停键保留单击路径)。</summary>
+    private void OnTrackRowPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (e.ClickCount == 2 && sender is Border { DataContext: MusicTrackRowViewModel row })
+        {
+            row.PlayCommand.Execute(null);
+        }
+    }
+
     private void OnAlbumClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: AlbumCardViewModel album } && Vm is { } vm)

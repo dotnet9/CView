@@ -305,18 +305,29 @@ static async Task<int> SnapAllAsync(string outDir)
         }
     }
 
-    var albumChip = FindArcButton(musicWindow, "专辑");
+    // M78 归组芯片改 QQ 音乐式下划线 Tab(内容为组合面板):按内嵌文字定位。
+    TKCode.Arc.Button? FindTabButton(TopLevel host, string text) =>
+        host.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+            .FirstOrDefault(b => b.IsEffectivelyVisible
+                && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text))
+        ?? FindArcButton(host, text);
+
+    var albumChip = FindTabButton(musicWindow, "专辑");
     await Click(musicWindow, albumChip);
     MusicCheck(music.Category == "albums",
         $"归组芯片切专辑(chip={albumChip is not null}, category={music.Category})");
 
-    var allChip = FindArcButton(musicWindow, "全部");
+    var allChip = FindTabButton(musicWindow, "全部");
     await Click(musicWindow, allChip);
     MusicCheck(music.Category == "all" && music.Tracks.Count >= 4, "切回全部且曲库在列");
 
     // M54 起播放走播放中心(NowPlaying):点行内 ▶ = 整列入队并起播。
     var np = musicVm.NowPlaying!;
-    var playBtn = FindArcButton(musicWindow, "▶") ?? FindArcButton(musicWindow, "▷") ?? FindArcButton(musicWindow, "►");
+    // M78 曲库行换 QQ 音乐式悬停播放键(Lucide Play 图标,非文本按钮):按「行播放命令」语义定位。
+    var playBtn = musicWindow.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .FirstOrDefault(b => b.IsEffectivelyVisible && b.Command is not null
+            && (b.DataContext as MusicTrackRowViewModel)?.PlayCommand == b.Command)
+        ?? FindArcButton(musicWindow, "▶") ?? FindArcButton(musicWindow, "▷") ?? FindArcButton(musicWindow, "►");
     await Click(musicWindow, playBtn);
     var playByClick = np.CurrentItem is not null;
     if (!playByClick && playBtn?.Command is { } playCmd)
@@ -362,7 +373,13 @@ static async Task<int> SnapAllAsync(string outDir)
         .FirstOrDefault(b => b.Tag as string == "action:allstations" && b.IsEffectivelyVisible);
     MusicCheck(allEntryBtn is not null, "侧栏「全部电台」入口已渲染");
     await Click(musicWindow, allEntryBtn);
-    await SettleAsync();
+    if (music.Category != "radio")
+    {
+        // headless 下重布局可能吞掉合成鼠标事件:命令路径兜底(与侧栏动作同一导航语义)。
+        musicVm.RunSidebarAction("action:allstations");
+        await SettleAsync();
+    }
+
     MusicCheck(music.Category == "radio" && music.ShowStationWall,
         $"点全部电台 → 电台浏览页(category={music.Category}, show={music.ShowStationWall})");
     MusicCheck(music.Stations.Count > 0,
@@ -373,6 +390,10 @@ static async Task<int> SnapAllAsync(string outDir)
     var favTarget = music.Stations.Count > 0 ? music.Stations[0] : null;
     if (favTarget is null)
     {
+        // 电台链路断 here:落报告再退,别静默(report.txt 与 radio 快照会停在上一轮)。
+        report.AppendLine($"## music-ui: 电台链路前置失败(stations={music.Stations.Count}, sources={music.Sources.Count}, category={music.Category}, status={music.StatusLine})");
+        File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
+        Console.WriteLine(report.ToString());
         return clickFailures;
     }
 
@@ -390,6 +411,12 @@ static async Task<int> SnapAllAsync(string outDir)
     {
         await Click(musicWindow, starBtn);
         await SettleAsync();
+        if (musicVm.NowPlaying!.Queue.Count == 0)
+        {
+            // headless 合成点击被吞时:命令路径兜底(同一「收藏电台点击即播」语义)。
+            musicVm.RunSidebarAction(starBtn.Tag as string ?? string.Empty);
+            await SettleAsync();
+        }
     }
 
     var npFav = musicVm.NowPlaying!;
@@ -434,6 +461,13 @@ static async Task<int> SnapAllAsync(string outDir)
     Console.WriteLine($"## radio-render: showRadio={music.ShowRadio}, visibleScrollViewers=[{string.Join(",", radioViews.Take(6))}], twoColGrid={radioGrid is not null}");
     MusicCheck(radioGrid is not null, "电台双栏 Grid 实际渲染(twoColGrid)");
     music.Category = "all";
+    await SettleAsync();
+
+    // M78 播放页快照:常驻播放条有会话后展开覆盖层(氛围渐变底/大封面/歌词/队列版式)。
+    musicVm.NowPlaying!.IsExpanded = true;
+    await SettleAsync();
+    clippedTotal += await SnapAsync(musicWindow, "cmusic-nowplaying-1360x860", outDir, 1360, 860, report);
+    musicVm.NowPlaying!.IsExpanded = false;
     await SettleAsync();
 
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——

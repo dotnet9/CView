@@ -18,8 +18,10 @@ public class SnapsApp : Avalonia.Application
     public override void Initialize()
     {
         // 不调 AvaloniaXamlLoader.Load(this):没有 App.axaml,资源在代码里手动注册。
-        var palette = new Avalonia.Styling.Styles();
-        // 品牌色画刷在 CViewPalette.axaml 里,但以代码方式从 Shell 资源加载不需要 XAML。
+        // 品牌色画刷字典(CViewPalette.axaml)从 Shell 资源装载:产品宿主各自合并自家副本,
+        // 快照宿主不依赖产品工程,直接挂共享原件——否则 CView* 画刷全部落空,
+        // 播放页氛围底/侧栏渐变等在快照里永远不可见,色值问题无从暴露。
+        Resources.MergedDictionaries.Add(new SnapsPalette());
         // Arc 主题(WithTheme)由 ShellProgram.ConfigureApp 注册,ShellSidebarView 等运行时
         // 仍从 DynamicResource 读品牌色;headless 快照用 Skia 渲染,品牌色缺失只影响色值不影响布局。
     }

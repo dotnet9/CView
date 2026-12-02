@@ -137,6 +137,25 @@ public partial class PlayerViewModel : ObservableObject
     [ObservableProperty]
     public partial string PositionLabel { get; set; } = "00:00 / 00:00";
 
+    /// <summary>当前进度单独标签(QQ 音乐式播放条两端时间;与 PositionLabel 同步回写)。</summary>
+    [ObservableProperty]
+    public partial string PositionCurrentLabel { get; set; } = "00:00";
+
+    /// <summary>总时长单独标签(直播/未知时长保持 --:-- 由 Format 兜底)。</summary>
+    [ObservableProperty]
+    public partial string DurationLabel { get; set; } = "00:00";
+
+    partial void OnPositionLabelChanged(string value)
+    {
+        // 三处回写点(节拍器/步进/拖跳)统一拆分;「cur / total」形态是既有契约,解析即得。
+        var parts = value.Split(" / ", 2);
+        PositionCurrentLabel = parts[0];
+        if (parts.Length > 1)
+        {
+            DurationLabel = parts[1];
+        }
+    }
+
     [ObservableProperty]
     public partial bool IsPlaying { get; set; }
 
