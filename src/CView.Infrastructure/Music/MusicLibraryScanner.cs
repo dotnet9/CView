@@ -16,13 +16,19 @@ public static class MusicLibraryScanner
         ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".wma", ".ape", ".aiff",
     };
 
-    /// <summary>扫描音乐根目录并入库;返回报告。progress 为已处理文件数回调(可空)。</summary>
+    /// <summary>扫描音乐根目录并入库;返回报告。progress 为已处理文件数回调(可空)。
+    /// coverCacheDir 给定时把内嵌封面导出到旁挂缓存(路径哈希命名,改元数据不失效)。</summary>
     public static MusicScanReport Scan(
         string musicRoot,
         MusicDatabase database,
-        Action<int>? progress = null)
+        Action<int>? progress = null,
+        string? coverCacheDir = null)
     {
         Directory.CreateDirectory(musicRoot);
+        if (coverCacheDir is not null)
+        {
+            Directory.CreateDirectory(coverCacheDir);
+        }
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var upserted = 0;
         var skipped = 0;
@@ -37,7 +43,7 @@ public static class MusicLibraryScanner
             MusicTrack? track;
             try
             {
-                track = ReadTrack(file, relative, now);
+                track = ReadTrack(file, relative, now, coverCacheDir);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                 or TagLib.UnsupportedFormatException or TagLib.CorruptFileException)
@@ -99,7 +105,8 @@ public static class MusicLibraryScanner
     }
 
     /// <summary>TagLib 读标签;标签缺失回退文件名。返回 null = 文件读不了。</summary>
-    private static MusicTrack? ReadTrack(string fullPath, string relative, long addedAt)
+    private static MusicTrack? ReadTrack(string fullPath, string relative, long addedAt,
+        string? coverCacheDir)
     {
         using var file = TagLib.File.Create(fullPath);
         var tag = file.Tag;
@@ -121,7 +128,44 @@ public static class MusicLibraryScanner
             tag.Track > 0 ? (int)tag.Track : null,
             (long)file.Properties.Duration.TotalMilliseconds,
             info.Length,
-            addedAt);
+            addedAt,
+            CoverPath: ExtractCover(tag, fullPath, coverCacheDir));
+    }
+
+    /// <summary>内嵌封面首图导出到缓存(路径哈希命名);缓存已存在或无图返回空串。失败静默。</summary>
+    private static string ExtractCover(TagLib.Tag tag, string fullPath, string? coverCacheDir)
+    {
+        if (coverCacheDir is null || tag.Pictures is not { Length: > 0 } pictures)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var picture = pictures.FirstOrDefault(p => p.Data is { Count: > 0 });
+            if (picture is null)
+            {
+                return string.Empty;
+            }
+
+            var extension = picture.MimeType?.Contains("png", StringComparison.OrdinalIgnoreCase) == true
+                ? ".png"
+                : ".jpg";
+            var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(fullPath)))[..16];
+            var cachePath = Path.Combine(coverCacheDir, key + extension);
+            if (!File.Exists(cachePath))
+            {
+                File.WriteAllBytes(cachePath, picture.Data.Data);
+            }
+
+            return cachePath;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 封面是增强:缓存写不进去就空着,不影响曲库。
+            return string.Empty;
+        }
     }
 
     private static string FirstNonEmpty(string? first, string? second, string fallback) =>

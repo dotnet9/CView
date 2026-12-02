@@ -114,14 +114,18 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:AlbumCardViewModel">
-                <arc:Button Click="OnAlbumClicked" Width="170" Margin="6" Padding="12" Cursor="Hand"
-                        HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
+                <DataTemplate x:DataType="vm:AlbumCardViewModel">
+                    <arc:Button Click="OnAlbumClicked" Width="170" Margin="6" Padding="12" Cursor="Hand"
+                            HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
                   <StackPanel Spacing="4">
-                    <Border Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left"
+                    <Border Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left" ClipToBounds="True"
                             Background="{DynamicResource CViewPanelFill}">
-                      <lucide:LucideIcon Kind="Disc3" Size="56" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Foreground="{DynamicResource CViewModeTv}" />
+                      <Panel>
+                        <Image Source="{Binding CoverPath}" Width="146" Height="146" Stretch="UniformToFill" />
+                        <lucide:LucideIcon Kind="Disc3" Size="56" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
+                                           Foreground="{DynamicResource CViewModeTv}" />
+                      </Panel>
                     </Border>
                     <TextBlock Text="{Binding Album}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{arc:ArcDesignTokenResource Foreground}" />

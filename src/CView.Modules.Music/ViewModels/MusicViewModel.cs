@@ -54,9 +54,9 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     }
 }
 
-/// <summary>专辑卡(专辑墙)。</summary>
+/// <summary>专辑卡(专辑墙;封面取专辑内任一曲目的内嵌封面缓存)。</summary>
 public sealed record AlbumCardViewModel(
-    string Key, string Album, string Artist, int Tracks, long DurationMs)
+    string Key, string Album, string Artist, int Tracks, long DurationMs, string? CoverPath = null)
 {
     public string Summary => Tr.F(Lang.Summary.AlbumTracksMinutes, Tracks, DurationMs / 60000);
 }
@@ -446,7 +446,8 @@ public partial class MusicViewModel : ObservableObject
         try
         {
             StatusLine = Tr.R(Lang.Status.Scanning);
-            var report = await Task.Run(() => MusicLibraryScanner.Scan(_musicRoot, _db));
+            var report = await Task.Run(() => MusicLibraryScanner.Scan(
+                _musicRoot, _db, coverCacheDir: Path.Combine(_db.DataDirectory, "CoverCache")));
             await ReloadAsync();
             StatusLine = Tr.F(Lang.Status.ScanDoneFormat, report.Upserted, report.Pruned, report.Skipped, MusicTrackCount);
         }
@@ -477,7 +478,8 @@ public partial class MusicViewModel : ObservableObject
                         || a.Album.Contains(search, StringComparison.OrdinalIgnoreCase)
                         || a.Artist.Contains(search, StringComparison.OrdinalIgnoreCase)))
                 {
-                    Albums.Add(new AlbumCardViewModel(album.AlbumKey, album.Album, album.Artist, album.Tracks, album.DurationMs));
+                    Albums.Add(new AlbumCardViewModel(album.AlbumKey, album.Album, album.Artist,
+                        album.Tracks, album.DurationMs, NullIfEmpty(album.CoverPath)));
                 }
 
                 StatusLine = Tr.F(Lang.Status.AlbumsFormat, Albums.Count);
@@ -588,8 +590,11 @@ public partial class MusicViewModel : ObservableObject
             ? row.Track.FilePath
             : Path.Combine(_musicRoot, row.Track.FilePath);
         return new NowPlayingItem(row.Track.Title, row.Track.Artist, row.Track.Album,
-            NowPlayingKinds.Local, fullPath);
+            NowPlayingKinds.Local, fullPath, CoverPath: NullIfEmpty(row.Track.CoverPath));
     }
+
+    private static string? NullIfEmpty(string value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
 
     /// <summary>连播换歌/手动切歌时联动曲库行高亮(按播放中心当前条目)。</summary>
     private void RefreshCurrentHighlight()

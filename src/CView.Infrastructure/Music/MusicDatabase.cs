@@ -17,7 +17,8 @@ public sealed record MusicTrack(
     long AddedAt,
     bool Favorite = false,
     int PlayCount = 0,
-    long LastPlayedAt = 0)
+    long LastPlayedAt = 0,
+    string CoverPath = "")
 {
     /// <summary>专辑归组键:专辑名 + 专辑艺术家(合辑不同艺术家分列)。</summary>
     public string AlbumKey => $"{AlbumArtist}\n{Album}";
@@ -52,6 +53,9 @@ public sealed class MusicDatabase
         _path = path;
         EnsureSchema();
     }
+
+    /// <summary>库文件所在目录(封面缓存等旁挂资产落这里)。</summary>
+    public string DataDirectory => Path.GetDirectoryName(Path.GetFullPath(_path))!;
 
     private SqliteConnection Open()
     {
@@ -134,6 +138,12 @@ public sealed class MusicDatabase
                 command.ExecuteNonQuery();
             }
 
+            if (!ColumnExists("tracks", "cover_path"))
+            {
+                command.CommandText = "ALTER TABLE tracks ADD COLUMN cover_path TEXT NOT NULL DEFAULT '';";
+                command.ExecuteNonQuery();
+            }
+
             if (!ColumnExists("tracks", "last_played"))
             {
                 command.CommandText = "ALTER TABLE tracks ADD COLUMN last_played REAL;";
@@ -155,11 +165,12 @@ public sealed class MusicDatabase
             command.Transaction = transaction;
             command.CommandText =
                 """
-                INSERT INTO tracks (file_path, title, artist, album, album_artist, genre, year, track_number, duration_ms, file_size, added_at)
-                VALUES ($p, $t, $a, $al, $aa, $g, $y, $n, $d, $s, $at)
+                INSERT INTO tracks (file_path, title, artist, album, album_artist, genre, year, track_number, duration_ms, file_size, added_at, cover_path)
+                VALUES ($p, $t, $a, $al, $aa, $g, $y, $n, $d, $s, $at, $cover)
                 ON CONFLICT(file_path) DO UPDATE SET
                     title = $t, artist = $a, album = $al, album_artist = $aa,
-                    genre = $g, year = $y, track_number = $n, duration_ms = $d, file_size = $s
+                    genre = $g, year = $y, track_number = $n, duration_ms = $d, file_size = $s,
+                    cover_path = $cover
                 """;
             var p = command.Parameters.Add("$p", SqliteType.Text);
             var t = command.Parameters.Add("$t", SqliteType.Text);
@@ -172,6 +183,7 @@ public sealed class MusicDatabase
             var d = command.Parameters.Add("$d", SqliteType.Integer);
             var sz = command.Parameters.Add("$s", SqliteType.Integer);
             var at = command.Parameters.Add("$at", SqliteType.Integer);
+            var cover = command.Parameters.Add("$cover", SqliteType.Text);
 
             var inserted = 0;
             foreach (var track in tracks)
@@ -187,6 +199,7 @@ public sealed class MusicDatabase
                 d.Value = track.DurationMs;
                 sz.Value = track.FileSize;
                 at.Value = track.AddedAt;
+                cover.Value = track.CoverPath ?? string.Empty;
 
                 var before = Count(connection, transaction,
                     "SELECT COUNT(*) FROM tracks WHERE file_path = $p", ("$p", track.FilePath));
@@ -287,7 +300,7 @@ public sealed class MusicDatabase
     }
 
     /// <summary>专辑归组:(专辑键, 专辑名, 艺术家, 曲目数, 总时长)。</summary>
-    public IReadOnlyList<(string AlbumKey, string Album, string Artist, int Tracks, long DurationMs)> GetAlbums()
+    public IReadOnlyList<(string AlbumKey, string Album, string Artist, int Tracks, long DurationMs, string CoverPath)> GetAlbums()
     {
         lock (_gate)
         {
@@ -295,15 +308,17 @@ public sealed class MusicDatabase
             using var command = connection.CreateCommand();
             command.CommandText =
                 """
-                SELECT album_artist, album, COUNT(*) AS n, SUM(duration_ms) AS total
+                SELECT album_artist, album, COUNT(*) AS n, SUM(duration_ms) AS total,
+                       MAX(NULLIF(cover_path, '')) AS cover
                 FROM tracks GROUP BY album_artist, album ORDER BY album COLLATE NOCASE
                 """;
-            var list = new List<(string, string, string, int, long)>();
+            var list = new List<(string, string, string, int, long, string)>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
                 list.Add((reader.GetString(0) + "\n" + reader.GetString(1),
-                    reader.GetString(1), reader.GetString(0), reader.GetInt32(2), reader.GetInt64(3)));
+                    reader.GetString(1), reader.GetString(0), reader.GetInt32(2), reader.GetInt64(3),
+                    reader.IsDBNull(4) ? string.Empty : reader.GetString(4)));
             }
 
             return list;
@@ -574,7 +589,8 @@ public sealed class MusicDatabase
                 reader.GetInt64(10),
                 reader.GetInt64(11) == 1,
                 reader.FieldCount > 12 ? (int)reader.GetInt64(12) : 0,
-                reader.FieldCount > 13 && !reader.IsDBNull(13) ? (long)reader.GetDouble(13) : 0L));
+                reader.FieldCount > 13 && !reader.IsDBNull(13) ? (long)reader.GetDouble(13) : 0L,
+                reader.FieldCount > 14 ? reader.GetString(14) : ""));
         }
 
         return list;
