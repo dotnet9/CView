@@ -46,9 +46,12 @@ public sealed partial class QueueRowViewModel : ObservableObject
         _remove = remove;
     }
 
-    private readonly Action<QueueRowViewModel> _remove;
+    /// <summary>在线条目起播时补全详情(封面 URL/歌词)后回写队列,播放页立即呈现。</summary>
+    public void Enrich(NowPlayingItem enriched) => Item = enriched;
 
-    public NowPlayingItem Item { get; }
+    public NowPlayingItem Item { get; private set; }
+
+    private readonly Action<QueueRowViewModel> _remove;
 
     public string Title => Item.Title;
     public string Artist => Item.Artist;
@@ -145,6 +148,13 @@ public partial class NowPlayingViewModel : ObservableObject
     [ObservableProperty]
     public partial double Volume { get; set; } = 1.0;
 
+    /// <summary>音量百分比 0~100(滑条展示形态;读写都换算到 0~1 的 Volume)。</summary>
+    public double VolumePercent
+    {
+        get => Math.Round(Volume * 100);
+        set => Volume = Math.Clamp(value / 100.0, 0.0, 1.0);
+    }
+
     /// <summary>播放中心状态提示(连播失败等;播放页展示)。</summary>
     [ObservableProperty]
     public partial string Hint { get; set; } = string.Empty;
@@ -191,6 +201,7 @@ public partial class NowPlayingViewModel : ObservableObject
 
     partial void OnVolumeChanged(double value)
     {
+        OnPropertyChanged(nameof(VolumePercent));
         if (Session is { } session)
         {
             session.Volume = value;
@@ -373,6 +384,15 @@ public partial class NowPlayingViewModel : ObservableObject
             CurrentIndex = index;
             OnPropertyChanged(nameof(CurrentItem));
             var item = Queue[index].Item;
+            if (item.OnlineRef is { } song && item.OnlineSource is { } config
+                && (item.CoverUrl is null || item.LyricsText is null))
+            {
+                // QQ音乐式详情补全:封面与歌词按歌曲 id 拉取,回写队列(失败不阻塞播放)。
+                item = await EnrichOnlineItemAsync(item, config, song);
+                Queue[index].Enrich(item);
+                OnPropertyChanged(nameof(CurrentItem));
+            }
+
             StopCurrent();
             try
             {
@@ -399,6 +419,39 @@ public partial class NowPlayingViewModel : ObservableObject
         {
             _advancing = false;
         }
+    }
+
+    /// <summary>在线条目详情补全:封面 URL(types=pic)与歌词(types=lyric);任一失败维持原值。</summary>
+    private static async Task<NowPlayingItem> EnrichOnlineItemAsync(
+        NowPlayingItem item, MusicSourceConfig config, OnlineSong song)
+    {
+        var provider = MusicSourceProviders.Resolve(config.Kind);
+        if (provider is null)
+        {
+            return item;
+        }
+
+        var coverUrl = item.CoverUrl;
+        var lyrics = item.LyricsText;
+        try
+        {
+            coverUrl ??= await provider.FetchCoverUrlAsync(config, song, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+        }
+
+        try
+        {
+            lyrics ??= await provider.FetchLyricAsync(config, song, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+        }
+
+        return item with { CoverUrl = coverUrl, LyricsText = lyrics };
     }
 
     /// <summary>打开单条目:在线先解析直链(带时效,连播时重新解析),本地带续播与落盘,电台直播态。</summary>

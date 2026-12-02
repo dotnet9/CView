@@ -295,7 +295,8 @@ public partial class MusicViewModel : ObservableObject
             foreach (var song in songs)
             {
                 // 队列条目带 OnlineRef+config:起播时由播放中心解析直链(直链有时效)。
-                _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist,
+                // 专辑随条目带上:播放页与队列展示看齐 QQ音乐(歌名/歌手/专辑)。
+                _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist, song.Album,
                     Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
                 OnlineSongs.Add(new OnlineSongRow(song, PlayOnline));
             }
@@ -330,7 +331,7 @@ public partial class MusicViewModel : ObservableObject
         return Task.CompletedTask;
     }
 
-    /// <summary>在线歌曲行(搜索结果一条)。</summary>
+    /// <summary>在线歌曲行(搜索结果一条;副行 = 歌手 · 专辑)。</summary>
     public sealed partial class OnlineSongRow(OnlineSong song, Func<OnlineSongRow, Task> play) : ObservableObject
     {
         public OnlineSong Song { get; } = song;
@@ -338,6 +339,13 @@ public partial class MusicViewModel : ObservableObject
         public string Name => Song.Name;
 
         public string Artist => Song.Artist;
+
+        /// <summary>QQ音乐式副行:歌手 · 专辑(两者都有才连 ·;只有其一就只显其一)。</summary>
+        public string Detail => string.IsNullOrWhiteSpace(Song.Album)
+            ? Song.Artist
+            : string.IsNullOrWhiteSpace(Song.Artist)
+                ? Song.Album
+                : $"{Song.Artist} · {Song.Album}";
 
         [RelayCommand]
         private Task Play() => play(this);

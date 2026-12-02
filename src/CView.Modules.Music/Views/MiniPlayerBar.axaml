@@ -76,7 +76,8 @@
         <arc:Button Content="{Binding Session.MuteLabel}" Variant="Ghost" Size="Small"
                     Command="{Binding ToggleMuteCommand}"
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.MuteTip}" />
-        <arc:Slider Minimum="0" Maximum="1" Value="{Binding Volume}" Width="86"
+        <!-- 音量 0-100(百分比展示;量程放大后默认步进即百分位) -->
+        <arc:Slider Minimum="0" Maximum="100" Value="{Binding VolumePercent}" Width="86"
                 VerticalAlignment="Center" Margin="2,0,6,0"
                 ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.VolumeTip}" />
         <arc:Button Content="⌃" Variant="Ghost" Size="Small"
