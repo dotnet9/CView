@@ -21,7 +21,12 @@
       "Sidebar": {
         "ChooseLibrary": "Switch Library Folder",
         "LibraryWritable": "Writable",
-        "LibraryEmpty": "No library selected"
+        "LibraryEmpty": "No library selected",
+        "RemoveSource": "Remove source",
+        "RemoveConfirmFormat": "Remove source “{0}”? Its pulled stations will be cleaned up.",
+        "Cancel": "Cancel",
+        "Remove": "Remove",
+        "AddOnlineSource": "Add online source"
       },
       "Search": {
         "Placeholder": "Search (Enter) · Ask AI (right)",

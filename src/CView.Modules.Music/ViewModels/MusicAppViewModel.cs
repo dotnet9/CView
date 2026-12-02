@@ -66,11 +66,14 @@ public partial class MusicAppViewModel : ShellViewModel
             if (sources.Count > 0)
             {
                 items.Add(new("", Tr.R(MusicLang.Sidebar.SourcesSection), "", isSection: true, accent: "CViewModeTv"));
+                items.Add(new("action:allstations", Tr.R(MusicLang.Sidebar.AllStations), "Radio", isSub: true));
                 foreach (var source in sources)
                 {
                     items.Add(new ShellNavItem($"action:source:{source.Id}", source.Name,
                         SourceIcon(source.Kind), isSub: true));
                 }
+
+                items.Add(new("action:addsource", ShellTr.R(ShellLang.Sidebar.AddOnlineSource), "Plus", isSub: true));
             }
         }
 
@@ -82,14 +85,49 @@ public partial class MusicAppViewModel : ShellViewModel
     private static string SourceIcon(string kind) =>
         kind is "gdmusic" or "musicapi" ? "Globe" : "Radio";
 
-    /// <summary>侧栏源项点击(action:source:{id}):进音乐页并直达该源资源。</summary>
+    /// <summary>
+    /// 侧栏动作:source:{id} 进该源资源;allstations 回全部电台;
+    /// removesource:{id} 删源;addsource:{url} 建在线源(默认 m3u,名取 host)。
+    /// </summary>
     public override void RunSidebarAction(string action)
     {
         if (action.StartsWith("source:", StringComparison.Ordinal)
             && long.TryParse(action["source:".Length..], out var id))
         {
             _ = OpenMusicSourceAsync(id);
+            return;
         }
+
+        if (action == "allstations")
+        {
+            _ = OpenAllStationsAsync();
+            return;
+        }
+
+        if (action.StartsWith("removesource:", StringComparison.Ordinal)
+            && long.TryParse(action["removesource:".Length..], out var removeId))
+        {
+            _ = MusicModule?.RemoveSourceByIdAsync(removeId);
+            return;
+        }
+
+        if (action.StartsWith("addsource:", StringComparison.Ordinal))
+        {
+            _ = MusicModule?.AddOnlineSourceAsync(action["addsource:".Length..]);
+        }
+    }
+
+    /// <summary>回「全部电台」:进音乐页电台组并清除源选中(显式落 radio 组,绕开本地音乐复位钩子)。</summary>
+    private async Task OpenAllStationsAsync()
+    {
+        await NavigateToAsync("music");
+        if (MusicModule is { } m)
+        {
+            m.Category = MusicViewModel.CategoryRadio;
+            m.ClearSourceSelection();
+        }
+
+        await Task.CompletedTask;
     }
 
     private async Task OpenMusicSourceAsync(long id)

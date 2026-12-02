@@ -144,20 +144,7 @@ public partial class MusicView : UserControl
         public void Execute(object? parameter) => execute();
     }
 
-    /// <summary>左栏源行点击:切到该源资源。</summary>
-    private void OnSourceRowClicked(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
-    {
-        if (sender is Avalonia.Controls.Border { DataContext: MusicSourceRow row } && Vm is { } vm)
-        {
-            vm.SelectSource(row);
-        }
-    }
 
-    /// <summary>左栏「全部电台」行点击:清除选中,站点墙恢复全源聚合。</summary>
-    private void OnAllStationsClicked(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
-    {
-        Vm?.ClearSourceSelection();
-    }
 
     /// <summary>在线搜歌框:回车提交搜索。</summary>
     private void OnOnlineSearchKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)

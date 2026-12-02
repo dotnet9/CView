@@ -236,9 +236,14 @@ public static class Language
     }
     public static class Sidebar
     {
+        public const string AddOnlineSource = "Localization.CView_Shell.Sidebar.AddOnlineSource";
+        public const string Cancel = "Localization.CView_Shell.Sidebar.Cancel";
         public const string ChooseLibrary = "Localization.CView_Shell.Sidebar.ChooseLibrary";
         public const string LibraryEmpty = "Localization.CView_Shell.Sidebar.LibraryEmpty";
         public const string LibraryWritable = "Localization.CView_Shell.Sidebar.LibraryWritable";
+        public const string Remove = "Localization.CView_Shell.Sidebar.Remove";
+        public const string RemoveConfirmFormat = "Localization.CView_Shell.Sidebar.RemoveConfirmFormat";
+        public const string RemoveSource = "Localization.CView_Shell.Sidebar.RemoveSource";
     }
     public static class Welcome
     {

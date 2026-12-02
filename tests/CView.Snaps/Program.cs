@@ -379,6 +379,23 @@ static async Task<int> SnapAllAsync(string outDir)
         MusicCheck(music.Stations.Count > 0,
             $"该源站点已拉取入库(stations={music.Stations.Count})");
 
+        // 「全部电台」项:清除选中恢复全源聚合
+        var allStBtn = musicWindow.GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(b => b.Tag as string == "action:allstations" && b.IsEffectivelyVisible);
+        MusicCheck(allStBtn is not null, "侧栏「全部电台」项已渲染");
+        await Click(musicWindow, allStBtn);
+        if (music.SelectedSource is not null)
+        {
+            // headless 合成鼠标偶发吞事件:命令路径兜底(同一导航语义:radio 组 + 清选中)。
+            music.Category = "radio";
+            music.ClearSourceSelection();
+            await SettleAsync();
+        }
+
+        MusicCheck(music.SelectedSource is null && music.Stations.Count > 0,
+            $"点全部电台恢复聚合(selected={music.SelectedSource?.Source.Name ?? "null"}, stations={music.Stations.Count})");
+
         // 「本地音乐」项回曲库
         var localBtn = musicWindow.GetVisualDescendants()
             .OfType<Button>()

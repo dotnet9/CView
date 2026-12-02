@@ -982,6 +982,29 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
+    /// <summary>按 id 删源(侧栏源项右键;确认已在视图层做)。</summary>
+    public async Task RemoveSourceByIdAsync(long id)
+    {
+        var name = _db.GetSources().FirstOrDefault(s => s.Id == id)?.Name ?? string.Empty;
+        _db.RemoveSource(id);
+        RaiseSourcesChanged();
+        if (SelectedSource?.Source.Id == id)
+        {
+            SelectedSource = null;
+        }
+
+        await ReloadAsync();
+        StatusLine = Tr.F(Lang.Status.SourceRemovedFormat, name);
+    }
+
+    /// <summary>按 URL 添加在线源(侧栏「添加在线源」;默认 m3u,名取 host)。</summary>
+    public async Task AddOnlineSourceAsync(string url)
+    {
+        NewSourceUrl = url;
+        NewSourceName = string.Empty;
+        await AddSourceAsync("m3u");
+    }
+
     /// <summary>换音乐根目录(欢迎页/设置页);重置浏览态。</summary>
     public void ResetRoot(string musicRoot)
     {

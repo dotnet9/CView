@@ -21,7 +21,12 @@
       "Sidebar": {
         "ChooseLibrary": "切换图库文件夹",
         "LibraryWritable": "可写",
-        "LibraryEmpty": "未选择图库"
+        "LibraryEmpty": "未选择图库",
+        "RemoveSource": "删除该源",
+        "RemoveConfirmFormat": "删除源「{0}」?已拉取的站点会一并清理。",
+        "Cancel": "取消",
+        "Remove": "删除",
+        "AddOnlineSource": "添加在线源"
       },
       "Search": {
         "Placeholder": "搜索(回车) · 问 AI(右侧)",
