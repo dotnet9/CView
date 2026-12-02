@@ -120,8 +120,9 @@ public sealed class BuiltinSeedManifestTests
         {
             var name = source.GetProperty("name").GetString();
             Assert.False(string.IsNullOrWhiteSpace(name));
-            // 语言感知全覆盖:每个条目都要有中英名字(播种按界面语言落库)。
-            Assert.Equal(name, source.GetProperty("nameByLang").GetProperty("zh").GetString());
+            // 语言感知全覆盖:每个条目都要有中英文名(播种按界面语言落库;基础名可英可中,zh 映射不要求等于基础名)。
+            Assert.False(string.IsNullOrWhiteSpace(
+                source.GetProperty("nameByLang").GetProperty("zh").GetString()), $"缺中文名:{name}");
             Assert.False(string.IsNullOrWhiteSpace(
                 source.GetProperty("nameByLang").GetProperty("en").GetString()), $"缺英文名:{name}");
             Assert.True(
