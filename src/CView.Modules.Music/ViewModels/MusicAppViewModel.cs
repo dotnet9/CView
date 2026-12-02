@@ -109,12 +109,14 @@ public partial class MusicAppViewModel : ShellViewModel
             && long.TryParse(action["source:".Length..], out var id))
         {
             _ = OpenMusicSourceAsync(id);
+            HighlightNavItem($"action:source:{id}"); // 浏览型动作:源节点即选中态。
             return;
         }
 
         if (action == "allstations")
         {
             _ = OpenAllStationsAsync();
+            HighlightNavItem("action:allstations");
             return;
         }
 

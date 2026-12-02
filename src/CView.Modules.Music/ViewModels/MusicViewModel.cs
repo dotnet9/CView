@@ -555,6 +555,7 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedSource));
         OnPropertyChanged(nameof(IsSearchKindSource));
         OnPropertyChanged(nameof(HasGroupChips));
+        OnPropertyChanged(nameof(RadioTitle)); // 选中源即换右栏标题(全部电台 ⇄ 源名)。
         OnPropertyChanged(nameof(ShowOnlineEmpty));
         OnPropertyChanged(nameof(ShowOnlineWelcome));
         OnPropertyChanged(nameof(SelectedSourceName));

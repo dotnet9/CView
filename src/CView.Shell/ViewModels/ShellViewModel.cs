@@ -429,6 +429,18 @@ public partial class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(NavItems));
     }
 
+    /// <summary>
+    /// 高亮侧栏动作项(浏览型动作如在线源直达:Module=action:* 不参与 CurrentModule 匹配,
+    /// 动作执行后由产品外壳显式点名;后续模块导航经 CurrentModule 赋值自然清掉)。
+    /// </summary>
+    public void HighlightNavItem(string module)
+    {
+        foreach (var item in NavItems)
+        {
+            item.IsSelected = item.Module == module;
+        }
+    }
+
     protected virtual List<ShellNavItem> BuildNavItems() => [];
 
     /// <summary>侧栏动作键(以 action: 前缀的子级行)由产品 VM 解释;壳层默认无动作。</summary>
