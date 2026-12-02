@@ -653,7 +653,7 @@ public partial class MusicViewModel : ObservableObject
             : Task.CompletedTask;
     }
 
-    /// <summary>搜推荐歌手填列表(与手动搜索同构:点播解析/封面/歌词全复用)。</summary>
+    /// <summary>搜推荐歌手填列表(与手动搜索同构:点播解析/封面/歌词全复用);网络期 IsBusy 驱动骨架屏。</summary>
     private async Task LoadRecommendSongsAsync(MusicSourceConfig config, string artist)
     {
         var provider = MusicSourceProviders.Resolve(config.Kind);
@@ -662,6 +662,7 @@ public partial class MusicViewModel : ObservableObject
             return;
         }
 
+        IsBusy = true;
         try
         {
             var songs = await provider.SearchAsync(config, artist, CancellationToken.None);
@@ -684,6 +685,10 @@ public partial class MusicViewModel : ObservableObject
             or MusicSourceException or TaskCanceledException)
         {
             // 上游不可达:保持纯搜索态,不打扰。
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 

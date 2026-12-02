@@ -425,7 +425,7 @@
         </ScrollViewer>
 
         <!-- 在线搜歌(GD/自建API 源):推荐歌手开屏 + 搜索;独立搜索词不污染站点过滤 -->
-        <Grid Grid.Row="1" IsVisible="{Binding IsSearchKindSource}" RowDefinitions="Auto,Auto,*,Auto">
+        <Grid Grid.Row="1" IsVisible="{Binding IsSearchKindSource}" RowDefinitions="Auto,Auto,*">
           <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="8,4,0,6">
             <arc:Input Width="260" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Music.View.OnlineSearchPlaceholder}"
                        x:Name="OnlineSearchInput"
@@ -494,55 +494,60 @@
               </ItemsControl>
             </StackPanel>
           </ScrollViewer>
-          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,6">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:MusicViewModel+OnlineSongRow">
-                  <Border Classes="trackrow" Padding="12,5" CornerRadius="8" Margin="8,1" Background="Transparent">
-                    <Grid ColumnDefinitions="34,44,3*,170,Auto" ColumnSpacing="10">
-                      <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.45" FontSize="12"
-                                 VerticalAlignment="Center" TextAlignment="Center"
-                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      <!-- 封面缩略图(懒加载);未就绪时 ♪ 占位 -->
-                      <Border Grid.Column="1" Width="40" Height="40" CornerRadius="6"
-                              Background="{DynamicResource CViewHairline}">
-                        <Panel>
-                          <Image Source="{Binding CoverImage}" Width="40" Height="40" Stretch="UniformToFill"
-                                 IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                          <TextBlock Text="♪" FontSize="16" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                     IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
-                                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                        </Panel>
-                      </Border>
-                      <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                        <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65"
-                                   TextTrimming="CharacterEllipsis"
-                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      </StackPanel>
-                      <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center" Opacity="0.7"
-                                 TextTrimming="CharacterEllipsis" FontSize="12"
-                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                      <arc:Button Grid.Column="4" Content="▶" Variant="Ghost" Size="Small"
-                                  Command="{Binding PlayCommand}" VerticalAlignment="Center" />
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-          <TextBlock Grid.Row="3" Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center"
-                     IsVisible="{Binding ShowOnlineEmpty}"
-                     Text="{codewf:I18n Localization.CView_Music.View.OnlineEmptyHint}"
-                     FontSize="{arc:ArcDesignTokenResource TypeLG}"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <TextBlock Grid.Row="3" Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center"
-                     IsVisible="{Binding ShowOnlineWelcome}"
-                     Text="{codewf:I18n Localization.CView_Music.View.OnlineWelcomeHint}"
-                     FontSize="{arc:ArcDesignTokenResource TypeLG}"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-        </Grid>
+            <!-- 在线结果区:骨架屏换内容(IsBusy=推荐装载/手动搜索期,Arc Skeleton 脉冲占位→交叉淡入) -->
+            <arc:Skeleton Grid.Row="2" IsLoading="{Binding IsBusy}" Lines="6" IsAvatarVisible="True" Margin="0,6">
+              <Panel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,6">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MusicViewModel+OnlineSongRow">
+                        <Border Classes="trackrow" Padding="12,5" CornerRadius="8" Margin="8,1" Background="Transparent">
+                          <Grid ColumnDefinitions="34,44,3*,170,Auto" ColumnSpacing="10">
+                            <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.45" FontSize="12"
+                                       VerticalAlignment="Center" TextAlignment="Center"
+                                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                            <!-- 封面缩略图(懒加载);未就绪时 ♪ 占位 -->
+                            <Border Grid.Column="1" Width="40" Height="40" CornerRadius="6"
+                                    Background="{DynamicResource CViewHairline}">
+                              <Panel>
+                                <Image Source="{Binding CoverImage}" Width="40" Height="40" Stretch="UniformToFill"
+                                       IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Text="♪" FontSize="16" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
+                                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                              </Panel>
+                            </Border>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                         Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                              <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65"
+                                         TextTrimming="CharacterEllipsis"
+                                         Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center" Opacity="0.7"
+                                       TextTrimming="CharacterEllipsis" FontSize="12"
+                                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                            <arc:Button Grid.Column="4" Content="▶" Variant="Ghost" Size="Small"
+                                        Command="{Binding PlayCommand}" VerticalAlignment="Center" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding ShowOnlineEmpty}"
+                           Text="{codewf:I18n Localization.CView_Music.View.OnlineEmptyHint}"
+                           FontSize="{arc:ArcDesignTokenResource TypeLG}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                <TextBlock Margin="8,4,8,10" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding ShowOnlineWelcome}"
+                           Text="{codewf:I18n Localization.CView_Music.View.OnlineWelcomeHint}"
+                           FontSize="{arc:ArcDesignTokenResource TypeLG}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              </Panel>
+            </arc:Skeleton>
+          </Grid>
 
         <!-- 电台站点墙(站点源:M3U/RadioBrowser) -->
         <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowStationWall}">
