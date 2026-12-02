@@ -6,14 +6,15 @@
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:views="using:CMusic.App.Views"
                xmlns:module="using:CView.Modules.Music.Views"
+               xmlns:codewf="https://codewf.com"
                x:Class="CMusic.App.Views.ProductShellView"
                x:DataType="vm:MusicAppViewModel">
 
-  <!-- 卡带壳 = 数据驱动侧栏 + 本产品模块面板(常驻,按导航切可见)+ 播放页覆盖层 + 常驻播放条。 -->
-  <Grid RowDefinitions="*,Auto">
+  <!-- 卡带壳 = 数据驱动侧栏(移动端换底部 Tab)+ 本产品模块面板(常驻,按导航切可见)+ 播放页覆盖层 + 常驻播放条。 -->
+  <Grid RowDefinitions="*,Auto,Auto">
     <Grid Grid.Row="0" ColumnDefinitions="248,*">
 
-      <shell:ShellSidebarView Grid.Column="0" />
+      <shell:ShellSidebarView Grid.Column="0" IsVisible="{Binding !IsMobileShell}" />
 
       <Panel Grid.Column="1">
         <!-- 播放页覆盖内容区(不盖侧栏);展开态由播放中心驱动 -->
@@ -36,6 +37,29 @@
 
     <!-- 常驻播放条:任何模块页都可见,点歌即出、可暂停/拖进度/调音量 -->
     <module:MiniPlayerBar Grid.Row="1" DataContext="{Binding NowPlaying}" />
+
+    <!-- 移动端底部 Tab 导航(桌面为侧栏;换库/重扫在设置页) -->
+    <Border Grid.Row="2" IsVisible="{Binding IsMobileShell}" Height="56"
+            BorderThickness="0,1,0,0" Background="{DynamicResource CViewSidebarFill}"
+            BorderBrush="{DynamicResource CViewHairline}">
+      <Grid ColumnDefinitions="*,*,*">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6"
+                    Classes.tabactive="{Binding ShowMusic}">
+          <arc:Button Classes="tabbtn" Content="{codewf:I18n Localization.CView_Shell.Nav.Music}"
+                      Command="{Binding SelectTabCommand}" CommandParameter="music" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6"
+                    Classes.tabactive="{Binding ShowAi}">
+          <arc:Button Classes="tabbtn" Content="{codewf:I18n Localization.CView_Shell.Nav.Ai}"
+                      Command="{Binding SelectTabCommand}" CommandParameter="ai" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6"
+                    Classes.tabactive="{Binding ShowSettings}">
+          <arc:Button Classes="tabbtn" Content="{codewf:I18n Localization.CView_Shell.Nav.Settings}"
+                      Command="{Binding SelectTabCommand}" CommandParameter="settings" />
+        </StackPanel>
+      </Grid>
+    </Border>
 
     <!-- AI 悬浮按钮:常驻右下角,点击展开助手浮窗 -->
     <arc:Button Width="48" Height="48" HorizontalAlignment="Right"
@@ -74,4 +98,16 @@
 
   </Grid>
 
+  <UserControl.Styles>
+    <!-- 移动端 Tab 按钮:紧凑文字键,当前页高亮描色 -->
+    <Style Selector="arc|Button.tabbtn">
+      <Setter Property="Variant" Value="Ghost" />
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="StackPanel.tabactive arc|Button.tabbtn">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
 </UserControl>

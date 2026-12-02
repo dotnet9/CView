@@ -42,6 +42,7 @@
     <PackageVersion Include="LibVLCSharp" Version="3.10.2" />
     <PackageVersion Include="LibVLCSharp.Avalonia" Version="3.10.2" />
     <PackageVersion Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <PackageVersion Include="VideoLAN.LibVLC.Android" Version="3.5.3" />
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
     <PackageVersion Include="TagLibSharp" Version="2.3.0" />
   </ItemGroup>

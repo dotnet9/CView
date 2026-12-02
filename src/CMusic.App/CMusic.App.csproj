@@ -47,18 +47,29 @@
     <PackageReference Include="TKCode.Arc.Video.Native" Condition="'$(TargetFramework)' == 'net11.0'" />
   </ItemGroup>
 
-  <ItemGroup Condition="Exists('..\..\Vendor\ffmpeg\ffmpeg.exe')">
+  <!-- 桌面资产:ffmpeg 与 MCP stdio 桥是 Windows 侧工具,不进移动包 -->
+  <ItemGroup Condition="Exists('..\..\Vendor\ffmpeg\ffmpeg.exe') And '$(TargetFramework)' == 'net11.0'">
     <Content Include="..\..\Vendor\ffmpeg\**\*" CopyToOutputDirectory="PreserveNewest"
              Link="Vendor\ffmpeg\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="..\..\Resources\Models\local-llm.json" CopyToOutputDirectory="PreserveNewest"
-             Link="Resources\Models\local-llm.json" />
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
     <Content Include="..\..\tools\mcp_stdio_bridge.py" CopyToOutputDirectory="PreserveNewest"
              Link="Vendor\mcp\mcp_stdio_bridge.py" />
+    <Content Include="..\..\Resources\Models\local-llm.json" CopyToOutputDirectory="PreserveNewest"
+             Link="Resources\Models\local-llm.json" />
     <Content Include="..\..\Resources\Sources\music-radio.json" CopyToOutputDirectory="PreserveNewest"
              Link="Resources\Sources\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
+    <!-- 移动端:配置类 JSON 挂 AndroidAsset 随包(文件式读取的运行时改造留联调) -->
+    <AndroidAsset Include="..\..\Resources\Models\local-llm.json" CopyToOutputDirectory="PreserveNewest"
+                  Link="Assets\Resources\Models\local-llm.json" />
+    <AndroidAsset Include="..\..\Resources\Sources\music-radio.json" CopyToOutputDirectory="PreserveNewest"
+                  Link="Assets\Resources\Sources\music-radio.json" />
+    <AndroidAsset Include="..\..\brand\cmusic\product.json" CopyToOutputDirectory="PreserveNewest"
+                  Link="Assets\brand\cmusic\product.json" />
   </ItemGroup>
 
   <ItemGroup>
@@ -80,7 +91,7 @@
     <ProjectReference Include="..\CView.Modules.Music\CView.Modules.Music.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
     <Content Include="..\..\brand\cmusic\product.json" CopyToOutputDirectory="PreserveNewest"
              Link="product.json" />
   </ItemGroup>

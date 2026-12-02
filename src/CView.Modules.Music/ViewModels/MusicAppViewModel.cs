@@ -2,6 +2,7 @@ using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
+using CommunityToolkit.Mvvm.Input;
 using ShellLang = CView.Shell.Localization.Language;
 using ShellTr = CView.Shell.Localization.Tr;
 
@@ -73,6 +74,13 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>收编 PlayerReady 旧路径(AI 工具播歌/电台直开)进常驻播放条,不再弹模态窗。</summary>
     public Task AdoptPlayerAsync(PlayerViewModel player) =>
         NowPlaying?.AdoptAsync(player) ?? Task.CompletedTask;
+
+    /// <summary>移动端壳判定(无侧栏,底部 Tab 导航;桌面走侧栏)。</summary>
+    public bool IsMobileShell => CView.Shell.Views.AppDialogs.IsMobile;
+
+    /// <summary>移动端底部 Tab 切换(与侧栏同一导航管线)。</summary>
+    [RelayCommand]
+    private Task SelectTab(string? module) => NavigateToAsync(module ?? "music");
 
     /// <summary>标题栏功能搜索:落到曲库关键词。</summary>
     public override async Task RouteSearchAsync(string query)

@@ -2,6 +2,8 @@
 
   <!-- 基础设施:SQLite、文件监听、图像解码与缩略图渲染。 -->
   <PropertyGroup>
+    <TargetFrameworks Condition="'$(CVIEW_MOBILE)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CVIEW_MOBILE)' != 'true'">net11.0</TargetFrameworks>
     <Description>基础设施:图库 SQLite、平台文件监听、Skia 缩略图渲染。</Description>
   </PropertyGroup>
 
