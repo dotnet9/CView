@@ -14,13 +14,16 @@ namespace CView.Modules.Music.ViewModels;
 /// <summary>曲库行(全部/专辑内/歌手内/收藏列表共用)。</summary>
 public sealed partial class MusicTrackRowViewModel : ObservableObject
 {
-    public MusicTrackRowViewModel(MusicTrack track, Action<MusicTrackRowViewModel> play)
+    public MusicTrackRowViewModel(MusicTrack track, Action<MusicTrackRowViewModel> play,
+        Action<MusicTrackRowViewModel>? toggleFavorite = null)
     {
         Track = track;
         _play = play;
+        _toggleFavorite = toggleFavorite;
     }
 
     private readonly Action<MusicTrackRowViewModel> _play;
+    private readonly Action<MusicTrackRowViewModel>? _toggleFavorite;
 
     public MusicTrack Track { get; set; }
 
@@ -39,6 +42,10 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
 
     [RelayCommand]
     private void Play() => _play(this);
+
+    /// <summary>行内收藏切换(QQ 音乐式;宿主写库并回写展示态)。</summary>
+    [RelayCommand]
+    private void ToggleFavorite() => _toggleFavorite?.Invoke(this);
 
     public void RefreshFavorite()
     {
@@ -1057,7 +1064,16 @@ public partial class MusicViewModel : ObservableObject
 
     private MusicTrackRowViewModel TrackRow(MusicTrack track)
     {
-        var row = new MusicTrackRowViewModel(track, r => PlayTrack(r));
+        var row = new MusicTrackRowViewModel(track, r => PlayTrack(r), r =>
+        {
+            _db.SetTracksFavorite([r.Track.FilePath], !r.Track.Favorite);
+            r.Track = r.Track with { Favorite = !r.Track.Favorite };
+            r.RefreshFavorite();
+            if (Category == CategoryFavorites)
+            {
+                _ = ReloadAsync(); // 收藏列表里取消收藏即出列(QQ 音乐行为)。
+            }
+        });
         return row;
     }
 
@@ -1085,6 +1101,32 @@ public partial class MusicViewModel : ObservableObject
         var start = Tracks.IndexOf(row);
         _ = _nowPlaying.PlayQueueAsync(Tracks.Select(TrackItem).ToList(), Math.Max(0, start));
         StatusLine = Tr.F(Lang.Status.PlayingFormat, row.Track.Title, row.Track.Artist);
+    }
+
+    /// <summary>播放全部:当前列表从头整列入队(QQ 音乐式批量动作;曲库/收藏/歌单详情/专辑内共用)。</summary>
+    [RelayCommand]
+    private void PlayAll()
+    {
+        if (Tracks.Count == 0)
+        {
+            return;
+        }
+
+        _ = _nowPlaying.PlayQueueAsync(Tracks.Select(TrackItem).ToList(), 0);
+        StatusLine = Tr.F(Lang.Status.PlayingFormat, Tracks[0].Track.Title, Tracks[0].Track.Artist);
+    }
+
+    /// <summary>在线结果播放全部:整列入队,从首曲解析起播(QQ 音乐搜索结果同款批量动作)。</summary>
+    [RelayCommand]
+    private void PlayAllOnline()
+    {
+        if (_onlineItems.Count == 0)
+        {
+            return;
+        }
+
+        _ = _nowPlaying.PlayQueueAsync(_onlineItems, 0);
+        StatusLine = Tr.F(Lang.Status.PlayingFormat, _onlineItems[0].Title, _onlineItems[0].Artist);
     }
 
     /// <summary>曲库行 → 队列条目(PlayTarget 存完整路径,续播/落盘用它)。</summary>

@@ -16,6 +16,7 @@
       "View": {
         "SearchPlaceholder": "搜 歌名/歌手/专辑/电台",
         "FavoriteToggle": "♥ 收藏切换",
+        "PlayAll": "播放全部",
         "SourceNamePlaceholder": "源名(可空)",
         "SourceUrlPlaceholder": "M3U 地址(电台/网络音频播放列表)",
         "AddSource": "添加并拉取",

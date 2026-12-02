@@ -36,12 +36,30 @@
     <Style Selector="Border.trackrow:pointerover arc|Button.rowplay">
       <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- 播放中的行:标题落品牌色,封面均衡器徽标替代悬停播放键(QQ 音乐式) -->
+    <Style Selector="Border.trackcurrent TextBlock.ttitle">
+      <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+    </Style>
+    <Style Selector="Border.trackcurrent arc|Button.rowplay">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.trackcurrent:pointerover arc|Button.rowplay">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
     <!-- 页头图标钮:单色,悬停提亮 -->
     <Style Selector="arc|Button.headtool lucide|LucideIcon">
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
     </Style>
     <Style Selector="arc|Button.headtool:pointerover lucide|LucideIcon">
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+    </Style>
+    <!-- 播放全部胶囊:accent 实底圆角(QQ 音乐批量动作主键) -->
+    <Style Selector="arc|Button.playall">
+      <Setter Property="Background" Value="{arc:ArcDesignTokenResource Accent}" />
+      <Setter Property="BorderBrush" Value="{arc:ArcDesignTokenResource AccentStrong}" />
+      <Setter Property="Padding" Value="14,5" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <!-- 归组 Tab(QQ 音乐式文字 + accent 下划线):透明底无边框,未选中次级色,选中主文本色加粗 -->
     <Style Selector="arc|Button.tab">
@@ -78,6 +96,12 @@
               <TextBlock Text="♪" FontSize="15" Opacity="0.4" HorizontalAlignment="Center" VerticalAlignment="Center"
                          IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
                          Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              <!-- 播放中:品牌色均衡器徽标盖占位/封面(QQ 音乐式当前行标记) -->
+              <Border Width="26" Height="26" CornerRadius="999" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Background="{DynamicResource CViewModeResource}" IsVisible="{Binding IsCurrent}">
+                <lucide:LucideIcon Kind="AudioLines" Size="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="White" />
+              </Border>
               <arc:Button Classes="rowplay" Width="26" Height="26" Padding="0" CornerRadius="999"
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           Background="#C81A1C22" BorderThickness="0"
@@ -89,7 +113,7 @@
             </Panel>
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+            <TextBlock Classes="ttitle" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
                        TextTrimming="CharacterEllipsis"
                        Foreground="{arc:ArcDesignTokenResource Foreground}" />
             <TextBlock Text="{Binding Artist}" FontSize="11" Opacity="0.7"
@@ -106,8 +130,12 @@
           <arc:Button Grid.Column="5" Classes="rowtool" Content="✕" Variant="Ghost" Size="Small" Click="OnRemoveFromPlaylistClicked"
                       IsVisible="{Binding $parent[UserControl].DataContext.IsInPlaylistDetail}"
                       ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.RemoveFromPlaylistRow}" />
-          <TextBlock Grid.Column="6" Text="{Binding FavoriteGlyph}" VerticalAlignment="Center" FontSize="13"
-                     Foreground="{DynamicResource CViewModeResource}" />
+          <arc:Button Grid.Column="6" Classes="rowtool" Variant="Ghost" Size="Small"
+                      Command="{Binding ToggleFavoriteCommand}"
+                      ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
+            <TextBlock Text="{Binding FavoriteGlyph}" FontSize="13"
+                       Foreground="{DynamicResource CViewModeResource}" />
+          </arc:Button>
         </Grid>
       </Border>
     </DataTemplate>
@@ -193,9 +221,20 @@
     <!-- 内容区:按组切换 -->
     <Grid Grid.Row="2">
 
-      <!-- 全部:曲目列表 -->
+      <!-- 全部:播放全部 + 曲目列表 -->
       <ScrollViewer IsVisible="{Binding ShowAll}">
-        <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4" ItemTemplate="{StaticResource TrackRowTemplate}" />
+        <StackPanel>
+          <arc:Button Classes="playall" Margin="14,2,0,8" HorizontalAlignment="Left"
+                      Command="{Binding PlayAllCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <lucide:LucideIcon Kind="Play" Size="12" VerticalAlignment="Center"
+                                 Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+              <TextBlock Text="{codewf:I18n Localization.CView_Music.View.PlayAll}" FontSize="12.5" FontWeight="SemiBold"
+                         Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+            </StackPanel>
+          </arc:Button>
+          <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4" ItemTemplate="{StaticResource TrackRowTemplate}" />
+        </StackPanel>
       </ScrollViewer>
 
       <!-- 专辑墙 -->
@@ -298,6 +337,14 @@
                        Text="{Binding OnlineSearchText}" KeyDown="OnOnlineSearchKeyDown" />
             <arc:Button Content="{codewf:I18n Localization.CView_Music.View.SearchOnline}" Variant="Primary" Size="Small"
                         Command="{Binding SearchOnlineCommand}" VerticalAlignment="Center" />
+            <!-- 在线结果播放全部(搜过才出现;QQ 音乐搜索结果批量动作) -->
+            <arc:Button Variant="Secondary" Size="Small" Command="{Binding PlayAllOnlineCommand}"
+                        IsVisible="{Binding HasSearchedOnline}" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <lucide:LucideIcon Kind="Play" Size="11" VerticalAlignment="Center" />
+                <TextBlock Text="{codewf:I18n Localization.CView_Music.View.PlayAll}" FontSize="12" />
+              </StackPanel>
+            </arc:Button>
           </StackPanel>
           <!-- 推荐歌手芯片(搜歌源开屏;点击换歌手重填列表) -->
           <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
@@ -412,10 +459,21 @@
         </ScrollViewer>
       </Grid>
 
-      <!-- 收藏列表(共享曲库行模板) -->
+      <!-- 收藏列表:播放全部 + 曲目行 -->
       <ScrollViewer IsVisible="{Binding ShowFavorites}">
-        <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,8"
-                      ItemTemplate="{StaticResource TrackRowTemplate}" />
+        <StackPanel>
+          <arc:Button Classes="playall" Margin="14,6,0,8" HorizontalAlignment="Left"
+                      Command="{Binding PlayAllCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <lucide:LucideIcon Kind="Play" Size="12" VerticalAlignment="Center"
+                                 Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+              <TextBlock Text="{codewf:I18n Localization.CView_Music.View.PlayAll}" FontSize="12.5" FontWeight="SemiBold"
+                         Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+            </StackPanel>
+          </arc:Button>
+          <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
+                        ItemTemplate="{StaticResource TrackRowTemplate}" />
+        </StackPanel>
       </ScrollViewer>
 
       <!-- 歌单墙:新建行 + 卡片墙 -->
@@ -464,10 +522,21 @@
         </StackPanel>
       </ScrollViewer>
 
-      <!-- 歌单详情:曲目列表(共享行模板;删除/导出在页头) -->
+      <!-- 歌单详情:播放全部 + 曲目列表(共享行模板;删除/导出在页头) -->
       <ScrollViewer IsVisible="{Binding ShowPlaylistDetail}">
-        <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
-                      ItemTemplate="{StaticResource TrackRowTemplate}" />
+        <StackPanel>
+          <arc:Button Classes="playall" Margin="14,2,0,8" HorizontalAlignment="Left"
+                      Command="{Binding PlayAllCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <lucide:LucideIcon Kind="Play" Size="12" VerticalAlignment="Center"
+                                 Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+              <TextBlock Text="{codewf:I18n Localization.CView_Music.View.PlayAll}" FontSize="12.5" FontWeight="SemiBold"
+                         Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+            </StackPanel>
+          </arc:Button>
+          <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
+                        ItemTemplate="{StaticResource TrackRowTemplate}" />
+        </StackPanel>
       </ScrollViewer>
 
       <!-- 空态:QQ 音乐式大线条图标 + 指引 + 动作(曲库/收藏空) -->
