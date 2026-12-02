@@ -387,6 +387,42 @@ public partial class MusicViewModel : ObservableObject
         await SearchOnlineAsync();
     }
 
+    // —— 右键动作(QQ 音乐式:下一首播放 / 查看专辑 / 查看歌手) ——
+
+    /// <summary>曲库行「下一首播放」:插入当前曲目之后,不打断播放。</summary>
+    public void QueueTrackNext(MusicTrackRowViewModel row)
+    {
+        _nowPlaying.InsertNext(TrackItem(row));
+        StatusLine = Tr.F(Lang.Status.PlayNextFormat, row.Track.Title);
+    }
+
+    /// <summary>在线行「下一首播放」:在线条目带 OnlineRef+Source,轮到即解析直链。</summary>
+    public void QueueOnlineNext(OnlineSongRow row)
+    {
+        var index = OnlineSongs.IndexOf(row);
+        if (index >= 0 && index < _onlineItems.Count)
+        {
+            _nowPlaying.InsertNext(_onlineItems[index]);
+            StatusLine = Tr.F(Lang.Status.PlayNextFormat, row.Name);
+        }
+    }
+
+    /// <summary>曲库行「查看专辑」:按曲目键直达专辑详情(头图卡取库内曲目聚合)。</summary>
+    public Task ViewAlbumOfTrack(MusicTrackRowViewModel row)
+    {
+        var tracks = _db.GetTracksByAlbum(row.Track.AlbumKey);
+        var cover = tracks.Select(t => t.CoverPath).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c));
+        var artist = row.Track.AlbumArtist.Length > 0 ? row.Track.AlbumArtist : row.Track.Artist;
+        return OpenAlbumAsync(new AlbumCardViewModel(row.Track.AlbumKey, row.Track.Album, artist,
+            tracks.Count, tracks.Sum(t => t.DurationMs), NullIfEmpty(cover)));
+    }
+
+    /// <summary>曲库行「查看歌手」:直达歌手详情。</summary>
+    public Task ViewArtistOfTrack(MusicTrackRowViewModel row) =>
+        OpenArtistAsync(new ArtistCardViewModel(row.Track.Artist,
+            _db.GetTracksByArtist(row.Track.Artist).Count,
+            _db.GetAlbums().Count(a => a.Artist == row.Track.Artist)));
+
     /// <summary>在线歌曲行封面解析:按歌曲 pic_id 取直链(行内懒加载用;失败返回 null 走占位)。</summary>
     private async Task<string?> FetchRowCoverAsync(OnlineSong song, CancellationToken ct)
     {

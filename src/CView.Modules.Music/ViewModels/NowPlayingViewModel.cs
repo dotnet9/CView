@@ -282,6 +282,20 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>队列行移除回调(按即时索引删;删除当前之前的条目时游标前移)。</summary>
     public void RemoveRow(QueueRowViewModel row) => RemoveAt(Queue.IndexOf(row));
 
+    /// <summary>
+    /// 下一首播放(QQ 音乐式右键动作):无会话时直接起播;有会话则插到当前曲目之后。
+    /// </summary>
+    public void InsertNext(NowPlayingItem item)
+    {
+        if (CurrentIndex < 0 || CurrentIndex >= Queue.Count)
+        {
+            _ = PlayQueueAsync([item], 0);
+            return;
+        }
+
+        Queue.Insert(CurrentIndex + 1, new QueueRowViewModel(item, RemoveRow));
+    }
+
     /// <summary>移除队列条目(当前播放条不可移)。</summary>
     public void RemoveAt(int index)
     {

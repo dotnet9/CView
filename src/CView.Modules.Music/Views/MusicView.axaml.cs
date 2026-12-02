@@ -108,7 +108,7 @@ public partial class MusicView : UserControl
         }
     }
 
-    /// <summary>曲库行「⋯」:动态弹出「添加到歌单」菜单(歌单列表 + 新建)。</summary>
+    /// <summary>曲库行「⋯」:动态弹出 QQ 音乐式菜单(下一首播放/查看专辑/查看歌手/添加到歌单/新歌单)。</summary>
     private void OnTrackMenuClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: MusicTrackRowViewModel row } || Vm is not { } vm)
@@ -118,6 +118,22 @@ public partial class MusicView : UserControl
 
         // Avalonia MenuItem 无 Click 事件:动作经最小 ICommand 包装。
         var menu = new ContextMenu();
+        menu.Items.Add(new MenuItem
+        {
+            Header = Tr.R(Lang.View.PlayNext),
+            Command = new ActionCommand(() => vm.QueueTrackNext(row)),
+        });
+        menu.Items.Add(new MenuItem
+        {
+            Header = Tr.R(Lang.View.ViewAlbum),
+            Command = new ActionCommand(() => _ = vm.ViewAlbumOfTrack(row)),
+        });
+        menu.Items.Add(new MenuItem
+        {
+            Header = Tr.R(Lang.View.ViewArtist),
+            Command = new ActionCommand(() => _ = vm.ViewArtistOfTrack(row)),
+        });
+        menu.Items.Add(new Separator());
         foreach (var playlist in vm.Playlists)
         {
             var id = playlist.Id;
@@ -133,6 +149,23 @@ public partial class MusicView : UserControl
         {
             Header = Tr.R(Lang.View.NewPlaylistItem),
             Command = new ActionCommand(() => _ = CreatePlaylistAndAddAsync(vm, row.Track.FilePath)),
+        });
+        menu.Open(sender as Button);
+    }
+
+    /// <summary>在线行「⋯」:下一首播放(在线条目带 OnlineRef+Source,轮到即解析)。</summary>
+    private void OnOnlineMenuClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: MusicViewModel.OnlineSongRow row } || Vm is not { } vm)
+        {
+            return;
+        }
+
+        var menu = new ContextMenu();
+        menu.Items.Add(new MenuItem
+        {
+            Header = Tr.R(Lang.View.PlayNext),
+            Command = new ActionCommand(() => vm.QueueOnlineNext(row)),
         });
         menu.Open(sender as Button);
     }
