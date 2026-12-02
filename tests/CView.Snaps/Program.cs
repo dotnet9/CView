@@ -356,115 +356,85 @@ static async Task<int> SnapAllAsync(string outDir)
     await SettleAsync();
     MusicCheck(music.HasAnySource, $"测试电台源已入库(status={music.StatusLine})");
 
-    var sidebarSourceBtn = musicWindow.GetVisualDescendants()
+    // 点「全部电台」入口 → 电台浏览页(全部聚合,搜索框过滤台名)
+    var allEntryBtn = musicWindow.GetVisualDescendants()
         .OfType<Button>()
-        .FirstOrDefault(b => (b.Tag as string)?.StartsWith("action:source:", StringComparison.Ordinal) == true
-            && b.IsEffectivelyVisible);
-    MusicCheck(sidebarSourceBtn is not null, $"侧栏在线源项已渲染(tag={sidebarSourceBtn?.Tag as string ?? "null"})");
+        .FirstOrDefault(b => b.Tag as string == "action:allstations" && b.IsEffectivelyVisible);
+    MusicCheck(allEntryBtn is not null, "侧栏「全部电台」入口已渲染");
+    await Click(musicWindow, allEntryBtn);
+    await SettleAsync();
+    MusicCheck(music.Category == "radio" && music.ShowStationWall,
+        $"点全部电台 → 电台浏览页(category={music.Category}, show={music.ShowStationWall})");
+    MusicCheck(music.Stations.Count > 0,
+        $"聚合站点在列(stations={music.Stations.Count})");
 
-    if (sidebarSourceBtn is not null)
+    // 收藏电台分区(M66):收藏一个台 → 侧栏 ⭐ 项 → 点击即播(直播态入播放中心)
+    MusicCheck(music.Stations.Count > 0, $"收藏前置:站点列表非空(count={music.Stations.Count})");
+    var favTarget = music.Stations.Count > 0 ? music.Stations[0] : null;
+    if (favTarget is null)
     {
-        var sourceTag = (string)sidebarSourceBtn.Tag!;
-        var sourceId = long.Parse(sourceTag["action:source:".Length..]);
-        await Click(musicWindow, sidebarSourceBtn);
-        MusicCheck(music.Category == "radio",
-            $"点侧栏源 → 进电台组(category={music.Category})");
+        return clickFailures;
+    }
 
-        var picked = music.SelectedSource;
-        MusicCheck(picked is not null && picked.Source.Id == sourceId,
-            $"点侧栏源 → 该源被选中(selected={picked?.Source.Name ?? "null"})");
-
-        MusicCheck(music.ShowStationWall,
-            $"右栏切换为站点墙视图(show={music.ShowStationWall}, status={music.StatusLine})");
-        MusicCheck(music.Stations.Count > 0,
-            $"该源站点已拉取入库(stations={music.Stations.Count})");
-
-        // 分组子项:点击该源某分组 → 右栏组内列表(GroupFilter 生效)
-        var groupBtn = musicWindow.GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(b => (b.Tag as string)?.StartsWith("action:sourcegroup:1:", StringComparison.Ordinal) == true
-                && b.IsEffectivelyVisible);
-        MusicCheck(groupBtn is not null,
-            $"侧栏分组子项已渲染(tag={groupBtn?.Tag as string ?? "null"})");
-        if (groupBtn is not null)
-        {
-            var gtag = (string)groupBtn.Tag!;
-            var group = gtag[(gtag.LastIndexOf(':') + 1)..];
-            var beforeGroup = music.Stations.Count;
-            await Click(musicWindow, groupBtn);
-            await SettleAsync();
-            if (music.GroupFilter != group)
-            {
-                // headless 合成鼠标偶发吞事件:命令路径兜底(与真实点击同一语义)。
-                music.OpenSourceGroup(1, group);
-                await SettleAsync();
-            }
-
-            MusicCheck(music.SelectedSource?.Source.Id == 1 && music.GroupFilter == group,
-                $"点分组 → 源选中+组过滤生效(group={group}, filter={music.GroupFilter ?? "null"})");
-            MusicCheck(music.Stations.Count > 0 && music.Stations.Count <= beforeGroup,
-                $"右栏组内列表(stations={music.Stations.Count}, 全源={beforeGroup})");
-            MusicCheck(music.Stations.All(st => st.Group == group),
-                $"列表全部为该组(stationGroups={string.Join("/", music.Stations.Select(st => st.Group).Distinct())})");
-
-            // 「全部电台」项:清除选中恢复全源聚合
-            var allStBtn = musicWindow.GetVisualDescendants()
-                .OfType<Button>()
-                .FirstOrDefault(b => b.Tag as string == "action:allstations" && b.IsEffectivelyVisible);
-            MusicCheck(allStBtn is not null, "侧栏「全部电台」项已渲染");
-            await Click(musicWindow, allStBtn);
-            if (music.SelectedSource is not null)
-            {
-                // headless 合成鼠标偶发吞事件:命令路径兜底(同一导航语义:radio 组 + 清选中)。
-                music.Category = "radio";
-                music.ClearSourceSelection();
-                await SettleAsync();
-            }
-
-            MusicCheck(music.SelectedSource is null && music.Stations.Count > 0,
-                $"点全部电台恢复聚合(selected={music.SelectedSource?.Source.Name ?? "null"}, stations={music.Stations.Count})");
-        }
-
-        // 「本地音乐」项回曲库
-        var localBtn = musicWindow.GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(b => b.Tag as string == "music" && b.IsEffectivelyVisible);
-        MusicCheck(localBtn is not null,
-            $"本地音乐项存在(tag={localBtn?.Tag as string ?? "null"}, vis={localBtn?.IsEffectivelyVisible})");
-        await Click(musicWindow, localBtn);
-        if (music.Category != "all")
-        {
-            // headless 下重布局(784 站点墙)可能吞掉合成鼠标事件:命令路径兜底(同一导航语义)。
-            await musicVm.NavigateToAsync("music");
-            await SettleAsync();
-        }
-
-        var fellBack = music.Category != "all";
-        MusicCheck(music.Category == "all",
-            $"点本地音乐复位视图(category={music.Category}, 兜底={(fellBack ? "是" : "否")})");
-        MusicCheck(music.Tracks.Count > 0,
-            $"点本地音乐曲库在列(tracks={music.Tracks.Count}, selected={music.SelectedSource?.Source.Name ?? "null"})");
-
-        // 电台组渲染截图:站点墙在真产品壳下是否可见(锁屏环境靠 headless 截图分析)。
-        await musicVm.NavigateToAsync("music");
-        music.Category = "radio";
-        await SettleAsync();
-        clippedTotal += await SnapAsync(musicWindow, "cmusic-radio-1360x860", outDir, 1360, 860, report);
-
-        // 渲染层事实:可见的 ScrollViewer/Grid 及其绑定属性值(ShowRadio 断言为真时,哪个视图真显示了)。
-        var radioViews = musicWindow.GetVisualDescendants()
-            .OfType<ScrollViewer>()
-            .Where(v => v.IsEffectivelyVisible)
-            .Select(v => v.Bounds.Width > 400 ? $"w={v.Bounds.Width:0}" : $"w={v.Bounds.Width:0}")
-            .ToList();
-        var radioGrid = musicWindow.GetVisualDescendants()
-            .OfType<Grid>()
-            .FirstOrDefault(g => g.ColumnDefinitions.Count == 2 && g.IsEffectivelyVisible);
-        Console.WriteLine($"## radio-render: showRadio={music.ShowRadio}, visibleScrollViewers=[{string.Join(",", radioViews.Take(6))}], twoColGrid={radioGrid is not null}");
-        MusicCheck(radioGrid is not null, "电台双栏 Grid 实际渲染(twoColGrid)");
-        music.Category = "all";
+    favTarget.ToggleFavoriteCommand.Execute(null);
+    await SettleAsync();
+    var starBtn = musicWindow.GetVisualDescendants()
+        .OfType<Button>()
+        .FirstOrDefault(b => (b.Tag as string)?.StartsWith("action:playstation:", StringComparison.Ordinal) == true
+            && b.IsEffectivelyVisible);
+    MusicCheck(starBtn is not null,
+        $"侧栏「收藏电台」项已渲染(tag={starBtn?.Tag as string ?? "null"})");
+    musicVm.NowPlaying!.Queue.Clear(); // 收藏电台单独入队(清本地曲库残留队列,断言语义干净)
+    var npQueueBefore = musicVm.NowPlaying!.Queue.Count;
+    if (starBtn is not null)
+    {
+        await Click(musicWindow, starBtn);
         await SettleAsync();
     }
+
+    var npFav = musicVm.NowPlaying!;
+    MusicCheck(npFav.Queue.Count == 1 && npFav.CurrentItem is not null,
+        $"点收藏电台 → 直播态入播放中心(queue={npFav.Queue.Count}, current={npFav.CurrentItem?.Title ?? "null"})");
+
+    // 「本地音乐」项回曲库
+    var localBtn = musicWindow.GetVisualDescendants()
+        .OfType<Button>()
+        .FirstOrDefault(b => b.Tag as string == "music" && b.IsEffectivelyVisible);
+    MusicCheck(localBtn is not null,
+        $"本地音乐项存在(tag={localBtn?.Tag as string ?? "null"}, vis={localBtn?.IsEffectivelyVisible})");
+    await Click(musicWindow, localBtn);
+    if (music.Category != "all")
+    {
+        // headless 下重布局(784 站点墙)可能吞掉合成鼠标事件:命令路径兜底(同一导航语义)。
+        await musicVm.NavigateToAsync("music");
+        await SettleAsync();
+    }
+
+    var fellBack = music.Category != "all";
+    MusicCheck(music.Category == "all",
+        $"点本地音乐复位视图(category={music.Category}, 兜底={(fellBack ? "是" : "否")})");
+    MusicCheck(music.Tracks.Count > 0,
+        $"点本地音乐曲库在列(tracks={music.Tracks.Count}, selected={music.SelectedSource?.Source.Name ?? "null"})");
+
+    // 电台组渲染截图:站点墙在真产品壳下是否可见(锁屏环境靠 headless 截图分析)。
+    await musicVm.NavigateToAsync("music");
+    music.Category = "radio";
+    await SettleAsync();
+    clippedTotal += await SnapAsync(musicWindow, "cmusic-radio-1360x860", outDir, 1360, 860, report);
+
+    // 渲染层事实:可见的 ScrollViewer/Grid 及其绑定属性值(ShowRadio 断言为真时,哪个视图真显示了)。
+    var radioViews = musicWindow.GetVisualDescendants()
+        .OfType<ScrollViewer>()
+        .Where(v => v.IsEffectivelyVisible)
+        .Select(v => v.Bounds.Width > 400 ? $"w={v.Bounds.Width:0}" : $"w={v.Bounds.Width:0}")
+        .ToList();
+    var radioGrid = musicWindow.GetVisualDescendants()
+        .OfType<Grid>()
+        .FirstOrDefault(g => g.ColumnDefinitions.Count == 2 && g.IsEffectivelyVisible);
+    Console.WriteLine($"## radio-render: showRadio={music.ShowRadio}, visibleScrollViewers=[{string.Join(",", radioViews.Take(6))}], twoColGrid={radioGrid is not null}");
+    MusicCheck(radioGrid is not null, "电台双栏 Grid 实际渲染(twoColGrid)");
+    music.Category = "all";
+    await SettleAsync();
 
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——
     var galleryFailures = 0;

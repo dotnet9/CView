@@ -62,35 +62,26 @@ public partial class MusicAppViewModel : ShellViewModel
 
         if (_session is { } session)
         {
+            // 电台轻量化:侧栏只放「全部电台」浏览入口、源管理动作与「收藏电台」快捷收听;
+            // 全部站点列表在右侧浏览页(搜索过滤)。
             var sources = session.Music.GetSources();
             if (sources.Count > 0)
             {
-                var stations = session.Music.GetStations();
                 items.Add(new("", Tr.R(MusicLang.Sidebar.SourcesSection), "", isSection: true, accent: "CViewModeTv"));
                 items.Add(new("action:allstations", Tr.R(MusicLang.Sidebar.AllStations), "Radio", isSub: true));
-                foreach (var source in sources)
-                {
-                    items.Add(new ShellNavItem($"action:source:{source.Id}", source.Name,
-                        SourceIcon(source.Kind), isSub: true));
-
-                    // 树形:站点源下挂分组子项(该源站点按 grp 聚合,组数上限 40 防侧栏失控);搜歌源是叶子无分组。
-                    if (source.Kind is "m3u" or "radio-browser")
-                    {
-                        var groups = stations.Where(st => st.SourceId == source.Id)
-                            .GroupBy(st => string.IsNullOrWhiteSpace(st.Group) ? "未分组" : st.Group)
-                            .OrderByDescending(g => g.Count())
-                            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-                            .Take(40)
-                            .Select(g => g.Key);
-                        foreach (var group in groups)
-                        {
-                            items.Add(new ShellNavItem($"action:sourcegroup:{source.Id}:{group}",
-                                group, "ListMusic", isSub: true));
-                        }
-                    }
-                }
-
                 items.Add(new("action:addsource", ShellTr.R(ShellLang.Sidebar.AddOnlineSource), "Plus", isSub: true));
+            }
+
+            // 收藏电台:动态分区,点击即播(产品核心是在线音乐,收藏是日常收听入口)。
+            var favorites = session.Music.GetFavoriteStations();
+            if (favorites.Count > 0)
+            {
+                items.Add(new("", Tr.R(MusicLang.Sidebar.FavoriteStations), "", isSection: true, accent: "CViewModeTv"));
+                foreach (var station in favorites)
+                {
+                    items.Add(new ShellNavItem($"action:playstation:{station.Id}", station.Name,
+                        "Star", isSub: true));
+                }
             }
         }
 
@@ -121,16 +112,10 @@ public partial class MusicAppViewModel : ShellViewModel
             return;
         }
 
-        if (action.StartsWith("sourcegroup:", StringComparison.Ordinal))
+        if (action.StartsWith("playstation:", StringComparison.Ordinal)
+            && long.TryParse(action["playstation:".Length..], out var playId))
         {
-            // sourcegroup:{sourceId}:{group}:进电台组选中源并按组过滤右侧列表。
-            var body = action["sourcegroup:".Length..];
-            var sep = body.IndexOf(':');
-            if (sep > 0 && long.TryParse(body[..sep], out var sid))
-            {
-                _ = OpenMusicSourceGroupAsync(sid, body[(sep + 1)..]);
-            }
-
+            MusicModule?.PlayStationById(playId);
             return;
         }
 
@@ -157,14 +142,6 @@ public partial class MusicAppViewModel : ShellViewModel
             m.ClearSourceSelection();
         }
 
-        await Task.CompletedTask;
-    }
-
-    /// <summary>侧栏分组点击:选中源并按组过滤(跨页先导航;组过滤在 VM 内待源选中后应用)。</summary>
-    private async Task OpenMusicSourceGroupAsync(long id, string group)
-    {
-        await NavigateToAsync("music");
-        MusicModule?.OpenSourceGroup(id, group);
         await Task.CompletedTask;
     }
 

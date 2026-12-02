@@ -47,6 +47,7 @@ public static class Language
     {
         public const string AddLocalMusic = "Localization.CView_Music.Sidebar.AddLocalMusic";
         public const string AllStations = "Localization.CView_Music.Sidebar.AllStations";
+        public const string FavoriteStations = "Localization.CView_Music.Sidebar.FavoriteStations";
         public const string LocalMusic = "Localization.CView_Music.Sidebar.LocalMusic";
         public const string SourcesSection = "Localization.CView_Music.Sidebar.SourcesSection";
         public const string SwitchFolder = "Localization.CView_Music.Sidebar.SwitchFolder";

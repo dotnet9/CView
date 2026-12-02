@@ -115,7 +115,8 @@
         "SwitchFolder": "Switch music folder",
         "SourcesSection": "Online sources",
         "AddLocalMusic": "Add local music",
-        "AllStations": "All stations"
+        "AllStations": "All stations",
+        "FavoriteStations": "Favorite stations"
       }
     }
   }

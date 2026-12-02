@@ -726,7 +726,26 @@ public sealed class MusicDatabase
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT id, name, url, grp, source_id, favorite FROM stations ORDER BY name COLLATE NOCASE";
+            // 收藏置顶(电台日常从收藏听),其余按名排序。
+            command.CommandText = """
+                SELECT id, name, url, grp, source_id, favorite FROM stations
+                ORDER BY favorite DESC, name COLLATE NOCASE
+                """;
+            return ReadStations(command);
+        }
+    }
+
+    /// <summary>收藏的电台(侧栏「收藏电台」分区;收藏置顶同名序)。</summary>
+    public IReadOnlyList<MusicStation> GetFavoriteStations()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT id, name, url, grp, source_id, favorite FROM stations
+                WHERE favorite = 1 ORDER BY name COLLATE NOCASE
+                """;
             return ReadStations(command);
         }
     }

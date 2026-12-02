@@ -115,7 +115,8 @@
         "SwitchFolder": "切换音乐文件夹",
         "SourcesSection": "在线源",
         "AddLocalMusic": "添加本地音乐",
-        "AllStations": "全部电台"
+        "AllStations": "全部电台",
+        "FavoriteStations": "收藏电台"
       }
     }
   }
