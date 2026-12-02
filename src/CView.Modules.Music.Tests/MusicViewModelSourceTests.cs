@@ -14,6 +14,7 @@ public sealed class MusicViewModelSourceTests : IDisposable
     private readonly string _settingsPath;
     private readonly MusicDatabase _db;
     private readonly PlaybackProgressStore _playback;
+    private readonly NowPlayingViewModel _nowPlaying;
     private readonly MusicViewModel _vm;
 
     public MusicViewModelSourceTests()
@@ -23,9 +24,9 @@ public sealed class MusicViewModelSourceTests : IDisposable
         _db = new MusicDatabase(Path.Combine(_dir, "library.db"));
         _playback = new PlaybackProgressStore(Path.Combine(_dir, "playback.db"));
         _settingsPath = Path.Combine(_dir, "settings.json");
-        var nowPlaying = new NowPlayingViewModel((() => null!),
+        _nowPlaying = new NowPlayingViewModel((() => null!),
             new SettingsStore(_settingsPath), _playback);
-        _vm = new MusicViewModel(_db, _dir, new SettingsStore(_settingsPath), nowPlaying);
+        _vm = new MusicViewModel(_db, _dir, new SettingsStore(_settingsPath), _nowPlaying);
     }
 
     public void Dispose()
@@ -205,6 +206,68 @@ public sealed class MusicViewModelSourceTests : IDisposable
         Assert.False(_vm.HasAnySource);
         _db.AddSource("GD", "http://gd.example/api.php", "gdmusic");
         Assert.True(_vm.HasAnySource);
+    }
+
+    // —— 歌单(M55) ——
+
+    private void SeedLibraryTracks()
+    {
+        _db.UpsertTracks(
+        [
+            new("a.mp3", "歌A", "歌手A", "专辑", "歌手A", "", null, null, 180_000, 1, 0),
+            new("b.mp3", "歌B", "歌手B", "专辑", "歌手B", "", null, null, 200_000, 1, 0),
+        ]);
+    }
+
+    [Fact]
+    public async Task Playlist_CreateOpenAddRemoveDelete()
+    {
+        SeedLibraryTracks();
+        var vm = _vm;
+
+        // 建(经命名入口,即右键「新歌单」路径)
+        var id = await vm.CreatePlaylistNamedAsync("夜跑");
+        Assert.Contains(vm.CategoryChips, c => c.Key == MusicViewModel.CategoryPlaylists);
+
+        // 进详情
+        vm.Category = $"{MusicViewModel.PlaylistDetailPrefix}{id}";
+        Assert.True(vm.IsInPlaylistDetail);
+        Assert.Empty(vm.Tracks); // 新单为空
+
+        // 加歌
+        await vm.AddTrackToPlaylistAsync(id, "a.mp3");
+        await vm.AddTrackToPlaylistAsync(id, "b.mp3");
+        await vm.ReloadAsync();
+        Assert.Equal(2, vm.Tracks.Count);
+
+        // 移歌
+        await vm.RemoveTrackFromPlaylistAsync("a.mp3");
+        Assert.Single(vm.Tracks);
+        Assert.Equal("b.mp3", vm.Tracks.Single().Track.FilePath);
+
+        // 播放走播放中心(整单连播;行 ▶ 命令与 UI 同路)
+        vm.Tracks.First().PlayCommand.Execute(null);
+        Assert.Equal(1, _nowPlaying.Queue.Count); // 歌单详情整列入队(当前视图 = 歌单曲目)
+        Assert.EndsWith("b.mp3", _nowPlaying.CurrentItem!.PlayTarget); // PlayTarget 存完整路径
+
+        // 删单回落歌单墙
+        vm.Category = $"{MusicViewModel.PlaylistDetailPrefix}{id}";
+        await vm.DeleteCurrentPlaylistAsync();
+        Assert.Equal(MusicViewModel.CategoryPlaylists, vm.Category);
+        Assert.Empty(_db.GetPlaylists());
+    }
+
+    [Fact]
+    public async Task Playlist_EmptyWallEmptyStateAndChipHighlight()
+    {
+        _vm.Category = MusicViewModel.CategoryPlaylists;
+        Assert.True(_vm.IsPlaylistsEmpty);
+
+        await _vm.CreatePlaylistNamedAsync("单");
+        Assert.False(_vm.IsPlaylistsEmpty);
+
+        _vm.Category = $"{MusicViewModel.PlaylistDetailPrefix}{1}";
+        Assert.True(_vm.CategoryChips.Single(c => c.Key == MusicViewModel.CategoryPlaylists).IsCurrent); // 详情态芯片保持亮
     }
 
     [Fact]

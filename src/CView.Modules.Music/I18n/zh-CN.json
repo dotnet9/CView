@@ -26,7 +26,17 @@
         "SearchOnline": "搜歌",
         "SourceSelectTip": "点击查看该源资源",
         "OnlineEmptyHint": "没搜到相关歌曲;换个关键词,或换一个音源试试。",
-        "OnlineWelcomeHint": "输入关键词在线搜歌;点 ▶ 解析播放。"
+        "OnlineWelcomeHint": "输入关键词在线搜歌;点 ▶ 解析播放。",
+        "NewPlaylistPlaceholder": "歌单名",
+        "CreatePlaylist": "建歌单",
+        "DeletePlaylist": "删除歌单",
+        "AddToPlaylist": "添加到歌单",
+        "NewPlaylistItem": "＋ 新歌单",
+        "RemoveFromPlaylistRow": "移出歌单",
+        "PlaylistDeleteTitle": "删除歌单",
+        "PlaylistDeleteConfirmFormat": "删除歌单「{0}」?歌单内的收录关系会一并清理,曲目文件不受影响。",
+        "PlaylistEmptyHint": "还没有歌单:上方输入名字创建一个,再去曲库行右键收歌。",
+        "Cancel": "取消"
       },
       "Category": {
         "All": "全部",
@@ -34,7 +44,8 @@
         "Artists": "歌手",
         "Radio": "电台",
         "Favorites": "收藏",
-        "MostPlayed": "最常听"
+        "MostPlayed": "最常听",
+        "Playlists": "歌单"
       },
       "Summary": {
         "AlbumTracksMinutes": "{0} 首 · {1} 分钟",
@@ -68,7 +79,14 @@
         "OnlinePlayFailedFormat": "播放失败:{0}",
         "SourceUrlInvalid": "源地址无效:填 http(s):// 开头的完整地址。",
         "RemoveSourceTitle": "删除音乐源",
-        "RemoveSourceConfirmFormat": "删除源「{0}」?该源拉取的电台站点会一并清理,不可撤销。"
+        "RemoveSourceConfirmFormat": "删除源「{0}」?该源拉取的电台站点会一并清理,不可撤销。",
+        "PlaylistsFormat": "{0} 个歌单;点卡片进曲目列表。",
+        "PlaylistDetailFormat": "歌单「{0}」{1} 首;▶ 播放走整单连播。",
+        "PlaylistNameRequired": "先填歌单名再创建。",
+        "PlaylistCreatedFormat": "已创建歌单「{0}」;在曲库行右键「添加到歌单」收歌。",
+        "PlaylistDeletedFormat": "已删除歌单「{0}」。",
+        "AddedToPlaylistFormat": "已加入歌单「{0}」。",
+        "RemovedFromPlaylist": "已从歌单移出。"
       },
       "Player": {
         "ModeLoop": "列表循环",

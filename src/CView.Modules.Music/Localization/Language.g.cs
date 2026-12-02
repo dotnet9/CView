@@ -10,6 +10,7 @@ public static class Language
         public const string Artists = "Localization.CView_Music.Category.Artists";
         public const string Favorites = "Localization.CView_Music.Category.Favorites";
         public const string MostPlayed = "Localization.CView_Music.Category.MostPlayed";
+        public const string Playlists = "Localization.CView_Music.Category.Playlists";
         public const string Radio = "Localization.CView_Music.Category.Radio";
     }
     public static class Player
@@ -43,6 +44,7 @@ public static class Language
     }
     public static class Status
     {
+        public const string AddedToPlaylistFormat = "Localization.CView_Music.Status.AddedToPlaylistFormat";
         public const string AlbumOpenFormat = "Localization.CView_Music.Status.AlbumOpenFormat";
         public const string AlbumsFormat = "Localization.CView_Music.Status.AlbumsFormat";
         public const string ArtistOpenFormat = "Localization.CView_Music.Status.ArtistOpenFormat";
@@ -58,10 +60,16 @@ public static class Language
         public const string OnlineSearchDoneFormat = "Localization.CView_Music.Status.OnlineSearchDoneFormat";
         public const string OnlineSearchFailedFormat = "Localization.CView_Music.Status.OnlineSearchFailedFormat";
         public const string PlayingFormat = "Localization.CView_Music.Status.PlayingFormat";
+        public const string PlaylistCreatedFormat = "Localization.CView_Music.Status.PlaylistCreatedFormat";
+        public const string PlaylistDeletedFormat = "Localization.CView_Music.Status.PlaylistDeletedFormat";
+        public const string PlaylistDetailFormat = "Localization.CView_Music.Status.PlaylistDetailFormat";
+        public const string PlaylistNameRequired = "Localization.CView_Music.Status.PlaylistNameRequired";
+        public const string PlaylistsFormat = "Localization.CView_Music.Status.PlaylistsFormat";
         public const string PullDoneFormat = "Localization.CView_Music.Status.PullDoneFormat";
         public const string RadioFormat = "Localization.CView_Music.Status.RadioFormat";
         public const string RemoveSourceConfirmFormat = "Localization.CView_Music.Status.RemoveSourceConfirmFormat";
         public const string RemoveSourceTitle = "Localization.CView_Music.Status.RemoveSourceTitle";
+        public const string RemovedFromPlaylist = "Localization.CView_Music.Status.RemovedFromPlaylist";
         public const string RootMissing = "Localization.CView_Music.Status.RootMissing";
         public const string ScanDoneFormat = "Localization.CView_Music.Status.ScanDoneFormat";
         public const string ScanFailedFormat = "Localization.CView_Music.Status.ScanFailedFormat";
@@ -80,13 +88,23 @@ public static class Language
     public static class View
     {
         public const string AddSource = "Localization.CView_Music.View.AddSource";
+        public const string AddToPlaylist = "Localization.CView_Music.View.AddToPlaylist";
+        public const string Cancel = "Localization.CView_Music.View.Cancel";
+        public const string CreatePlaylist = "Localization.CView_Music.View.CreatePlaylist";
+        public const string DeletePlaylist = "Localization.CView_Music.View.DeletePlaylist";
         public const string EmptyHint = "Localization.CView_Music.View.EmptyHint";
         public const string ExportPlaylist = "Localization.CView_Music.View.ExportPlaylist";
         public const string FavoriteToggle = "Localization.CView_Music.View.FavoriteToggle";
+        public const string NewPlaylistItem = "Localization.CView_Music.View.NewPlaylistItem";
+        public const string NewPlaylistPlaceholder = "Localization.CView_Music.View.NewPlaylistPlaceholder";
         public const string OnlineEmptyHint = "Localization.CView_Music.View.OnlineEmptyHint";
         public const string OnlineSearchPlaceholder = "Localization.CView_Music.View.OnlineSearchPlaceholder";
         public const string OnlineWelcomeHint = "Localization.CView_Music.View.OnlineWelcomeHint";
+        public const string PlaylistDeleteConfirmFormat = "Localization.CView_Music.View.PlaylistDeleteConfirmFormat";
+        public const string PlaylistDeleteTitle = "Localization.CView_Music.View.PlaylistDeleteTitle";
+        public const string PlaylistEmptyHint = "Localization.CView_Music.View.PlaylistEmptyHint";
         public const string RefreshSources = "Localization.CView_Music.View.RefreshSources";
+        public const string RemoveFromPlaylistRow = "Localization.CView_Music.View.RemoveFromPlaylistRow";
         public const string SearchOnline = "Localization.CView_Music.View.SearchOnline";
         public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";
         public const string SourceNamePlaceholder = "Localization.CView_Music.View.SourceNamePlaceholder";

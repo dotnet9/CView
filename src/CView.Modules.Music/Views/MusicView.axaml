@@ -25,6 +25,38 @@
     </Style>
   </UserControl.Styles>
 
+  <UserControl.Resources>
+    <!-- 曲库行共享模板:全部/收藏/歌单详情三视图共用;⋯ 加歌单,详情态显示 ✕ 移出 -->
+    <DataTemplate x:Key="TrackRowTemplate" x:DataType="vm:MusicTrackRowViewModel">
+      <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
+              Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
+        <Grid ColumnDefinitions="28,3*,2*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+          <arc:Button Grid.Column="0" Content="▶" Variant="Ghost" Size="Small"
+                      Command="{Binding PlayCommand}" />
+          <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <TextBlock Grid.Column="2" Text="{Binding Artist}" VerticalAlignment="Center"
+                     Opacity="0.75" TextTrimming="CharacterEllipsis"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center" Width="170"
+                     TextAlignment="Left" Opacity="0.75" TextTrimming="CharacterEllipsis"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <TextBlock Grid.Column="4" Text="{Binding Duration}" VerticalAlignment="Center"
+                     Opacity="0.6" FontSize="11"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <arc:Button Grid.Column="5" Content="⋯" Variant="Ghost" Size="Small" Click="OnTrackMenuClicked"
+                      ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.AddToPlaylist}" />
+          <arc:Button Grid.Column="6" Content="✕" Variant="Ghost" Size="Small" Click="OnRemoveFromPlaylistClicked"
+                      IsVisible="{Binding $parent[UserControl].DataContext.IsInPlaylistDetail}"
+                      ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.RemoveFromPlaylistRow}" />
+          <TextBlock Grid.Column="7" Text="{Binding FavoriteGlyph}" VerticalAlignment="Center"
+                     Foreground="{DynamicResource CViewModeResource}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
   <Grid RowDefinitions="Auto,*">
 
     <!-- 工具行:归组芯片 + 搜索 + 重扫 -->
@@ -74,33 +106,7 @@
             <arc:Button Content="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}" Variant="Ghost" Size="Small"
                         Click="OnExportPlaylistClicked" />
           </StackPanel>
-          <ItemsControl ItemsSource="{Binding Tracks}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:MusicTrackRowViewModel">
-                <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
-                        Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
-                  <Grid ColumnDefinitions="28,3*,2*,2*,Auto,Auto" ColumnSpacing="8">
-                    <arc:Button Grid.Column="0" Content="▶" Variant="Ghost" Size="Small"
-                                Command="{Binding PlayCommand}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                    <TextBlock Grid.Column="2" Text="{Binding Artist}" VerticalAlignment="Center"
-                               Opacity="0.75" TextTrimming="CharacterEllipsis"
-                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                    <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center"
-                               Opacity="0.75" TextTrimming="CharacterEllipsis"
-                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                    <TextBlock Grid.Column="4" Text="{Binding Duration}" VerticalAlignment="Center"
-                               Opacity="0.6" FontSize="11"
-                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                    <TextBlock Grid.Column="5" Text="{Binding FavoriteGlyph}" VerticalAlignment="Center"
-                               Foreground="{DynamicResource CViewModeResource}" />
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Tracks}" ItemTemplate="{StaticResource TrackRowTemplate}" />
         </StackPanel>
       </ScrollViewer>
 
@@ -278,35 +284,70 @@
         </ScrollViewer>
       </Grid>
 
-      <!-- 收藏列表(复用曲目行模板) -->
+      <!-- 收藏列表(共享曲库行模板) -->
       <ScrollViewer IsVisible="{Binding ShowFavorites}">
-        <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,8">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:MusicTrackRowViewModel">
-              <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
-                      Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
-                <Grid ColumnDefinitions="28,3*,2*,2*,Auto,Auto" ColumnSpacing="8">
-                  <arc:Button Grid.Column="0" Content="▶" Variant="Ghost" Size="Small"
-                              Command="{Binding PlayCommand}" />
-                  <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
-                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                             Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                  <TextBlock Grid.Column="2" Text="{Binding Artist}" VerticalAlignment="Center"
-                             Opacity="0.75" TextTrimming="CharacterEllipsis"
-                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                  <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center"
-                             Opacity="0.75" TextTrimming="CharacterEllipsis"
-                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                  <TextBlock Grid.Column="4" Text="{Binding Duration}" VerticalAlignment="Center"
-                             Opacity="0.6" FontSize="11"
-                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                  <TextBlock Grid.Column="5" Text="{Binding FavoriteGlyph}" VerticalAlignment="Center"
-                             Foreground="{DynamicResource CViewModeResource}" />
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,8"
+                      ItemTemplate="{StaticResource TrackRowTemplate}" />
+      </ScrollViewer>
+
+      <!-- 歌单墙:新建行 + 卡片墙 -->
+      <ScrollViewer IsVisible="{Binding ShowPlaylists}">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,8,0,4">
+            <arc:Input Width="220" Size="Small" MaxLength="40"
+                       PlaceholderText="{codewf:I18n Localization.CView_Music.View.NewPlaylistPlaceholder}"
+                       Text="{Binding NewPlaylistName}" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.CreatePlaylist}" Variant="Secondary" Size="Small"
+                        Command="{Binding CreatePlaylistCommand}" />
+          </StackPanel>
+          <TextBlock Margin="14,4,0,0" TextWrapping="Wrap" FontSize="12" Opacity="0.6"
+                     Text="{codewf:I18n Localization.CView_Music.View.PlaylistEmptyHint}"
+                     IsVisible="{Binding IsPlaylistsEmpty}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <ItemsControl ItemsSource="{Binding Playlists}" Margin="4,6">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MusicViewModel+PlaylistCardViewModel">
+                <arc:Button Click="OnPlaylistClicked" Width="170" Margin="6" Padding="12" Cursor="Hand"
+                            HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
+                  <StackPanel Spacing="4">
+                    <Border Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left" ClipToBounds="True"
+                            Background="{DynamicResource CViewPanelFill}">
+                      <Panel>
+                        <Image Source="{Binding CoverPath}" Width="146" Height="146" Stretch="UniformToFill" />
+                        <lucide:LucideIcon Kind="ListMusic" Size="56" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
+                                           Foreground="{DynamicResource CViewModeTv}" />
+                      </Panel>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                    <TextBlock Text="{Binding TrackCount}" FontSize="11" Opacity="0.7"
+                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                  </StackPanel>
+                </arc:Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- 歌单详情:操作条 + 曲目列表(共享行模板) -->
+      <ScrollViewer IsVisible="{Binding ShowPlaylistDetail}">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,8,0,4">
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.DeletePlaylist}" Variant="Ghost" Size="Small"
+                        Click="OnDeletePlaylistClicked" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}" Variant="Ghost" Size="Small"
+                        Click="OnExportPlaylistClicked" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
+                        ItemTemplate="{StaticResource TrackRowTemplate}" />
+        </StackPanel>
       </ScrollViewer>
 
       <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"

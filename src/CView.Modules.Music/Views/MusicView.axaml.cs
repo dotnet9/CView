@@ -54,6 +54,96 @@ public partial class MusicView : UserControl
         }
     }
 
+    // —— 歌单(M55) ——
+
+    /// <summary>歌单卡点击 → 进详情。</summary>
+    private void OnPlaylistClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: MusicViewModel.PlaylistCardViewModel card } && Vm is { } vm)
+        {
+            _ = vm.OpenPlaylistAsync(card);
+        }
+    }
+
+    /// <summary>详情页「删除歌单」:二次确认后删(收录关系清理,音频文件不动)。</summary>
+    private async void OnDeletePlaylistClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || vm.CurrentPlaylistId is null)
+        {
+            return;
+        }
+
+        var name = vm.Playlists.FirstOrDefault(p => p.Id == vm.CurrentPlaylistId)?.Name
+            ?? vm.StatusLine; // 详情态 Reload 后 StatusLine 已含歌单名,兜底取不到时仍可确认。
+        var message = Tr.F(Lang.View.PlaylistDeleteConfirmFormat, name);
+        if (await CView.Shell.Views.ConfirmWindow.ShowAsync(
+                Tr.R(Lang.View.PlaylistDeleteTitle), message, this))
+        {
+            await vm.DeleteCurrentPlaylistAsync();
+        }
+    }
+
+    /// <summary>歌单详情行「✕」:移出歌单。</summary>
+    private void OnRemoveFromPlaylistClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: MusicTrackRowViewModel row } && Vm is { } vm)
+        {
+            _ = vm.RemoveTrackFromPlaylistAsync(row.Track.FilePath);
+        }
+    }
+
+    /// <summary>曲库行「⋯」:动态弹出「添加到歌单」菜单(歌单列表 + 新建)。</summary>
+    private void OnTrackMenuClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: MusicTrackRowViewModel row } || Vm is not { } vm)
+        {
+            return;
+        }
+
+        // Avalonia MenuItem 无 Click 事件:动作经最小 ICommand 包装。
+        var menu = new ContextMenu();
+        foreach (var playlist in vm.Playlists)
+        {
+            var id = playlist.Id;
+            menu.Items.Add(new MenuItem
+            {
+                Header = playlist.Name,
+                Command = new ActionCommand(() => _ = vm.AddTrackToPlaylistAsync(id, row.Track.FilePath)),
+            });
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem
+        {
+            Header = Tr.R(Lang.View.NewPlaylistItem),
+            Command = new ActionCommand(() => _ = CreatePlaylistAndAddAsync(vm, row.Track.FilePath)),
+        });
+        menu.Open(sender as Button);
+    }
+
+    /// <summary>右键「新歌单」:输入名 → 建 → 加入该曲目。</summary>
+    private async Task CreatePlaylistAndAddAsync(MusicViewModel vm, string filePath)
+    {
+        var name = await CView.Shell.Views.PromptWindow.ShowAsync(
+            Tr.R(Lang.View.NewPlaylistPlaceholder), string.Empty, this,
+            okText: Tr.R(Lang.View.CreatePlaylist), cancelText: Tr.R(Lang.View.Cancel));
+        if (name is null)
+        {
+            return;
+        }
+
+        var id = await vm.CreatePlaylistNamedAsync(name);
+        await vm.AddTrackToPlaylistAsync(id, filePath);
+    }
+
+    /// <summary>最小命令包装(动态菜单项用;项目无现成 DelegateCommand)。</summary>
+    private sealed class ActionCommand(Action execute) : System.Windows.Input.ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => execute();
+    }
+
     /// <summary>在线搜歌框:回车提交搜索。</summary>
     private void OnOnlineSearchKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
     {

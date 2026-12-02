@@ -150,6 +150,8 @@ public partial class MusicViewModel : ObservableObject
     public const string CategoryArtists = "artists";
     public const string CategoryRadio = "radio";
     public const string CategoryFavorites = "favorites";
+    public const string CategoryPlaylists = "playlists";
+    public const string PlaylistDetailPrefix = "playlist:";
     public const string CategoryMostPlayed = "most-played";
 
     private readonly MusicDatabase _db;
@@ -198,6 +200,14 @@ public partial class MusicViewModel : ObservableObject
     public bool ShowArtists => Category == CategoryArtists;
     public bool ShowRadio => Category == CategoryRadio;
     public bool ShowFavorites => Category == CategoryFavorites;
+    public bool ShowPlaylists => Category == CategoryPlaylists;
+    public bool ShowPlaylistDetail => Category.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal);
+    public bool IsInPlaylistDetail => ShowPlaylistDetail;
+
+    /// <summary>当前歌单详情的歌单 id(非详情态 null)。</summary>
+    public long? CurrentPlaylistId => long.TryParse(
+        Category.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal)
+            ? Category[PlaylistDetailPrefix.Length..] : string.Empty, out var id) ? id : null;
     public bool ShowMostPlayed => Category == CategoryMostPlayed;
 
     /// <summary>归组芯片点击(专辑/歌手直达卡片;电台页拉源后进电台)。</summary>
@@ -211,11 +221,21 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>曲库空态(全部组且无曲目)。</summary>
     public bool IsEmpty => Category is CategoryAll or CategoryFavorites && Tracks.Count == 0;
 
+    /// <summary>歌单墙空态(该组且无歌单)。</summary>
+    public bool IsPlaylistsEmpty => ShowPlaylists && Playlists.Count == 0;
+
     public ObservableCollection<MusicTrackRowViewModel> Tracks { get; } = [];
     public ObservableCollection<AlbumCardViewModel> Albums { get; } = [];
     public ObservableCollection<ArtistCardViewModel> Artists { get; } = [];
     public ObservableCollection<MusicStationRowViewModel> Stations { get; } = [];
     public ObservableCollection<MusicSourceRow> Sources { get; } = [];
+
+    /// <summary>歌单墙(曲目数与封面随查询聚合)。</summary>
+    public ObservableCollection<PlaylistCardViewModel> Playlists { get; } = [];
+
+    /// <summary>内联新建歌单名(歌单墙顶部输入)。</summary>
+    [ObservableProperty]
+    public partial string NewPlaylistName { get; set; } = string.Empty;
 
     /// <summary>在线搜歌结果(选中 GD/自建API 源时,搜索框搜歌)。</summary>
     public ObservableCollection<OnlineSongRow> OnlineSongs { get; } = [];
@@ -401,6 +421,7 @@ public partial class MusicViewModel : ObservableObject
             (CategoryRadio, Tr.R(Lang.Category.Radio)),
             (CategoryFavorites, Tr.R(Lang.Category.Favorites)),
             (CategoryMostPlayed, Tr.R(Lang.Category.MostPlayed)),
+            (CategoryPlaylists, Tr.R(Lang.Category.Playlists)),
         })
         {
             CategoryChips.Add(new CategoryChipViewModel(key, name));
@@ -413,7 +434,8 @@ public partial class MusicViewModel : ObservableObject
     {
         foreach (var chip in CategoryChips)
         {
-            chip.IsCurrent = chip.Key == Category;
+            chip.IsCurrent = chip.Key == Category
+                || (chip.Key == CategoryPlaylists && Category.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal));
         }
     }
 
@@ -446,8 +468,10 @@ public partial class MusicViewModel : ObservableObject
         try
         {
             StatusLine = Tr.R(Lang.Status.Scanning);
+            var coverDir = Path.Combine(_db.DataDirectory, "CoverCache");
             var report = await Task.Run(() => MusicLibraryScanner.Scan(
-                _musicRoot, _db, coverCacheDir: Path.Combine(_db.DataDirectory, "CoverCache")));
+                _musicRoot, _db, coverCacheDir: coverDir));
+            await Task.Run(() => PruneOrphanCovers(coverDir));
             await ReloadAsync();
             StatusLine = Tr.F(Lang.Status.ScanDoneFormat, report.Upserted, report.Pruned, report.Skipped, MusicTrackCount);
         }
@@ -522,6 +546,35 @@ public partial class MusicViewModel : ObservableObject
 
                 StatusLine = Tr.F(Lang.Status.RadioFormat, Stations.Count, Sources.Count);
                 break;
+            case CategoryPlaylists:
+                Playlists.Clear();
+                foreach (var playlist in _db.GetPlaylists())
+                {
+                    Playlists.Add(new PlaylistCardViewModel(playlist.Id, playlist.Name,
+                        playlist.TrackCount, NullIfEmpty(playlist.CoverPath)));
+                }
+
+                StatusLine = Tr.F(Lang.Status.PlaylistsFormat, Playlists.Count);
+                break;
+            case var detail when detail.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal):
+            {
+                var playlist = _db.GetPlaylists().FirstOrDefault(p =>
+                    p.Id == CurrentPlaylistId);
+                if (playlist is null)
+                {
+                    Category = CategoryPlaylists;
+                    break;
+                }
+
+                Tracks.Clear();
+                foreach (var track in _db.GetPlaylistTracks(playlist.Id))
+                {
+                    Tracks.Add(TrackRow(track));
+                }
+
+                StatusLine = Tr.F(Lang.Status.PlaylistDetailFormat, playlist.Name, Tracks.Count);
+                break;
+            }
             case CategoryFavorites:
                 FillTracks(_db.GetFavoriteTracks(), Tr.R(Lang.Category.Favorites));
                 break;
@@ -537,6 +590,7 @@ public partial class MusicViewModel : ObservableObject
 
         RefreshCurrentHighlight();
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsPlaylistsEmpty));
         return Task.CompletedTask;
     }
 
@@ -591,6 +645,32 @@ public partial class MusicViewModel : ObservableObject
             : Path.Combine(_musicRoot, row.Track.FilePath);
         return new NowPlayingItem(row.Track.Title, row.Track.Artist, row.Track.Album,
             NowPlayingKinds.Local, fullPath, CoverPath: NullIfEmpty(row.Track.CoverPath));
+    }
+
+    /// <summary>清理封面缓存孤儿:删掉不再被任何曲目引用的缓存文件(扫描后自动维护)。</summary>
+    private void PruneOrphanCovers(string coverDir)
+    {
+        try
+        {
+            if (!Directory.Exists(coverDir))
+            {
+                return;
+            }
+
+            var used = _db.GetUsedCoverPaths().ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in Directory.EnumerateFiles(coverDir))
+            {
+                if (!used.Contains(file))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 缓存清理失败不影响曲库(下次扫描再试)。
+            System.Diagnostics.Trace.WriteLine($"[CView] 封面缓存清理失败:{ex.Message}");
+        }
     }
 
     private static string? NullIfEmpty(string value) =>
@@ -750,6 +830,84 @@ public partial class MusicViewModel : ObservableObject
         {
             return -1;
         }
+    }
+
+    // —— 歌单(M55) ——
+
+    /// <summary>歌单墙卡片。</summary>
+    public sealed record PlaylistCardViewModel(
+        long Id, string Name, int TrackCount, string? CoverPath);
+
+    /// <summary>内联新建歌单(名字空则忽略;成功后停留歌单墙)。</summary>
+    [RelayCommand]
+    public async Task CreatePlaylistAsync()
+    {
+        var name = NewPlaylistName.Trim();
+        if (name.Length == 0)
+        {
+            StatusLine = Tr.R(Lang.Status.PlaylistNameRequired);
+            return;
+        }
+
+        var createdName = await CreatePlaylistNamedAsync(name);
+        NewPlaylistName = string.Empty;
+        StatusLine = Tr.F(Lang.Status.PlaylistCreatedFormat, createdName);
+    }
+
+    /// <summary>按名字建歌单并刷新(右键菜单「新歌单」与内联输入共用);返回歌单 id。</summary>
+    public async Task<long> CreatePlaylistNamedAsync(string name)
+    {
+        var created = _db.CreatePlaylist(name.Trim());
+        await ReloadAsync();
+        return created.Id;
+    }
+
+    /// <summary>进歌单详情(卡片点击)。</summary>
+    public async Task OpenPlaylistAsync(PlaylistCardViewModel playlist)
+    {
+        Category = $"{PlaylistDetailPrefix}{playlist.Id}";
+        await Task.CompletedTask;
+    }
+
+    /// <summary>删除当前歌单(详情页;视图层先确认,删除后回落歌单墙)。</summary>
+    public async Task DeleteCurrentPlaylistAsync()
+    {
+        if (CurrentPlaylistId is not { } id)
+        {
+            return;
+        }
+
+        var name = _db.GetPlaylists().FirstOrDefault(p => p.Id == id)?.Name ?? string.Empty;
+        _db.DeletePlaylist(id);
+        Category = CategoryPlaylists;
+        StatusLine = Tr.F(Lang.Status.PlaylistDeletedFormat, name);
+        await Task.CompletedTask;
+    }
+
+    /// <summary>曲目加入歌单(右键菜单;成功刷新状态行)。</summary>
+    public async Task AddTrackToPlaylistAsync(long playlistId, string filePath)
+    {
+        _db.AddTracksToPlaylist(playlistId, [filePath]);
+        var name = _db.GetPlaylists().FirstOrDefault(p => p.Id == playlistId)?.Name ?? string.Empty;
+        if (IsInPlaylistDetail && CurrentPlaylistId == playlistId)
+        {
+            await ReloadAsync(); // 详情页内加入:列表即时可见
+        }
+
+        StatusLine = Tr.F(Lang.Status.AddedToPlaylistFormat, name);
+    }
+
+    /// <summary>歌单详情内移出一首(行内 ✕)。</summary>
+    public async Task RemoveTrackFromPlaylistAsync(string filePath)
+    {
+        if (CurrentPlaylistId is not { } id)
+        {
+            return;
+        }
+
+        _db.RemoveTrackFromPlaylist(id, filePath);
+        await ReloadAsync();
+        StatusLine = Tr.R(Lang.Status.RemovedFromPlaylist);
     }
 
     /// <summary>删除电台源(站点随删;删的是选中源则回落全部源)。</summary>

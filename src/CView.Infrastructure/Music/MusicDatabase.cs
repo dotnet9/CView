@@ -102,6 +102,18 @@ public sealed class MusicDatabase
                     play_count   INTEGER NOT NULL DEFAULT 0,
                     last_played  REAL
                 );
+                CREATE TABLE IF NOT EXISTS playlists (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name       TEXT NOT NULL,
+                    created_at INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS playlist_tracks (
+                    playlist_id INTEGER NOT NULL,
+                    file_path   TEXT NOT NULL,
+                    position    INTEGER NOT NULL DEFAULT 0,
+                    added_at    INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (playlist_id, file_path)
+                );
                 CREATE TABLE IF NOT EXISTS sources (
                     id       INTEGER PRIMARY KEY AUTOINCREMENT,
                     name     TEXT NOT NULL,
@@ -212,6 +224,188 @@ public sealed class MusicDatabase
 
             transaction.Commit();
             return inserted;
+        }
+    }
+
+    // —— 歌单(M55) ——
+
+    /// <summary>一个库内歌单(曲目数与封面随查询聚合)。</summary>
+    public sealed record PlaylistRow(long Id, string Name, int TrackCount, string CoverPath);
+
+    /// <summary>建歌单(重名允许);返回新行。</summary>
+    public PlaylistRow CreatePlaylist(string name)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO playlists (name, created_at) VALUES ($n, $at)";
+            command.Parameters.AddWithValue("$n", name.Trim());
+            command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            command.ExecuteNonQuery();
+            return new PlaylistRow(LastInsertId(connection), name.Trim(), 0, string.Empty);
+        }
+    }
+
+    /// <summary>歌单墙(曲目数 + 任一封面随查询聚合;创建时间升序)。</summary>
+    public IReadOnlyList<PlaylistRow> GetPlaylists()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT p.id, p.name, COUNT(pt.file_path) AS n,
+                       MAX(NULLIF(t.cover_path, '')) AS cover
+                FROM playlists p
+                LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
+                LEFT JOIN tracks t ON t.file_path = pt.file_path
+                GROUP BY p.id, p.name ORDER BY p.created_at, p.id
+                """;
+            var list = new List<PlaylistRow>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new PlaylistRow(reader.GetInt64(0), reader.GetString(1), reader.GetInt32(2),
+                    reader.IsDBNull(3) ? string.Empty : reader.GetString(3)));
+            }
+
+            return list;
+        }
+    }
+
+    /// <summary>重命名歌单。</summary>
+    public void RenamePlaylist(long id, string name)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE playlists SET name = $n WHERE id = $id";
+            command.Parameters.AddWithValue("$n", name.Trim());
+            command.Parameters.AddWithValue("$id", id);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>删歌单(曲目关联一并清理);返回删除的歌单数。</summary>
+    public int DeletePlaylist(long id)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var transaction = connection.BeginTransaction();
+            var affected = 0;
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "DELETE FROM playlists WHERE id = $id";
+                command.Parameters.AddWithValue("$id", id);
+                affected = command.ExecuteNonQuery();
+            }
+
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "DELETE FROM playlist_tracks WHERE playlist_id = $id";
+                command.Parameters.AddWithValue("$id", id);
+                command.ExecuteNonQuery();
+            }
+
+            transaction.Commit();
+            return affected;
+        }
+    }
+
+    /// <summary>曲目加入歌单(幂等;追加到尾部)。</summary>
+    public void AddTracksToPlaylist(long playlistId, IEnumerable<string> filePaths)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var transaction = connection.BeginTransaction();
+            var position = 0;
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_tracks WHERE playlist_id = $id";
+                command.Parameters.AddWithValue("$id", playlistId);
+                position = Convert.ToInt32(command.ExecuteScalar());
+            }
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            foreach (var path in filePaths)
+            {
+                using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText =
+                    """
+                    INSERT INTO playlist_tracks (playlist_id, file_path, position, added_at)
+                    VALUES ($id, $fp, $pos, $at)
+                    ON CONFLICT(playlist_id, file_path) DO NOTHING
+                    """;
+                command.Parameters.AddWithValue("$id", playlistId);
+                command.Parameters.AddWithValue("$fp", path);
+                command.Parameters.AddWithValue("$pos", position);
+                command.Parameters.AddWithValue("$at", now);
+                command.ExecuteNonQuery();
+                position++;
+            }
+
+            transaction.Commit();
+        }
+    }
+
+    /// <summary>从歌单移除一首(详情页行内操作)。</summary>
+    public void RemoveTrackFromPlaylist(long playlistId, string filePath)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM playlist_tracks WHERE playlist_id = $id AND file_path = $fp";
+            command.Parameters.AddWithValue("$id", playlistId);
+            command.Parameters.AddWithValue("$fp", filePath);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>歌单曲目列表(按加入顺序)。</summary>
+    public IReadOnlyList<MusicTrack> GetPlaylistTracks(long playlistId)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT t.* FROM playlist_tracks pt
+                JOIN tracks t ON t.file_path = pt.file_path
+                WHERE pt.playlist_id = $id
+                ORDER BY pt.position, pt.added_at
+                """;
+            command.Parameters.AddWithValue("$id", playlistId);
+            return ReadTracks(command);
+        }
+    }
+
+    /// <summary>仍在被曲目引用的封面缓存路径(孤儿缓存清理用)。</summary>
+    public IReadOnlyList<string> GetUsedCoverPaths()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT DISTINCT cover_path FROM tracks WHERE cover_path != ''";
+            var list = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(reader.GetString(0));
+            }
+
+            return list;
         }
     }
 
