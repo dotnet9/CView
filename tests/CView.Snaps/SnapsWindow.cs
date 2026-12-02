@@ -27,6 +27,13 @@ public static class SnapsWindow
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
 
+        // 卡带:直接用真产品壳(ProductShellView,含底部播放条/播放页覆盖层),与用户视角一致。
+        if (productName == "cmusic")
+        {
+            window.Content = new global::CMusic.App.Views.ProductShellView { DataContext = vm };
+            return window;
+        }
+
         var root = new Grid();
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = MakeGridLength(248) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = MakeGridLength(1, Avalonia.Controls.GridUnitType.Star) });

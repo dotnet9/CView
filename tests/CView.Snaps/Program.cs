@@ -398,6 +398,26 @@ static async Task<int> SnapAllAsync(string outDir)
             $"点本地音乐复位视图(category={music.Category}, 兜底={(fellBack ? "是" : "否")})");
         MusicCheck(music.Tracks.Count > 0,
             $"点本地音乐曲库在列(tracks={music.Tracks.Count}, selected={music.SelectedSource?.Source.Name ?? "null"})");
+
+        // 电台组渲染截图:站点墙在真产品壳下是否可见(锁屏环境靠 headless 截图分析)。
+        await musicVm.NavigateToAsync("music");
+        music.Category = "radio";
+        await SettleAsync();
+        clippedTotal += await SnapAsync(musicWindow, "cmusic-radio-1360x860", outDir, 1360, 860, report);
+
+        // 渲染层事实:可见的 ScrollViewer/Grid 及其绑定属性值(ShowRadio 断言为真时,哪个视图真显示了)。
+        var radioViews = musicWindow.GetVisualDescendants()
+            .OfType<ScrollViewer>()
+            .Where(v => v.IsEffectivelyVisible)
+            .Select(v => v.Bounds.Width > 400 ? $"w={v.Bounds.Width:0}" : $"w={v.Bounds.Width:0}")
+            .ToList();
+        var radioGrid = musicWindow.GetVisualDescendants()
+            .OfType<Grid>()
+            .FirstOrDefault(g => g.ColumnDefinitions.Count == 2 && g.IsEffectivelyVisible);
+        Console.WriteLine($"## radio-render: showRadio={music.ShowRadio}, visibleScrollViewers=[{string.Join(",", radioViews.Take(6))}], twoColGrid={radioGrid is not null}");
+        MusicCheck(radioGrid is not null, "电台双栏 Grid 实际渲染(twoColGrid)");
+        music.Category = "all";
+        await SettleAsync();
     }
 
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——

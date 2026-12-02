@@ -21,4 +21,7 @@
     <ProjectReference Include="..\..\src\CView.Modules.Music\CView.Modules.Music.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CMusic.App\CMusic.App.csproj" />
+  </ItemGroup>
 </Project>

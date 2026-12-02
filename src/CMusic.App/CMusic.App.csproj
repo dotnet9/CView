@@ -79,8 +79,11 @@
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
     <Compile Include="Platforms\Android\**\*.cs" />
     <AndroidResource Include="Platforms\Android\Resources\**\*" />
-    <None Include="Platforms\Android\AndroidManifest.xml" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
+    <!-- 显式指定 manifest:SDK 默认只认项目根/Properties 目录,原 Platforms/Android 下的文件从未参与合并(AppCompat 主题等) -->
+    <AndroidManifest>Platforms\Android\AndroidManifest.xml</AndroidManifest>
+  </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
     <Compile Include="Platforms\iOS\**\*.cs" />
     <None Include="Platforms\iOS\Info.plist" />

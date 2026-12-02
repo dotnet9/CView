@@ -483,6 +483,18 @@ public partial class MusicViewModel : ObservableObject
 
     partial void OnCategoryChanged(string value)
     {
+        // Show* 是 Category 的派生计算属性:必须逐个广播,否则视图 IsVisible 绑定停在初始状态
+        // (切组后旧视图不关、新视图不开——用户看到的"电台页还是曲库/空白"即此因)。
+        OnPropertyChanged(nameof(ShowAll));
+        OnPropertyChanged(nameof(ShowAlbums));
+        OnPropertyChanged(nameof(ShowArtists));
+        OnPropertyChanged(nameof(ShowRadio));
+        OnPropertyChanged(nameof(ShowFavorites));
+        OnPropertyChanged(nameof(ShowMostPlayed));
+        OnPropertyChanged(nameof(ShowPlaylists));
+        OnPropertyChanged(nameof(ShowPlaylistDetail));
+        OnPropertyChanged(nameof(IsInPlaylistDetail));
+        OnPropertyChanged(nameof(IsAllStationsSelected));
         SyncCategoryChipSelection();
         _ = ReloadAsync();
     }

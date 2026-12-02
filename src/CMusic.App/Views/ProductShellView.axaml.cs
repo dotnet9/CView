@@ -106,6 +106,12 @@ public partial class ProductShellView : UserControl
     /// <summary>欢迎窗:模态;库就绪(VM.LibraryOpened)后自动关闭。</summary>
     private async void ShowWelcome()
     {
+        // 移动端(Android/iOS)无 Window 模型(new 即 NotSupportedException),欢迎页留待移动布局专项。
+        if (AppDialogs.IsMobile)
+        {
+            return;
+        }
+
         var welcome = new WelcomeWindow { DataContext = Vm };
         void ReadyHandler(object? s, EventArgs e)
         {
