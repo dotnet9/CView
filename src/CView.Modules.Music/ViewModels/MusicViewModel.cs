@@ -256,6 +256,12 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>在线结果对应的队列条目(与 OnlineSongs 同序;点播/连播共用)。</summary>
     private readonly List<NowPlayingItem> _onlineItems = [];
 
+    /// <summary>搜索纪元:每次发起搜索/推荐装载自增;落后纪元的结果直接丢弃(新搜索取代在飞请求,防乱序覆盖)。</summary>
+    private int _searchEpoch;
+
+    /// <summary>手动搜索防重入标志(与页面级 IsBusy 分开:后台推荐在飞不拦手动搜索)。</summary>
+    private bool _isSearching;
+
     /// <summary>在线搜歌独立搜索词(与曲库/站点过滤的 SearchText 分开,互不污染)。</summary>
     [ObservableProperty]
     public partial string OnlineSearchText { get; set; } = string.Empty;
@@ -280,7 +286,7 @@ public partial class MusicViewModel : ObservableObject
     [RelayCommand]
     public async Task SearchOnlineAsync()
     {
-        if (SelectedSource is null || IsBusy)
+        if (SelectedSource is null || _isSearching)
         {
             return;
         }
@@ -298,11 +304,18 @@ public partial class MusicViewModel : ObservableObject
             return;
         }
 
+        var epoch = ++_searchEpoch;
+        _isSearching = true;
         IsBusy = true;
         try
         {
             var config = MusicSourceConfig.FromSource(SelectedSource.Source);
             var songs = await provider.SearchAsync(config, keyword, CancellationToken.None);
+            if (epoch != _searchEpoch)
+            {
+                return; // 期间发起了更新的搜索:本次结果作废。
+            }
+
             OnlineSongs.Clear();
             _onlineItems.Clear();
             var rowIndex = 1;
@@ -326,11 +339,18 @@ public partial class MusicViewModel : ObservableObject
         catch (Exception ex) when (ex is HttpRequestException or IOException
             or MusicSourceException or TaskCanceledException)
         {
-            StatusLine = Tr.F(Lang.Status.OnlineSearchFailedFormat, ex.Message);
+            if (epoch == _searchEpoch)
+            {
+                StatusLine = Tr.F(Lang.Status.OnlineSearchFailedFormat, ex.Message);
+            }
         }
         finally
         {
-            IsBusy = false;
+            _isSearching = false;
+            if (epoch == _searchEpoch)
+            {
+                IsBusy = false;
+            }
         }
     }
 
@@ -653,7 +673,7 @@ public partial class MusicViewModel : ObservableObject
             : Task.CompletedTask;
     }
 
-    /// <summary>搜推荐歌手填列表(与手动搜索同构:点播解析/封面/歌词全复用);网络期 IsBusy 驱动骨架屏。</summary>
+    /// <summary>搜推荐歌手填列表(与手动搜索同构:点播解析/封面/歌词全复用);网络期 IsBusy 驱动骨架屏;落后纪元结果作废。</summary>
     private async Task LoadRecommendSongsAsync(MusicSourceConfig config, string artist)
     {
         var provider = MusicSourceProviders.Resolve(config.Kind);
@@ -662,10 +682,16 @@ public partial class MusicViewModel : ObservableObject
             return;
         }
 
+        var epoch = ++_searchEpoch;
         IsBusy = true;
         try
         {
             var songs = await provider.SearchAsync(config, artist, CancellationToken.None);
+            if (epoch != _searchEpoch)
+            {
+                return; // 期间用户已手动搜索或换歌手:本次推荐结果作废。
+            }
+
             OnlineSongs.Clear();
             _onlineItems.Clear();
             var rowIndex = 1;
@@ -688,7 +714,10 @@ public partial class MusicViewModel : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            if (epoch == _searchEpoch)
+            {
+                IsBusy = false;
+            }
         }
     }
 
