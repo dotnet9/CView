@@ -90,6 +90,7 @@ public static class Language
     {
         public const string AddSource = "Localization.CView_Music.View.AddSource";
         public const string AddToPlaylist = "Localization.CView_Music.View.AddToPlaylist";
+        public const string AllStations = "Localization.CView_Music.View.AllStations";
         public const string Cancel = "Localization.CView_Music.View.Cancel";
         public const string CreatePlaylist = "Localization.CView_Music.View.CreatePlaylist";
         public const string DeletePlaylist = "Localization.CView_Music.View.DeletePlaylist";
@@ -109,6 +110,8 @@ public static class Language
         public const string SearchOnline = "Localization.CView_Music.View.SearchOnline";
         public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";
         public const string SourceNamePlaceholder = "Localization.CView_Music.View.SourceNamePlaceholder";
+        public const string SourcePanelHint = "Localization.CView_Music.View.SourcePanelHint";
+        public const string SourcePanelTitle = "Localization.CView_Music.View.SourcePanelTitle";
         public const string SourceSelectTip = "Localization.CView_Music.View.SourceSelectTip";
         public const string SourceUrlPlaceholder = "Localization.CView_Music.View.SourceUrlPlaceholder";
     }

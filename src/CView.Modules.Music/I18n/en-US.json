@@ -36,7 +36,10 @@
         "PlaylistDeleteTitle": "Delete playlist",
         "PlaylistDeleteConfirmFormat": "Delete playlist “{0}”? Its membership is cleaned up too; audio files are untouched.",
         "PlaylistEmptyHint": "No playlists yet: create one above, then right-click library tracks to add songs.",
-        "Cancel": "Cancel"
+        "Cancel": "Cancel",
+        "SourcePanelTitle": "Radio sources",
+        "SourcePanelHint": "Click a source to browse its content; station sources play on click, search sources search songs online.",
+        "AllStations": "All stations"
       },
       "Category": {
         "All": "All",

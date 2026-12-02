@@ -346,6 +346,12 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>选中源行(左栏点击 → 右侧切该源资源;换源清在线结果,避免旧源歌曲误解析)。</summary>
     public void SelectSource(MusicSourceRow row) => SelectedSource = row;
 
+    /// <summary>回「全部电台」:清除源选中,站点墙恢复全源聚合。</summary>
+    public void ClearSourceSelection() => SelectedSource = null;
+
+    /// <summary>「全部电台」行选中态(未选任何源)。</summary>
+    public bool IsAllStationsSelected => SelectedSource is null;
+
     /// <summary>删除源行(确认通过后由视图层调用;站点随删)。</summary>
     public void RemoveSourceRow(MusicSourceRow row) => RemoveSource(row);
 

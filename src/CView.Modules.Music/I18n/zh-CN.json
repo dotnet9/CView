@@ -36,7 +36,10 @@
         "PlaylistDeleteTitle": "删除歌单",
         "PlaylistDeleteConfirmFormat": "删除歌单「{0}」?歌单内的收录关系会一并清理,曲目文件不受影响。",
         "PlaylistEmptyHint": "还没有歌单:上方输入名字创建一个,再去曲库行右键收歌。",
-        "Cancel": "取消"
+        "Cancel": "取消",
+        "SourcePanelTitle": "电台源",
+        "SourcePanelHint": "点源名查看对应资源;站点源点站点即播,搜歌源输入关键词在线搜歌。",
+        "AllStations": "全部电台"
       },
       "Category": {
         "All": "全部",
