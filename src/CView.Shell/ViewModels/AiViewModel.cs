@@ -349,14 +349,14 @@ public partial class AiViewModel : ObservableObject
         var app = _settings.Load();
         var role = app.AiRolePrompt?.Trim();
         var modules = EffectiveModules();
-        var coverage = modules is null || modules.Count == 0
+        // 模块交集可能为空(全部关掉):名称序列空时两段文案都留空,不进聚合。
+        var names = modules is null || modules.Count == 0
             ? string.Empty
-            : "你是" + modules.Select(m => ModuleNames.GetValueOrDefault(m, m.ToString()))
-                .Aggregate((a, b) => $"{a}/{b}") + "模块的助手。";
-        var boundary = modules is null
+            : string.Join('/', modules.Select(m => ModuleNames.GetValueOrDefault(m, m.ToString())));
+        var coverage = names.Length == 0 ? string.Empty : "你是" + names + "模块的助手。";
+        var boundary = names.Length == 0
             ? string.Empty
-            : $"工具只覆盖已开启模块:{modules.Select(m => ModuleNames.GetValueOrDefault(m, m.ToString()))
-                .Aggregate((a, b) => $"{a}/{b}")};未开启模块的工具调用会被拒绝,不要尝试。";
+            : $"工具只覆盖已开启模块:{names};未开启模块的工具调用会被拒绝,不要尝试。";
         return (string.IsNullOrEmpty(role) ? string.Empty : role + "\n")
             + coverage
             + (boundary.Length == 0 ? string.Empty : boundary)

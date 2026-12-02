@@ -87,8 +87,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" />
-    <ProjectReference Include="..\CView.Modules.Music\CView.Modules.Music.csproj" />
+    <!-- 移动端必须显式锚定子项目 android TFM:默认引用协商会回落 Directory.Build.props 的 net11.0,导致桌面版 Shell(含 UseArcVideoNative)进 APK 而启动崩溃 -->
+    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj"
+                      SetTargetFramework="TargetFramework=net11.0-android"
+                      Condition="'$(TargetFramework)' == 'net11.0-android'" />
+    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" Condition="'$(TargetFramework)' != 'net11.0-android'" />
+    <ProjectReference Include="..\CView.Modules.Music\CView.Modules.Music.csproj"
+                      SetTargetFramework="TargetFramework=net11.0-android"
+                      Condition="'$(TargetFramework)' == 'net11.0-android'" />
+    <ProjectReference Include="..\CView.Modules.Music\CView.Modules.Music.csproj" Condition="'$(TargetFramework)' != 'net11.0-android'" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">

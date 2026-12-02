@@ -20,7 +20,7 @@
         "SourceUrlPlaceholder": "M3U 地址(电台/网络音频播放列表)",
         "AddSource": "添加并拉取",
         "RefreshSources": "重拉全部源",
-        "EmptyHint": "曲库是空的:点「重扫曲库」把音乐文件夹里的音频入库;电台页可加 M3U 源。",
+        "EmptyHint": "这个文件夹里没有音频;换个有音乐的文件夹(左侧「切换库文件夹」),或先去「电台」听在线站点。",
         "ExportPlaylist": "⬇ 导出歌单",
         "OnlineSearchPlaceholder": "搜在线曲库(歌名/歌手)",
         "SearchOnline": "搜歌",

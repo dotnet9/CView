@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using System.IO;
 using CView.Shell.ViewModels;
 using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.Views;
@@ -29,7 +30,17 @@ public partial class ProductShellView : UserControl
             }
             catch (Exception ex)
             {
+                // 堆栈落临时日志(状态行只留一句,方便定位启动期问题)。
                 System.Diagnostics.Trace.WriteLine($"[CMusic] 恢复上次库失败:{ex}");
+                try
+                {
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "cview-restore-error.log"), ex.ToString());
+                }
+                catch
+                {
+                    // 日志写不进去不拦启动。
+                }
+
                 Vm.StatusLine = $"恢复上次库失败:{ex.Message};可重新选择文件夹。";
             }
 

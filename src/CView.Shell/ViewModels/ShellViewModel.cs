@@ -313,7 +313,7 @@ public partial class ShellViewModel : ObservableObject
                      ("music", CView.Infrastructure.Intelligence.AiToolModule.Music),
                  })
         {
-            if (_enabledModules.Contains(key))
+            if (IsModuleEnabled(key))
             {
                 set.Add(module);
             }
@@ -470,7 +470,8 @@ public partial class ShellViewModel : ObservableObject
     public void LoadAppSettings()
     {
         var app = _settings.Load();
-        _enabledModules = app.Modules;
+        // 产品恒开模块无条件并入(旧版本/跨产品迁移的设置脏数据不得关掉产品本体)。
+        _enabledModules = app.Modules.Union(Product.AlwaysModules).ToList();
         EnableTv = _enabledModules.Contains("tv");
         EnableCinema = _enabledModules.Contains("cinema");
         EnableResource = _enabledModules.Contains("resources");

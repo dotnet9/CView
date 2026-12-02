@@ -9,7 +9,7 @@ namespace CView.Shell.Views;
 /// 带诊断的 VideoView:NativeControlHost 建宿主失败(WS 子窗口创建被拒)时不再炸掉整个进程,
 /// 落盘真实错误与挂载上下文到 %TEMP%\cview-nativehost.log,画面区留空(视频不可播但应用存活)。
 /// </summary>
-public class ResilientVideoView : VideoView
+public class ResilientVideoView : LibVLCSharp.Avalonia.VideoView
 {
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {

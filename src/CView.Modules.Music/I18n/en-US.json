@@ -20,7 +20,7 @@
         "SourceUrlPlaceholder": "M3U URL (radio / web audio playlist)",
         "AddSource": "Add & Pull",
         "RefreshSources": "Re-pull All Sources",
-        "EmptyHint": "Library is empty: click “Rescan Library” to import audio files from the music folder; add M3U sources on the Radio page.",
+        "EmptyHint": "No audio files in this folder; pick a music folder (Switch library on the left), or visit Radio for online stations.",
         "ExportPlaylist": "⬇ Export M3U",
         "OnlineSearchPlaceholder": "Search online catalog (title/artist)",
         "SearchOnline": "Search",

@@ -6,6 +6,8 @@
     <TargetFrameworks Condition="'$(CVIEW_MOBILE)' != 'true'">net11.0</TargetFrameworks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
+    <!-- 移动端 RID 与宿主一致,否则还原资产缺 RID 限定目标(NETSDK1047) -->
+    <RuntimeIdentifiers Condition="'$(CVIEW_MOBILE)' == 'true'">android-arm64;android-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,8 +18,22 @@
     <PackageReference Include="TKCode.Arc.Icons.Lucide" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
+    <!-- Android 隐式 global using 与 Avalonia 控件命名冲突(Button CS0104),移动端为纯 Avalonia,移除之 -->
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Content.PM" />
+    <Using Remove="Android.OS" />
+    <Using Remove="Android.Runtime" />
+    <Using Remove="Android.Widget" />
+    <Using Remove="Java.Interop" />
+  </ItemGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" />
+    <!-- 移动端显式锚定 Shell 的 android TFM(与 CMusic.App 同理,防止协商回落 net11.0) -->
+    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj"
+                      SetTargetFramework="TargetFramework=net11.0-android"
+                      Condition="'$(TargetFramework)' == 'net11.0-android'" />
+    <ProjectReference Include="..\CView.Shell\CView.Shell.csproj" Condition="'$(TargetFramework)' != 'net11.0-android'" />
   </ItemGroup>
 
   <ItemGroup>

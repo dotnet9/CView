@@ -8,7 +8,19 @@
     <!-- 出完整程序集(禁 ref 件):宿主 XAML 编译要跨程序集解析 avares://CView.Shell 资源引用 -->
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
+    <!-- 移动端 RID 与宿主一致,否则还原资产缺 RID 限定目标(NETSDK1047) -->
+    <RuntimeIdentifiers Condition="'$(CVIEW_MOBILE)' == 'true'">android-arm64;android-x64</RuntimeIdentifiers>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
+    <!-- Android 隐式 global using 与 Avalonia 控件命名冲突(Application/Button/VideoView CS0104),移动端壳层是纯 Avalonia,移除之 -->
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Content.PM" />
+    <Using Remove="Android.OS" />
+    <Using Remove="Android.Runtime" />
+    <Using Remove="Android.Widget" />
+    <Using Remove="Java.Interop" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
