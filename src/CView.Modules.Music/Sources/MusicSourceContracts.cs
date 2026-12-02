@@ -16,7 +16,7 @@ public static class MusicSourceKinds
 }
 
 /// <summary>
-/// 一条音乐源的配置(来自 music-sources.json,逐字段展开);
+/// 一条音乐源的配置(库表 sources 逐字段展开);
 /// 参数字段按 kind 取用:radio-browser 用 Tag/Language/Limit,gdmusic 用 SourceId/Br,musicapi 用 Quality/Origin。
 /// </summary>
 public sealed record MusicSourceConfig(
@@ -29,7 +29,76 @@ public sealed record MusicSourceConfig(
     string SourceId = "",
     int Br = 320,
     string Quality = "standard",
-    string Origin = "cmusic");
+    string Origin = "cmusic")
+{
+    /// <summary>按 kind 收窄成进库参数包(源 kind 的 URL 已含自身检索参数时其余字段留默认)。</summary>
+    public MusicSourceParams ToParams() => new()
+    {
+        Tag = Tag,
+        Language = Language,
+        Limit = Limit,
+        SourceId = SourceId,
+        Br = Br,
+        Quality = Quality,
+        Origin = Origin,
+    };
+
+    /// <summary>从库表行展开配置;paramsJson 为空或解析失败走全默认(旧行/坏数据兜底)。</summary>
+    public static MusicSourceConfig FromSource(CView.Infrastructure.Music.MusicSource source)
+    {
+        var config = new MusicSourceConfig(source.Name, source.Kind, source.Url);
+        if (string.IsNullOrWhiteSpace(source.ParamsJson))
+        {
+            return config;
+        }
+
+        try
+        {
+            var parameters = System.Text.Json.JsonSerializer.Deserialize<MusicSourceParams>(
+                source.ParamsJson, ParamsJsonOptions);
+            if (parameters is null)
+            {
+                return config;
+            }
+
+            return config with
+            {
+                Tag = parameters.Tag,
+                Language = parameters.Language,
+                Limit = parameters.Limit,
+                SourceId = parameters.SourceId,
+                Br = parameters.Br,
+                Quality = parameters.Quality,
+                Origin = parameters.Origin,
+            };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return config;
+        }
+    }
+
+    /// <summary>配置进库参数包序列化(AddSource 前调用;稳定选项防往返漂移)。</summary>
+    public string EncodeParams() =>
+        System.Text.Json.JsonSerializer.Serialize(ToParams(), ParamsJsonOptions);
+
+    internal static readonly System.Text.Json.JsonSerializerOptions ParamsJsonOptions = new()
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault,
+    };
+}
+
+/// <summary>源参数包(sources.params_json 列的载体;与 MusicSourceConfig 的参数字段一一对应)。</summary>
+public sealed record MusicSourceParams
+{
+    public string Tag { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty;
+    public int Limit { get; set; }
+    public string SourceId { get; set; } = string.Empty;
+    public int Br { get; set; }
+    public string Quality { get; set; } = string.Empty;
+    public string Origin { get; set; } = string.Empty;
+}
 
 /// <summary>电台/站点清单条目(station-list 源的拉取产出)。</summary>
 public sealed record MusicStationEntry(string Name, string Url, string Group);

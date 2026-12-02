@@ -93,7 +93,8 @@ public partial class MusicAppViewModel : ShellViewModel
     {
         try
         {
-            if (music.Sources.Count > 0)
+            // 按库内源表判断(而非 UI 集合:开库时 Category=Radio 才装 Sources,恒空会每次启动重复播种)。
+            if (music.HasAnySource)
             {
                 return;
             }
@@ -103,9 +104,11 @@ public partial class MusicAppViewModel : ShellViewModel
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView", "Sources");
             Directory.CreateDirectory(seedDir);
             var path = Path.Combine(seedDir, "music-radio.json");
-            if (!File.Exists(path) && File.Exists(bundled))
+            // 内置清单是出厂资产:随包覆盖 seedDir(源表非空时下面判据本来就不播种;
+            // 用户自改清单无 UI 支持,手改源走界面添加),保证清单升级触达存量安装。
+            if (File.Exists(bundled))
             {
-                File.Copy(bundled, path);
+                File.Copy(bundled, path, overwrite: true);
             }
 
             if (!File.Exists(path))
@@ -129,14 +132,20 @@ public partial class MusicAppViewModel : ShellViewModel
                     continue;
                 }
 
-                // 按 kind 走模块源添加管线(m3u 拉取;radio-browser/GD/API 由各自 Provider 解释)。
-                music.NewSourceName = name ?? string.Empty;
-                music.NewSourceUrl = url;
-                await music.AddSourceAsync(kind ?? "m3u");
+                // 清单逐字段展开成配置(source/br/quality/origin 等 kind 专属参数随 config 进库)。
+                var config = new CView.Modules.Music.Sources.MusicSourceConfig(
+                    name ?? string.Empty,
+                    kind ?? "m3u",
+                    url,
+                    Tag: source.TryGetProperty("tag", out var t) ? t.GetString() ?? string.Empty : string.Empty,
+                    Language: source.TryGetProperty("language", out var lg) ? lg.GetString() ?? string.Empty : string.Empty,
+                    Limit: source.TryGetProperty("limit", out var lm) && lm.TryGetInt32(out var limit) ? limit : 200,
+                    SourceId: source.TryGetProperty("source", out var so) ? so.GetString() ?? string.Empty : string.Empty,
+                    Br: source.TryGetProperty("br", out var br) && br.TryGetInt32(out var brVal) ? brVal : 320,
+                    Quality: source.TryGetProperty("quality", out var q) ? q.GetString() ?? "standard" : "standard",
+                    Origin: source.TryGetProperty("origin", out var og) ? og.GetString() ?? "cmusic" : "cmusic");
+                await music.AddConfiguredSourceAsync(config);
             }
-
-            music.NewSourceName = string.Empty;
-            music.NewSourceUrl = string.Empty;
         }
         catch (Exception)
         {

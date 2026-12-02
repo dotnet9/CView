@@ -63,16 +63,13 @@ public sealed record AlbumCardViewModel(
 
 public sealed partial class MusicSourceRow : ObservableObject
 {
-    public MusicSourceRow(MusicSource source, Action<MusicSourceRow> select,
-        Action<MusicSourceRow> remove)
+    public MusicSourceRow(MusicSource source, Action<MusicSourceRow> select)
     {
         Source = source;
         _select = select;
-        _remove = remove;
     }
 
     private readonly Action<MusicSourceRow> _select;
-    private readonly Action<MusicSourceRow> _remove;
 
     public MusicSource Source { get; }
 
@@ -99,9 +96,6 @@ public sealed partial class MusicSourceRow : ObservableObject
 
     [RelayCommand]
     private void Select() => _select(this);
-
-    [RelayCommand]
-    private void Remove() => _remove(this);
 }
 
 /// <summary>歌手卡(歌手墙)。</summary>
@@ -229,6 +223,20 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>在线搜歌结果(选中 GD/自建API 源时,搜索框搜歌)。</summary>
     public ObservableCollection<OnlineSongRow> OnlineSongs { get; } = [];
 
+    /// <summary>在线搜歌独立搜索词(与曲库/站点过滤的 SearchText 分开,互不污染)。</summary>
+    [ObservableProperty]
+    public partial string OnlineSearchText { get; set; } = string.Empty;
+
+    /// <summary>当前源是否已搜过(在线结果空态区分「还没搜」与「没搜到」)。</summary>
+    [ObservableProperty]
+    public partial bool HasSearchedOnline { get; set; }
+
+    /// <summary>在线搜歌空态(搜歌源 + 已搜过 + 0 首)。</summary>
+    public bool ShowOnlineEmpty => IsSearchKindSource && HasSearchedOnline && OnlineSongs.Count == 0;
+
+    /// <summary>在线搜歌欢迎态(搜歌源 + 还没搜过)。</summary>
+    public bool ShowOnlineWelcome => IsSearchKindSource && !HasSearchedOnline;
+
     /// <summary>选中源是否为在线搜歌源(与 IsSearchKindSource 一致,绑定用)。</summary>
     public bool ShowOnlineSongs => IsSearchKindSource;
 
@@ -244,10 +252,10 @@ public partial class MusicViewModel : ObservableObject
             return;
         }
 
-        var keyword = SearchText.Trim();
+        var keyword = OnlineSearchText.Trim();
         if (keyword.Length == 0)
         {
-            StatusLine = Tr.R(Lang.Status.SourceUrlRequired);
+            StatusLine = Tr.R(Lang.Status.OnlineKeywordRequired);
             return;
         }
 
@@ -260,9 +268,7 @@ public partial class MusicViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var config = new MusicSourceConfig(
-                SelectedSource.Source.Name, SelectedSource.Source.Kind,
-                SelectedSource.Source.Url);
+            var config = MusicSourceConfig.FromSource(SelectedSource.Source);
             var songs = await provider.SearchAsync(config, keyword, CancellationToken.None);
             OnlineSongs.Clear();
             foreach (var song in songs)
@@ -270,12 +276,15 @@ public partial class MusicViewModel : ObservableObject
                 OnlineSongs.Add(new OnlineSongRow(song, row => ResolveAndPlayOnline(row.Song)));
             }
 
-            StatusLine = $"在线搜歌: {OnlineSongs.Count} 首";
+            HasSearchedOnline = true;
+            OnPropertyChanged(nameof(ShowOnlineEmpty));
+            OnPropertyChanged(nameof(ShowOnlineWelcome));
+            StatusLine = Tr.F(Lang.Status.OnlineSearchDoneFormat, OnlineSongs.Count);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException
             or MusicSourceException or TaskCanceledException)
         {
-            StatusLine = $"在线搜歌失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Status.OnlineSearchFailedFormat, ex.Message);
         }
         finally
         {
@@ -283,11 +292,11 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
-    /// <summary>解析在线歌曲播放地址并起播(经 _playLive 主管线)。</summary>
+    /// <summary>解析在线歌曲播放地址并起播(经 _playLive 主管线;解析期占 IsBusy 防双击)。</summary>
     private async Task ResolveAndPlayOnline(OnlineSong song)
     {
         var source = SelectedSource;
-        if (source is null)
+        if (source is null || IsBusy)
         {
             return;
         }
@@ -298,17 +307,22 @@ public partial class MusicViewModel : ObservableObject
             return;
         }
 
+        IsBusy = true;
         try
         {
-            var config = new MusicSourceConfig(
-                source.Source.Name, source.Source.Kind, source.Source.Url);
+            var config = MusicSourceConfig.FromSource(source.Source);
             var url = await provider.ResolvePlayUrlAsync(config, song, CancellationToken.None);
             _playLive(song.Name, url);
+            StatusLine = Tr.F(Lang.Status.PlayingFormat, song.Name, song.Artist);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
             or MusicSourceException or TaskCanceledException)
         {
-            StatusLine = $"播放失败:{ex.Message}";
+            StatusLine = Tr.F(Lang.Status.OnlinePlayFailedFormat, ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
@@ -325,36 +339,61 @@ public partial class MusicViewModel : ObservableObject
         private Task Play() => play(this);
     }
 
-    /// <summary>选中源行(左栏点击 → 右侧切该源资源)。</summary>
-    public void SelectSource(MusicSourceRow row)
-    {
-        var previous = SelectedSource;
-        SelectedSource = row;
-        foreach (var sourceRow in Sources)
-        {
-            sourceRow.RefreshSelection(SelectedSource?.Source.Id ?? 0);
-        }
-    }
+    /// <summary>选中源行(左栏点击 → 右侧切该源资源;换源清在线结果,避免旧源歌曲误解析)。</summary>
+    public void SelectSource(MusicSourceRow row) => SelectedSource = row;
 
-    /// <summary>删除源行(站点随删)。</summary>
+    /// <summary>删除源行(确认通过后由视图层调用;站点随删)。</summary>
     public void RemoveSourceRow(MusicSourceRow row) => RemoveSource(row);
 
+    private MusicSourceRow? _selectedSource;
+
     /// <summary>当前选中的音乐源(空 = 全部源聚合)。</summary>
-    [ObservableProperty]
-    public partial MusicSourceRow? SelectedSource { get; set; }
+    public MusicSourceRow? SelectedSource
+    {
+        get => _selectedSource;
+        private set => SelectSourceCore(value);
+    }
 
     /// <summary>选中源是否为在线搜歌源(GD/自建API)。</summary>
     public bool IsSearchKindSource =>
         SelectedSource is not null && MusicSourceKinds.IsSearchKind(SelectedSource.Source.Kind);
 
-    partial void OnSelectedSourceChanged(MusicSourceRow? value)
+    private void SelectSourceCore(MusicSourceRow? value, bool reload = true)
     {
+        if (ReferenceEquals(_selectedSource, value))
+        {
+            return;
+        }
+
+        _selectedSource = value;
+        OnlineSongs.Clear();
+        HasSearchedOnline = false;
+        OnPropertyChanged(nameof(SelectedSource));
         OnPropertyChanged(nameof(IsSearchKindSource));
+        OnPropertyChanged(nameof(ShowOnlineEmpty));
+        OnPropertyChanged(nameof(ShowOnlineWelcome));
         OnPropertyChanged(nameof(SelectedSourceName));
-        _ = ReloadAsync();
+        SyncSourceSelection();
+        if (reload)
+        {
+            _ = ReloadAsync();
+        }
+    }
+
+    /// <summary>按当前选中 id 刷新源行高亮(ReloadAsync 重建行对象后调用)。</summary>
+    private void SyncSourceSelection()
+    {
+        var id = _selectedSource?.Source.Id ?? 0;
+        foreach (var row in Sources)
+        {
+            row.RefreshSelection(id);
+        }
     }
 
     public string SelectedSourceName => SelectedSource?.Source.Name ?? string.Empty;
+
+    /// <summary>库内是否已有音乐源(内置清单播种按此判断;Sources 是当前组 UI 集合,开库时恒空不可用)。</summary>
+    public bool HasAnySource => _db.GetSources().Count > 0;
 
     [ObservableProperty]
     public partial string NewSourceName { get; set; } = string.Empty;
@@ -480,8 +519,18 @@ public partial class MusicViewModel : ObservableObject
                 Sources.Clear();
                 foreach (var source in _db.GetSources())
                 {
-                    Sources.Add(new MusicSourceRow(source,
-                        select: SelectSource, remove: RemoveSourceRow));
+                    Sources.Add(new MusicSourceRow(source, select: SelectSource));
+                }
+
+                // 行对象是重建的:按 id 找回选中(源已删则回落全部源),不触发二次重载。
+                var selected = Sources.FirstOrDefault(s => s.Source.Id == _selectedSource?.Source.Id);
+                if (!ReferenceEquals(_selectedSource, selected))
+                {
+                    SelectSourceCore(selected, reload: false);
+                }
+                else
+                {
+                    SyncSourceSelection();
                 }
 
                 StatusLine = Tr.F(Lang.Status.RadioFormat, Stations.Count, Sources.Count);
@@ -628,7 +677,7 @@ public partial class MusicViewModel : ObservableObject
         StatusLine = Tr.F(makeFavorite ? Lang.Status.FavOnFormat : Lang.Status.FavOffFormat, Tracks.Count);
     }
 
-    /// <summary>添加电台 M3U 源并拉取入库(HttpClient 拉;失败写状态行)。</summary>
+    /// <summary>添加电台源并拉取入库(按 kind 走对应 Provider;失败写状态行不炸界面)。</summary>
     [RelayCommand]
     public async Task AddSourceAsync(string? kindOverride = null)
     {
@@ -639,19 +688,33 @@ public partial class MusicViewModel : ObservableObject
             return;
         }
 
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed)
+            || parsed.Scheme is not ("http" or "https"))
+        {
+            StatusLine = Tr.R(Lang.Status.SourceUrlInvalid);
+            return;
+        }
+
+        var name = string.IsNullOrWhiteSpace(NewSourceName) ? parsed.Host : NewSourceName.Trim();
+        var config = new MusicSourceConfig(name, kindOverride ?? MusicSourceKinds.M3u, url);
+        await AddConfiguredSourceAsync(config);
+        NewSourceName = string.Empty;
+        NewSourceUrl = string.Empty;
+    }
+
+    /// <summary>按完整配置加源并拉取(内置清单播种走此入口;kind 专属参数随 config 进库,取用时还原)。</summary>
+    public async Task AddConfiguredSourceAsync(MusicSourceConfig config)
+    {
         IsBusy = true;
         try
         {
-            var name = string.IsNullOrWhiteSpace(NewSourceName) ? new Uri(url).Host : NewSourceName.Trim();
-            var kind = kindOverride ?? "m3u";
-            var source = _db.AddSource(name, url, kind);
+            var source = _db.AddSource(config.Name, config.Url, config.Kind, config.EncodeParams());
             var added = await PullSourceAsync(source);
-            NewSourceName = string.Empty;
-            NewSourceUrl = string.Empty;
+            // 先重载再写状态:ReloadAsync 会覆盖状态行,添加结果要最后落。
+            await ReloadAsync();
             StatusLine = added >= 0
                 ? Tr.F(Lang.Status.SourceAddedFormat, source.Name, added)
                 : Tr.F(Lang.Status.SourceAddedPullFailedFormat, source.Name);
-            await ReloadAsync();
         }
         finally
         {
@@ -695,8 +758,7 @@ public partial class MusicViewModel : ObservableObject
             }
 
             var entries = await provider.PullStationsAsync(
-                new MusicSourceConfig(source.Name, source.Kind, source.Url),
-                CancellationToken.None);
+                MusicSourceConfig.FromSource(source), CancellationToken.None);
             var stations = entries
                 .Select(e => (e.Name, e.Url, e.Group, source.Id))
                 .ToList();
@@ -710,13 +772,20 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
-    /// <summary>删除电台源(站点随删)。</summary>
+    /// <summary>删除电台源(站点随删;删的是选中源则回落全部源)。</summary>
     public void RemoveSource(MusicSourceRow row)
     {
         _db.RemoveSource(row.Source.Id);
         Sources.Remove(row);
         StatusLine = Tr.F(Lang.Status.SourceRemovedFormat, row.Source.Name);
-        _ = ReloadAsync();
+        if (ReferenceEquals(SelectedSource, row))
+        {
+            SelectedSource = null;
+        }
+        else
+        {
+            _ = ReloadAsync();
+        }
     }
 
     /// <summary>换音乐根目录(欢迎页/设置页);重置浏览态。</summary>

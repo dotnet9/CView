@@ -25,8 +25,9 @@ public sealed record MusicTrack(
     public bool IsCloud => false; // 与影院行同款护栏位:本地行恒 false。
 }
 
-/// <summary>一个网络电台源(M3U 拉取入口)。</summary>
-public sealed record MusicSource(long Id, string Name, string Url, long AddedAt, string Kind = "m3u");
+/// <summary>一个网络电台/音源(按 kind 走对应 Provider;paramsJson 存 kind 专属参数包)。</summary>
+public sealed record MusicSource(long Id, string Name, string Url, long AddedAt,
+    string Kind = "m3u", string ParamsJson = "");
 
 /// <summary>一个电台/网络音频站点(从 M3U 展开入库)。</summary>
 public sealed record MusicStation(
@@ -124,6 +125,12 @@ public sealed class MusicDatabase
             if (!ColumnExists("sources", "kind"))
             {
                 command.CommandText = "ALTER TABLE sources ADD COLUMN kind TEXT NOT NULL DEFAULT 'm3u';";
+                command.ExecuteNonQuery();
+            }
+
+            if (!ColumnExists("sources", "params_json"))
+            {
+                command.CommandText = "ALTER TABLE sources ADD COLUMN params_json TEXT NOT NULL DEFAULT '';";
                 command.ExecuteNonQuery();
             }
 
@@ -408,22 +415,23 @@ public sealed class MusicDatabase
 
     // —— 电台源与站点 ——
 
-    public MusicSource AddSource(string name, string url, string kind = "m3u")
+    public MusicSource AddSource(string name, string url, string kind = "m3u", string paramsJson = "")
     {
         lock (_gate)
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
             command.CommandText =
-                "INSERT INTO sources (name, url, added_at, kind) VALUES ($n, $u, $at, $kind)";
+                "INSERT INTO sources (name, url, added_at, kind, params_json) VALUES ($n, $u, $at, $kind, $params)";
             var name2 = string.IsNullOrWhiteSpace(name) ? "电台源" : name.Trim();
             command.Parameters.AddWithValue("$n", name2);
             command.Parameters.AddWithValue("$u", url.Trim());
             command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             command.Parameters.AddWithValue("$kind", kind);
+            command.Parameters.AddWithValue("$params", paramsJson ?? string.Empty);
             command.ExecuteNonQuery();
             return new MusicSource(LastInsertId(connection), name2, url.Trim(),
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), kind);
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), kind, paramsJson ?? string.Empty);
         }
     }
 
@@ -433,14 +441,14 @@ public sealed class MusicDatabase
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT id, name, url, added_at, kind FROM sources ORDER BY id";
+            command.CommandText = "SELECT id, name, url, added_at, kind, params_json FROM sources ORDER BY id";
             var list = new List<MusicSource>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
+                // kind/params_json 由 EnsureSchema 保证存在且 NOT NULL(建表/补列均带默认值)。
                 list.Add(new MusicSource(reader.GetInt64(0), reader.GetString(1),
-                    reader.GetString(2), reader.GetInt64(3),
-                    ColumnExists("sources", "kind") ? reader.IsDBNull(4) ? "m3u" : reader.GetString(4) : "m3u"));
+                    reader.GetString(2), reader.GetInt64(3), reader.GetString(4), reader.GetString(5)));
             }
 
             return list;

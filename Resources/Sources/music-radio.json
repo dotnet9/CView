@@ -17,9 +17,9 @@
       "name": "GD音乐台",
       "kind": "gdmusic",
       "url": "https://music-api.gdstudio.xyz/api.php",
-      "source": "kuwo",
+      "source": "netease",
       "br": 320,
-      "note": "GD音乐台聚合音源(网易云/酷我/TIDAL/Qobuz/JOOX/B站/Apple Music/YT Music 等10源);在线搜歌"
+      "note": "GD音乐台聚合音源(实测可用:网易云/JOOX/B站);在线搜歌,默认网易云"
     },
     {
       "name": "自建聚合音源(Music-Api)",
@@ -27,7 +27,7 @@
       "url": "http://127.0.0.1:8802",
       "origin": "cmusic",
       "quality": "standard",
-      "note": "自建 Music-Api 实例(Docker/Node)聚合网易云/QQ/酷狗/百度;自用学习场景,URL 指向自部署地址"
+      "note": "自建 Music-Api 实例(Docker/Node)聚合网易云/QQ/酷狗/百度;URL 指向自部署地址"
     }
   ]
 }

@@ -21,7 +21,12 @@
         "AddSource": "添加并拉取",
         "RefreshSources": "重拉全部源",
         "EmptyHint": "曲库是空的:点「重扫曲库」把音乐文件夹里的音频入库;电台页可加 M3U 源。",
-        "ExportPlaylist": "⬇ 导出歌单"
+        "ExportPlaylist": "⬇ 导出歌单",
+        "OnlineSearchPlaceholder": "搜在线曲库(歌名/歌手)",
+        "SearchOnline": "搜歌",
+        "SourceSelectTip": "点击查看该源资源",
+        "OnlineEmptyHint": "没搜到相关歌曲;换个关键词,或换一个音源试试。",
+        "OnlineWelcomeHint": "输入关键词在线搜歌;点 ▶ 解析播放。"
       },
       "Category": {
         "All": "全部",
@@ -43,20 +48,27 @@
         "ScanFailedFormat": "扫描失败:{0}",
         "AlbumsFormat": "{0} 张专辑;点专辑进曲目列表。",
         "ArtistsFormat": "{0} 位歌手;点歌手进曲目列表。",
-        "RadioFormat": "{0} 个电台站点,{1} 个 M3U 源;点站点即播(直播态)。",
+        "RadioFormat": "{0} 个电台站点,{1} 个源;点站点即播(直播态),选「搜歌源」可在线搜歌。",
         "ListFormat": "{0} {1} 首;双击或点 ▶ 播放。",
         "PlayingFormat": "正在播放:{0} · {1}",
         "AlbumOpenFormat": "专辑「{0}」{1} 首(艺术家 {2})。",
         "ArtistOpenFormat": "歌手「{0}」{1} 首。",
         "FavOnFormat": "已收藏 {0} 首",
         "FavOffFormat": "已取消收藏 {0} 首",
-        "SourceUrlRequired": "先填 M3U 地址再添加。",
+        "SourceUrlRequired": "先填源地址再添加。",
         "SourceAddedFormat": "已添加源「{0}」,拉到 {1} 个站点。",
         "SourceAddedPullFailedFormat": "已添加源「{0}」;本次拉取失败(网络),下次重拉再试。",
         "PullDoneFormat": "重拉完成:新增 {0} 个站点。",
         "SourceRemovedFormat": "已删除源「{0}」(站点一并清理)。",
         "ExportDoneFormat": "已导出 {0} 首到 M3U",
-        "ExportEmpty": "当前列表为空,无可导出"
+        "ExportEmpty": "当前列表为空,无可导出",
+        "OnlineKeywordRequired": "先输入关键词再搜歌。",
+        "OnlineSearchDoneFormat": "在线搜歌:{0} 首;点 ▶ 解析播放。",
+        "OnlineSearchFailedFormat": "在线搜歌失败:{0}",
+        "OnlinePlayFailedFormat": "播放失败:{0}",
+        "SourceUrlInvalid": "源地址无效:填 http(s):// 开头的完整地址。",
+        "RemoveSourceTitle": "删除音乐源",
+        "RemoveSourceConfirmFormat": "删除源「{0}」?该源拉取的电台站点会一并清理,不可撤销。"
       }
     }
   }

@@ -21,7 +21,12 @@
         "AddSource": "Add & Pull",
         "RefreshSources": "Re-pull All Sources",
         "EmptyHint": "Library is empty: click “Rescan Library” to import audio files from the music folder; add M3U sources on the Radio page.",
-        "ExportPlaylist": "⬇ Export M3U"
+        "ExportPlaylist": "⬇ Export M3U",
+        "OnlineSearchPlaceholder": "Search online catalog (title/artist)",
+        "SearchOnline": "Search",
+        "SourceSelectTip": "Click to browse this source",
+        "OnlineEmptyHint": "No matches; try another keyword or switch sources.",
+        "OnlineWelcomeHint": "Type a keyword to search songs online; click ▶ to resolve and play."
       },
       "Category": {
         "All": "All",
@@ -43,20 +48,27 @@
         "ScanFailedFormat": "Scan failed: {0}",
         "AlbumsFormat": "{0} albums; click an album to open its tracks.",
         "ArtistsFormat": "{0} artists; click an artist to open their tracks.",
-        "RadioFormat": "{0} radio stations, {1} M3U sources; click a station to play (live).",
+        "RadioFormat": "{0} radio stations, {1} sources; click a station to play (live); pick a search source to find songs online.",
         "ListFormat": "{0}: {1} tracks; double-click or press ▶ to play.",
         "PlayingFormat": "Playing: {0} · {1}",
         "AlbumOpenFormat": "Album “{0}”: {1} tracks (artist {2}).",
         "ArtistOpenFormat": "Artist “{0}”: {1} tracks.",
         "FavOnFormat": "Favorited {0} tracks",
         "FavOffFormat": "Unfavorited {0} tracks",
-        "SourceUrlRequired": "Enter an M3U URL first.",
+        "SourceUrlRequired": "Enter a source URL first.",
         "SourceAddedFormat": "Source “{0}” added, pulled {1} stations.",
         "SourceAddedPullFailedFormat": "Source “{0}” added; pull failed (network) — retry with Re-pull later.",
         "PullDoneFormat": "Re-pull done: {0} stations added.",
         "SourceRemovedFormat": "Source “{0}” removed (stations cleaned up too).",
         "ExportDoneFormat": "Exported {0} tracks to M3U",
-        "ExportEmpty": "Nothing to export"
+        "ExportEmpty": "Nothing to export",
+        "OnlineKeywordRequired": "Type a keyword first.",
+        "OnlineSearchDoneFormat": "Online search: {0} songs; click ▶ to resolve and play.",
+        "OnlineSearchFailedFormat": "Online search failed: {0}",
+        "OnlinePlayFailedFormat": "Playback failed: {0}",
+        "SourceUrlInvalid": "Invalid source URL: use a full http(s):// address.",
+        "RemoveSourceTitle": "Remove Music Source",
+        "RemoveSourceConfirmFormat": "Remove source “{0}”? Its pulled stations will be cleaned up too. This cannot be undone."
       }
     }
   }

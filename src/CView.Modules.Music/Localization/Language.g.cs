@@ -34,9 +34,15 @@ public static class Language
         public const string FavOnFormat = "Localization.CView_Music.Status.FavOnFormat";
         public const string Initial = "Localization.CView_Music.Status.Initial";
         public const string ListFormat = "Localization.CView_Music.Status.ListFormat";
+        public const string OnlineKeywordRequired = "Localization.CView_Music.Status.OnlineKeywordRequired";
+        public const string OnlinePlayFailedFormat = "Localization.CView_Music.Status.OnlinePlayFailedFormat";
+        public const string OnlineSearchDoneFormat = "Localization.CView_Music.Status.OnlineSearchDoneFormat";
+        public const string OnlineSearchFailedFormat = "Localization.CView_Music.Status.OnlineSearchFailedFormat";
         public const string PlayingFormat = "Localization.CView_Music.Status.PlayingFormat";
         public const string PullDoneFormat = "Localization.CView_Music.Status.PullDoneFormat";
         public const string RadioFormat = "Localization.CView_Music.Status.RadioFormat";
+        public const string RemoveSourceConfirmFormat = "Localization.CView_Music.Status.RemoveSourceConfirmFormat";
+        public const string RemoveSourceTitle = "Localization.CView_Music.Status.RemoveSourceTitle";
         public const string RootMissing = "Localization.CView_Music.Status.RootMissing";
         public const string ScanDoneFormat = "Localization.CView_Music.Status.ScanDoneFormat";
         public const string ScanFailedFormat = "Localization.CView_Music.Status.ScanFailedFormat";
@@ -44,6 +50,7 @@ public static class Language
         public const string SourceAddedFormat = "Localization.CView_Music.Status.SourceAddedFormat";
         public const string SourceAddedPullFailedFormat = "Localization.CView_Music.Status.SourceAddedPullFailedFormat";
         public const string SourceRemovedFormat = "Localization.CView_Music.Status.SourceRemovedFormat";
+        public const string SourceUrlInvalid = "Localization.CView_Music.Status.SourceUrlInvalid";
         public const string SourceUrlRequired = "Localization.CView_Music.Status.SourceUrlRequired";
     }
     public static class Summary
@@ -57,9 +64,14 @@ public static class Language
         public const string EmptyHint = "Localization.CView_Music.View.EmptyHint";
         public const string ExportPlaylist = "Localization.CView_Music.View.ExportPlaylist";
         public const string FavoriteToggle = "Localization.CView_Music.View.FavoriteToggle";
+        public const string OnlineEmptyHint = "Localization.CView_Music.View.OnlineEmptyHint";
+        public const string OnlineSearchPlaceholder = "Localization.CView_Music.View.OnlineSearchPlaceholder";
+        public const string OnlineWelcomeHint = "Localization.CView_Music.View.OnlineWelcomeHint";
         public const string RefreshSources = "Localization.CView_Music.View.RefreshSources";
+        public const string SearchOnline = "Localization.CView_Music.View.SearchOnline";
         public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";
         public const string SourceNamePlaceholder = "Localization.CView_Music.View.SourceNamePlaceholder";
+        public const string SourceSelectTip = "Localization.CView_Music.View.SourceSelectTip";
         public const string SourceUrlPlaceholder = "Localization.CView_Music.View.SourceUrlPlaceholder";
     }
 }

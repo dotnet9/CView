@@ -235,6 +235,10 @@
         "LanguageLabel": "Language",
         "LangZh": "中文",
         "LangEn": "English"
+      },
+      "Confirm": {
+        "Cancel": "Cancel",
+        "Ok": "OK"
       }
     }
   }

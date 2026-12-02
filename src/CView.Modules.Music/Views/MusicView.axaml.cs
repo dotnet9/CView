@@ -40,11 +40,27 @@ public partial class MusicView : UserControl
         }
     }
 
-    private void OnRemoveSourceClicked(object? sender, RoutedEventArgs e)
+    private async void OnRemoveSourceClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: MusicSourceRow row } && Vm is { } vm)
         {
-            vm.RemoveSource(row);
+            // 删源连带清站点且不可逆(单独删掉的内置源不会复活):二次确认。
+            var message = Tr.F(Lang.Status.RemoveSourceConfirmFormat, row.Source.Name);
+            if (await CView.Shell.Views.ConfirmWindow.ShowAsync(
+                    Tr.R(Lang.Status.RemoveSourceTitle), message, this))
+            {
+                vm.RemoveSource(row);
+            }
+        }
+    }
+
+    /// <summary>在线搜歌框:回车提交搜索。</summary>
+    private void OnOnlineSearchKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key == Avalonia.Input.Key.Enter && Vm is { } vm)
+        {
+            e.Handled = true;
+            _ = vm.SearchOnlineCommand.ExecuteAsync(null);
         }
     }
     /// <summary>导出当前曲目列表为 M3U 歌单(M47;SaveFilePicker 先例对齐 TVView)。</summary>

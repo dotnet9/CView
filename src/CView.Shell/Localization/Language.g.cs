@@ -78,6 +78,11 @@ public static class Language
         public const string FabTip = "Localization.CView_Shell.AiDock.FabTip";
         public const string Title = "Localization.CView_Shell.AiDock.Title";
     }
+    public static class Confirm
+    {
+        public const string Cancel = "Localization.CView_Shell.Confirm.Cancel";
+        public const string Ok = "Localization.CView_Shell.Confirm.Ok";
+    }
     public static class Llm
     {
         public const string DeleteConfirm = "Localization.CView_Shell.Llm.DeleteConfirm";

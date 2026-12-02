@@ -11,6 +11,8 @@ public sealed record OnlineSong(
 /// GD音乐台提供者:music-api.gdstudio.xyz/api.php,
 /// types=search(歌曲检索)/types=url(播放地址解析,br=码率档)。
 /// 响应字段形态对齐官方实现:id/url_id/name/lyric_id/artist[]/source。
+/// 上游支持的 source 随时间变化(2026-12 实测:netease/joox/bilibili),
+/// 由清单 source 字段指定,空回落 netease。
 /// </summary>
 public sealed class GdMusicProvider : IMusicSourceProvider
 {
@@ -112,7 +114,7 @@ public sealed class GdMusicProvider : IMusicSourceProvider
     }
 
     private static string SourceIdOf(MusicSourceConfig source) =>
-        string.IsNullOrWhiteSpace(source.SourceId) ? "kuwo" : source.SourceId;
+        string.IsNullOrWhiteSpace(source.SourceId) ? "netease" : source.SourceId;
 
     private static string? Str(JsonElement element, string key) =>
         element.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
@@ -150,14 +152,22 @@ public sealed class MusicApiProvider : IMusicSourceProvider
                   $"&id={Uri.EscapeDataString(song.SongId)}&quality={source.Quality}" +
                   $"&origin={Uri.EscapeDataString(string.IsNullOrWhiteSpace(source.Origin) ? "cmusic" : source.Origin)}";
         var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        using var document = JsonDocument.Parse(body);
-        if (document.RootElement.TryGetProperty("data", out var data)
-            && data.ValueKind == JsonValueKind.Object
-            && data.TryGetProperty("url", out var urlElement)
-            && urlElement.ValueKind == JsonValueKind.String
-            && urlElement.GetString() is { Length: > 0 } resolved)
+        try
         {
-            return resolved;
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.TryGetProperty("data", out var data)
+                && data.ValueKind == JsonValueKind.Object
+                && data.TryGetProperty("url", out var urlElement)
+                && urlElement.ValueKind == JsonValueKind.String
+                && urlElement.GetString() is { Length: > 0 } resolved)
+            {
+                return resolved;
+            }
+        }
+        catch (JsonException)
+        {
+            // 代理返回了非 JSON(如错误页/空体):统一转用户可读错误,避免炸调用方。
+            throw new MusicSourceException("音源响应不是有效 JSON");
         }
 
         throw new MusicSourceException("该音源没有返回可用的播放地址");

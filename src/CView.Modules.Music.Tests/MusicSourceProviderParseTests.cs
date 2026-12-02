@@ -18,7 +18,7 @@ public sealed class MusicSourceProviderParseTests
             """;
         var stations = RadioBrowserProvider.ParseStations(json);
 
-        Assert.Equal(1, stations.Count);
+        Assert.Single(stations);
         Assert.Equal("Jazz FM", stations[0].Name);
         Assert.Equal("http://jazz.example/stream", stations[0].Url);
         Assert.Equal("jazz", stations[0].Group);
@@ -67,5 +67,172 @@ public sealed class MusicSourceProviderParseTests
         Assert.Equal("9", songs[0].SongId);
         Assert.Equal("周杰伦", songs[0].Artist);
         Assert.Equal("kuwo", songs[0].SourceId);
+    }
+
+    [Fact]
+    public void GdMusic_ParseSongs_ArtistStringAndEmptyForms()
+    {
+        const string json = """
+            [
+              { "id": "1", "url_id": "1u", "name": "晴天", "artist": "周杰伦", "source": "kuwo" },
+              { "id": "2", "url_id": "2u", "name": "夜曲", "artist": [], "source": "kuwo" },
+              { "id": "3", "url_id": "3u", "name": "以父之名", "artist": ["周杰伦", "Marc"], "source": "netease" },
+              { "name": "无 id 行" }
+            ]
+            """;
+        var songs = GdMusicProvider.ParseSongs(json, "kuwo");
+
+        Assert.Equal(3, songs.Count);
+        Assert.Equal("周杰伦", songs[0].Artist); // 字符串形态直取
+        Assert.Equal(string.Empty, songs[1].Artist); // 空数组回落空串
+        Assert.Equal("周杰伦 / Marc", songs[2].Artist); // 多歌手拼接
+        // 无 id 且无 url_id 的坏行跳过。
+    }
+
+    [Fact]
+    public void GdMusic_ParseSongs_BadJsonReturnsEmpty()
+    {
+        Assert.Empty(GdMusicProvider.ParseSongs("not-json", "kuwo"));
+        Assert.Empty(GdMusicProvider.ParseSongs("""{"a":1}""", "kuwo"));
+        Assert.Empty(GdMusicProvider.ParseSongs("[]", "kuwo"));
+    }
+
+    [Fact]
+    public void GdMusic_ParseSongs_FallbackSourceWhenMissing()
+    {
+        var songs = GdMusicProvider.ParseSongs("""[{"id":"7","url_id":"7u","name":"稻香"}]""", "tidal");
+        Assert.Single(songs);
+        Assert.Equal("tidal", songs[0].SourceId);
+    }
+
+    [Fact]
+    public void MusicApi_ParseSearch_NestedDataShapes()
+    {
+        // data.songs 嵌套(Music-Api 形态)
+        var songs = MusicApiProvider.ParseSearch(
+            """{"code":0,"data":{"songs":[{"id":101,"name":"花海","artists":"周杰伦"}]}}""");
+        Assert.Single(songs);
+        Assert.Equal("花海", songs[0].Name);
+        Assert.Equal("101", songs[0].SongId); // 数字 id 取原始文本
+        Assert.Equal("周杰伦", songs[0].Artist);
+
+        // data.list 嵌套
+        songs = MusicApiProvider.ParseSearch(
+            """{"data":{"list":[{"songId":"x1","title":"退后","singer":"周杰伦"}]}}""");
+        Assert.Single(songs);
+        Assert.Equal("x1", songs[0].SongId);
+        Assert.Equal("退后", songs[0].Name);
+    }
+
+    [Fact]
+    public void MusicApi_ParseSearch_BadJsonReturnsEmpty()
+    {
+        Assert.Empty(MusicApiProvider.ParseSearch("<html>502</html>"));
+        Assert.Empty(MusicApiProvider.ParseSearch(""));
+    }
+
+    [Fact]
+    public void RadioBrowser_BuildM3U_StripsQuotes()
+    {
+        var m3u = RadioBrowserProvider.BuildM3U(
+            [new RadioBrowserStation("Jazz \"FM\"", "http://jazz.example/stream", "ja\"zz")]);
+
+        Assert.Contains("tvg-group=\"jazz\"", m3u);
+        Assert.Contains("Jazz FM", m3u);
+        Assert.DoesNotContain("\"FM\"", m3u);
+        Assert.EndsWith("http://jazz.example/stream\n", m3u);
+    }
+
+    [Fact]
+    public void RadioBrowser_ParseStations_FallsBackToCountryAndRadio()
+    {
+        const string json = """
+            [
+              { "name": "No Tags", "url_resolved": "http://a/stream", "country": "Germany" },
+              { "name": "Nothing At All", "url_resolved": "http://b/stream" },
+              { "url_resolved": "http://c/stream" },
+              "not-an-object"
+            ]
+            """;
+        var stations = RadioBrowserProvider.ParseStations(json);
+
+        Assert.Equal(2, stations.Count);
+        Assert.Equal("Germany", stations[0].Group);
+        Assert.Equal("radio", stations[1].Group); // 无标签无国家回落 radio
+    }
+
+    [Fact]
+    public void RadioBrowser_ParseStations_PrefersResolvedUrl()
+    {
+        const string json = """[{"name":"Dual","url":"http://raw","url_resolved":"http://resolved"}]""";
+        var stations = RadioBrowserProvider.ParseStations(json);
+        Assert.Equal("http://resolved", stations[0].Url);
+    }
+
+    [Fact]
+    public void Kinds_IsSearchKind_MatchesCaseInsensitive()
+    {
+        Assert.True(MusicSourceKinds.IsSearchKind("gdmusic"));
+        Assert.True(MusicSourceKinds.IsSearchKind("GDmusic"));
+        Assert.True(MusicSourceKinds.IsSearchKind("musicapi"));
+        Assert.False(MusicSourceKinds.IsSearchKind("m3u"));
+        Assert.False(MusicSourceKinds.IsSearchKind("radio-browser"));
+        Assert.False(MusicSourceKinds.IsSearchKind(null));
+    }
+
+    [Fact]
+    public void Providers_Resolve_MapsKindsCaseInsensitive()
+    {
+        Assert.IsType<M3uSourceProvider>(MusicSourceProviders.Resolve("m3u"));
+        Assert.IsType<M3uSourceProvider>(MusicSourceProviders.Resolve("M3U"));
+        Assert.IsType<RadioBrowserProvider>(MusicSourceProviders.Resolve("radio-browser"));
+        Assert.IsType<GdMusicProvider>(MusicSourceProviders.Resolve("gdmusic"));
+        Assert.IsType<MusicApiProvider>(MusicSourceProviders.Resolve("MusicApi"));
+        Assert.Null(MusicSourceProviders.Resolve("unknown-kind"));
+        Assert.Null(MusicSourceProviders.Resolve(null));
+    }
+
+    [Fact]
+    public void Providers_CapabilitiesPerKind()
+    {
+        // 站点拉取源:只拉清单不能搜歌;搜歌源反之(默认实现经接口分发)。
+        IMusicSourceProvider m3u = M3uSourceProvider.Instance;
+        IMusicSourceProvider rb = RadioBrowserProvider.Instance;
+        IMusicSourceProvider gd = GdMusicProvider.Instance;
+        IMusicSourceProvider api = MusicApiProvider.Instance;
+        Assert.True(m3u.SupportsStationPull);
+        Assert.False(m3u.SupportsSearch);
+        Assert.True(rb.SupportsStationPull);
+        Assert.False(rb.SupportsSearch);
+        Assert.False(gd.SupportsStationPull);
+        Assert.True(gd.SupportsSearch);
+        Assert.False(api.SupportsStationPull);
+        Assert.True(api.SupportsSearch);
+    }
+
+    [Fact]
+    public void Config_ParamsRoundTripAndBadJsonFallback()
+    {
+        // 完整参数往返:kind 专属参数进库(params_json)→ 出库还原。
+        var config = new MusicSourceConfig("GD音乐台", "gdmusic",
+            "https://music-api.gdstudio.xyz/api.php", SourceId: "netease", Br: 320);
+        var restored = MusicSourceConfig.FromSource(
+            new CView.Infrastructure.Music.MusicSource(1, config.Name, config.Url, 0, config.Kind, config.EncodeParams()));
+
+        Assert.Equal("netease", restored.SourceId);
+        Assert.Equal(320, restored.Br);
+        Assert.Equal("gdmusic", restored.Kind);
+
+        // 空参数包(旧行):走配置默认值(而非参数包零值)。
+        var legacy = MusicSourceConfig.FromSource(
+            new CView.Infrastructure.Music.MusicSource(2, "gd", "http://x", 0, "gdmusic", ""));
+        Assert.Equal(320, legacy.Br);
+        Assert.Equal("standard", legacy.Quality);
+        Assert.Equal("cmusic", legacy.Origin);
+
+        // 坏 JSON 兜底同上。
+        var broken = MusicSourceConfig.FromSource(
+            new CView.Infrastructure.Music.MusicSource(3, "gd", "http://x", 0, "gdmusic", "{broken"));
+        Assert.Equal("standard", broken.Quality);
     }
 }
