@@ -114,7 +114,7 @@ public partial class VideoAppViewModel : ShellViewModel
         TvModule = new TVViewModel(session.TV, _playerFactory, PlayFile, PlayLiveTv,
             () => CView.Playback.Engine.VideoPlayerSession.CreateOnSharedCore());
         CinemaModule = new CinemaViewModel(
-            session.Cinema, _settings, _playerFactory, session.Playback, PlayFile);
+            session.Cinema, _settings, _playerFactory, session.Playback, PlayFile, Product.DataRoot);
         ResourceModule = new ResourceViewModel(session.Resources, _playerFactory, session.NetworkCinema);
         NetworkCinemaModule = new NetworkCinemaViewModel(
             session.NetworkCinema, session.Resources, _settings, session.Playback)
@@ -162,7 +162,13 @@ public partial class VideoAppViewModel : ShellViewModel
                 return;
             }
 
-            var (cinemaPath, tvPath) = SourceSeeder.EnsureSeedFiles();
+            // 产品根未知(Snaps/测试态)不播种,路径相对 cwd 会写脏工作目录。
+            if (string.IsNullOrWhiteSpace(Product.DataRoot))
+            {
+                return;
+            }
+
+            var (cinemaPath, tvPath) = SourceSeeder.EnsureSeedFiles(Product.DataRoot);
 
             // 网页源(fofo/ikanpp/iyf)与 CMS 接口源。
             if (session.NetworkCinema.GetWebSources().Count == 0

@@ -82,7 +82,7 @@ public static class ShellProductFileLoader
         var dto = JsonSerializer.Deserialize<ShellProductFile>(json, JsonOptions)
             ?? throw new InvalidOperationException($"product.{productId}.json 解析失败。");
         EnsureUserCopy(embeddedJsonPath, userPath);
-        return ToProduct(dto, userPath);
+        return ToProduct(dto, userDataDir);
     }
 
     /// <summary>从 JSON 文本直接构建(测试与 Snaps 用)。</summary>
@@ -92,7 +92,6 @@ public static class ShellProductFileLoader
             ?? throw new InvalidOperationException("product json 解析失败。");
         return ToProduct(dto, null);
     }
-
     /// <summary>ShellProduct → JSON(用户目录输出用)。</summary>
     public static string ToJson(ShellProduct product)
     {
@@ -123,7 +122,7 @@ public static class ShellProductFileLoader
         return JsonSerializer.Serialize(dto, JsonOptions);
     }
 
-    private static ShellProduct ToProduct(ShellProductFile dto, string? userPath)
+    private static ShellProduct ToProduct(ShellProductFile dto, string? userDataDir)
     {
         var wizardLabels = dto.WizardLabels
             .Select(w => (w.Key, w.Label))
@@ -138,6 +137,7 @@ public static class ShellProductFileLoader
             ChineseName = dto.ChineseName,
             AccentHex = dto.AccentHex,
             RecommendedModelId = dto.RecommendedModelId,
+            DataRoot = userDataDir ?? string.Empty,
             WizardLabels = wizardLabels,
             WelcomeCases = dto.WelcomeCases
                 .Select(w => new ShellWelcomeCase(w.Title, w.Detail, w.Prompt, w.TitleEn, w.DetailEn, w.PromptEn))

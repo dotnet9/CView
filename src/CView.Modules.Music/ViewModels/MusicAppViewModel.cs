@@ -231,19 +231,19 @@ public partial class MusicAppViewModel : ShellViewModel
     }
 
     /// <summary>内置电台源:应用内置清单首次播种并拉取(网络失败留给下次开库重试)。</summary>
-    private static async Task SeedBuiltinRadioAsync(MusicViewModel music)
+    private async Task SeedBuiltinRadioAsync(MusicViewModel music)
     {
         try
         {
             // 按库内源表判断(而非 UI 集合:开库时 Category=Radio 才装 Sources,恒空会每次启动重复播种)。
-            if (music.HasAnySource)
+            if (music.HasAnySource || string.IsNullOrWhiteSpace(Product.DataRoot))
             {
+                // Product.DataRoot 空 = Snaps/测试态:不播种,路径相对 cwd 会写脏工作目录。
                 return;
             }
 
             var bundled = Path.Combine(AppContext.BaseDirectory, "Resources", "Sources", "music-radio.json");
-            var seedDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView", "Sources");
+            var seedDir = Path.Combine(Product.DataRoot, "Sources");
             Directory.CreateDirectory(seedDir);
             var path = Path.Combine(seedDir, "music-radio.json");
             // 内置清单是出厂资产:随包覆盖 seedDir(源表非空时下面判据本来就不播种;
@@ -264,29 +264,14 @@ public partial class MusicAppViewModel : ShellViewModel
                 return;
             }
 
+            // 语言感知清单:radio-browser 等条目按界面语言取 nameByLang/urlByLang(中文界面播中文台)。
+            var lang = IsChineseLanguage ? "zh" : "en";
             foreach (var source in sources.EnumerateArray())
             {
-                var name = source.TryGetProperty("name", out var n) ? n.GetString() : null;
-                var url = source.TryGetProperty("url", out var u) ? u.GetString() : null;
-                var kind = source.TryGetProperty("kind", out var k) ? k.GetString() : "m3u";
-                if (string.IsNullOrWhiteSpace(url))
+                if (CView.Modules.Music.Sources.BuiltinSeedManifest.ToConfig(source, lang) is { } config)
                 {
-                    continue;
+                    await music.AddConfiguredSourceAsync(config);
                 }
-
-                // 清单逐字段展开成配置(source/br/quality/origin 等 kind 专属参数随 config 进库)。
-                var config = new CView.Modules.Music.Sources.MusicSourceConfig(
-                    name ?? string.Empty,
-                    kind ?? "m3u",
-                    url,
-                    Tag: source.TryGetProperty("tag", out var t) ? t.GetString() ?? string.Empty : string.Empty,
-                    Language: source.TryGetProperty("language", out var lg) ? lg.GetString() ?? string.Empty : string.Empty,
-                    Limit: source.TryGetProperty("limit", out var lm) && lm.TryGetInt32(out var limit) ? limit : 200,
-                    SourceId: source.TryGetProperty("source", out var so) ? so.GetString() ?? string.Empty : string.Empty,
-                    Br: source.TryGetProperty("br", out var br) && br.TryGetInt32(out var brVal) ? brVal : 320,
-                    Quality: source.TryGetProperty("quality", out var q) ? q.GetString() ?? "standard" : "standard",
-                    Origin: source.TryGetProperty("origin", out var og) ? og.GetString() ?? "cmusic" : "cmusic");
-                await music.AddConfiguredSourceAsync(config);
             }
         }
         catch (Exception)

@@ -95,18 +95,52 @@ public sealed class LibrarySession : ILibrarySession
     public Intelligence.BarcodeStore Barcodes { get; }
 }
 
-/// <summary>会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。</summary>
+/// <summary>
+/// 会话工厂:同一照片目录在应用数据区得到稳定的旁挂数据目录。
+/// 传旧共享根(legacyRoot)时做按库键惰性迁移:产品根缺这个库而旧根有 → 整目录复制
+/// (缩略图缓存除外,可重建),三产品各自拿全量旁挂数据,互不混写。
+/// </summary>
 public interface ILibrarySessionFactory
 {
     ILibrarySession Create(string photoRoot);
 }
 
-public sealed class LibrarySessionFactory(string baseDataRoot) : ILibrarySessionFactory
+public sealed class LibrarySessionFactory(string baseDataRoot, string? legacyRoot = null) : ILibrarySessionFactory
 {
-    public ILibrarySession Create(string photoRoot)
+    public ILibrarySession Create(string photoRoot) =>
+        new LibrarySession(photoRoot, PrepareLibraryDataRoot(photoRoot, baseDataRoot, legacyRoot));
+
+    /// <summary>
+    /// 解析库键旁挂数据目录并完成惰性迁移(静态以便单独验证,不建数据库会话):
+    /// 产品根缺这个库而旧共享根有 → 整目录复制(缩略图缓存除外,可重建)。
+    /// </summary>
+    public static string PrepareLibraryDataRoot(string photoRoot, string baseDataRoot, string? legacyRoot)
     {
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(photoRoot))))[..12];
         var dataRoot = Path.Combine(baseDataRoot, "Libraries", key);
-        return new LibrarySession(photoRoot, dataRoot);
+        if (legacyRoot is null)
+        {
+            return dataRoot;
+        }
+
+        var legacyKey = Path.Combine(legacyRoot, "Libraries", key);
+        if (!Directory.Exists(legacyKey) || Directory.Exists(dataRoot))
+        {
+            return dataRoot;
+        }
+
+        try
+        {
+            CView.Core.Data.AppData.CopyTree(legacyKey, dataRoot, "Thumbnails");
+        }
+        catch (IOException)
+        {
+            // 迁移失败不阻塞建库;产品根已有部分文件时下次创建会跳过(判据是目录存在)。
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+
+        return dataRoot;
     }
 }

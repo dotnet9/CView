@@ -11,7 +11,7 @@ public static class Program
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
 
     public static AppBuilder BuildAvaloniaApp() =>
-        ShellProgram.ConfigureApp(AppBuilder.Configure<App>(), App.Product.AccentHex)
+        ShellProgram.ConfigureApp(AppBuilder.Configure<App>(), App.Product.AccentHex, App.Product.Id)
             .UsePlatformDetect()
             .LogToTrace();
 #endif

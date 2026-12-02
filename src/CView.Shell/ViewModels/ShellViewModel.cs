@@ -36,6 +36,9 @@ public sealed record ShellProduct(
     /// <summary>产品中文展示名(窗口标题/欢迎页/设备桌面名)。</summary>
     public string ChineseName { get; init; } = string.Empty;
 
+    /// <summary>产品数据根(%LocalAppData%/&lt;Brand&gt;;ShellProductFileLoader 装配时注入,模块经它落盘产品私有数据)。</summary>
+    public string DataRoot { get; init; } = string.Empty;
+
     /// <summary>按产品需求预选的本地模型档(相纸 4B-VL / 包场 3B-VL / 卡带 1.5B;首次使用自动选)。</summary>
     public string RecommendedModelId { get; init; } = string.Empty;
 
@@ -141,9 +144,12 @@ public partial class ShellViewModel : ObservableObject
         _playerFactory = playerFactory;
         _settings = settings;
         LocalLlm = new LocalLlmViewModel(new CView.Infrastructure.Intelligence.LocalLlmRuntime(), this);
-        var mcpAudit = product.AuditPath is null
+        // 审计日志落产品数据根;产品配置显式指定 AuditPath 时优先(DataRoot 空 = Snaps/测试态,回落服务默认)。
+        var auditPath = product.AuditPath
+            ?? (string.IsNullOrEmpty(product.DataRoot) ? null : Path.Combine(product.DataRoot, "mcp-audit.jsonl"));
+        var mcpAudit = auditPath is null
             ? new CView.Infrastructure.Mcp.McpOperationAuditService()
-            : new CView.Infrastructure.Mcp.McpOperationAuditService(product.AuditPath);
+            : new CView.Infrastructure.Mcp.McpOperationAuditService(auditPath);
         var mcpGate = new UiMcpConfirmationGate();
         var mcpDispatcher = new CView.Infrastructure.Mcp.CViewMcpToolDispatcher(
             () => _aiTools,

@@ -20,10 +20,10 @@ public partial class App : Avalonia.Application
 
     private static ShellProduct LoadProduct()
     {
-        var userDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView");
+        // 产品根目录(%LocalAppData%\CMusic):首启把旧共享根 %LocalAppData%\CView 的自家文件迁过来。
+        var userDataDir = CView.Core.Data.AppData.EnsureProductRoot("cmusic");
 #if ANDROID
         // Android:product.json 以 asset(assets/brand/cmusic/product.json)随包,文件式加载前先落盘到用户目录
-        Directory.CreateDirectory(userDataDir);
         var embeddedPath = Path.Combine(userDataDir, "product.json");
         using var asset = Android.App.Application.Context.Assets!.Open("brand/cmusic/product.json");
         using (var file = File.Create(embeddedPath))
@@ -89,14 +89,13 @@ public partial class App : Avalonia.Application
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
 
-        // 数据根目录:旁挂数据(元数据/缩略图/设置)都在应用数据区;分产品设置文件,旧 settings.json 回落。
-        var dataRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CView");
+        // 数据根目录:产品根(%LocalAppData%\CMusic),旁挂数据/设置都在这;旧 settings.json 回落。
+        var dataRoot = App.Product.DataRoot;
         var settingsPath = Path.Combine(dataRoot, "settings.cmusic.json");
         builder.Services.AddSingleton(new SettingsStore(settingsPath,
             Path.Combine(dataRoot, "settings.json"), App.Product.DefaultMcpPort));
-        builder.Services.AddSingleton<ILibrarySessionFactory>(new LibrarySessionFactory(dataRoot));
+        builder.Services.AddSingleton<ILibrarySessionFactory>(new LibrarySessionFactory(dataRoot,
+            CView.Core.Data.AppData.LegacyRoot()));
         builder.Services.AddSingleton<Func<VideoPlayerSession>>(() => VideoPlayerSession.CreateShared());
         builder.Services.AddSingleton<MusicAppViewModel>(sp => ActivatorUtilities.CreateInstance<MusicAppViewModel>(
             sp, App.Product, sp.GetRequiredService<ILibrarySessionFactory>(),

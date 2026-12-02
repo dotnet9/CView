@@ -32,16 +32,19 @@ public partial class CinemaViewModel : ObservableObject
     private readonly HttpClient _http = new();
     private readonly SemaphoreSlim _posterGate = new(4, 4);
     private readonly Action<string, string> _playFile;
+    private readonly string _dataRoot;
     private readonly ConcurrentDictionary<string, Bitmap?> _imageCache = new();
 
     public CinemaViewModel(CinemaDatabase database, SettingsStore settings,
         Func<VideoPlayerSession> playerFactory,
         PlaybackProgressStore playback,
-        Action<string, string> playFile)
+        Action<string, string> playFile,
+        string dataRoot = "")
     {
         _db = database;
         _settings = settings;
         _playback = playback;
+        _dataRoot = dataRoot;
         PlayerFactory = playerFactory;
         _playFile = playFile;
         BuildCategoryChips();
@@ -94,12 +97,14 @@ public partial class CinemaViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusLine { get; set; } = Tr.R(Lang.Vm.CinemaPickFolderHint);
 
-    /// <summary>海报手动挑选(M50):本地图片复制进数据目录并锁定,TMDB 刮削不再覆写。</summary>
+    /// <summary>海报手动挑选(M50):本地图片复制进产品数据目录并锁定,TMDB 刮削不再覆写。</summary>
     public async Task<string> CopyPosterAsync(string pickedImagePath)
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CView", "posters");
+        // 产品根(包场 CVideo);根未知(Snaps/测试态)回落旧共享根,行为不变。
+        var root = string.IsNullOrWhiteSpace(_dataRoot)
+            ? CView.Core.Data.AppData.LegacyRoot()
+            : _dataRoot;
+        var dir = Path.Combine(root, "posters");
         Directory.CreateDirectory(dir);
         var target = Path.Combine(dir, $"{Guid.NewGuid():N}{Path.GetExtension(pickedImagePath)}");
         await using var source = File.OpenRead(pickedImagePath);

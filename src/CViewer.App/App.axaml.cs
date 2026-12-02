@@ -19,7 +19,7 @@ public partial class App : Avalonia.Application
     public static readonly ShellProduct Product =
         CView.Shell.Product.ShellProductFileLoader.Load(
             Path.Combine(AppContext.BaseDirectory, "product.json"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CView"),
+            CView.Core.Data.AppData.EnsureProductRoot("cviewer"),
             "cviewer");
 
     /// <summary>应用级宿主:服务注册集中在 <see cref="BuildHost" />,界面只取用。</summary>
@@ -72,14 +72,13 @@ public partial class App : Avalonia.Application
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
 
-        // 数据根目录:旁挂数据(元数据/缩略图/设置)都在应用数据区;分产品设置文件,旧 settings.json 回落。
-        var dataRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CView");
+        // 数据根目录:产品根(%LocalAppData%\CViewer),旁挂数据/设置都在这;旧 settings.json 回落。
+        var dataRoot = App.Product.DataRoot;
         var settingsPath = Path.Combine(dataRoot, "settings.cviewer.json");
         builder.Services.AddSingleton(new SettingsStore(settingsPath,
             Path.Combine(dataRoot, "settings.json"), App.Product.DefaultMcpPort));
-        builder.Services.AddSingleton<ILibrarySessionFactory>(new LibrarySessionFactory(dataRoot));
+        builder.Services.AddSingleton<ILibrarySessionFactory>(new LibrarySessionFactory(dataRoot,
+            CView.Core.Data.AppData.LegacyRoot()));
         builder.Services.AddSingleton<Func<VideoPlayerSession>>(() => VideoPlayerSession.CreateShared());
         builder.Services.AddSingleton<GalleryAppViewModel>(sp => ActivatorUtilities.CreateInstance<GalleryAppViewModel>(
             sp, App.Product, sp.GetRequiredService<ILibrarySessionFactory>(),
