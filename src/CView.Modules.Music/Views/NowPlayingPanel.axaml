@@ -60,8 +60,12 @@
                     VerticalAlignment="Center" HorizontalAlignment="Center"
                     Background="{DynamicResource CViewPanelFill}"
                     BorderThickness="1" BorderBrush="{DynamicResource CViewHairline}">
-              <lucide:LucideIcon Kind="Disc3" Size="88" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                 Foreground="{DynamicResource CViewModeTv}" />
+              <Panel>
+                <Image Source="{Binding CoverImage}" Width="220" Height="220" Stretch="UniformToFill" />
+                <lucide:LucideIcon Kind="Disc3" Size="88" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
+                                   Foreground="{DynamicResource CViewModeTv}" />
+              </Panel>
             </Border>
 
             <Grid Grid.Column="1" RowDefinitions="Auto,*">

@@ -130,6 +130,16 @@ public interface IMusicSourceProvider
     Task<string> ResolvePlayUrlAsync(
         MusicSourceConfig source, OnlineSong song, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException($"源 {source.Name} 不支持按歌曲解析播放地址");
+
+    /// <summary>取一首歌的歌词文本(LRC 或纯文本;不支持返回 null,接口默认实现即 null)。</summary>
+    Task<string?> FetchLyricAsync(
+        MusicSourceConfig source, OnlineSong song, CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(null);
+
+    /// <summary>取一首歌的封面图 URL(不支持返回 null,接口默认实现即 null)。</summary>
+    Task<string?> FetchCoverUrlAsync(
+        MusicSourceConfig source, OnlineSong song, CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(null);
 }
 
 /// <summary>搜索/解析抛出的用户可读错误(状态行直显)。</summary>

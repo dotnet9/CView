@@ -90,6 +90,41 @@ public sealed class MusicSourceProviderParseTests
     }
 
     [Fact]
+    public void GdMusic_ParseSongs_MapsAlbumPicLyricIds()
+    {
+        const string json = """
+            [
+              { "id": "1", "url_id": "1u", "name": "晴天", "artist": ["周杰伦"], "source": "netease",
+                "album": "叶惠美", "pic_id": "p1", "lyric_id": "l1" }
+            ]
+            """;
+        var songs = GdMusicProvider.ParseSongs(json, "netease");
+
+        Assert.Single(songs);
+        Assert.Equal("叶惠美", songs[0].Album);
+        Assert.Equal("p1", songs[0].PicId);
+        Assert.Equal("l1", songs[0].LyricId);
+        Assert.Equal(string.Empty, GdMusicProvider.ParseSongs("""[{"id":"2","name":"无附加字段"}]""", "netease")[0].Album);
+    }
+
+    [Fact]
+    public void GdMusic_ParseLyric_ExtractsLrcText()
+    {
+        Assert.Equal("[00:01.00]晴天", GdMusicProvider.ParseLyric("""{"lyric":"[00:01.00]晴天"}"""));
+        Assert.Null(GdMusicProvider.ParseLyric("""{"lyric":""}"""));
+        Assert.Null(GdMusicProvider.ParseLyric("{}"));
+        Assert.Null(GdMusicProvider.ParseLyric("not-json"));
+    }
+
+    [Fact]
+    public void GdMusic_ParseUrl_DoublesAsCoverUrl()
+    {
+        // 封面接口与播放地址同形态({url}),ParseUrl 复用。
+        Assert.Equal("https://p.example/cover.jpg",
+            GdMusicProvider.ParseUrl("""{"url":"https://p.example/cover.jpg","from":"x"}"""));
+    }
+
+    [Fact]
     public void GdMusic_ParseSongs_BadJsonReturnsEmpty()
     {
         Assert.Empty(GdMusicProvider.ParseSongs("not-json", "kuwo"));

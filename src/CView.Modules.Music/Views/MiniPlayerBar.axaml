@@ -19,8 +19,12 @@
                   PointerReleased="OnBarReleased" Cursor="Hand">
         <Border Width="46" Height="46" CornerRadius="8" ClipToBounds="True"
                 Background="{DynamicResource CViewPanelFill}">
-          <lucide:LucideIcon Kind="Music2" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"
-                             Foreground="{DynamicResource CViewModeTv}" />
+          <Panel>
+            <Image Source="{Binding CoverImage}" Width="46" Height="46" Stretch="UniformToFill" />
+            <lucide:LucideIcon Kind="Music2" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
+                               Foreground="{DynamicResource CViewModeTv}" />
+          </Panel>
         </Border>
         <StackPanel VerticalAlignment="Center" MaxWidth="220">
           <TextBlock Text="{Binding CurrentItem.Title}" FontWeight="SemiBold" FontSize="13"

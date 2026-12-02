@@ -28,6 +28,7 @@ public sealed record NowPlayingItem(
     string Kind = NowPlayingKinds.Local,
     string PlayTarget = "",
     string? CoverPath = null,
+    string? CoverUrl = null,
     OnlineSong? OnlineRef = null,
     MusicSourceConfig? OnlineSource = null,
     string? LyricsText = null)
@@ -91,6 +92,8 @@ public partial class NowPlayingViewModel : ObservableObject
     private int _shufflePos = -1;
     private int _consecutiveFailures;
     private bool _advancing;
+    private int _coverRequest;
+    private static readonly HttpClient CoverHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
 
     public NowPlayingViewModel(Func<VideoPlayerSession> playerFactory, SettingsStore settings,
         PlaybackProgressStore playback,
@@ -132,6 +135,10 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>播放中心状态提示(连播失败等;播放页展示)。</summary>
     [ObservableProperty]
     public partial string Hint { get; set; } = string.Empty;
+
+    /// <summary>当前条目封面位图(本地文件/在线 URL;null 回落图标)。</summary>
+    [ObservableProperty]
+    public partial Avalonia.Media.Imaging.Bitmap? CoverImage { get; private set; }
 
     public bool HasSession => Session is not null;
 
@@ -296,6 +303,7 @@ public partial class NowPlayingViewModel : ObservableObject
                 var player = await OpenItemAsync(item);
                 Hint = string.Empty;
                 SetSession(player);
+                _ = LoadCoverAsync(item, index);
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException
                 or InvalidOperationException or MusicSourceException or TaskCanceledException)
@@ -452,6 +460,43 @@ public partial class NowPlayingViewModel : ObservableObject
         if (pos >= 0)
         {
             _shufflePos = pos;
+        }
+    }
+
+    /// <summary>加载当前条目封面:在线 URL 下载 / 本地文件;仅当仍是当前条目时生效(防切歌竞态)。</summary>
+    private async Task LoadCoverAsync(NowPlayingItem item, int index)
+    {
+        var request = ++_coverRequest;
+        Avalonia.Media.Imaging.Bitmap? image = null;
+        var source = item.CoverPath ?? item.CoverUrl;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(source))
+            {
+                if (Uri.TryCreate(source, UriKind.Absolute, out var parsed) && !parsed.IsFile)
+                {
+                    await using var stream = await CoverHttp.GetStreamAsync(parsed, CancellationToken.None);
+                    image = new Avalonia.Media.Imaging.Bitmap(stream);
+                }
+                else if (File.Exists(source))
+                {
+                    await using var stream = File.OpenRead(source);
+                    image = new Avalonia.Media.Imaging.Bitmap(stream);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 封面加载失败回落图标。
+        }
+
+        if (request == _coverRequest && CurrentIndex == index && CurrentIndex >= 0)
+        {
+            CoverImage = image;
+        }
+        else
+        {
+            image?.Dispose();
         }
     }
 

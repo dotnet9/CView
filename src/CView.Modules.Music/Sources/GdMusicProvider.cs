@@ -3,9 +3,10 @@ using System.Text.Json;
 
 namespace CView.Modules.Music.Sources;
 
-/// <summary>在线搜歌结果里的一首歌(跨源统一形态)。</summary>
+/// <summary>在线搜歌结果里的一首歌(跨源统一形态;专辑/封面/歌词 id 由 GD 搜索响应补充)。</summary>
 public sealed record OnlineSong(
-    string SourceId, string SongId, string UrlId, string Name, string Artist);
+    string SourceId, string SongId, string UrlId, string Name, string Artist,
+    string Album = "", string PicId = "", string LyricId = "");
 
 /// <summary>
 /// GD音乐台提供者:music-api.gdstudio.xyz/api.php,
@@ -41,6 +42,30 @@ public sealed class GdMusicProvider : IMusicSourceProvider
                   $"&br={source.Br}&id={Uri.EscapeDataString(song.UrlId)}";
         var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         return ParseUrl(body) ?? throw new MusicSourceException("该音源没有返回可用的播放地址");
+    }
+
+    public async Task<string?> FetchLyricAsync(
+        MusicSourceConfig source, OnlineSong song, CancellationToken cancellationToken = default)
+    {
+        var lyricId = string.IsNullOrEmpty(song.LyricId) ? song.SongId : song.LyricId;
+        var url = $"{source.Url.TrimEnd('/')}?types=lyric&source={Uri.EscapeDataString(SourceIdOf(source))}" +
+                  $"&id={Uri.EscapeDataString(lyricId)}";
+        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return ParseLyric(body);
+    }
+
+    public async Task<string?> FetchCoverUrlAsync(
+        MusicSourceConfig source, OnlineSong song, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(song.PicId))
+        {
+            return null;
+        }
+
+        var url = $"{source.Url.TrimEnd('/')}?types=pic&source={Uri.EscapeDataString(SourceIdOf(source))}" +
+                  $"&size=300&id={Uri.EscapeDataString(song.PicId)}";
+        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return ParseUrl(body);
     }
 
     /// <summary>解析搜索结果 JSON 数组(纯逻辑可测):id/url_id/name/artist[]/source。</summary>
@@ -85,7 +110,10 @@ public sealed class GdMusicProvider : IMusicSourceProvider
                     songId ?? urlId ?? string.Empty,
                     urlId ?? songId ?? string.Empty,
                     name ?? string.Empty,
-                    artist));
+                    artist,
+                    Str(row, "album") ?? string.Empty,
+                    Str(row, "pic_id") ?? string.Empty,
+                    Str(row, "lyric_id") ?? string.Empty));
             }
 
             return result;
@@ -96,7 +124,7 @@ public sealed class GdMusicProvider : IMusicSourceProvider
         }
     }
 
-    /// <summary>解析播放地址响应({url: …});空/失败返回 null。</summary>
+    /// <summary>解析播放地址响应({url: …});空/失败返回 null(封面接口同形态复用)。</summary>
     public static string? ParseUrl(string body)
     {
         try
@@ -105,6 +133,24 @@ public sealed class GdMusicProvider : IMusicSourceProvider
             return document.RootElement.TryGetProperty("url", out var urlElement)
                 && urlElement.ValueKind == JsonValueKind.String
                 ? urlElement.GetString()?.Trim()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>解析歌词响应({lyric: LRC 文本});空/失败返回 null。</summary>
+    public static string? ParseLyric(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.TryGetProperty("lyric", out var lyricElement)
+                && lyricElement.ValueKind == JsonValueKind.String
+                && lyricElement.GetString() is { Length: > 0 } lyric
+                ? lyric
                 : null;
         }
         catch (JsonException)
