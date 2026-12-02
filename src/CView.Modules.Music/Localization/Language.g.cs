@@ -12,6 +12,7 @@ public static class Language
         public const string MostPlayed = "Localization.CView_Music.Category.MostPlayed";
         public const string Playlists = "Localization.CView_Music.Category.Playlists";
         public const string Radio = "Localization.CView_Music.Category.Radio";
+        public const string RecentlyPlayed = "Localization.CView_Music.Category.RecentlyPlayed";
     }
     public static class Player
     {

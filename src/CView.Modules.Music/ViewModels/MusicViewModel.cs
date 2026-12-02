@@ -164,6 +164,7 @@ public partial class MusicViewModel : ObservableObject
     public const string CategoryPlaylists = "playlists";
     public const string PlaylistDetailPrefix = "playlist:";
     public const string CategoryMostPlayed = "most-played";
+    public const string CategoryRecent = "recent";
 
     private readonly MusicDatabase _db;
     private readonly NowPlayingViewModel _nowPlaying;
@@ -220,6 +221,7 @@ public partial class MusicViewModel : ObservableObject
         Category.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal)
             ? Category[PlaylistDetailPrefix.Length..] : string.Empty, out var id) ? id : null;
     public bool ShowMostPlayed => Category == CategoryMostPlayed;
+    public bool ShowRecent => Category == CategoryRecent;
 
     /// <summary>归组芯片点击(专辑/歌手直达卡片;电台页拉源后进电台)。</summary>
     [RelayCommand]
@@ -717,6 +719,7 @@ public partial class MusicViewModel : ObservableObject
                 CategoryRadio => RadioTitle,
                 CategoryFavorites => Tr.R(Lang.Category.Favorites),
                 CategoryMostPlayed => Tr.R(Lang.Category.MostPlayed),
+                CategoryRecent => Tr.R(Lang.Category.RecentlyPlayed),
                 CategoryPlaylists => Tr.R(Lang.Category.Playlists),
                 var detail when detail.StartsWith(PlaylistDetailPrefix, StringComparison.Ordinal) =>
                     _db.GetPlaylists().FirstOrDefault(p => p.Id == CurrentPlaylistId)?.Name
@@ -865,6 +868,7 @@ public partial class MusicViewModel : ObservableObject
             (CategoryRadio, Tr.R(Lang.Category.Radio)),
             (CategoryFavorites, Tr.R(Lang.Category.Favorites)),
             (CategoryMostPlayed, Tr.R(Lang.Category.MostPlayed)),
+            (CategoryRecent, Tr.R(Lang.Category.RecentlyPlayed)),
             (CategoryPlaylists, Tr.R(Lang.Category.Playlists)),
         })
         {
@@ -900,6 +904,7 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowRadio));
         OnPropertyChanged(nameof(ShowFavorites));
         OnPropertyChanged(nameof(ShowMostPlayed));
+        OnPropertyChanged(nameof(ShowRecent));
         OnPropertyChanged(nameof(ShowPlaylists));
         OnPropertyChanged(nameof(ShowPlaylistDetail));
         OnPropertyChanged(nameof(IsInPlaylistDetail));
@@ -1069,6 +1074,9 @@ public partial class MusicViewModel : ObservableObject
                 break;
             case CategoryMostPlayed:
                 FillTracks(_db.GetMostPlayed(), Tr.R(Lang.Category.MostPlayed));
+                break;
+            case CategoryRecent:
+                FillTracks(_db.GetRecentlyPlayed(), Tr.R(Lang.Category.RecentlyPlayed));
                 break;
             default:
                 FillTracks(search.Length == 0

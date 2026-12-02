@@ -464,6 +464,17 @@ public sealed class MusicDatabase
         return ReadTracks(command);
     }
 
+    /// <summary>最近播放(最近播放时间降序);没播过的不进榜(QQ 音乐「最近播放」页)。</summary>
+    public IReadOnlyList<MusicTrack> GetRecentlyPlayed(int limit = 200)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT * FROM tracks WHERE last_played > 0 ORDER BY last_played DESC LIMIT $limit";
+        command.Parameters.AddWithValue("$limit", limit);
+        return ReadTracks(command);
+    }
+
     public (bool Favorite, int Changed) SetTracksFavorite(IReadOnlyList<string> filePaths, bool favorite)
     {
         lock (_gate)

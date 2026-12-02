@@ -365,6 +365,40 @@
         </WrapPanel>
       </ScrollViewer>
 
+      <!-- 最常听:曲目列表(此前无视图落位,点击空白页的存量问题) -->
+      <ScrollViewer IsVisible="{Binding ShowMostPlayed}">
+        <StackPanel>
+          <arc:Button Classes="playall" Margin="14,6,0,8" HorizontalAlignment="Left"
+                      Command="{Binding PlayAllCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <lucide:LucideIcon Kind="Play" Size="12" VerticalAlignment="Center"
+                                 Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+              <TextBlock Text="{codewf:I18n Localization.CView_Music.View.PlayAll}" FontSize="12.5" FontWeight="SemiBold"
+                         Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+            </StackPanel>
+          </arc:Button>
+          <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
+                        ItemTemplate="{StaticResource TrackRowTemplate}" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- 最近播放:按 last_played 降序(QQ 音乐「最近播放」页) -->
+      <ScrollViewer IsVisible="{Binding ShowRecent}">
+        <StackPanel>
+          <arc:Button Classes="playall" Margin="14,6,0,8" HorizontalAlignment="Left"
+                      Command="{Binding PlayAllCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <lucide:LucideIcon Kind="Play" Size="12" VerticalAlignment="Center"
+                                 Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+              <TextBlock Text="{codewf:I18n Localization.CView_Music.View.PlayAll}" FontSize="12.5" FontWeight="SemiBold"
+                         Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+            </StackPanel>
+          </arc:Button>
+          <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,4"
+                        ItemTemplate="{StaticResource TrackRowTemplate}" />
+        </StackPanel>
+      </ScrollViewer>
+
       <!-- 电台:当前源资源(源导航在主侧栏;站点墙/在线搜歌) -->
       <Grid IsVisible="{Binding ShowRadio}" Margin="8,0,8,8" RowDefinitions="Auto,*">
 
