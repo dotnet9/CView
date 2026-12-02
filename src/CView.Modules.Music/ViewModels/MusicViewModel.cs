@@ -474,6 +474,108 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(HasGroupChips));
     }
 
+    // —— 推荐榜单(GD 等搜歌源:切源自动拉,失败静默降级为纯搜索) ——
+
+    private string? _loadedToplistsForSourceId;
+    private string? _selectedToplistId;
+
+    /// <summary>右栏推荐榜单芯片(搜歌源专属:榜单目录,点击拉该榜歌曲填列表)。</summary>
+    public ObservableCollection<CategoryChipViewModel> ToplistChips { get; } = [];
+
+    /// <summary>榜单芯片行可见性(搜歌源且拉到榜单才显示)。</summary>
+    public bool HasToplistChips => IsSearchKindSource && ToplistChips.Count > 0;
+
+    /// <summary>榜单芯片点击:拉该榜歌曲入列表(点播/封面/歌词与搜索结果同管线)。</summary>
+    [RelayCommand]
+    private Task ApplyToplist(string? key) =>
+        SelectedSource is null || string.IsNullOrEmpty(key)
+            ? Task.CompletedTask
+            : LoadToplistSongsAsync(MusicSourceConfig.FromSource(SelectedSource.Source), key);
+
+    private void SyncToplistChipSelection()
+    {
+        foreach (var chip in ToplistChips)
+        {
+            chip.IsCurrent = chip.Key == _selectedToplistId;
+        }
+    }
+
+    private void ClearToplists()
+    {
+        ToplistChips.Clear();
+        _selectedToplistId = null;
+        _loadedToplistsForSourceId = null;
+        OnPropertyChanged(nameof(HasToplistChips));
+    }
+
+    /// <summary>拉榜单目录并默认装载首榜(每源只拉一次;上游 503/不支持时静默降级纯搜索)。</summary>
+    private async Task LoadToplistsAsync(MusicSourceConfig config, string guardKey)
+    {
+        if (_loadedToplistsForSourceId == guardKey)
+        {
+            return;
+        }
+
+        _loadedToplistsForSourceId = guardKey;
+        if (MusicSourceProviders.Resolve(config.Kind) is not GdMusicProvider gd)
+        {
+            return;
+        }
+
+        try
+        {
+            var lists = await gd.FetchToplistsAsync(config, CancellationToken.None);
+            foreach (var entry in lists.Take(15))
+            {
+                ToplistChips.Add(new CategoryChipViewModel(entry.Id, entry.Name));
+            }
+
+            OnPropertyChanged(nameof(HasToplistChips));
+            if (ToplistChips.Count > 0)
+            {
+                _selectedToplistId = ToplistChips[0].Key;
+                SyncToplistChipSelection();
+                await LoadToplistSongsAsync(config, ToplistChips[0].Key);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+            // 上游不可达(503 抽风常见):保持纯搜索态,不打扰。
+        }
+    }
+
+    /// <summary>拉单榜歌曲填列表(与搜索结果同构:点播解析/封面/歌词全复用)。</summary>
+    private async Task LoadToplistSongsAsync(MusicSourceConfig config, string listId)
+    {
+        if (MusicSourceProviders.Resolve(config.Kind) is not GdMusicProvider gd)
+        {
+            return;
+        }
+
+        try
+        {
+            var songs = await gd.FetchToplistSongsAsync(config, listId, CancellationToken.None);
+            OnlineSongs.Clear();
+            _onlineItems.Clear();
+            foreach (var song in songs)
+            {
+                _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist, song.Album,
+                    Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
+                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline));
+            }
+
+            HasSearchedOnline = songs.Count > 0;
+            OnPropertyChanged(nameof(ShowOnlineEmpty));
+            OnPropertyChanged(nameof(ShowOnlineWelcome));
+            SyncToplistChipSelection();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+        }
+    }
+
     /// <summary>侧栏树点分组:选中源 + 按组过滤右侧站点列表。</summary>
     public void OpenSourceGroup(long id, string group)
     {
@@ -746,6 +848,19 @@ public partial class MusicViewModel : ObservableObject
                 }
 
                 RebuildGroupChips();
+
+                // 搜歌源(GD 等):切到即拉推荐榜单,默认填首榜歌曲(QQ音乐式开屏);
+                // 防重拉哨兵按源 id,打字过滤/重载不重复拉。非搜歌源(站点源/全部电台)清榜。
+                if (IsSearchKindSource && SelectedSource is { } searchSource)
+                {
+                    _ = LoadToplistsAsync(
+                        MusicSourceConfig.FromSource(searchSource.Source),
+                        searchSource.Source.Id.ToString());
+                }
+                else
+                {
+                    ClearToplists();
+                }
 
                 // 侧栏在线源直达:重载完成后按 pending id 选中(带组则同时应用过滤)。
                 if (_pendingSourceId is { } pid)
