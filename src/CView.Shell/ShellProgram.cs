@@ -24,6 +24,23 @@ public static class ShellProgram
         return
         builder
             .WithInterFont()
+#if ANDROID
+            // Android 无系统字体自动 fallback(桌面 Skia 会落系统字体):CJK 等非拉丁字符
+            // 走系统 sans-serif(否则渲染为灰条缺字方块)。Avalonia 12 的 FontFallback 用 CodepointRange。
+            .With(new FontManagerOptions
+            {
+                DefaultFamilyName = "Inter",
+                FontFallbacks = new[]
+                {
+                    // CJK 统一表意+标点走系统 sans-serif(Inter 无中文字形,否则渲染灰条方块)。
+                    new FontFallback
+                    {
+                        FontFamily = "Noto Sans CJK",
+                        UnicodeRange = UnicodeRange.Parse("U+3000-U+303F,U+4E00-U+9FFF"),
+                    },
+                },
+            })
+#endif
             .WithArcFonts()
             .UseArc(arc => arc
                 .UseArcControls()
