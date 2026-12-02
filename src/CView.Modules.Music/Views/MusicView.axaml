@@ -251,19 +251,34 @@
               <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,6">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MusicViewModel+OnlineSongRow">
-                    <Border Classes="trackrow" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
-                      <Grid ColumnDefinitions="Auto,3*,2*">
-                        <arc:Button Grid.Column="0" Content="▶" Variant="Ghost" Size="Small"
-                                    Command="{Binding PlayCommand}" Margin="0,0,8,0" />
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <Border Classes="trackrow" Padding="12,5" CornerRadius="8" Margin="8,1" Background="Transparent">
+                      <Grid ColumnDefinitions="34,44,3*,170,Auto" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.45" FontSize="12"
+                                   VerticalAlignment="Center" TextAlignment="Center"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                        <!-- 封面缩略图(懒加载);未就绪时 ♪ 占位 -->
+                        <Border Grid.Column="1" Width="40" Height="40" CornerRadius="6"
+                                Background="{DynamicResource CViewHairline}">
+                          <Panel>
+                            <Image Source="{Binding CoverImage}" Width="40" Height="40" Stretch="UniformToFill"
+                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Text="♪" FontSize="16" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
+                                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                          </Panel>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
                           <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65"
                                      TextTrimming="CharacterEllipsis"
                                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                         </StackPanel>
-                        <TextBlock Grid.Column="2" Text="{Binding Song.SourceId}" Opacity="0.5" FontSize="10"
-                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding Album}" VerticalAlignment="Center" Opacity="0.7"
+                                   TextTrimming="CharacterEllipsis" FontSize="12"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                        <arc:Button Grid.Column="4" Content="▶" Variant="Ghost" Size="Small"
+                                    Command="{Binding PlayCommand}" VerticalAlignment="Center" />
                       </Grid>
                     </Border>
                   </DataTemplate>

@@ -161,7 +161,7 @@ public sealed class MusicViewModelSourceTests : IDisposable
         // 模拟上一源留下的搜索结果。
         _vm.OnlineSongs.Add(new MusicViewModel.OnlineSongRow(
             new CView.Modules.Music.Sources.OnlineSong("kuwo", "1", "1", "旧歌", "歌手"),
-            _ => Task.CompletedTask));
+            _ => Task.CompletedTask, null, 1));
         Assert.Single(_vm.OnlineSongs);
 
         _vm.SelectSource(_vm.Sources.Single(s => s.Name == "iptv-org"));

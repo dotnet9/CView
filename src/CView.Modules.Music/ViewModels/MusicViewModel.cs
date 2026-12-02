@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net.Http;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Sources;
@@ -292,13 +293,14 @@ public partial class MusicViewModel : ObservableObject
             var songs = await provider.SearchAsync(config, keyword, CancellationToken.None);
             OnlineSongs.Clear();
             _onlineItems.Clear();
+            var rowIndex = 1;
             foreach (var song in songs)
             {
                 // 队列条目带 OnlineRef+config:起播时由播放中心解析直链(直链有时效)。
                 // 专辑随条目带上:播放页与队列展示看齐 QQ音乐(歌名/歌手/专辑)。
                 _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist, song.Album,
                     Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
-                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline));
+                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline, FetchRowCoverAsync, rowIndex++));
             }
 
             HasSearchedOnline = true;
@@ -333,10 +335,56 @@ public partial class MusicViewModel : ObservableObject
         return Task.CompletedTask;
     }
 
-    /// <summary>在线歌曲行(搜索结果一条;副行 = 歌手 · 专辑)。</summary>
-    public sealed partial class OnlineSongRow(OnlineSong song, Func<OnlineSongRow, Task> play) : ObservableObject
+    /// <summary>在线歌曲行封面解析:按歌曲 pic_id 取直链(行内懒加载用;失败返回 null 走占位)。</summary>
+    private async Task<string?> FetchRowCoverAsync(OnlineSong song, CancellationToken ct)
     {
-        public OnlineSong Song { get; } = song;
+        if (SelectedSource is null)
+        {
+            return null;
+        }
+
+        var config = MusicSourceConfig.FromSource(SelectedSource.Source);
+        var provider = MusicSourceProviders.Resolve(config.Kind);
+        if (provider is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await provider.FetchCoverUrlAsync(config, song, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>在线歌曲行(搜索/推荐结果一条;QQ音乐式:序号|封面|歌名+歌手|专辑,封面懒加载)。</summary>
+    public sealed partial class OnlineSongRow : ObservableObject
+    {
+        private static readonly HttpClient CoverHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
+        private static readonly SemaphoreSlim CoverGate = new(4, 4); // 封面并发上限,防上游限流
+
+        private readonly Func<OnlineSong, CancellationToken, Task<string?>>? _coverResolver;
+
+        public OnlineSongRow(OnlineSong song, Func<OnlineSongRow, Task> play,
+            Func<OnlineSong, CancellationToken, Task<string?>>? coverResolver, int index)
+        {
+            Song = song;
+            _play = play;
+            _coverResolver = coverResolver;
+            Number = index.ToString();
+            if (coverResolver is not null)
+            {
+                _ = LoadCoverAsync();
+            }
+        }
+
+        public OnlineSong Song { get; }
+
+        public string Number { get; }
 
         public string Name => Song.Name;
 
@@ -349,8 +397,45 @@ public partial class MusicViewModel : ObservableObject
                 ? Song.Album
                 : $"{Song.Artist} · {Song.Album}";
 
+        public string Album => Song.Album;
+
+        /// <summary>封面缩略图(懒加载;null 时占位符)。</summary>
+        [ObservableProperty]
+        public partial Avalonia.Media.Imaging.Bitmap? CoverImage { get; private set; }
+
+        private readonly Func<OnlineSongRow, Task> _play;
+
         [RelayCommand]
-        private Task Play() => play(this);
+        private Task Play() => _play(this);
+
+        private async Task LoadCoverAsync()
+        {
+            try
+            {
+                await CoverGate.WaitAsync();
+                try
+                {
+                    var url = await _coverResolver!(Song, CancellationToken.None);
+                    if (string.IsNullOrWhiteSpace(url))
+                    {
+                        return;
+                    }
+
+                    var bytes = await CoverHttp.GetByteArrayAsync(url, CancellationToken.None);
+                    var bitmap = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(bytes));
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => CoverImage = bitmap);
+                }
+                finally
+                {
+                    CoverGate.Release();
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException
+                or TaskCanceledException or ArgumentException)
+            {
+                // 封面拉不到就走 ♪ 占位,不打扰。
+            }
+        }
     }
 
     /// <summary>选中源行(左栏点击 → 右侧切该源资源;换源清在线结果,避免旧源歌曲误解析)。</summary>
@@ -549,11 +634,12 @@ public partial class MusicViewModel : ObservableObject
             var songs = await provider.SearchAsync(config, artist, CancellationToken.None);
             OnlineSongs.Clear();
             _onlineItems.Clear();
+            var rowIndex = 1;
             foreach (var song in songs)
             {
                 _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist, song.Album,
                     Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
-                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline));
+                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline, FetchRowCoverAsync, rowIndex++));
             }
 
             HasSearchedOnline = songs.Count > 0;
