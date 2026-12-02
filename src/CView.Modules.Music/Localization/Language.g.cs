@@ -29,6 +29,12 @@ public static class Language
         public const string PlayNow = "Localization.CView_Music.Player.PlayNow";
         public const string PlayPause = "Localization.CView_Music.Player.PlayPause";
         public const string Previous = "Localization.CView_Music.Player.Previous";
+        public const string QualityHq = "Localization.CView_Music.Player.QualityHq";
+        public const string QualityLive = "Localization.CView_Music.Player.QualityLive";
+        public const string QualityLocal = "Localization.CView_Music.Player.QualityLocal";
+        public const string QualityLossless = "Localization.CView_Music.Player.QualityLossless";
+        public const string QualityStandard = "Localization.CView_Music.Player.QualityStandard";
+        public const string QualityTip = "Localization.CView_Music.Player.QualityTip";
         public const string QueueEmpty = "Localization.CView_Music.Player.QueueEmpty";
         public const string QueueTitle = "Localization.CView_Music.Player.QueueTitle";
         public const string RemoveFromQueue = "Localization.CView_Music.Player.RemoveFromQueue";

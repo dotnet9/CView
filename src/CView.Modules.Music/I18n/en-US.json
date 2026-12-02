@@ -119,7 +119,13 @@
         "MuteTip": "Mute",
         "RemoveFromQueue": "Remove from queue",
         "PlayNow": "Play now",
-        "DeskLyrics": "Desktop lyrics"
+        "DeskLyrics": "Desktop lyrics",
+        "QualityTip": "Source and quality",
+        "QualityLive": "Live",
+        "QualityLossless": "FLAC",
+        "QualityHq": "HQ",
+        "QualityStandard": "STD",
+        "QualityLocal": "Local"
       },
       "Sidebar": {
         "LocalMusic": "Local Music",

@@ -172,6 +172,21 @@ public partial class NowPlayingViewModel : ObservableObject
     public NowPlayingItem? CurrentItem =>
         CurrentIndex >= 0 && CurrentIndex < Queue.Count ? Queue[CurrentIndex].Item : null;
 
+    /// <summary>来源/音质徽标(QQ 音乐底部条「标准」位):直播/无损/HQ/标准/本地,取真实参数不硬标。</summary>
+    public string QualityBadge => CurrentItem?.Kind switch
+    {
+        NowPlayingKinds.Station => Tr.R(Lang.Player.QualityLive),
+        NowPlayingKinds.Online => QualityFromBr(CurrentItem.OnlineSource?.Br ?? 320),
+        _ => Tr.R(Lang.Player.QualityLocal),
+    };
+
+    private static string QualityFromBr(int br) => br switch
+    {
+        >= 999 => Tr.R(Lang.Player.QualityLossless),
+        >= 320 => Tr.R(Lang.Player.QualityHq),
+        _ => Tr.R(Lang.Player.QualityStandard),
+    };
+
     /// <summary>模式徽标(🔁 列表循环 / 🔂 单曲循环 / 🔀 随机)。</summary>
     public string ModeGlyph => Mode switch
     {
@@ -194,7 +209,11 @@ public partial class NowPlayingViewModel : ObservableObject
 
     partial void OnSessionChanged(PlayerViewModel? value) => OnPropertyChanged(nameof(HasSession));
 
-    partial void OnCurrentIndexChanged(int value) => OnPropertyChanged(nameof(CurrentItem));
+    partial void OnCurrentIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(CurrentItem));
+        OnPropertyChanged(nameof(QualityBadge)); // 换歌联动来源/音质徽标(QQ 音乐式)。
+    }
 
     partial void OnModeChanged(MusicPlayMode value)
     {

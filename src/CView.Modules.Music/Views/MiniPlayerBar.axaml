@@ -113,8 +113,14 @@
         </Grid>
       </Grid>
 
-      <!-- 右区:桌面歌词 / 静音+音量 / 展开播放页 -->
+      <!-- 右区:来源/音质徽标 / 桌面歌词 / 静音+音量 / 展开播放页 -->
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+        <Border CornerRadius="4" BorderThickness="1" Padding="5,2" VerticalAlignment="Center" Margin="0,0,8,0"
+                BorderBrush="{DynamicResource CViewHairline}"
+                ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.QualityTip}">
+          <TextBlock Text="{Binding QualityBadge}" FontSize="10"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </Border>
         <arc:Button Classes="ctrl" Variant="Ghost" Size="Small" Width="32" Height="30"
                     Classes.chipdim="{Binding !ShowDeskLyrics}"
                     Command="{Binding ToggleDeskLyricsCommand}"

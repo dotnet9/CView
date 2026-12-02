@@ -119,7 +119,13 @@
         "MuteTip": "静音",
         "RemoveFromQueue": "从队列移除",
         "PlayNow": "立即播放",
-        "DeskLyrics": "桌面歌词"
+        "DeskLyrics": "桌面歌词",
+        "QualityTip": "来源与音质",
+        "QualityLive": "直播",
+        "QualityLossless": "无损",
+        "QualityHq": "HQ",
+        "QualityStandard": "标准",
+        "QualityLocal": "本地"
       },
       "Sidebar": {
         "LocalMusic": "本地音乐",
