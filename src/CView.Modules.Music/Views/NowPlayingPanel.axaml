@@ -1,13 +1,38 @@
 <UserControl xmlns="https://github.com/avaloniaui"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                xmlns:vm="using:CView.Modules.Music.ViewModels"
+               xmlns:shellvm="using:CView.Shell.ViewModels"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:codewf="https://codewf.com"
                x:Class="CView.Modules.Music.Views.NowPlayingPanel"
                x:DataType="vm:NowPlayingViewModel">
 
-  <!-- 播放页(M54a 基础版):大封面 + 控制排 | 播放队列;歌词滚动区 M54b 接入 -->
+  <UserControl.Styles>
+    <!-- 歌词当前行高亮,其余弱化(QQ 音乐播放页歌词形态) -->
+    <Style Selector="TextBlock.lyricline">
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="Opacity" Value="0.45" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,6" />
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Style>
+    <Style Selector="TextBlock.lyricline.current">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+    </Style>
+    <!-- 队列行移除按钮:常态半透明弱化,行悬停时提亮 -->
+    <Style Selector="arc|Button.qremove">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover arc|Button.qremove">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- 播放页:左(封面 | 歌词)+ 控制排,右(播放队列) -->
   <Border IsVisible="{Binding IsExpanded}" ZIndex="50"
           Background="{DynamicResource CViewSidebarFill}">
     <Grid RowDefinitions="Auto,*,Auto" Margin="18,10,18,14">
@@ -27,23 +52,49 @@
 
       <Grid Grid.Row="1" ColumnDefinitions="*,330" ColumnSpacing="24">
 
-        <!-- 左:当前曲目大卡(封面占位 M54d + 歌名歌手 + 控制排) -->
-        <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14">
-          <Border Width="220" Height="220" CornerRadius="14" ClipToBounds="True"
-                  Background="{DynamicResource CViewPanelFill}"
-                  BorderThickness="1" BorderBrush="{DynamicResource CViewHairline}">
-            <lucide:LucideIcon Kind="Disc3" Size="88" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Foreground="{DynamicResource CViewModeTv}" />
-          </Border>
-          <StackPanel HorizontalAlignment="Center" MaxWidth="420">
-            <TextBlock Text="{Binding CurrentItem.Title}" FontSize="18" FontWeight="SemiBold"
-                       TextAlignment="Center" TextTrimming="CharacterEllipsis"
-                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
-            <TextBlock Text="{Binding CurrentItem.Artist}" FontSize="13" Opacity="0.65" Margin="0,4,0,0"
-                       TextAlignment="Center" TextTrimming="CharacterEllipsis"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center" Margin="0,6,0,0">
+        <!-- 左:当前曲目(封面 | 歌词滚动)+ 控制排 -->
+        <Grid Grid.Column="0" RowDefinitions="*,Auto" RowSpacing="12">
+
+          <Grid Grid.Row="0" ColumnDefinitions="220,*" ColumnSpacing="24">
+            <Border Grid.Column="0" Width="220" Height="220" CornerRadius="14" ClipToBounds="True"
+                    VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Background="{DynamicResource CViewPanelFill}"
+                    BorderThickness="1" BorderBrush="{DynamicResource CViewHairline}">
+              <lucide:LucideIcon Kind="Disc3" Size="88" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource CViewModeTv}" />
+            </Border>
+
+            <Grid Grid.Column="1" RowDefinitions="Auto,*">
+              <StackPanel Grid.Row="0" MaxWidth="420" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding CurrentItem.Title}" FontSize="16" FontWeight="SemiBold"
+                           TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <TextBlock Text="{Binding CurrentItem.Artist}" FontSize="12" Opacity="0.65" Margin="0,3,0,0"
+                           TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              </StackPanel>
+
+              <!-- 歌词滚动(当前行居中);无歌词给占位提示 -->
+              <ScrollViewer Grid.Row="1" x:Name="LyricsScroller" Margin="0,10,0,0"
+                            HorizontalAlignment="Center" MaxWidth="460"
+                            VerticalScrollBarVisibility="Hidden">
+                <StackPanel Spacing="0" MinHeight="120">
+                  <ItemsControl ItemsSource="{Binding Session.LyricLines}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="shellvm:LyricLineViewModel">
+                        <TextBlock Classes="lyricline" Classes.current="{Binding IsCurrent}" Text="{Binding Text}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="lyricline"
+                             Text="{codewf:I18n Localization.CView_Music.Player.NoLyrics}"
+                             IsVisible="{Binding !Session.HasLyrics}" />
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </Grid>
+
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
             <arc:Button Content="⏮" Variant="Secondary"
                         Command="{Binding PreviousCommand}"
                         ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.Previous}" />
@@ -63,12 +114,9 @@
             <arc:Button Content="{Binding ModeGlyph}" Variant="Ghost"
                         Command="{Binding CycleModeCommand}" ToolTip.Tip="{Binding ModeTip}" />
           </StackPanel>
-          <TextBlock Text="{Binding Hint}" FontSize="12" Opacity="0.7" TextAlignment="Center"
-                     IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-        </StackPanel>
+        </Grid>
 
-        <!-- 右:播放队列(单击跳播;当前行高亮) -->
+        <!-- 右:播放队列(单击跳播;悬停行出移除钮;当前行即选中态) -->
         <Border Grid.Column="1" CornerRadius="12" ClipToBounds="True"
                 Background="{DynamicResource CViewPanelFill}"
                 BorderThickness="1" BorderBrush="{DynamicResource CViewHairline}">
@@ -80,8 +128,8 @@
                      SelectionMode="Single" Margin="6,0,6,8"
                      SelectionChanged="OnQueueSelectionChanged">
               <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:NowPlayingItem">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="4,2">
+                <DataTemplate x:DataType="vm:QueueRowViewModel">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="2,2">
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis"
@@ -90,9 +138,13 @@
                                  TextTrimming="CharacterEllipsis"
                                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Opacity="0.5" FontSize="10"
-                               Text="{Binding Kind}"
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Opacity="0.4" FontSize="10"
+                               Text="{Binding KindBadge}"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                    <arc:Button Grid.Column="2" Content="✕" Variant="Ghost" Size="Small"
+                                Classes.qremove="True"
+                                Command="{Binding RemoveCommand}"
+                                ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.RemoveFromQueue}" />
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -101,6 +153,10 @@
         </Border>
 
       </Grid>
+
+      <TextBlock Grid.Row="2" Text="{Binding Hint}" FontSize="12" Opacity="0.7" TextAlignment="Center"
+                 IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </Grid>
   </Border>
 

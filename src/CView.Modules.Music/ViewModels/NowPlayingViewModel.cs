@@ -36,6 +36,34 @@ public sealed record NowPlayingItem(
     public bool IsSeekable => Kind != NowPlayingKinds.Station;
 }
 
+/// <summary>播放队列行(包 NowPlayingItem;移除命令回调宿主按即时索引删)。</summary>
+public sealed partial class QueueRowViewModel : ObservableObject
+{
+    public QueueRowViewModel(NowPlayingItem item, Action<QueueRowViewModel> remove)
+    {
+        Item = item;
+        _remove = remove;
+    }
+
+    private readonly Action<QueueRowViewModel> _remove;
+
+    public NowPlayingItem Item { get; }
+
+    public string Title => Item.Title;
+    public string Artist => Item.Artist;
+
+    /// <summary>类型徽标:📻 电台 / 🌐 在线 / 🎵 本地。</summary>
+    public string KindBadge => Item.Kind switch
+    {
+        NowPlayingKinds.Station => "📻",
+        NowPlayingKinds.Online => "🌐",
+        _ => "🎵",
+    };
+
+    [RelayCommand]
+    private void Remove() => _remove(this);
+}
+
 /// <summary>播放模式:列表循环 / 单曲循环 / 随机(稳定键,进设置持久化)。</summary>
 public enum MusicPlayMode
 {
@@ -79,7 +107,7 @@ public partial class NowPlayingViewModel : ObservableObject
     }
 
     /// <summary>播放队列(顺序 = 播放顺序;随机模式下由洗牌序列决定游标)。</summary>
-    public ObservableCollection<NowPlayingItem> Queue { get; } = [];
+    public ObservableCollection<QueueRowViewModel> Queue { get; } = [];
 
     /// <summary>当前会话(进度/歌词/暂停等全部能力面;UI 直接绑定,换歌时整体替换)。</summary>
     [ObservableProperty]
@@ -109,7 +137,7 @@ public partial class NowPlayingViewModel : ObservableObject
 
     /// <summary>当前播放条目(封面/歌名/歌手显示用;无则 null)。</summary>
     public NowPlayingItem? CurrentItem =>
-        CurrentIndex >= 0 && CurrentIndex < Queue.Count ? Queue[CurrentIndex] : null;
+        CurrentIndex >= 0 && CurrentIndex < Queue.Count ? Queue[CurrentIndex].Item : null;
 
     /// <summary>模式徽标(🔁 列表循环 / 🔂 单曲循环 / 🔀 随机)。</summary>
     public string ModeGlyph => Mode switch
@@ -159,7 +187,7 @@ public partial class NowPlayingViewModel : ObservableObject
         Queue.Clear();
         foreach (var item in items)
         {
-            Queue.Add(item);
+            Queue.Add(new QueueRowViewModel(item, RemoveRow));
         }
 
         CurrentIndex = Math.Clamp(startIndex, 0, items.Count - 1);
@@ -172,8 +200,9 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         StopCurrent();
         Queue.Clear();
-        Queue.Add(new NowPlayingItem(player.Title, Kind: NowPlayingKinds.Station,
-            PlayTarget: player.Source.ToString()));
+        Queue.Add(new QueueRowViewModel(
+            new NowPlayingItem(player.Title, Kind: NowPlayingKinds.Station,
+                PlayTarget: player.Source.ToString()), RemoveRow));
         CurrentIndex = 0;
         _consecutiveFailures = 0;
         Hint = string.Empty;
@@ -201,6 +230,9 @@ public partial class NowPlayingViewModel : ObservableObject
         ShufflePosSync(index);
         await StartAtAsync(index, resetFailures: true);
     }
+
+    /// <summary>队列行移除回调(按即时索引删;删除当前之前的条目时游标前移)。</summary>
+    public void RemoveRow(QueueRowViewModel row) => RemoveAt(Queue.IndexOf(row));
 
     /// <summary>移除队列条目(当前播放条不可移)。</summary>
     public void RemoveAt(int index)
@@ -257,7 +289,7 @@ public partial class NowPlayingViewModel : ObservableObject
 
             CurrentIndex = index;
             OnPropertyChanged(nameof(CurrentItem));
-            var item = Queue[index];
+            var item = Queue[index].Item;
             StopCurrent();
             try
             {
