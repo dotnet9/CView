@@ -1163,15 +1163,61 @@ public partial class MusicViewModel : ObservableObject
         StatusLine = Tr.F(Lang.Status.PlayingFormat, _onlineItems[0].Title, _onlineItems[0].Artist);
     }
 
+    /// <summary>卡片墙悬停播放:整张专辑从头入队(QQ 音乐卡片浮层;封面缓存随条目带上)。</summary>
+    [RelayCommand]
+    private void PlayAlbum(AlbumCardViewModel? album)
+    {
+        if (album is not null)
+        {
+            PlayTracksNow(_db.GetTracksByAlbum(album.Key));
+        }
+    }
+
+    /// <summary>卡片墙悬停播放:整位歌手曲目入队。</summary>
+    [RelayCommand]
+    private void PlayArtist(ArtistCardViewModel? artist)
+    {
+        if (artist is not null)
+        {
+            PlayTracksNow(_db.GetTracksByArtist(artist.Name));
+        }
+    }
+
+    /// <summary>卡片墙悬停播放:整份歌单入队。</summary>
+    [RelayCommand]
+    private void PlayPlaylist(PlaylistCardViewModel? playlist)
+    {
+        if (playlist is not null)
+        {
+            PlayTracksNow(_db.GetPlaylistTracks(playlist.Id));
+        }
+    }
+
+    /// <summary>卡片播放公共管线:曲目集合转队列条目从头起播,首曲计一次播放。</summary>
+    private void PlayTracksNow(IReadOnlyList<MusicTrack> tracks)
+    {
+        if (tracks.Count == 0)
+        {
+            return;
+        }
+
+        var items = tracks.Select(t => new NowPlayingItem(t.Title, t.Artist, t.Album,
+            NowPlayingKinds.Local, FullPathOf(t.FilePath), CoverPath: NullIfEmpty(t.CoverPath))).ToList();
+        _db.BumpPlay(tracks[0].FilePath);
+        _ = _nowPlaying.PlayQueueAsync(items, 0);
+        StatusLine = Tr.F(Lang.Status.PlayingFormat, tracks[0].Title, tracks[0].Artist);
+    }
+
     /// <summary>曲库行 → 队列条目(PlayTarget 存完整路径,续播/落盘用它)。</summary>
     private NowPlayingItem TrackItem(MusicTrackRowViewModel row)
     {
-        var fullPath = Path.IsPathRooted(row.Track.FilePath)
-            ? row.Track.FilePath
-            : Path.Combine(_musicRoot, row.Track.FilePath);
         return new NowPlayingItem(row.Track.Title, row.Track.Artist, row.Track.Album,
-            NowPlayingKinds.Local, fullPath, CoverPath: NullIfEmpty(row.Track.CoverPath));
+            NowPlayingKinds.Local, FullPathOf(row.Track.FilePath), CoverPath: NullIfEmpty(row.Track.CoverPath));
     }
+
+    /// <summary>库内相对路径 → 完整路径(绝对路径原样)。</summary>
+    private string FullPathOf(string filePath) =>
+        Path.IsPathRooted(filePath) ? filePath : Path.Combine(_musicRoot, filePath);
 
     /// <summary>清理封面缓存孤儿:删掉不再被任何曲目引用的缓存文件(扫描后自动维护)。</summary>
     private void PruneOrphanCovers(string coverDir)

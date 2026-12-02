@@ -35,17 +35,33 @@ public partial class MusicView : UserControl
 
     private void OnAlbumClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: AlbumCardViewModel album } && Vm is { } vm)
+        // 芯片走 SelectCategoryCommand;此处理未用(保留以兼容后续右键扩展)。
+    }
+
+    /// <summary>专辑卡点击 → 进详情(Border 卡;悬停播放钮自己吃掉点击不会冒泡到这)。</summary>
+    private void OnAlbumCardReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
+    {
+        if (!e.Handled && sender is Border { DataContext: AlbumCardViewModel album } && Vm is { } vm)
         {
             _ = vm.OpenAlbumAsync(album);
         }
     }
 
-    private void OnArtistClicked(object? sender, RoutedEventArgs e)
+    /// <summary>歌手卡点击 → 进歌手曲目列表。</summary>
+    private void OnArtistCardReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
     {
-        if (sender is Button { DataContext: ArtistCardViewModel artist } && Vm is { } vm)
+        if (!e.Handled && sender is Border { DataContext: ArtistCardViewModel artist } && Vm is { } vm)
         {
             _ = vm.OpenArtistAsync(artist);
+        }
+    }
+
+    /// <summary>歌单卡点击 → 进详情。</summary>
+    private void OnPlaylistCardReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
+    {
+        if (!e.Handled && sender is Border { DataContext: MusicViewModel.PlaylistCardViewModel card } && Vm is { } vm)
+        {
+            _ = vm.OpenPlaylistAsync(card);
         }
     }
 
@@ -64,15 +80,6 @@ public partial class MusicView : UserControl
     }
 
     // —— 歌单(M55) ——
-
-    /// <summary>歌单卡点击 → 进详情。</summary>
-    private void OnPlaylistClicked(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: MusicViewModel.PlaylistCardViewModel card } && Vm is { } vm)
-        {
-            _ = vm.OpenPlaylistAsync(card);
-        }
-    }
 
     /// <summary>详情页「删除歌单」:二次确认后删(收录关系清理,音频文件不动)。</summary>
     private async void OnDeletePlaylistClicked(object? sender, RoutedEventArgs e)

@@ -62,6 +62,19 @@
       <Setter Property="CornerRadius" Value="999" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
+    <!-- 卡片墙:悬停微亮 + 封面右下浮现播放圆钮(QQ 音乐卡片浮层) -->
+    <Style Selector="Border.card">
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style Selector="Border.card:pointerover">
+      <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
+    </Style>
+    <Style Selector="arc|Button.cardplay">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.cardcover:pointerover arc|Button.cardplay">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
     <!-- 归组 Tab(QQ 音乐式文字 + accent 下划线):透明底无边框,未选中次级色,选中主文本色加粗 -->
     <Style Selector="arc|Button.tab">
       <Setter Property="Background" Value="Transparent" />
@@ -275,16 +288,25 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AlbumCardViewModel">
-                    <arc:Button Click="OnAlbumClicked" Width="170" Margin="6" Padding="12" Cursor="Hand"
-                            HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
+                    <Border Classes="card" Width="170" Margin="6" Padding="12" Cursor="Hand"
+                            PointerReleased="OnAlbumCardReleased">
                   <StackPanel Spacing="4">
-                    <Border Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left" ClipToBounds="True"
+                    <Border Classes="cardcover" Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left" ClipToBounds="True"
                             Background="{DynamicResource CViewPanelFill}">
                       <Panel>
                         <Image Source="{Binding CoverPath}" Width="146" Height="146" Stretch="UniformToFill" />
                         <lucide:LucideIcon Kind="Disc3" Size="56" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
                                            Foreground="{DynamicResource CViewModeTv}" />
+                        <arc:Button Classes="cardplay" Width="34" Height="34" Padding="0" CornerRadius="999"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,6"
+                                    Background="#CC1A1C22" BorderThickness="0"
+                                    Command="{Binding $parent[UserControl].DataContext.PlayAlbumCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.PlayAll}">
+                          <lucide:LucideIcon Kind="Play" Size="14" Foreground="White"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </arc:Button>
                       </Panel>
                     </Border>
                     <TextBlock Text="{Binding Album}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -294,7 +316,7 @@
                     <TextBlock Text="{Binding Summary}" FontSize="10.5" Opacity="0.6"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                   </StackPanel>
-                </arc:Button>
+                </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -312,20 +334,31 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ArtistCardViewModel">
-                <arc:Button Click="OnArtistClicked" Width="150" Margin="6" Padding="12" Cursor="Hand"
-                        HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
+                <Border Classes="card" Width="150" Margin="6" Padding="12" Cursor="Hand"
+                        PointerReleased="OnArtistCardReleased">
                   <StackPanel Spacing="4">
-                    <Border Width="126" Height="126" CornerRadius="63" HorizontalAlignment="Left"
+                    <Border Classes="cardcover" Width="126" Height="126" CornerRadius="63" HorizontalAlignment="Left"
                             Background="{DynamicResource CViewPanelFill}">
-                      <lucide:LucideIcon Kind="Mic2" Size="48" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Foreground="{DynamicResource CViewModeResource}" />
+                      <Panel>
+                        <lucide:LucideIcon Kind="Mic2" Size="48" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource CViewModeResource}" />
+                        <arc:Button Classes="cardplay" Width="34" Height="34" Padding="0" CornerRadius="999"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,6"
+                                    Background="#CC1A1C22" BorderThickness="0"
+                                    Command="{Binding $parent[UserControl].DataContext.PlayArtistCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.PlayAll}">
+                          <lucide:LucideIcon Kind="Play" Size="14" Foreground="White"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </arc:Button>
+                      </Panel>
                     </Border>
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{arc:ArcDesignTokenResource Foreground}" />
                     <TextBlock Text="{Binding Summary}" FontSize="10.5" Opacity="0.6"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                   </StackPanel>
-                </arc:Button>
+                </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -525,16 +558,25 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MusicViewModel+PlaylistCardViewModel">
-                <arc:Button Click="OnPlaylistClicked" Width="170" Margin="6" Padding="12" Cursor="Hand"
-                            HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0">
+                <Border Classes="card" Width="170" Margin="6" Padding="12" Cursor="Hand"
+                        PointerReleased="OnPlaylistCardReleased">
                   <StackPanel Spacing="4">
-                    <Border Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left" ClipToBounds="True"
+                    <Border Classes="cardcover" Width="146" Height="146" CornerRadius="10" HorizontalAlignment="Left" ClipToBounds="True"
                             Background="{DynamicResource CViewPanelFill}">
                       <Panel>
                         <Image Source="{Binding CoverPath}" Width="146" Height="146" Stretch="UniformToFill" />
                         <lucide:LucideIcon Kind="ListMusic" Size="56" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
                                            Foreground="{DynamicResource CViewModeTv}" />
+                        <arc:Button Classes="cardplay" Width="34" Height="34" Padding="0" CornerRadius="999"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,6"
+                                    Background="#CC1A1C22" BorderThickness="0"
+                                    Command="{Binding $parent[UserControl].DataContext.PlayPlaylistCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.PlayAll}">
+                          <lucide:LucideIcon Kind="Play" Size="14" Foreground="White"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </arc:Button>
                       </Panel>
                     </Border>
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -542,7 +584,7 @@
                     <TextBlock Text="{Binding TrackCount}" FontSize="11" Opacity="0.7"
                                Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
                   </StackPanel>
-                </arc:Button>
+                </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
