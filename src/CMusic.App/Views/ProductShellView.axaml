@@ -63,16 +63,7 @@
       </Grid>
     </Border>
 
-    <!-- AI 悬浮按钮:常驻右下角,点击展开助手浮窗 -->
-    <arc:Button Width="48" Height="48" HorizontalAlignment="Right"
-                VerticalAlignment="Bottom" Margin="0,0,20,20"
-                Command="{Binding OpenAiDockCommand}"
-                IsVisible="{Binding !IsAiDockOpen}"
-                ToolTip.Tip="AI 助手">
-      <lucide:LucideIcon Kind="Sparkles" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Foreground="White" />
-    </arc:Button>
-
+    <!-- AI 入口收敛到标题栏「问 AI」按钮:右下角悬浮按钮删除(QQ 音乐简约形态,用户反馈) -->
     <!-- AI 浮窗:右下角展开的助手对话卡片 -->
     <Border Grid.Column="1" Width="430" Height="640" HorizontalAlignment="Right" VerticalAlignment="Bottom"
             Margin="0,0,16,16" CornerRadius="14" BorderThickness="1"

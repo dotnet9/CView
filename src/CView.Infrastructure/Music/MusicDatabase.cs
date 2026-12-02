@@ -479,6 +479,19 @@ public sealed class MusicDatabase
         return ReadTracks(command);
     }
 
+    /// <summary>同 kind+url 重复源自愈(保留最早一条),返回清理数;开库播种前调用。</summary>
+    public int RemoveDuplicateSources()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                "DELETE FROM sources WHERE id NOT IN (SELECT MIN(id) FROM sources GROUP BY kind, url)";
+            return command.ExecuteNonQuery();
+        }
+    }
+
     // —— 搜索历史(app_kv 单行 JSON 数组;QQ 音乐式搜索历史,在线搜歌用) ——
 
     private const string SearchHistoryKey = "music.search_history";

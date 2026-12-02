@@ -276,6 +276,8 @@ public partial class MusicAppViewModel : ShellViewModel
             // 语言感知清单:radio-browser 等条目按界面语言取 nameByLang/urlByLang(中文界面播中文台)。
             // 逐条确保(同 kind+url 已在即跳过):清单升级随包触达存量安装,用户同址自加源天然幂等。
             var lang = IsChineseLanguage ? "zh" : "en";
+            // 播种前源自愈:同 kind+url 重复源合并保留最早(历史版本无查重入库的存量清理)。
+            music.PruneDuplicateSources();
             foreach (var source in sources.EnumerateArray())
             {
                 if (CView.Modules.Music.Sources.BuiltinSeedManifest.ToConfig(source, lang) is not { } config

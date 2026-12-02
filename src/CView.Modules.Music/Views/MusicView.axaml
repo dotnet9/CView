@@ -160,13 +160,14 @@
 
     <!-- 页头:常规大标题+计数 | 详情头图卡(专辑/歌手/歌单详情,QQ 音乐式) | 视图动作+重扫 -->
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="20,14,16,2">
-      <!-- 常规:大标题 + 裸数字计数 -->
+      <!-- 常规:大标题 + 裸数字计数(0 隐藏) -->
       <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
                   IsVisible="{Binding !IsContextHeader}">
         <TextBlock Text="{Binding PageTitle}" FontSize="22" FontWeight="Bold" MaxWidth="420"
                    TextTrimming="CharacterEllipsis"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <TextBlock Text="{Binding PageCount}" FontSize="12" Opacity="0.5" VerticalAlignment="Center" Margin="0,5,0,0"
+                   IsVisible="{Binding PageCountVisible}"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
       <!-- 详情头图卡:封面/占位 + 标题 + 元信息 -->
@@ -227,36 +228,31 @@
       </StackPanel>
     </Grid>
 
-    <!-- 归组 Tab 行:文字 + accent 下划线 | 搜索框右置 -->
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="14,4,16,4">
-      <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-        <StackPanel Orientation="Horizontal" Spacing="2">
-          <ItemsControl ItemsSource="{Binding CategoryChips}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="2" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:CategoryChipViewModel">
-                <arc:Button Classes="tab" Classes.tabcur="{Binding IsCurrent}" Padding="12,5"
-                            Command="{Binding $parent[UserControl].DataContext.SelectCategoryCommand}"
-                            CommandParameter="{Binding Key}">
-                  <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding Name}" />
-                    <Rectangle Height="2.5" RadiusX="2" RadiusY="2" Width="22" HorizontalAlignment="Center"
-                               Fill="{arc:ArcDesignTokenResource Accent}" IsVisible="{Binding IsCurrent}" />
-                  </StackPanel>
-                </arc:Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </ScrollViewer>
-      <arc:SearchField Grid.Column="1" Width="230" VerticalAlignment="Center"
-                       Placeholder="{codewf:I18n Localization.CView_Music.View.SearchPlaceholder}"
-                       Text="{Binding SearchText}" />
-    </Grid>
+    <!-- 归组 Tab 行:文字 + accent 下划线(本地搜索统一走标题栏居中搜索框,QQ 音乐式不重复) -->
+    <ScrollViewer Grid.Row="1" Margin="14,4,16,4" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <ItemsControl ItemsSource="{Binding CategoryChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CategoryChipViewModel">
+              <arc:Button Classes="tab" Classes.tabcur="{Binding IsCurrent}" Padding="12,5"
+                          Command="{Binding $parent[UserControl].DataContext.SelectCategoryCommand}"
+                          CommandParameter="{Binding Key}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Name}" />
+                  <Rectangle Height="2.5" RadiusX="2" RadiusY="2" Width="22" HorizontalAlignment="Center"
+                             Fill="{arc:ArcDesignTokenResource Accent}" IsVisible="{Binding IsCurrent}" />
+                </StackPanel>
+              </arc:Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
 
     <!-- 内容区:按组切换 -->
     <Grid Grid.Row="2">

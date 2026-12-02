@@ -80,6 +80,7 @@
         "FavOffFormat": "已取消收藏 {0} 首",
         "SourceUrlRequired": "先填源地址再添加。",
         "SourceAddedFormat": "已添加源「{0}」,拉到 {1} 个站点。",
+        "SourceExistsFormat": "源「{0}」已存在(同类型同地址),未重复添加。",
         "SourceAddedPullFailedFormat": "已添加源「{0}」;本次拉取失败(网络),下次重拉再试。",
         "PullDoneFormat": "重拉完成:新增 {0} 个站点。",
         "SourceRemovedFormat": "已删除源「{0}」(站点一并清理)。",

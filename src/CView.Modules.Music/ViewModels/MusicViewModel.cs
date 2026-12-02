@@ -864,7 +864,7 @@ public partial class MusicViewModel : ObservableObject
                 _ => Tr.R(Lang.Sidebar.LocalMusic),
             };
 
-    /// <summary>标题旁计数(QQ 音乐式裸数字;随重载广播)。</summary>
+    /// <summary>标题旁计数(QQ 音乐式裸数字;随重载广播)。0 不显示——QQ 音乐无「0」态。</summary>
     public string PageCount => Category switch
     {
         CategoryAlbums => Albums.Count.ToString(),
@@ -873,6 +873,9 @@ public partial class MusicViewModel : ObservableObject
         CategoryPlaylists => Playlists.Count.ToString(),
         _ => Tracks.Count.ToString(),
     };
+
+    /// <summary>计数徽标可见性(0 隐藏,页头不出现难看的「0」)。</summary>
+    public bool PageCountVisible => PageCount != "0";
 
     // —— 详情上下文头(QQ 音乐式:进专辑/歌手/歌单详情,页头让位给头图卡=大封面+标题+元信息) ——
 
@@ -906,6 +909,7 @@ public partial class MusicViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(PageTitle));
         OnPropertyChanged(nameof(PageCount));
+        OnPropertyChanged(nameof(PageCountVisible));
     }
 
     /// <summary>「全部电台」行选中态(未选任何源)。</summary>
@@ -977,6 +981,9 @@ public partial class MusicViewModel : ObservableObject
 
     /// <summary>库内是否已有音乐源(内置清单播种按此判断;Sources 是当前组 UI 集合,开库时恒空不可用)。</summary>
     public bool HasAnySource => _db.GetSources().Count > 0;
+
+    /// <summary>播种前源自愈:同 kind+url 重复源合并保留最早一条(历史版本无查重入库的存量清理)。</summary>
+    public int PruneDuplicateSources() => _db.RemoveDuplicateSources();
 
     /// <summary>是否已有同类型同地址的源(出厂清单幂等播种判据:同 kind+url 视为已在场)。</summary>
     public bool HasSource(string kind, string url) =>
@@ -1489,6 +1496,13 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>按完整配置加源并拉取(内置清单播种走此入口;kind 专属参数随 config 进库,取用时还原)。</summary>
     public async Task AddConfiguredSourceAsync(MusicSourceConfig config)
     {
+        if (HasSource(config.Kind, config.Url))
+        {
+            // 同类型同地址已在场:不重复入库(侧栏重复源即此因的存量,播种前自愈清理)。
+            StatusLine = Tr.F(Lang.Status.SourceExistsFormat, config.Name);
+            return;
+        }
+
         IsBusy = true;
         try
         {

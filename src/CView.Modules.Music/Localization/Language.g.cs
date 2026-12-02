@@ -95,6 +95,7 @@ public static class Language
         public const string Scanning = "Localization.CView_Music.Status.Scanning";
         public const string SourceAddedFormat = "Localization.CView_Music.Status.SourceAddedFormat";
         public const string SourceAddedPullFailedFormat = "Localization.CView_Music.Status.SourceAddedPullFailedFormat";
+        public const string SourceExistsFormat = "Localization.CView_Music.Status.SourceExistsFormat";
         public const string SourceRemovedFormat = "Localization.CView_Music.Status.SourceRemovedFormat";
         public const string SourceUrlInvalid = "Localization.CView_Music.Status.SourceUrlInvalid";
         public const string SourceUrlRequired = "Localization.CView_Music.Status.SourceUrlRequired";

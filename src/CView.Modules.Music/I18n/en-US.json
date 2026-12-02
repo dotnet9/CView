@@ -80,6 +80,7 @@
         "FavOffFormat": "Unfavorited {0} tracks",
         "SourceUrlRequired": "Enter a source URL first.",
         "SourceAddedFormat": "Source “{0}” added, pulled {1} stations.",
+        "SourceExistsFormat": "Source “{0}” already exists (same kind and URL); not added again.",
         "SourceAddedPullFailedFormat": "Source “{0}” added; pull failed (network) — retry with Re-pull later.",
         "PullDoneFormat": "Re-pull done: {0} stations added.",
         "SourceRemovedFormat": "Source “{0}” removed (stations cleaned up too).",

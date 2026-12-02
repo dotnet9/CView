@@ -10,17 +10,21 @@
           Width="1280" Height="820"
           WindowStartupLocation="CenterScreen">
 
-  <!-- ArcWindow 自绘标题栏:PerMonitorV2 清单 + NativeControlHost(电视页)依赖此宿主。 -->
+  <!-- ArcWindow 自绘标题栏:PerMonitorV2 清单 + NativeControlHost(电视页)依赖此宿主。
+       QQ 音乐式顶栏:居中搜索(本地曲库)+右侧问 AI,内容区不再放重复搜索框。 -->
   <ArcWindow.TitleBar>
-    <arc:TitleBar Title="{Binding Title}" >
+    <arc:TitleBar Title="{Binding Title}">
       <arc:TitleBar.Icon>
         <Image Source="/Assets/logo.png" />
       </arc:TitleBar.Icon>
-      <arc:TitleBar.RightContent>
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
-          <arc:Input Width="220" Height="28" PlaceholderText="搜索(回车) · 问 AI(右侧)"
+      <arc:TitleBar.CenterContent>
+        <arc:Input Width="380" Height="30"
+                   PlaceholderText="搜索本地曲库(回车)"
                    Text="{Binding TitleSearch}"
                    KeyDown="OnSearchKeyDown" />
+      </arc:TitleBar.CenterContent>
+      <arc:TitleBar.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
           <arc:Button Content="问 AI" Height="28" Click="OnAskAiClicked"
                   ToolTip.Tip="把这句话发给 AI 助手" />
         </StackPanel>
