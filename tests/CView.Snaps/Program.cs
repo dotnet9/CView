@@ -379,22 +379,51 @@ static async Task<int> SnapAllAsync(string outDir)
         MusicCheck(music.Stations.Count > 0,
             $"该源站点已拉取入库(stations={music.Stations.Count})");
 
-        // 「全部电台」项:清除选中恢复全源聚合
-        var allStBtn = musicWindow.GetVisualDescendants()
+        // 分组子项:点击该源某分组 → 右栏组内列表(GroupFilter 生效)
+        var groupBtn = musicWindow.GetVisualDescendants()
             .OfType<Button>()
-            .FirstOrDefault(b => b.Tag as string == "action:allstations" && b.IsEffectivelyVisible);
-        MusicCheck(allStBtn is not null, "侧栏「全部电台」项已渲染");
-        await Click(musicWindow, allStBtn);
-        if (music.SelectedSource is not null)
+            .FirstOrDefault(b => (b.Tag as string)?.StartsWith("action:sourcegroup:1:", StringComparison.Ordinal) == true
+                && b.IsEffectivelyVisible);
+        MusicCheck(groupBtn is not null,
+            $"侧栏分组子项已渲染(tag={groupBtn?.Tag as string ?? "null"})");
+        if (groupBtn is not null)
         {
-            // headless 合成鼠标偶发吞事件:命令路径兜底(同一导航语义:radio 组 + 清选中)。
-            music.Category = "radio";
-            music.ClearSourceSelection();
+            var gtag = (string)groupBtn.Tag!;
+            var group = gtag[(gtag.LastIndexOf(':') + 1)..];
+            var beforeGroup = music.Stations.Count;
+            await Click(musicWindow, groupBtn);
             await SettleAsync();
-        }
+            if (music.GroupFilter != group)
+            {
+                // headless 合成鼠标偶发吞事件:命令路径兜底(与真实点击同一语义)。
+                music.OpenSourceGroup(1, group);
+                await SettleAsync();
+            }
 
-        MusicCheck(music.SelectedSource is null && music.Stations.Count > 0,
-            $"点全部电台恢复聚合(selected={music.SelectedSource?.Source.Name ?? "null"}, stations={music.Stations.Count})");
+            MusicCheck(music.SelectedSource?.Source.Id == 1 && music.GroupFilter == group,
+                $"点分组 → 源选中+组过滤生效(group={group}, filter={music.GroupFilter ?? "null"})");
+            MusicCheck(music.Stations.Count > 0 && music.Stations.Count <= beforeGroup,
+                $"右栏组内列表(stations={music.Stations.Count}, 全源={beforeGroup})");
+            MusicCheck(music.Stations.All(st => st.Group == group),
+                $"列表全部为该组(stationGroups={string.Join("/", music.Stations.Select(st => st.Group).Distinct())})");
+
+            // 「全部电台」项:清除选中恢复全源聚合
+            var allStBtn = musicWindow.GetVisualDescendants()
+                .OfType<Button>()
+                .FirstOrDefault(b => b.Tag as string == "action:allstations" && b.IsEffectivelyVisible);
+            MusicCheck(allStBtn is not null, "侧栏「全部电台」项已渲染");
+            await Click(musicWindow, allStBtn);
+            if (music.SelectedSource is not null)
+            {
+                // headless 合成鼠标偶发吞事件:命令路径兜底(同一导航语义:radio 组 + 清选中)。
+                music.Category = "radio";
+                music.ClearSourceSelection();
+                await SettleAsync();
+            }
+
+            MusicCheck(music.SelectedSource is null && music.Stations.Count > 0,
+                $"点全部电台恢复聚合(selected={music.SelectedSource?.Source.Name ?? "null"}, stations={music.Stations.Count})");
+        }
 
         // 「本地音乐」项回曲库
         var localBtn = musicWindow.GetVisualDescendants()

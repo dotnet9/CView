@@ -65,12 +65,29 @@ public partial class MusicAppViewModel : ShellViewModel
             var sources = session.Music.GetSources();
             if (sources.Count > 0)
             {
+                var stations = session.Music.GetStations();
                 items.Add(new("", Tr.R(MusicLang.Sidebar.SourcesSection), "", isSection: true, accent: "CViewModeTv"));
                 items.Add(new("action:allstations", Tr.R(MusicLang.Sidebar.AllStations), "Radio", isSub: true));
                 foreach (var source in sources)
                 {
                     items.Add(new ShellNavItem($"action:source:{source.Id}", source.Name,
                         SourceIcon(source.Kind), isSub: true));
+
+                    // 树形:站点源下挂分组子项(该源站点按 grp 聚合,组数上限 40 防侧栏失控);搜歌源是叶子无分组。
+                    if (source.Kind is "m3u" or "radio-browser")
+                    {
+                        var groups = stations.Where(st => st.SourceId == source.Id)
+                            .GroupBy(st => string.IsNullOrWhiteSpace(st.Group) ? "未分组" : st.Group)
+                            .OrderByDescending(g => g.Count())
+                            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                            .Take(40)
+                            .Select(g => g.Key);
+                        foreach (var group in groups)
+                        {
+                            items.Add(new ShellNavItem($"action:sourcegroup:{source.Id}:{group}",
+                                group, "ListMusic", isSub: true));
+                        }
+                    }
                 }
 
                 items.Add(new("action:addsource", ShellTr.R(ShellLang.Sidebar.AddOnlineSource), "Plus", isSub: true));
@@ -104,6 +121,19 @@ public partial class MusicAppViewModel : ShellViewModel
             return;
         }
 
+        if (action.StartsWith("sourcegroup:", StringComparison.Ordinal))
+        {
+            // sourcegroup:{sourceId}:{group}:进电台组选中源并按组过滤右侧列表。
+            var body = action["sourcegroup:".Length..];
+            var sep = body.IndexOf(':');
+            if (sep > 0 && long.TryParse(body[..sep], out var sid))
+            {
+                _ = OpenMusicSourceGroupAsync(sid, body[(sep + 1)..]);
+            }
+
+            return;
+        }
+
         if (action.StartsWith("removesource:", StringComparison.Ordinal)
             && long.TryParse(action["removesource:".Length..], out var removeId))
         {
@@ -127,6 +157,14 @@ public partial class MusicAppViewModel : ShellViewModel
             m.ClearSourceSelection();
         }
 
+        await Task.CompletedTask;
+    }
+
+    /// <summary>侧栏分组点击:选中源并按组过滤(跨页先导航;组过滤在 VM 内待源选中后应用)。</summary>
+    private async Task OpenMusicSourceGroupAsync(long id, string group)
+    {
+        await NavigateToAsync("music");
+        MusicModule?.OpenSourceGroup(id, group);
         await Task.CompletedTask;
     }
 

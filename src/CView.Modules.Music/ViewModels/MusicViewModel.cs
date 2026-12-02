@@ -356,7 +356,7 @@ public partial class MusicViewModel : ObservableObject
 
     private long? _pendingSourceId;
 
-    /// <summary>侧栏在线源点击:直达该源资源(跨组先切电台组,重载后按 id 选中)。</summary>
+    /// <summary>侧栏在线源点击:直达该源资源(跨组先切电台组;点源本身=看该源全部,清组过滤)。</summary>
     public void OpenSourceById(long id)
     {
         if (Category != CategoryRadio)
@@ -367,6 +367,8 @@ public partial class MusicViewModel : ObservableObject
         }
 
         SelectSourceById(id);
+        GroupFilter = null;
+        _ = ReloadAsync();
     }
 
     private void SelectSourceById(long id)
@@ -378,8 +380,73 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
+    /// <summary>当前分组过滤(侧栏树点分组后生效;null = 该源全部站点)。</summary>
+    public string? GroupFilter
+    {
+        get => _groupFilter;
+        set
+        {
+            if (_groupFilter == value)
+            {
+                return;
+            }
+
+            _groupFilter = value;
+            OnPropertyChanged(nameof(GroupFilter));
+            OnPropertyChanged(nameof(RadioTitle));
+        }
+    }
+
+    private string? _groupFilter;
+
+    private long? _pendingGroupId;
+    private string? _pendingGroup;
+
+    /// <summary>侧栏树点分组:选中源 + 按组过滤右侧站点列表。</summary>
+    public void OpenSourceGroup(long id, string group)
+    {
+        // 语义:选中源 + 按组过滤右侧。SelectSource 内部会清 GroupFilter(换源默认看全部),
+        // 因此组过滤在选中之后应用;跨组进入时先落 radio 组并装行对象再选中。
+        if (Category != CategoryRadio)
+        {
+            _pendingSourceId = id;
+            _pendingGroupId = id;
+            _pendingGroup = group;
+            Category = CategoryRadio; // OnCategoryChanged 触发重载消费 pending。
+            return;
+        }
+
+        if (SelectedSource?.Source.Id != id)
+        {
+            SelectSourceById(id);
+        }
+
+        GroupFilter = group;
+        _ = ReloadAsync();
+
+    }
+
     /// <summary>「全部电台」行选中态(未选任何源)。</summary>
     public bool IsAllStationsSelected => SelectedSource is null;
+
+    /// <summary>右栏标题:全部电台 / 源名 / 源名 · 分组。</summary>
+    public string RadioTitle
+    {
+        get
+        {
+            var baseName = SelectedSource?.Source.Name;
+            if (string.IsNullOrEmpty(baseName))
+            {
+                return Tr.R(Lang.Sidebar.AllStations);
+            }
+
+            return GroupFilter is { } group ? $"{baseName} · {group}" : baseName;
+        }
+    }
+
+    [ObservableProperty]
+    public partial bool IsPlayingStation { get; set; }
+
 
     /// <summary>删除源行(确认通过后由视图层调用;站点随删)。</summary>
     public void RemoveSourceRow(MusicSourceRow row) => RemoveSource(row);
@@ -397,7 +464,8 @@ public partial class MusicViewModel : ObservableObject
     public bool IsSearchKindSource =>
         SelectedSource is not null && MusicSourceKinds.IsSearchKind(SelectedSource.Source.Kind);
 
-    private void SelectSourceCore(MusicSourceRow? value, bool reload = true)
+    private void SelectSourceCore(MusicSourceRow? value, bool reload = true,
+        bool clearGroupFilter = true)
     {
         if (ReferenceEquals(_selectedSource, value))
         {
@@ -405,6 +473,11 @@ public partial class MusicViewModel : ObservableObject
         }
 
         _selectedSource = value;
+        if (clearGroupFilter)
+        {
+            GroupFilter = null; // 换源默认看全部;行对象重建回指(reload:false)路径保留组过滤。
+        }
+
         OnlineSongs.Clear();
         _onlineItems.Clear();
         HasSearchedOnline = false;
@@ -567,6 +640,7 @@ public partial class MusicViewModel : ObservableObject
             case CategoryRadio:
                 foreach (var station in _db.GetStations()
                     .Where(s => (SelectedSource is null || s.SourceId == SelectedSource.Source.Id)
+                        && (GroupFilter is null || s.Group == GroupFilter)
                         && (search.Length == 0
                         || s.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
                         || s.Group.Contains(search, StringComparison.OrdinalIgnoreCase))))
@@ -584,18 +658,25 @@ public partial class MusicViewModel : ObservableObject
                 var selected = Sources.FirstOrDefault(s => s.Source.Id == _selectedSource?.Source.Id);
                 if (!ReferenceEquals(_selectedSource, selected))
                 {
-                    SelectSourceCore(selected, reload: false);
+                    // 行对象重建回指:仅刷新引用与高亮,组过滤保留(reload:false + 不清组)。
+                    SelectSourceCore(selected, reload: false, clearGroupFilter: false);
                 }
                 else
                 {
                     SyncSourceSelection();
                 }
 
-                // 侧栏在线源直达:重载完成后按 pending id 选中。
+                // 侧栏在线源直达:重载完成后按 pending id 选中(带组则同时应用过滤)。
                 if (_pendingSourceId is { } pid)
                 {
                     _pendingSourceId = null;
                     SelectSourceById(pid);
+                    if (_pendingGroupId == pid)
+                    {
+                        _pendingGroupId = null;
+                        GroupFilter = _pendingGroup; // 组过滤最后应用(SelectSourceById 会清,顺序敏感)。
+                        _ = ReloadAsync(); // 本次装载用的是设置前的过滤值:再装一次使组内列表生效。
+                    }
                 }
 
                 StatusLine = Tr.F(Lang.Status.RadioFormat, Stations.Count, Sources.Count);
