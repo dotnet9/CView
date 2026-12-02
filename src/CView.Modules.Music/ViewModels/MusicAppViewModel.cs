@@ -181,6 +181,8 @@ public partial class MusicAppViewModel : ShellViewModel
     protected override void ConstructModules()
     {
         var session = _session!;
+        // 旧音乐模块先退订进程内事件总线(总线持强引用,不退订会滞留上一库的模块)。
+        MusicModule?.DetachEventBus();
         NowPlaying = new NowPlayingViewModel(_playerFactory, _settings, session.Playback);
         MusicModule = new MusicViewModel(session.Music, session.PhotoRoot, _settings, NowPlaying);
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(

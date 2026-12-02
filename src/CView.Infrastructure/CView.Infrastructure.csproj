@@ -15,6 +15,9 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="ZXing.Net" />
     <PackageReference Include="TagLibSharp" />
+    <!-- 进程内缓存与事件总线(纯托管,AOT/跨平台安全) -->
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+    <PackageReference Include="CodeWF.Toolkit.EventBus" />
     <!-- MCP 服务端:与 Vex 同款官方 SDK,进程内 Kestrel 暴露助手工具(桌面共享框架引用) -->
   </ItemGroup>
 

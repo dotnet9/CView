@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using CView.Infrastructure.Messaging;
 using System.IO;
 using CView.Shell.ViewModels;
 using CView.Modules.Music.ViewModels;
@@ -19,6 +20,9 @@ public partial class ProductShellView : UserControl
     public ProductShellView()
     {
         InitializeComponent();
+
+        // 窗口标题跟播(QQ 音乐任务栏形态):经进程内事件总线订阅,本控件生命周期内一次性挂接。
+        InProcessEventBus.Instance.Subscribe<CView.Infrastructure.Music.NowPlayingChangedEvent>(OnNowPlayingChangedForTitle);
 
         Loaded += async (_, _) =>
         {
@@ -54,6 +58,7 @@ public partial class ProductShellView : UserControl
         {
             if (DataContext is MusicAppViewModel viewModel)
             {
+                _vm = viewModel;
                 // 播放器就绪收编进常驻播放条(QQ 音乐式),不再弹模态窗。
                 viewModel.PlayerReady += (_, player) => _ = viewModel.AdoptPlayerAsync(player);
                 viewModel.RequestWelcome += (_, _) => ShowWelcome();
@@ -68,6 +73,21 @@ public partial class ProductShellView : UserControl
                 HookDeskLyrics(viewModel);
             }
         };
+    }
+
+    private MusicAppViewModel? _vm;
+
+    /// <summary>标题跟播:有曲目显示「歌名 - 歌手 · 产品名」,无曲目回落产品名。</summary>
+    private void OnNowPlayingChangedForTitle(CView.Infrastructure.Music.NowPlayingChangedEvent e)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window)
+        {
+            return;
+        }
+
+        var baseTitle = _vm?.Title ?? "卡带";
+        var song = e.Artist is { Length: > 0 } artist ? $"{e.Title} - {artist}" : e.Title;
+        window.Title = string.IsNullOrWhiteSpace(song) ? baseTitle : $"{song} · {baseTitle}";
     }
 
     /// <summary>桌面歌词开关 ↔ 悬浮窗单例;移动端无独立窗口模型,不挂(布局专项处理)。</summary>

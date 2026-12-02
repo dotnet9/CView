@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
+using CView.Infrastructure.Caching;
+using CView.Infrastructure.Messaging;
+using CView.Infrastructure.Music;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Playback;
 using CView.Modules.Music.Sources;
@@ -213,6 +216,15 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CurrentItem));
         OnPropertyChanged(nameof(QualityBadge)); // 换歌联动来源/音质徽标(QQ 音乐式)。
+        PublishNowPlayingChanged();
+    }
+
+    /// <summary>经进程内事件总线广播当前播放变化:曲库行高亮、宿主窗口标题跟播各自订阅,互不引用。</summary>
+    private void PublishNowPlayingChanged()
+    {
+        var item = CurrentItem;
+        InProcessEventBus.Instance.Publish(new NowPlayingChangedEvent(
+            item?.Title, item?.Artist, item?.Kind ?? NowPlayingKinds.Local));
     }
 
     partial void OnModeChanged(MusicPlayMode value)
@@ -476,7 +488,14 @@ public partial class NowPlayingViewModel : ObservableObject
         var lyrics = item.LyricsText;
         try
         {
+            // 直链/歌词走进程内缓存:重播同一首不再打 pic/lyric 接口。
+            var songKey = MusicCacheKeys.CoverUrl(song.SourceId, song.SongId, song.PicId);
+            coverUrl ??= MemoryStore.Shared.Get<string>(songKey);
             coverUrl ??= await provider.FetchCoverUrlAsync(config, song, CancellationToken.None);
+            if (coverUrl is not null)
+            {
+                MemoryStore.Shared.Set(songKey, coverUrl);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException
             or MusicSourceException or TaskCanceledException)
@@ -485,7 +504,13 @@ public partial class NowPlayingViewModel : ObservableObject
 
         try
         {
+            var lyricKey = MusicCacheKeys.Lyric(song.SourceId, song.SongId, song.LyricId);
+            lyrics ??= MemoryStore.Shared.Get<string>(lyricKey);
             lyrics ??= await provider.FetchLyricAsync(config, song, CancellationToken.None);
+            if (lyrics is not null)
+            {
+                MemoryStore.Shared.Set(lyricKey, lyrics);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException
             or MusicSourceException or TaskCanceledException)

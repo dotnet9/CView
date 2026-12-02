@@ -33,6 +33,9 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
     <PackageVersion Include="SkiaSharp" Version="4.158.0" />
+    <!-- 基础设施:进程内缓存与事件总线(均纯托管、AOT/跨平台安全;事件总线为同作者 CodeWF.Toolkit) -->
+    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
+    <PackageVersion Include="CodeWF.Toolkit.EventBus" Version="1.1.10" />
     <!-- 单元测试:xunit.v3(Vex 同款:每工程一个 X.Tests,与源码同目录) -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />

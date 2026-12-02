@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Net.Http;
+using CView.Infrastructure.Caching;
 using CView.Infrastructure.Library;
+using CView.Infrastructure.Messaging;
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Sources;
 using CView.Infrastructure.Platform;
@@ -180,15 +182,15 @@ public partial class MusicViewModel : ObservableObject
         _nowPlaying = nowPlaying;
         MusicRoot = musicRoot;
         BuildCategoryChips();
-        // 播放中心换歌/连播时联动曲库行高亮。
-        _nowPlaying.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(NowPlayingViewModel.CurrentItem))
-            {
-                RefreshCurrentHighlight();
-            }
-        };
+        // 播放中心换歌/连播联动曲库行高亮:经进程内事件总线(发布方不感知消费方,QQ 音乐式联动)。
+        _onNowPlayingChanged = _ => RefreshCurrentHighlight();
+        InProcessEventBus.Instance.Subscribe(_onNowPlayingChanged);
     }
+
+    private readonly Action<CView.Infrastructure.Music.NowPlayingChangedEvent> _onNowPlayingChanged;
+
+    /// <summary>退订总线(库重建重建模块时调用;事件总线持强引用,不退订会滞留旧模块)。</summary>
+    public void DetachEventBus() => InProcessEventBus.Instance.Unsubscribe(_onNowPlayingChanged);
 
     /// <summary>音乐根目录(设置页展示)。</summary>
     public string MusicRoot { get; private set; }
@@ -310,29 +312,29 @@ public partial class MusicViewModel : ObservableObject
         try
         {
             var config = MusicSourceConfig.FromSource(SelectedSource.Source);
+            var cacheKey = MusicCacheKeys.Search(config.Kind, config.Url, keyword);
+
+            // 进程内缓存命中:换歌手来回切、重搜同词秒回(QQ 音乐式跟手感),不打骨架屏。
+            if (MemoryStore.Shared.Get<IReadOnlyList<OnlineSong>>(cacheKey) is { } cached)
+            {
+                FillOnlineResults(cached, config);
+                LeaveRecommendState();
+                HasSearchedOnline = true;
+                _db.AddSearchHistory(keyword);
+                StatusLine = Tr.F(Lang.Status.OnlineSearchDoneFormat, OnlineSongs.Count);
+                return;
+            }
+
             var songs = await provider.SearchAsync(config, keyword, CancellationToken.None);
             if (epoch != _searchEpoch)
             {
                 return; // 期间发起了更新的搜索:本次结果作废。
             }
 
-            OnlineSongs.Clear();
-            _onlineItems.Clear();
-            var rowIndex = 1;
-            foreach (var song in songs)
-            {
-                // 队列条目带 OnlineRef+config:起播时由播放中心解析直链(直链有时效)。
-                // 专辑随条目带上:播放页与队列展示看齐 QQ音乐(歌名/歌手/专辑)。
-                _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist, song.Album,
-                    Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
-                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline, FetchRowCoverAsync, rowIndex++));
-            }
-
+            MemoryStore.Shared.Set(cacheKey, songs);
+            FillOnlineResults(songs, config);
+            LeaveRecommendState();
             HasSearchedOnline = true;
-            _selectedRecommendKey = null; // 手动搜索离开推荐态:芯片全暗,列表以搜索词为准。
-            SyncRecommendChipSelection();
-            OnPropertyChanged(nameof(ShowOnlineEmpty));
-            OnPropertyChanged(nameof(ShowOnlineWelcome));
             _db.AddSearchHistory(keyword); // QQ 音乐式搜索历史:成功一次记一条。
             StatusLine = Tr.F(Lang.Status.OnlineSearchDoneFormat, OnlineSongs.Count);
         }
@@ -352,6 +354,31 @@ public partial class MusicViewModel : ObservableObject
                 IsBusy = false;
             }
         }
+    }
+
+    /// <summary>搜索结果落列表(手动搜索/推荐装载/缓存命中共用的唯一填充点)。</summary>
+    private void FillOnlineResults(IReadOnlyList<OnlineSong> songs, MusicSourceConfig config)
+    {
+        OnlineSongs.Clear();
+        _onlineItems.Clear();
+        var rowIndex = 1;
+        foreach (var song in songs)
+        {
+            // 队列条目带 OnlineRef+config:起播时由播放中心解析直链(直链有时效)。
+            // 专辑随条目带上:播放页与队列展示看齐 QQ音乐(歌名/歌手/专辑)。
+            _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist, song.Album,
+                Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
+            OnlineSongs.Add(new OnlineSongRow(song, PlayOnline, FetchRowCoverAsync, rowIndex++));
+        }
+    }
+
+    /// <summary>离开推荐态:芯片全暗,列表以搜索词为准(手动搜索专用语义)。</summary>
+    private void LeaveRecommendState()
+    {
+        _selectedRecommendKey = null;
+        SyncRecommendChipSelection();
+        OnPropertyChanged(nameof(ShowOnlineEmpty));
+        OnPropertyChanged(nameof(ShowOnlineWelcome));
     }
 
     /// <summary>点播在线歌:搜索结果整列入队(该行起播);地址解析与连播由播放中心负责。</summary>
@@ -503,13 +530,28 @@ public partial class MusicViewModel : ObservableObject
                 await CoverGate.WaitAsync();
                 try
                 {
-                    var url = await _coverResolver!(Song, CancellationToken.None);
+                    // 直链与字节都走进程内缓存:同一首歌不重复请求 pic 接口、不重复下载图片。
+                    var songKey = MusicCacheKeys.CoverUrl(Song.SourceId, Song.SongId, Song.PicId);
+                    var url = MemoryStore.Shared.Get<string>(songKey);
                     if (string.IsNullOrWhiteSpace(url))
                     {
-                        return;
+                        url = await _coverResolver!(Song, CancellationToken.None);
+                        if (string.IsNullOrWhiteSpace(url))
+                        {
+                            return;
+                        }
+
+                        MemoryStore.Shared.Set(songKey, url);
                     }
 
-                    var bytes = await CoverHttp.GetByteArrayAsync(url, CancellationToken.None);
+                    var bytesKey = MusicCacheKeys.CoverBytes(url);
+                    var bytes = MemoryStore.Shared.Get<byte[]>(bytesKey);
+                    if (bytes is null)
+                    {
+                        bytes = await CoverHttp.GetByteArrayAsync(url, CancellationToken.None);
+                        MemoryStore.Shared.Set(bytesKey, bytes);
+                    }
+
                     var bitmap = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(bytes));
                     Avalonia.Threading.Dispatcher.UIThread.Post(() => CoverImage = bitmap);
                 }
@@ -722,22 +764,27 @@ public partial class MusicViewModel : ObservableObject
         IsBusy = true;
         try
         {
+            var cacheKey = MusicCacheKeys.Search(config.Kind, config.Url, artist);
+
+            // 缓存命中直接落列表(不打骨架屏)。
+            if (MemoryStore.Shared.Get<IReadOnlyList<OnlineSong>>(cacheKey) is { } cached)
+            {
+                FillOnlineResults(cached, config);
+                HasSearchedOnline = cached.Count > 0;
+                OnPropertyChanged(nameof(ShowOnlineEmpty));
+                OnPropertyChanged(nameof(ShowOnlineWelcome));
+                SyncRecommendChipSelection();
+                return;
+            }
+
             var songs = await provider.SearchAsync(config, artist, CancellationToken.None);
             if (epoch != _searchEpoch)
             {
                 return; // 期间用户已手动搜索或换歌手:本次推荐结果作废。
             }
 
-            OnlineSongs.Clear();
-            _onlineItems.Clear();
-            var rowIndex = 1;
-            foreach (var song in songs)
-            {
-                _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist, song.Album,
-                    Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
-                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline, FetchRowCoverAsync, rowIndex++));
-            }
-
+            MemoryStore.Shared.Set(cacheKey, songs);
+            FillOnlineResults(songs, config);
             HasSearchedOnline = songs.Count > 0;
             OnPropertyChanged(nameof(ShowOnlineEmpty));
             OnPropertyChanged(nameof(ShowOnlineWelcome));
