@@ -25,7 +25,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*,Auto">
+  <Grid RowDefinitions="Auto,*">
 
     <!-- 工具行:归组芯片 + 搜索 + 重扫 -->
     <Border Grid.Row="0" Height="46" Padding="10,0"
@@ -312,23 +312,6 @@
                  IsVisible="{Binding IsEmpty}" />
 
     </Grid>
-
-    <!-- 播放条:当前曲目 + 上下曲 -->
-    <Border Grid.Row="2" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CViewHairline}"
-            IsVisible="{Binding HasCurrent}">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-        <lucide:LucideIcon Grid.Column="0" Kind="Music2" Size="18" VerticalAlignment="Center"
-                           Foreground="{DynamicResource CViewModeTv}" />
-        <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                   Foreground="{arc:ArcDesignTokenResource Foreground}">
-          <Run Text="{Binding Current.Title, Mode=OneWay}" FontWeight="SemiBold" />
-          <Run Text=" · " />
-          <Run Text="{Binding Current.Artist, Mode=OneWay}" />
-        </TextBlock>
-        <arc:Button Grid.Column="2" Content="⏮" Variant="Ghost" Command="{Binding PreviousCommand}" />
-        <arc:Button Grid.Column="3" Content="⏭" Variant="Ghost" Command="{Binding NextCommand}" />
-      </Grid>
-    </Border>
 
   </Grid>
 

@@ -25,6 +25,9 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>音乐模块(开库后创建)。</summary>
     public MusicViewModel? MusicModule { get; private set; }
 
+    /// <summary>播放中心(开库后创建;常驻播放条/播放页/队列的数据面)。</summary>
+    public NowPlayingViewModel? NowPlaying { get; private set; }
+
     /// <summary>AI 助手模块(开库后创建,工具面 = 音乐)。</summary>
     public override AiViewModel? AiModule { get; set; }
 
@@ -51,12 +54,12 @@ public partial class MusicAppViewModel : ShellViewModel
         ..base.BuildNavItems(),
     ];
 
-    /// <summary>模块随库重建:音乐库 + AI(工具面 = 音乐)。</summary>
+    /// <summary>模块随库重建:播放中心 + 音乐库 + AI(工具面 = 音乐)。</summary>
     protected override void ConstructModules()
     {
         var session = _session!;
-        MusicModule = new MusicViewModel(
-            session.Music, session.PhotoRoot, _settings, PlayFile, (name, url) => PlayLiveTv(name, url));
+        NowPlaying = new NowPlayingViewModel(_playerFactory, _settings, session.Playback);
+        MusicModule = new MusicViewModel(session.Music, session.PhotoRoot, _settings, NowPlaying);
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             session.Store, session.PhotoRoot, progress: session.Playback,
             playFile: PlayFile, music: session.Music);
@@ -64,7 +67,12 @@ public partial class MusicAppViewModel : ShellViewModel
         AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
         OnPropertyChanged(nameof(MusicModule));
         OnPropertyChanged(nameof(AiModule));
+        OnPropertyChanged(nameof(NowPlaying));
     }
+
+    /// <summary>收编 PlayerReady 旧路径(AI 工具播歌/电台直开)进常驻播放条,不再弹模态窗。</summary>
+    public Task AdoptPlayerAsync(PlayerViewModel player) =>
+        NowPlaying?.AdoptAsync(player) ?? Task.CompletedTask;
 
     /// <summary>标题栏功能搜索:落到曲库关键词。</summary>
     public override async Task RouteSearchAsync(string query)

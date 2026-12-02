@@ -21,14 +21,12 @@ public partial class PlayerWindow : Window
     private readonly PlayerViewModel _vm;
     private readonly DispatcherTimer _ticker;
     private IPlaybackSession? _hooked;
-    private long _resumePendingMs;
 
     public PlayerWindow(PlayerViewModel viewModel)
     {
         InitializeComponent();
         _vm = viewModel;
         DataContext = viewModel;
-        _resumePendingMs = _vm.ResumeMs;
 
         // 先把会话绑到视频宿主,再起播,确保视频输出落在窗口内。
         HookSession(_vm.Session);
@@ -70,8 +68,8 @@ public partial class PlayerWindow : Window
         _ticker = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background,
             (_, _) =>
             {
+                // 续播时机/进度回填/自动连播/歌词推进都在 VM 内处理。
                 _vm.RefreshFromPlayer();
-                TryResume();
                 if (_vm.Session.IsPlaying && _vm.Session.LengthMs > 0)
                 {
                     _vm.Persist?.Invoke(_vm.Session.TimeMs, _vm.Session.LengthMs);
@@ -152,7 +150,6 @@ public partial class PlayerWindow : Window
             // 播放中途的失败只记日志,不打断。
             if (_vm.Session is ArcPlaybackSession && _vm.CanFallbackToVlc && _vm.Session.TimeMs < 2000)
             {
-                _resumePendingMs = Math.Max(_resumePendingMs, _vm.Session.TimeMs);
                 _vm.ReplaceSessionWithVlc();
                 return;
             }
@@ -268,16 +265,6 @@ public partial class PlayerWindow : Window
             Width = _savedWidth;
             Height = _savedHeight;
             WindowState = _savedState;
-        }
-    }
-
-    /// <summary>续播:时长就绪(可 Seek)后跳一次,过早 Seek 会被解码器吞掉。</summary>
-    private void TryResume()
-    {
-        if (_resumePendingMs > 0 && _vm.Session.LengthMs > 0)
-        {
-            _vm.Session.TimeMs = _resumePendingMs;
-            _resumePendingMs = 0;
         }
     }
 

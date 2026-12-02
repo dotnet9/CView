@@ -1,4 +1,5 @@
 using CView.Infrastructure.Music;
+using CView.Infrastructure.Playback;
 using CView.Infrastructure.Platform;
 using CView.Modules.Music.ViewModels;
 
@@ -10,7 +11,9 @@ namespace CView.Modules.Music.Tests;
 public sealed class MusicViewModelSourceTests : IDisposable
 {
     private readonly string _dir;
+    private readonly string _settingsPath;
     private readonly MusicDatabase _db;
+    private readonly PlaybackProgressStore _playback;
     private readonly MusicViewModel _vm;
 
     public MusicViewModelSourceTests()
@@ -18,9 +21,11 @@ public sealed class MusicViewModelSourceTests : IDisposable
         _dir = Path.Combine(Path.GetTempPath(), $"cview-musicvm-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_dir);
         _db = new MusicDatabase(Path.Combine(_dir, "library.db"));
-        _vm = new MusicViewModel(
-            _db, _dir, new SettingsStore(Path.Combine(_dir, "settings.json")),
-            playFile: (_, _) => { }, playLive: (_, _) => { });
+        _playback = new PlaybackProgressStore(Path.Combine(_dir, "playback.db"));
+        _settingsPath = Path.Combine(_dir, "settings.json");
+        var nowPlaying = new NowPlayingViewModel((() => null!),
+            new SettingsStore(_settingsPath), _playback);
+        _vm = new MusicViewModel(_db, _dir, new SettingsStore(_settingsPath), nowPlaying);
     }
 
     public void Dispose()

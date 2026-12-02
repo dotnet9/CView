@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:vm="using:CView.Modules.Music.ViewModels"
+               xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+               xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+               xmlns:codewf="https://codewf.com"
+               x:Class="CView.Modules.Music.Views.NowPlayingPanel"
+               x:DataType="vm:NowPlayingViewModel">
+
+  <!-- 播放页(M54a 基础版):大封面 + 控制排 | 播放队列;歌词滚动区 M54b 接入 -->
+  <Border IsVisible="{Binding IsExpanded}" ZIndex="50"
+          Background="{DynamicResource CViewSidebarFill}">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="18,10,18,14">
+
+      <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,2,0,10">
+        <arc:Button DockPanel.Dock="Right" Content="⌄" Variant="Ghost"
+                    Command="{Binding CollapseCommand}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.CollapsePlayer}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <lucide:LucideIcon Kind="Music2" Size="16" VerticalAlignment="Center"
+                             Foreground="{DynamicResource CViewModeTv}" />
+          <TextBlock Text="{codewf:I18n Localization.CView_Music.Player.QueueTitle}" FontWeight="SemiBold"
+                     VerticalAlignment="Center"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        </StackPanel>
+      </DockPanel>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,330" ColumnSpacing="24">
+
+        <!-- 左:当前曲目大卡(封面占位 M54d + 歌名歌手 + 控制排) -->
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14">
+          <Border Width="220" Height="220" CornerRadius="14" ClipToBounds="True"
+                  Background="{DynamicResource CViewPanelFill}"
+                  BorderThickness="1" BorderBrush="{DynamicResource CViewHairline}">
+            <lucide:LucideIcon Kind="Disc3" Size="88" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{DynamicResource CViewModeTv}" />
+          </Border>
+          <StackPanel HorizontalAlignment="Center" MaxWidth="420">
+            <TextBlock Text="{Binding CurrentItem.Title}" FontSize="18" FontWeight="SemiBold"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <TextBlock Text="{Binding CurrentItem.Artist}" FontSize="13" Opacity="0.65" Margin="0,4,0,0"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center" Margin="0,6,0,0">
+            <arc:Button Content="⏮" Variant="Secondary"
+                        Command="{Binding PreviousCommand}"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.Previous}" />
+            <StackPanel>
+              <arc:Button Content="▶" Variant="Primary" Width="52" Height="36"
+                          Command="{Binding ToggleCommand}"
+                          IsVisible="{Binding !Session.IsPlaying}"
+                          ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayPause}" />
+              <arc:Button Content="⏸" Variant="Primary" Width="52" Height="36"
+                          Command="{Binding ToggleCommand}"
+                          IsVisible="{Binding Session.IsPlaying}"
+                          ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayPause}" />
+            </StackPanel>
+            <arc:Button Content="⏭" Variant="Secondary"
+                        Command="{Binding NextCommand}"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.Next}" />
+            <arc:Button Content="{Binding ModeGlyph}" Variant="Ghost"
+                        Command="{Binding CycleModeCommand}" ToolTip.Tip="{Binding ModeTip}" />
+          </StackPanel>
+          <TextBlock Text="{Binding Hint}" FontSize="12" Opacity="0.7" TextAlignment="Center"
+                     IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </StackPanel>
+
+        <!-- 右:播放队列(单击跳播;当前行高亮) -->
+        <Border Grid.Column="1" CornerRadius="12" ClipToBounds="True"
+                Background="{DynamicResource CViewPanelFill}"
+                BorderThickness="1" BorderBrush="{DynamicResource CViewHairline}">
+          <Grid RowDefinitions="Auto,*">
+            <TextBlock Grid.Row="0" Margin="12,10,12,6" FontSize="12" FontWeight="SemiBold" Opacity="0.7"
+                       Text="{codewf:I18n Localization.CView_Music.Player.QueueTitle}"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+            <ListBox Grid.Row="1" x:Name="QueueList" ItemsSource="{Binding Queue}"
+                     SelectionMode="Single" Margin="6,0,6,8"
+                     SelectionChanged="OnQueueSelectionChanged">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:NowPlayingItem">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="4,2">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                 TextTrimming="CharacterEllipsis"
+                                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                      <TextBlock Text="{Binding Artist}" FontSize="10.5" Opacity="0.6"
+                                 TextTrimming="CharacterEllipsis"
+                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Opacity="0.5" FontSize="10"
+                               Text="{Binding Kind}"
+                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+
+      </Grid>
+    </Grid>
+  </Border>
+
+</UserControl>

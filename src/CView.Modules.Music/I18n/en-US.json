@@ -69,6 +69,24 @@
         "SourceUrlInvalid": "Invalid source URL: use a full http(s):// address.",
         "RemoveSourceTitle": "Remove Music Source",
         "RemoveSourceConfirmFormat": "Remove source “{0}”? Its pulled stations will be cleaned up too. This cannot be undone."
+      },
+      "Player": {
+        "ModeLoop": "Loop queue",
+        "ModeOneLoop": "Repeat one",
+        "ModeShuffle": "Shuffle",
+        "PlayFailedFormat": "Playback failed, skipped: “{0}”",
+        "QueueTitle": "Play queue",
+        "QueueEmpty": "Queue is empty: play a song to start",
+        "NoLyrics": "No lyrics",
+        "ExpandPlayer": "Expand player",
+        "CollapsePlayer": "Collapse player",
+        "Previous": "Previous",
+        "Next": "Next",
+        "PlayPause": "Play/Pause",
+        "VolumeTip": "Volume",
+        "MuteTip": "Mute",
+        "RemoveFromQueue": "Remove from queue",
+        "PlayNow": "Play now"
       }
     }
   }

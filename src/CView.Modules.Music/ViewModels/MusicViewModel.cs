@@ -153,21 +153,27 @@ public partial class MusicViewModel : ObservableObject
     public const string CategoryMostPlayed = "most-played";
 
     private readonly MusicDatabase _db;
-    private readonly Action<string, string> _playFile;
-    private readonly Action<string, string> _playLive;
+    private readonly NowPlayingViewModel _nowPlaying;
     private readonly string _musicRoot;
     private readonly SettingsStore _settings;
 
     public MusicViewModel(MusicDatabase db, string musicRoot, SettingsStore settings,
-        Action<string, string> playFile, Action<string, string> playLive)
+        NowPlayingViewModel nowPlaying)
     {
         _db = db;
         _musicRoot = musicRoot;
         _settings = settings;
-        _playFile = playFile;
-        _playLive = playLive;
+        _nowPlaying = nowPlaying;
         MusicRoot = musicRoot;
         BuildCategoryChips();
+        // 播放中心换歌/连播时联动曲库行高亮。
+        _nowPlaying.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(NowPlayingViewModel.CurrentItem))
+            {
+                RefreshCurrentHighlight();
+            }
+        };
     }
 
     /// <summary>音乐根目录(设置页展示)。</summary>
@@ -184,13 +190,6 @@ public partial class MusicViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
-
-    /// <summary>当前播放曲目(播放条展示;null = 没在播本地曲目)。</summary>
-    [ObservableProperty]
-    public partial MusicTrackRowViewModel? Current { get; set; }
-
-    /// <summary>播放条显隐(有当前曲目才显示)。</summary>
-    public bool HasCurrent => Current is not null;
 
     // —— 分组视图显隐 ——
 
@@ -212,8 +211,6 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>曲库空态(全部组且无曲目)。</summary>
     public bool IsEmpty => Category is CategoryAll or CategoryFavorites && Tracks.Count == 0;
 
-    partial void OnCurrentChanged(MusicTrackRowViewModel? value) => OnPropertyChanged(nameof(HasCurrent));
-
     public ObservableCollection<MusicTrackRowViewModel> Tracks { get; } = [];
     public ObservableCollection<AlbumCardViewModel> Albums { get; } = [];
     public ObservableCollection<ArtistCardViewModel> Artists { get; } = [];
@@ -222,6 +219,9 @@ public partial class MusicViewModel : ObservableObject
 
     /// <summary>在线搜歌结果(选中 GD/自建API 源时,搜索框搜歌)。</summary>
     public ObservableCollection<OnlineSongRow> OnlineSongs { get; } = [];
+
+    /// <summary>在线结果对应的队列条目(与 OnlineSongs 同序;点播/连播共用)。</summary>
+    private readonly List<NowPlayingItem> _onlineItems = [];
 
     /// <summary>在线搜歌独立搜索词(与曲库/站点过滤的 SearchText 分开,互不污染)。</summary>
     [ObservableProperty]
@@ -271,9 +271,13 @@ public partial class MusicViewModel : ObservableObject
             var config = MusicSourceConfig.FromSource(SelectedSource.Source);
             var songs = await provider.SearchAsync(config, keyword, CancellationToken.None);
             OnlineSongs.Clear();
+            _onlineItems.Clear();
             foreach (var song in songs)
             {
-                OnlineSongs.Add(new OnlineSongRow(song, row => ResolveAndPlayOnline(row.Song)));
+                // 队列条目带 OnlineRef+config:起播时由播放中心解析直链(直链有时效)。
+                _onlineItems.Add(new NowPlayingItem(song.Name, song.Artist,
+                    Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config));
+                OnlineSongs.Add(new OnlineSongRow(song, PlayOnline));
             }
 
             HasSearchedOnline = true;
@@ -292,38 +296,18 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
-    /// <summary>解析在线歌曲播放地址并起播(经 _playLive 主管线;解析期占 IsBusy 防双击)。</summary>
-    private async Task ResolveAndPlayOnline(OnlineSong song)
+    /// <summary>点播在线歌:搜索结果整列入队(该行起播);地址解析与连播由播放中心负责。</summary>
+    private Task PlayOnline(OnlineSongRow row)
     {
-        var source = SelectedSource;
-        if (source is null || IsBusy)
+        var index = OnlineSongs.IndexOf(row);
+        if (index < 0 || index >= _onlineItems.Count)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var provider = MusicSourceProviders.Resolve(source.Source.Kind);
-        if (provider is null)
-        {
-            return;
-        }
-
-        IsBusy = true;
-        try
-        {
-            var config = MusicSourceConfig.FromSource(source.Source);
-            var url = await provider.ResolvePlayUrlAsync(config, song, CancellationToken.None);
-            _playLive(song.Name, url);
-            StatusLine = Tr.F(Lang.Status.PlayingFormat, song.Name, song.Artist);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
-            or MusicSourceException or TaskCanceledException)
-        {
-            StatusLine = Tr.F(Lang.Status.OnlinePlayFailedFormat, ex.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        _ = _nowPlaying.PlayQueueAsync(_onlineItems, index);
+        StatusLine = Tr.F(Lang.Status.PlayingFormat, row.Name, row.Artist);
+        return Task.CompletedTask;
     }
 
     /// <summary>在线歌曲行(搜索结果一条)。</summary>
@@ -367,6 +351,7 @@ public partial class MusicViewModel : ObservableObject
 
         _selectedSource = value;
         OnlineSongs.Clear();
+        _onlineItems.Clear();
         HasSearchedOnline = false;
         OnPropertyChanged(nameof(SelectedSource));
         OnPropertyChanged(nameof(IsSearchKindSource));
@@ -572,7 +557,12 @@ public partial class MusicViewModel : ObservableObject
     }
 
     private MusicStationRowViewModel StationRow(MusicStation station) =>
-        new(station, r => _playLive(r.Station.Name, r.Station.Url),
+        new(station, r =>
+        {
+            _ = _nowPlaying.PlayQueueAsync(
+                [new NowPlayingItem(r.Station.Name, Kind: NowPlayingKinds.Station, PlayTarget: r.Station.Url)], 0);
+            StatusLine = Tr.F(Lang.Status.PlayingFormat, r.Station.Name, r.Station.Group);
+        },
             r =>
             {
                 var now = _db.SetStationFavorite(r.Station.Id, !r.Station.Favorite);
@@ -581,49 +571,34 @@ public partial class MusicViewModel : ObservableObject
                 return now;
             });
 
-    /// <summary>播一首曲目:经外壳播放管线(PlayerWindow 带进度/音轨)。</summary>
+    /// <summary>播一首曲目:当前视图整列入队(该行起播),连播走播放中心。</summary>
     private void PlayTrack(MusicTrackRowViewModel row)
     {
         _db.BumpPlay(row.Track.FilePath);
-        Current = row;
         RefreshCurrentHighlight();
-        var fullPath = Path.IsPathRooted(row.Track.FilePath)
-            ? row.Track.FilePath
-            : Path.Combine(_musicRoot, row.Track.FilePath);
-        _playFile(row.Track.Title, fullPath);
+        var start = Tracks.IndexOf(row);
+        _ = _nowPlaying.PlayQueueAsync(Tracks.Select(TrackItem).ToList(), Math.Max(0, start));
         StatusLine = Tr.F(Lang.Status.PlayingFormat, row.Track.Title, row.Track.Artist);
     }
 
-    /// <summary>播放上一首/下一首(当前视图列表内循环)。</summary>
-    [RelayCommand]
-    private void Next()
+    /// <summary>曲库行 → 队列条目(PlayTarget 存完整路径,续播/落盘用它)。</summary>
+    private NowPlayingItem TrackItem(MusicTrackRowViewModel row)
     {
-        if (Tracks.Count == 0)
-        {
-            return;
-        }
-
-        var index = Current is null ? -1 : Tracks.IndexOf(Tracks.FirstOrDefault(t => t.Track.FilePath == Current.Track.FilePath)!);
-        PlayTrack(Tracks[(index + 1) % Tracks.Count]);
+        var fullPath = Path.IsPathRooted(row.Track.FilePath)
+            ? row.Track.FilePath
+            : Path.Combine(_musicRoot, row.Track.FilePath);
+        return new NowPlayingItem(row.Track.Title, row.Track.Artist, row.Track.Album,
+            NowPlayingKinds.Local, fullPath);
     }
 
-    [RelayCommand]
-    private void Previous()
-    {
-        if (Tracks.Count == 0)
-        {
-            return;
-        }
-
-        var index = Current is null ? 0 : Tracks.IndexOf(Tracks.FirstOrDefault(t => t.Track.FilePath == Current.Track.FilePath)!);
-        PlayTrack(Tracks[(index - 1 + Tracks.Count) % Tracks.Count]);
-    }
-
+    /// <summary>连播换歌/手动切歌时联动曲库行高亮(按播放中心当前条目)。</summary>
     private void RefreshCurrentHighlight()
     {
+        var current = _nowPlaying.CurrentItem;
         foreach (var row in Tracks)
         {
-            row.IsCurrent = Current is not null && row.Track.FilePath == Current.Track.FilePath;
+            row.IsCurrent = current is { Kind: NowPlayingKinds.Local }
+                && row.Track.FilePath == current.PlayTarget;
         }
     }
 
@@ -793,7 +768,6 @@ public partial class MusicViewModel : ObservableObject
     {
         MusicRoot = musicRoot;
         OnPropertyChanged(nameof(MusicRoot));
-        Current = null;
         _ = ReloadAsync();
     }
 }

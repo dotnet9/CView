@@ -39,22 +39,13 @@ public partial class ProductShellView : UserControl
 
         DataContextChanged += (_, _) =>
         {
-            if (DataContext is ShellViewModel viewModel)
+            if (DataContext is MusicAppViewModel viewModel)
             {
-                viewModel.PlayerReady += (_, player) => _ = AppDialogs.ShowModalAsync(this, new PlayerWindow(player))
-                    .ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(
-                        () => OnPlayerClosed(viewModel)));
+                // 播放器就绪收编进常驻播放条(QQ 音乐式),不再弹模态窗。
+                viewModel.PlayerReady += (_, player) => _ = viewModel.AdoptPlayerAsync(player);
                 viewModel.RequestWelcome += (_, _) => ShowWelcome();
             }
         };
-    }
-
-    /// <summary>播放器关闭后刷影院续看进度(CMusic 影院模块;其余产品无操作)。</summary>
-    partial void OnPlayerClosedHook(ShellViewModel viewModel);
-
-    private void OnPlayerClosed(ShellViewModel viewModel)
-    {
-        // CMusic 播放器关闭无需刷新影院续看。
     }
 
     /// <summary>欢迎窗:模态;库就绪(VM.LibraryOpened)后自动关闭。</summary>

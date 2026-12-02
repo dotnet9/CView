@@ -69,6 +69,24 @@
         "SourceUrlInvalid": "源地址无效:填 http(s):// 开头的完整地址。",
         "RemoveSourceTitle": "删除音乐源",
         "RemoveSourceConfirmFormat": "删除源「{0}」?该源拉取的电台站点会一并清理,不可撤销。"
+      },
+      "Player": {
+        "ModeLoop": "列表循环",
+        "ModeOneLoop": "单曲循环",
+        "ModeShuffle": "随机播放",
+        "PlayFailedFormat": "播放失败,已跳过:「{0}」",
+        "QueueTitle": "播放队列",
+        "QueueEmpty": "队列为空:点一首歌开始听",
+        "NoLyrics": "暂无歌词",
+        "ExpandPlayer": "展开播放页",
+        "CollapsePlayer": "收起播放页",
+        "Previous": "上一首",
+        "Next": "下一首",
+        "PlayPause": "播放/暂停",
+        "VolumeTip": "音量",
+        "MuteTip": "静音",
+        "RemoveFromQueue": "从队列移除",
+        "PlayNow": "立即播放"
       }
     }
   }

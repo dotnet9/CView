@@ -10,6 +10,17 @@ namespace CView.Infrastructure.Music;
 /// </summary>
 public static class LyricsLookup
 {
+    /// <summary>按给定文本解析歌词(LRC 或纯文本;在线歌/测试注入用,不做文件查找)。</summary>
+    public static LyricsLookup.Lyrics? FindByText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        return LrcParser.Parse(text) ?? new LyricsLookup.Lyrics([(0, text.Trim())], Synced: false);
+    }
+
     /// <summary>同步歌词行(时间升序);纯文本歌词为单行 TimeMs=0。</summary>
     public sealed record Lyrics(IReadOnlyList<(long TimeMs, string Text)> Lines, bool Synced);
 

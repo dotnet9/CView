@@ -1,0 +1,510 @@
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using CView.Infrastructure.Platform;
+using CView.Infrastructure.Playback;
+using CView.Modules.Music.Sources;
+using CView.Playback.Engine;
+using CView.Shell.ViewModels;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
+namespace CView.Modules.Music.ViewModels;
+
+/// <summary>队列条目类型:本地曲目 / 在线搜歌 / 电台直播流。</summary>
+public static class NowPlayingKinds
+{
+    public const string Local = "local";
+    public const string Online = "online";
+    public const string Station = "station";
+}
+
+/// <summary>播放队列一条:统一本地/在线/电台三种源;在线条目经 OnlineRef 连播时重新解析地址。</summary>
+public sealed record NowPlayingItem(
+    string Title,
+    string Artist = "",
+    string Album = "",
+    string Kind = NowPlayingKinds.Local,
+    string PlayTarget = "",
+    string? CoverPath = null,
+    OnlineSong? OnlineRef = null,
+    MusicSourceConfig? OnlineSource = null,
+    string? LyricsText = null)
+{
+    /// <summary>可 seek 的点播条目(本地文件/在线直链);电台直播流无时长概念。</summary>
+    public bool IsSeekable => Kind != NowPlayingKinds.Station;
+}
+
+/// <summary>播放模式:列表循环 / 单曲循环 / 随机(稳定键,进设置持久化)。</summary>
+public enum MusicPlayMode
+{
+    Loop,
+    OneLoop,
+    Shuffle,
+}
+
+/// <summary>
+/// 音乐播放中心(QQ 音乐式常驻播放形态):队列 + 三播放模式 + 自动连播 + 音量/模式记忆。
+/// 每条目一个 <see cref="PlayerViewModel" /> 会话,节拍器在本类驱动(进度回填/续播/歌词推进/连播);
+/// 本地曲目带续播与进度落盘,在线歌走点播(有进度可 seek),电台保持直播态。
+/// </summary>
+public partial class NowPlayingViewModel : ObservableObject
+{
+    private readonly Func<VideoPlayerSession> _playerFactory;
+    private readonly SettingsStore _settings;
+    private readonly PlaybackProgressStore _playback;
+    private readonly Func<NowPlayingItem, Uri, bool, Task<PlayerViewModel>>? _opener;
+    private readonly Random _random;
+
+    private PlayerViewModel? _current;
+    private DispatcherTimer? _ticker;
+    private readonly List<int> _shuffleOrder = [];
+    private int _shufflePos = -1;
+    private int _consecutiveFailures;
+    private bool _advancing;
+
+    public NowPlayingViewModel(Func<VideoPlayerSession> playerFactory, SettingsStore settings,
+        PlaybackProgressStore playback,
+        Func<NowPlayingItem, Uri, bool, Task<PlayerViewModel>>? opener = null, Random? random = null)
+    {
+        _playerFactory = playerFactory;
+        _settings = settings;
+        _playback = playback;
+        _opener = opener;
+        _random = random ?? new Random();
+        var saved = settings.Load();
+        Mode = ParseMode(saved.MusicPlayMode);
+        Volume = Math.Clamp(saved.Volume, 0.0, 1.0);
+    }
+
+    /// <summary>播放队列(顺序 = 播放顺序;随机模式下由洗牌序列决定游标)。</summary>
+    public ObservableCollection<NowPlayingItem> Queue { get; } = [];
+
+    /// <summary>当前会话(进度/歌词/暂停等全部能力面;UI 直接绑定,换歌时整体替换)。</summary>
+    [ObservableProperty]
+    public partial PlayerViewModel? Session { get; private set; }
+
+    /// <summary>播放页展开态(点底部条向上展开)。</summary>
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    /// <summary>队列当前位置(无 -1)。</summary>
+    [ObservableProperty]
+    public partial int CurrentIndex { get; private set; } = -1;
+
+    /// <summary>播放模式(持久化)。</summary>
+    [ObservableProperty]
+    public partial MusicPlayMode Mode { get; set; }
+
+    /// <summary>音量 0~1(写穿当前会话并持久化;会话替换时自动带过去)。</summary>
+    [ObservableProperty]
+    public partial double Volume { get; set; } = 1.0;
+
+    /// <summary>播放中心状态提示(连播失败等;播放页展示)。</summary>
+    [ObservableProperty]
+    public partial string Hint { get; set; } = string.Empty;
+
+    public bool HasSession => Session is not null;
+
+    /// <summary>当前播放条目(封面/歌名/歌手显示用;无则 null)。</summary>
+    public NowPlayingItem? CurrentItem =>
+        CurrentIndex >= 0 && CurrentIndex < Queue.Count ? Queue[CurrentIndex] : null;
+
+    /// <summary>模式徽标(🔁 列表循环 / 🔂 单曲循环 / 🔀 随机)。</summary>
+    public string ModeGlyph => Mode switch
+    {
+        MusicPlayMode.OneLoop => "🔂",
+        MusicPlayMode.Shuffle => "🔀",
+        _ => "🔁",
+    };
+
+    public string ModeTip => Mode switch
+    {
+        MusicPlayMode.OneLoop => Tr.R(Lang.Player.ModeOneLoop),
+        MusicPlayMode.Shuffle => Tr.R(Lang.Player.ModeShuffle),
+        _ => Tr.R(Lang.Player.ModeLoop),
+    };
+
+    partial void OnSessionChanged(PlayerViewModel? value) => OnPropertyChanged(nameof(HasSession));
+
+    partial void OnCurrentIndexChanged(int value) => OnPropertyChanged(nameof(CurrentItem));
+
+    partial void OnModeChanged(MusicPlayMode value)
+    {
+        OnPropertyChanged(nameof(ModeGlyph));
+        OnPropertyChanged(nameof(ModeTip));
+        ShuffleAnchorCurrent();
+        SaveSettings();
+    }
+
+    partial void OnVolumeChanged(double value)
+    {
+        if (Session is { } session)
+        {
+            session.Volume = value;
+        }
+
+        SaveSettings();
+    }
+
+    /// <summary>入队并起播(曲库/在线搜索/电台统一入口;items 由调用方构造)。</summary>
+    public async Task PlayQueueAsync(IReadOnlyList<NowPlayingItem> items, int startIndex)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        Queue.Clear();
+        foreach (var item in items)
+        {
+            Queue.Add(item);
+        }
+
+        CurrentIndex = Math.Clamp(startIndex, 0, items.Count - 1);
+        ShuffleAnchorCurrent();
+        await StartAtAsync(CurrentIndex, resetFailures: true);
+    }
+
+    /// <summary>收编 PlayerReady 旧路径(AI 工具/Shell 直播)的会话进常驻条;单条占位,无连播语义。</summary>
+    public Task AdoptAsync(PlayerViewModel player)
+    {
+        StopCurrent();
+        Queue.Clear();
+        Queue.Add(new NowPlayingItem(player.Title, Kind: NowPlayingKinds.Station,
+            PlayTarget: player.Source.ToString()));
+        CurrentIndex = 0;
+        _consecutiveFailures = 0;
+        Hint = string.Empty;
+        SetSession(player);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>手动下一首(单曲循环也切下一首,它只影响播完自动连播;随机按洗牌序列)。</summary>
+    [RelayCommand]
+    public Task NextAsync() => StartAtAsync(NextIndexOf(+1), resetFailures: true);
+
+    /// <summary>手动上一首(队列头循环;随机按洗牌序列回退)。</summary>
+    [RelayCommand]
+    public Task PreviousAsync() => StartAtAsync(NextIndexOf(-1), resetFailures: true);
+
+    /// <summary>跳队列指定条目起播(播放页队列点选)。</summary>
+    public async Task PlayAtAsync(int index)
+    {
+        if (index < 0 || index >= Queue.Count)
+        {
+            return;
+        }
+
+        CurrentIndex = index;
+        ShufflePosSync(index);
+        await StartAtAsync(index, resetFailures: true);
+    }
+
+    /// <summary>移除队列条目(当前播放条不可移)。</summary>
+    public void RemoveAt(int index)
+    {
+        if (index < 0 || index >= Queue.Count || index == CurrentIndex)
+        {
+            return;
+        }
+
+        Queue.RemoveAt(index);
+        if (index < CurrentIndex)
+        {
+            CurrentIndex--;
+        }
+
+        ShuffleAnchorCurrent();
+    }
+
+    /// <summary>播放模式循环切换(列表循环 → 单曲循环 → 随机)。</summary>
+    [RelayCommand]
+    private void CycleMode() => Mode = (MusicPlayMode)(((int)Mode + 1) % 3);
+
+    /// <summary>暂停/继续(转发当前会话)。</summary>
+    [RelayCommand]
+    private void Toggle() => Session?.ToggleCommand.Execute(null);
+
+    [RelayCommand]
+    private void ToggleExpand() => IsExpanded = !IsExpanded;
+
+    [RelayCommand]
+    private void Collapse() => IsExpanded = false;
+
+    /// <summary>静音切换(转发当前会话;静音态随会话,音量值单独持久化)。</summary>
+    [RelayCommand]
+    private void ToggleMute() => Session?.ToggleMuteCommand.Execute(null);
+
+    // —— 内部:统一入口 ——
+
+    /// <summary>起播指定条目:停旧 → 打开 → 挂连播;失败自动跳下一首。</summary>
+    private async Task StartAtAsync(int index, bool resetFailures)
+    {
+        if (index < 0 || index >= Queue.Count || _advancing)
+        {
+            return;
+        }
+
+        _advancing = true;
+        try
+        {
+            if (resetFailures)
+            {
+                _consecutiveFailures = 0;
+            }
+
+            CurrentIndex = index;
+            OnPropertyChanged(nameof(CurrentItem));
+            var item = Queue[index];
+            StopCurrent();
+            try
+            {
+                var player = await OpenItemAsync(item);
+                Hint = string.Empty;
+                SetSession(player);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException
+                or InvalidOperationException or MusicSourceException or TaskCanceledException)
+            {
+                // 失败链:先放锁再递进下一首(await 链,整圈全失败才停)。
+                _advancing = false;
+                HandleFailure(item, ex);
+                if (_consecutiveFailures < Queue.Count && Queue.Count > 0)
+                {
+                    await StartAtAsync(NextIndexOf(+1), resetFailures: false);
+                }
+            }
+        }
+        finally
+        {
+            _advancing = false;
+        }
+    }
+
+    /// <summary>打开单条目:在线先解析直链(带时效,连播时重新解析),本地带续播与落盘,电台直播态。</summary>
+    private async Task<PlayerViewModel> OpenItemAsync(NowPlayingItem item)
+    {
+        PlayerViewModel player;
+        if (_opener is { } opener)
+        {
+            // 测试/自定义打开器:会话由外部构造,共同尾部(歌词/音量/连播挂接/起播)照常生效。
+            player = await opener(item, new Uri(item.PlayTarget), !item.IsSeekable);
+        }
+        else
+        {
+            var target = item.PlayTarget;
+            if (item.OnlineRef is { } song && item.OnlineSource is { } config)
+            {
+                var provider = MusicSourceProviders.Resolve(config.Kind)
+                    ?? throw new MusicSourceException($"未知源类型:{config.Kind}");
+                target = await provider.ResolvePlayUrlAsync(config, song);
+            }
+
+            var uri = new Uri(target);
+            string? persistPath = null;
+            long resume = 0;
+            Action<long, long>? persist = null;
+            if (item.Kind == NowPlayingKinds.Local && uri.IsFile)
+            {
+                persistPath = uri.LocalPath;
+                resume = _playback.GetResumable(persistPath)?.PositionMs ?? 0;
+                persist = (position, duration) => _playback.Save(persistPath, position, duration);
+            }
+
+            player = await PlayerViewModel.CreateAsync(_playerFactory, item.Title, uri,
+                resume, persist, isLive: !item.IsSeekable, autoNext: false);
+        }
+
+        // —— 共同尾部 ——
+        player.ExternalLyricsText = item.LyricsText;
+        player.Volume = Volume;
+        if (item.IsSeekable)
+        {
+            // 连播挂 TickAutoNext(尾前 800ms 触发);单曲循环挂重播当前条目。
+            player.AttachNext(Mode == MusicPlayMode.OneLoop ? item.Title : PeekNextTitle(+1),
+                () => Mode == MusicPlayMode.OneLoop
+                    ? StartAtAsync(CurrentIndex, resetFailures: true)
+                    : NextAsync());
+        }
+
+        player.Open(player.Source);
+        return player;
+    }
+
+    /// <summary>单条起播失败:计数与提示(递进由调用方 await 链继续)。</summary>
+    private void HandleFailure(NowPlayingItem item, Exception ex)
+    {
+        _consecutiveFailures++;
+        System.Diagnostics.Trace.WriteLine($"[CView] 播放失败({item.Title}):{ex.Message}");
+        if (_consecutiveFailures >= Queue.Count)
+        {
+            Hint = Tr.F(Lang.Player.PlayFailedFormat, item.Title);
+            Session = null;
+        }
+    }
+
+    /// <summary>按模式算下一个索引:环形;Shuffle 沿洗牌序列,走完重洗(列表循环语义)。</summary>
+    private int NextIndexOf(int direction)
+    {
+        if (Queue.Count == 0)
+        {
+            return -1;
+        }
+
+        if (Mode == MusicPlayMode.Shuffle && _shuffleOrder.Count == Queue.Count)
+        {
+            var pos = _shufflePos + direction;
+            if (pos < 0)
+            {
+                pos = Queue.Count - 1;
+            }
+            else if (pos >= Queue.Count)
+            {
+                ShuffleAnchorCurrent(); // 走完一轮重洗,当前曲作新序列头。
+                pos = Math.Min(1, Queue.Count - 1);
+            }
+
+            _shufflePos = pos;
+            return _shuffleOrder[pos];
+        }
+
+        return (CurrentIndex + direction + Queue.Count) % Queue.Count;
+    }
+
+    /// <summary>预览下一首标题(AttachNext 展示用;不推进游标)。</summary>
+    private string PeekNextTitle(int direction)
+    {
+        if (Queue.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        if (Mode == MusicPlayMode.Shuffle && _shuffleOrder.Count == Queue.Count)
+        {
+            var pos = (_shufflePos + direction + Queue.Count) % Queue.Count;
+            return Queue[_shuffleOrder[pos]].Title;
+        }
+
+        return Queue[(CurrentIndex + direction + Queue.Count) % Queue.Count].Title;
+    }
+
+    /// <summary>洗牌序列以当前曲为头重建(入队/模式切换/走完一轮时)。</summary>
+    private void ShuffleAnchorCurrent()
+    {
+        if (Queue.Count == 0)
+        {
+            _shuffleOrder.Clear();
+            _shufflePos = -1;
+            return;
+        }
+
+        var anchor = CurrentIndex < 0 ? 0 : CurrentIndex;
+        var rest = Enumerable.Range(0, Queue.Count).Where(i => i != anchor).ToList();
+        for (var i = rest.Count - 1; i > 0; i--)
+        {
+            var j = _random.Next(i + 1);
+            (rest[i], rest[j]) = (rest[j], rest[i]);
+        }
+
+        _shuffleOrder.Clear();
+        _shuffleOrder.Add(anchor);
+        _shuffleOrder.AddRange(rest);
+        _shufflePos = 0;
+    }
+
+    private void ShufflePosSync(int index)
+    {
+        var pos = _shuffleOrder.IndexOf(index);
+        if (pos >= 0)
+        {
+            _shufflePos = pos;
+        }
+    }
+
+    private void SetSession(PlayerViewModel player)
+    {
+        _current = player;
+        Session = player;
+        EnsureTicker();
+        player.RefreshFromPlayer();
+    }
+
+    private void StopCurrent()
+    {
+        if (_current is not { } old)
+        {
+            return;
+        }
+
+        try
+        {
+            // 进度收尾落盘(本地曲目;最后 10 秒内 Save 自动清零)。
+            old.Persist?.Invoke(old.Session.TimeMs, old.Session.LengthMs);
+            old.Stop();
+            if (old.Session is not VideoPlayerSession)
+            {
+                // libvlc 共享单例不能销毁;Arc 等按次创建的会话用完即释(对齐 PlayerWindow 语义)。
+                old.Session.Dispose();
+            }
+        }
+        catch (Exception)
+        {
+            // 停旧会话失败不挡切歌(会话可能已自行结束)。
+        }
+
+        _current = null;
+    }
+
+    /// <summary>宿主节拍器:进度回填(含续播时机/歌词推进/自动连播)+ 本地曲目进度落盘。</summary>
+    private void EnsureTicker()
+    {
+        if (_ticker is not null)
+        {
+            return;
+        }
+
+        _ticker = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _ticker.Tick += (_, _) =>
+        {
+            if (_current is not { } player)
+            {
+                return;
+            }
+
+            player.RefreshFromPlayer();
+            if (player.IsPlaying && player.Session.LengthMs > 0)
+            {
+                player.Persist?.Invoke(player.Session.TimeMs, player.Session.LengthMs);
+            }
+        };
+        _ticker.Start();
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            _settings.Save(_settings.Load() with { Volume = Volume, MusicPlayMode = ModeKey(Mode) });
+        }
+        catch (Exception)
+        {
+            // 设置落盘失败不影响播放。
+        }
+    }
+
+    internal static string ModeKey(MusicPlayMode mode) => mode switch
+    {
+        MusicPlayMode.OneLoop => "one-loop",
+        MusicPlayMode.Shuffle => "shuffle",
+        _ => "loop",
+    };
+
+    internal static MusicPlayMode ParseMode(string key) => key switch
+    {
+        "one-loop" => MusicPlayMode.OneLoop,
+        "shuffle" => MusicPlayMode.Shuffle,
+        _ => MusicPlayMode.Loop,
+    };
+}

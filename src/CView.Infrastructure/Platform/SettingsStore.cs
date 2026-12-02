@@ -28,7 +28,9 @@ public sealed record AppSettings(
     bool AiPlanMode = true,
     string? Language = null,
     bool IntroAutoSkip = true,
-    bool AutoNextEpisode = true)
+    bool AutoNextEpisode = true,
+    double Volume = 1.0,
+    string MusicPlayMode = "loop")
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];

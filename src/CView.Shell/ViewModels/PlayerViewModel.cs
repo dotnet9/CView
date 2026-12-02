@@ -52,6 +52,7 @@ public partial class PlayerViewModel : ObservableObject
         IntroAutoSkip = introAutoSkip;
         AutoNext = autoNext;
         ShowEq = _session is VideoPlayerSession && !IsLive;
+        _resumePendingMs = resumeMs;
 
         // 直播线路失败换线(M45):转到 UI 线程,窗口自关后由 Shell 用剩余线路重开;只换一次。
         _session.Failed += (_, _) =>
@@ -99,6 +100,8 @@ public partial class PlayerViewModel : ObservableObject
         }
 
         var old = _session;
+        // 保留已播进度:新会话起播后由 RefreshFromPlayer 的续播逻辑跳回。
+        _resumePendingMs = Math.Max(_resumePendingMs, old.TimeMs);
         old.Stop();
         old.Dispose();
         _session = _vlcFactory();
@@ -332,7 +335,7 @@ public partial class PlayerViewModel : ObservableObject
         AudioTrackLabel = name is null ? Tr.R(Lang.Player.AudioDefault) : Tr.F(Lang.Player.AudioFormat, name);
     }
 
-    /// <summary>由窗口节拍器周期调用,回填进度与播放态。</summary>
+    /// <summary>由宿主节拍器周期调用,回填进度与播放态(含续播时机/自动连播/歌词推进)。</summary>
     public void RefreshFromPlayer()
     {
         IsPlaying = _session.IsPlaying;
@@ -342,6 +345,13 @@ public partial class PlayerViewModel : ObservableObject
         if (!IsSeeking && length > 0)
         {
             SeekValue = Math.Clamp(time * 1000.0 / length, 0, 1000);
+        }
+
+        // 续播:时长就绪(可 Seek)后跳一次,过早 Seek 会被解码器吞掉。
+        if (_resumePendingMs > 0 && length > 0)
+        {
+            _session.TimeMs = _resumePendingMs;
+            _resumePendingMs = 0;
         }
 
         if (IsLive)
@@ -354,6 +364,8 @@ public partial class PlayerViewModel : ObservableObject
 
         TickIntroSkip(time, length);
     }
+
+    private long _resumePendingMs;
 
     // —— 片头跳过(M42):本地文件后台 ffmpeg silencedetect 探测,自动/手动跳到片头结束 ——
 
@@ -548,41 +560,36 @@ public partial class PlayerViewModel : ObservableObject
     private IReadOnlyList<long>? _lyricTimes;
     private bool _lyricsLoaded;
 
+    /// <summary>外部注入歌词文本(LRC 或纯文本;在线歌宿主在起播前赋值,优先生效)。</summary>
+    public string? ExternalLyricsText { get; set; }
+
     private void TickLyrics(long timeMs)
     {
-        if (!_lyricsLoaded && Source.IsFile && _session.LengthMs > 0)
+        if (!_lyricsLoaded && _session.LengthMs > 0)
         {
-            _lyricsLoaded = true;
-            var path = Source.LocalPath;
-            _ = Task.Run(() =>
+            var external = ExternalLyricsText;
+            if (Source.IsFile)
             {
-                try
+                _lyricsLoaded = true;
+                var path = Source.LocalPath;
+                _ = Task.Run(() =>
                 {
-                    return CView.Infrastructure.Music.LyricsLookup.Find(path);
-                }
-                catch (Exception)
-                {
-                    return null;
-                }
-            }).ContinueWith(t =>
-            {
-                var lyrics = t.Result;
-                if (lyrics is null || lyrics.Lines.Count == 0)
-                {
-                    return;
-                }
-
-                _lyricTimes = lyrics.Lines.Select(l => l.TimeMs).ToList();
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                {
-                    foreach (var line in lyrics.Lines)
+                    try
                     {
-                        LyricLines.Add(new LyricLineViewModel(line.Text));
+                        return CView.Infrastructure.Music.LyricsLookup.Find(path);
                     }
-
-                    OnPropertyChanged(nameof(HasLyrics));
-                });
-            });
+                    catch (Exception)
+                    {
+                        return null;
+                    }
+                }).ContinueWith(t => ApplyLyrics(t.Result));
+            }
+            else if (!string.IsNullOrWhiteSpace(external))
+            {
+                // 在线歌:宿主注入的 LRC/纯文本,不走文件查找。
+                _lyricsLoaded = true;
+                ApplyLyrics(CView.Infrastructure.Music.LyricsLookup.FindByText(external));
+            }
         }
 
         if (_lyricTimes is not null && LyricLines.Count > 0 && _lyricTimes.Count == LyricLines.Count)
@@ -611,6 +618,26 @@ public partial class PlayerViewModel : ObservableObject
                 LyricCurrentIndex = index;
             }
         }
+    }
+
+    /// <summary>歌词行装载(本地查找与在线注入共用;空歌词静默)。</summary>
+    private void ApplyLyrics(CView.Infrastructure.Music.LyricsLookup.Lyrics? lyrics)
+    {
+        if (lyrics is null || lyrics.Lines.Count == 0)
+        {
+            return;
+        }
+
+        _lyricTimes = lyrics.Lines.Select(l => l.TimeMs).ToList();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var line in lyrics.Lines)
+            {
+                LyricLines.Add(new LyricLineViewModel(line.Text));
+            }
+
+            OnPropertyChanged(nameof(HasLyrics));
+        });
     }
 
     private void TickAutoNext(long timeMs, long lengthMs)
