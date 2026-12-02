@@ -63,13 +63,17 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
-    <!-- 移动端:配置类 JSON 挂 AndroidAsset 随包(文件式读取的运行时改造留联调) -->
+    <!-- 移动端:配置类 JSON 与语言文件挂 AndroidAsset 随包(首启落盘到数据目录再文件式读取) -->
     <AndroidAsset Include="..\..\Resources\Models\local-llm.json" CopyToOutputDirectory="PreserveNewest"
                   Link="Assets\Resources\Models\local-llm.json" />
     <AndroidAsset Include="..\..\Resources\Sources\music-radio.json" CopyToOutputDirectory="PreserveNewest"
                   Link="Assets\Resources\Sources\music-radio.json" />
     <AndroidAsset Include="..\..\brand\cmusic\product.json" CopyToOutputDirectory="PreserveNewest"
                   Link="Assets\brand\cmusic\product.json" />
+    <AndroidAsset Include="..\..\src\CView.Shell\I18n\**\*.json" CopyToOutputDirectory="PreserveNewest"
+                  Link="Assets\I18n\CView.Shell\%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\..\src\CView.Modules.Music\I18n\**\*.json" CopyToOutputDirectory="PreserveNewest"
+                  Link="Assets\I18n\CView.Modules.Music\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

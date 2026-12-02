@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- android 目标声明 RID 集(restore 生成 per-ABI targets;仅 android TFM 生效) -->
     <!-- 音乐功能层:曲库扫描/专辑歌手归组/电台源容器/播放队列 + 音乐产品外壳 VM -->
     <TargetFrameworks Condition="'$(CVIEW_MOBILE)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
     <TargetFrameworks Condition="'$(CVIEW_MOBILE)' != 'true'">net11.0</TargetFrameworks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
     <!-- 移动端 RID 与宿主一致,否则还原资产缺 RID 限定目标(NETSDK1047) -->
-    <RuntimeIdentifiers Condition="'$(CVIEW_MOBILE)' == 'true'">android-arm64;android-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup>

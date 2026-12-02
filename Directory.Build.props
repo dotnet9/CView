@@ -14,6 +14,9 @@
     <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And Exists('E:\github\3Libs\android-sdk')">E:\github\3Libs\android-sdk</AndroidSdkDirectory>
     <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And '$(JAVA_HOME)' != ''">$(JAVA_HOME)</JavaSdkDirectory>
     <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('E:\github\3Libs\jdk\jdk-21.0.13.1+2')">E:\github\3Libs\jdk\jdk-21.0.13.1+2</JavaSdkDirectory>
+    <CViewAndroidRids Condition="'$(CViewAndroidRids)' == ''">android-arm64;android-x64</CViewAndroidRids>
+    <!-- per-TFM 注入:android TFM 下 RID 集生效(restore 出 per-ABI targets);桌面不受影响 -->
+    <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net11.0-android'">$(CViewAndroidRids)</RuntimeIdentifiers>
   </PropertyGroup>
 
 </Project>

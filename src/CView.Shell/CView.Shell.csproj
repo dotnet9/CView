@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- android 目标声明 RID 集(restore 生成 per-ABI targets;仅 android TFM 生效) -->
     <!-- 共享 UI 层:壳架/侧栏/播放窗/AI 面板/设置核心/主题;产品外壳(图库/影视/音乐)引用它组装 -->
     <TargetFrameworks Condition="'$(CVIEW_MOBILE)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
     <TargetFrameworks Condition="'$(CVIEW_MOBILE)' != 'true'">net11.0</TargetFrameworks>
@@ -9,7 +10,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <LucideIconsIncludeAll>true</LucideIconsIncludeAll>
     <!-- 移动端 RID 与宿主一致,否则还原资产缺 RID 限定目标(NETSDK1047) -->
-    <RuntimeIdentifiers Condition="'$(CVIEW_MOBILE)' == 'true'">android-arm64;android-x64</RuntimeIdentifiers>
+    <!-- 库工程不声明 ABI 列表:per-ABI XamlIl 由 App 工程统一做(库声明会触发自找 android-arm64 产物报 AVLN9999) -->
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">

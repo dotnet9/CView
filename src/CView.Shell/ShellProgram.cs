@@ -1,4 +1,5 @@
 using Avalonia;
+using System.IO;
 using Avalonia.Media;
 using CView.Shell.Themes;
 using TKCode.Arc;
@@ -14,7 +15,12 @@ public static class ShellProgram
 {
     public static AppBuilder ConfigureApp(AppBuilder builder, string? accentHex = null)
     {
-        Localization.LangBootstrap.Initialize();
+        // Android:语言 JSON 在 APK assets,先落盘数据目录再引导(JsonLangPlugin 只认文件夹);
+        // BaseDirectory 只读不能当资源根。桌面直用 BaseDirectory\I18n。
+        var i18nRoot = OperatingSystem.IsAndroid()
+            ? Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "CView")
+            : null;
+        Localization.LangBootstrap.Initialize(i18nRoot);
         return
         builder
             .WithInterFont()
