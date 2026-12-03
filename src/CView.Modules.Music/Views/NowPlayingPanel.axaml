@@ -189,6 +189,12 @@
                         ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.Next}">
               <lucide:LucideIcon Kind="SkipForward" Size="19" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </arc:Button>
+            <!-- 音效预置(M52 的 EQ 终于接到常驻播放形态;仅 libvlc 会话显示,Arc/MF 内核无 EQ) -->
+            <arc:Button Classes="ctrl" Variant="Ghost" Height="36" Margin="10,0,0,0"
+                        Content="{Binding Session.EqLabel}"
+                        IsVisible="{Binding Session.ShowEq}"
+                        Command="{Binding Session.CycleEqCommand}"
+                        ToolTip.Tip="音效预置:关闭/摇滚/流行/古典等,循环切换" />
             <!-- 播放页「问问 AI」(M96,定案入口之二):预填当前曲目草稿,浮窗可改后发送 -->
             <arc:Button Classes="ctrl" Variant="Ghost" Height="36" Margin="14,0,0,0"
                         Command="{Binding AskAiCommand}" IsVisible="{Binding HasSession}"
