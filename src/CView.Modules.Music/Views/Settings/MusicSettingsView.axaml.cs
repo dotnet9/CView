@@ -1,77 +1,47 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Radio;
+using CView.Modules.Music.ViewModels.Settings;
 using CView.Modules.Music.ViewModels.Shell;
-using CView.Modules.Music.ViewModels;
-using CView.Shell.ViewModels;
 using MusicLang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.Views.Settings;
 
-/// <summary>CMusic 设置页:音乐库+在线音源管理+桌面歌词(共享核心嵌底部)。</summary>
+/// <summary>
+/// 设置页:页头 / 网格 / 各卡的数据都在 <see cref="MusicSettingsViewModel" /> 与各卡 VM 上,
+/// 这里只剩「在线音源」那块还没换成原型设置行的旧表单交互(下一轮迁走)和保存键。
+/// </summary>
 public partial class MusicSettingsView : UserControl
 {
-    private MusicAppViewModel? Vm => DataContext as MusicAppViewModel;
+    private MusicAppViewModel? App => (DataContext as MusicSettingsViewModel)?.Shell;
 
-    private bool _hookedLyrics;
+    public MusicSettingsView()
+    {
+        InitializeComponent();
+    }
 
-    /// <summary>进入设置页装载源列表并同步按钮高亮(页面随导航可见,Loaded 兜底)。</summary>
+    /// <summary>进设置页装载源列表并同步按钮高亮(页面随导航可见,Loaded 兜底)。</summary>
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        Vm?.MusicModule?.SourceList.ReloadRows();
-        if (!_hookedLyrics && Vm?.NowPlaying is { } np)
-        {
-            _hookedLyrics = true; // 悬浮窗里切了锁定,设置页按钮同步(M113)
-            np.PropertyChanged += (_, ev) =>
-            {
-                if (ev.PropertyName is nameof(NowPlayingViewModel.ShowDeskLyrics)
-                    or nameof(NowPlayingViewModel.DeskLyricsLocked))
-                {
-                    SyncLyricsButtons();
-                }
-            };
-        }
-
+        App?.MusicModule?.SourceList.ReloadRows();
         SyncKindButtons();
-        SyncLyricsButtons();
-    }
-
-    /// <summary>桌面歌词开关(M113,对齐原型设置行):与播放条「词」同一状态源。</summary>
-    private void OnDeskLyricsToggleClicked(object? sender, RoutedEventArgs e)
-    {
-        if (Vm?.NowPlaying is { } np)
-        {
-            np.ShowDeskLyrics = !np.ShowDeskLyrics;
-            SyncLyricsButtons();
-        }
-    }
-
-    /// <summary>桌面歌词锁定开关(M113):悬浮窗穿透后其按钮不可达,在此解锁。</summary>
-    private void OnLyricsLockClicked(object? sender, RoutedEventArgs e)
-    {
-        if (Vm?.NowPlaying is { } np)
-        {
-            np.DeskLyricsLocked = !np.DeskLyricsLocked;
-            SyncLyricsButtons();
-        }
     }
 
     /// <summary>源类型芯片:单选高亮 + 记忆 kind。</summary>
     private void OnSourceKindClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string kind } && Vm?.MusicModule is { } kindMusic)
+        if (sender is Button { Tag: string kind } && App?.MusicModule is { } music)
         {
-            kindMusic.SourceList.SettingsSourceKind = kind;
+            music.SourceList.SettingsSourceKind = kind;
             SyncKindButtons();
         }
     }
 
     private void SyncKindButtons()
     {
-        var kind = Vm?.MusicModule?.SourceList.SettingsSourceKind ?? "m3u";
+        var kind = App?.MusicModule?.SourceList.SettingsSourceKind ?? "m3u";
         foreach (var (name, value) in new[] { ("KindM3u", "m3u"), ("KindRadioBrowser", "radio-browser"), ("KindGd", "gdmusic"), ("KindMusicApi", "musicapi") })
         {
             if (this.FindControl<TKCode.Arc.Button>(name) is { } btn)
@@ -84,7 +54,7 @@ public partial class MusicSettingsView : UserControl
     /// <summary>添加音源:走模块校验/查重/拉取管线,结果落状态行。</summary>
     private async void OnAddSourceClicked(object? sender, RoutedEventArgs e)
     {
-        if (Vm?.MusicModule is not { } music)
+        if (App?.MusicModule is not { } music)
         {
             return;
         }
@@ -102,7 +72,7 @@ public partial class MusicSettingsView : UserControl
     /// <summary>删除音源:行对象取 id,模块管线带站点清理与侧栏重建。</summary>
     private async void OnRemoveSourceClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: MusicSourceRowViewModel row } && Vm?.MusicModule is { } music)
+        if (sender is Button { DataContext: MusicSourceRowViewModel row } && App?.MusicModule is { } music)
         {
             var name = row.Source.Name;
             var confirmed = await CView.Shell.Views.ConfirmWindow.ShowAsync(
@@ -116,47 +86,6 @@ public partial class MusicSettingsView : UserControl
         }
     }
 
-    /// <summary>桌面歌词字号三档:写播放中心即持久化,悬浮窗即时生效。</summary>
-    private void OnLyricsSizeClicked(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string tag } && double.TryParse(tag, out var size) && Vm?.NowPlaying is { } np)
-        {
-            np.DeskLyricsFontSize = size;
-            SyncLyricsButtons();
-        }
-    }
-
-    private void SyncLyricsButtons()
-    {
-        var np = Vm?.NowPlaying;
-        if (this.FindControl<TKCode.Arc.Button>("DeskLyricsToggle") is { } toggle)
-        {
-            var on = np?.ShowDeskLyrics == true;
-            toggle.Content = Tr.R(on ? MusicLang.Settings.DeskLyricsOn : MusicLang.Settings.DeskLyricsOff);
-            toggle.Variant = on ? TKCode.Arc.ButtonVariant.Primary : TKCode.Arc.ButtonVariant.Secondary;
-        }
-
-        if (this.FindControl<TKCode.Arc.Button>("LyricsLockToggle") is { } lockBtn)
-        {
-            var locked = np?.DeskLyricsLocked == true;
-            lockBtn.Content = Tr.R(locked ? MusicLang.Settings.DeskLyricsLocked : MusicLang.Settings.DeskLyricsLock);
-            lockBtn.Variant = locked ? TKCode.Arc.ButtonVariant.Primary : TKCode.Arc.ButtonVariant.Ghost;
-        }
-
-        var size = np?.DeskLyricsFontSize ?? 17;
-        foreach (var (name, value) in new[] { ("LyricsSmall", 14.0), ("LyricsMedium", 17.0), ("LyricsLarge", 22.0) })
-        {
-            if (this.FindControl<TKCode.Arc.Button>(name) is { } btn)
-            {
-                btn.Variant = value == size ? TKCode.Arc.ButtonVariant.Primary : TKCode.Arc.ButtonVariant.Ghost;
-            }
-        }
-    }
-
-    public MusicSettingsView()
-    {
-        InitializeComponent();
-    }
-
-    private void OnWelcomeClicked(object? sender, RoutedEventArgs e) => Vm?.OpenWelcomeCommand.Execute(null);
+    /// <summary>保存 AI 助理 / 本地语言模型 / MCP 的设置(共享层那条保存)。</summary>
+    private void OnSaveClicked(object? sender, RoutedEventArgs e) => App?.SaveAppSettings();
 }

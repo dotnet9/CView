@@ -169,19 +169,43 @@ public static class Language
     }
     public static class Settings
     {
+        public const string AboutSection = "Localization.CView_Music.Settings.AboutSection";
+        public const string AboutSummaryFormat = "Localization.CView_Music.Settings.AboutSummaryFormat";
+        public const string AppearanceSection = "Localization.CView_Music.Settings.AppearanceSection";
+        public const string Back = "Localization.CView_Music.Settings.Back";
         public const string DeskLyricsHint = "Localization.CView_Music.Settings.DeskLyricsHint";
         public const string DeskLyricsLock = "Localization.CView_Music.Settings.DeskLyricsLock";
+        public const string DeskLyricsLockRow = "Localization.CView_Music.Settings.DeskLyricsLockRow";
         public const string DeskLyricsLocked = "Localization.CView_Music.Settings.DeskLyricsLocked";
         public const string DeskLyricsOff = "Localization.CView_Music.Settings.DeskLyricsOff";
         public const string DeskLyricsOn = "Localization.CView_Music.Settings.DeskLyricsOn";
         public const string DeskLyricsSection = "Localization.CView_Music.Settings.DeskLyricsSection";
+        public const string DeskLyricsSize = "Localization.CView_Music.Settings.DeskLyricsSize";
+        public const string DeskLyricsSummary = "Localization.CView_Music.Settings.DeskLyricsSummary";
+        public const string Intro = "Localization.CView_Music.Settings.Intro";
+        public const string Language = "Localization.CView_Music.Settings.Language";
+        public const string LanguageHint = "Localization.CView_Music.Settings.LanguageHint";
         public const string LibraryCurrent = "Localization.CView_Music.Settings.LibraryCurrent";
         public const string LibraryHint = "Localization.CView_Music.Settings.LibraryHint";
         public const string LibraryNone = "Localization.CView_Music.Settings.LibraryNone";
         public const string LibrarySection = "Localization.CView_Music.Settings.LibrarySection";
         public const string OpenWelcome = "Localization.CView_Music.Settings.OpenWelcome";
+        public const string PlayMode = "Localization.CView_Music.Settings.PlayMode";
+        public const string PlayModeHint = "Localization.CView_Music.Settings.PlayModeHint";
+        public const string PlaybackSection = "Localization.CView_Music.Settings.PlaybackSection";
         public const string Repull = "Localization.CView_Music.Settings.Repull";
         public const string Rescan = "Localization.CView_Music.Settings.Rescan";
+        public const string RescanLibrary = "Localization.CView_Music.Settings.RescanLibrary";
+        public const string ScanRow = "Localization.CView_Music.Settings.ScanRow";
+        public const string SizeLarge = "Localization.CView_Music.Settings.SizeLarge";
+        public const string SizeMedium = "Localization.CView_Music.Settings.SizeMedium";
+        public const string SizeSmall = "Localization.CView_Music.Settings.SizeSmall";
+        public const string SwitchFolder = "Localization.CView_Music.Settings.SwitchFolder";
+        public const string SwitchFolderHint = "Localization.CView_Music.Settings.SwitchFolderHint";
+        public const string Theme = "Localization.CView_Music.Settings.Theme";
+        public const string ThemeDark = "Localization.CView_Music.Settings.ThemeDark";
+        public const string ThemeHint = "Localization.CView_Music.Settings.ThemeHint";
+        public const string ThemeLight = "Localization.CView_Music.Settings.ThemeLight";
         public const string Title = "Localization.CView_Music.Settings.Title";
     }
     public static class Sidebar

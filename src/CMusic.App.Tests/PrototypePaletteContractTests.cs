@@ -36,6 +36,7 @@ public sealed class PrototypePaletteContractTests
         ("CViewChipStroke", "--line"),
         ("CViewInputFill", "--input"),
         ("CViewSuggestFill", "--sugg"),
+        ("CViewSuggestStroke", "--sugg-line"), // .settings-row button 的描边
         ("CViewGlassFill", "--bubble"),
         ("CViewHairline", "--line"),
         ("CViewTrackLine", "--trackline"),

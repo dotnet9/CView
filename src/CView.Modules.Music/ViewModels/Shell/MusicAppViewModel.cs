@@ -9,6 +9,7 @@ using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Player.Ai;
 using CView.Modules.Music.ViewModels.Radio;
+using CView.Modules.Music.ViewModels.Settings;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
 using CodeWF.Toolkit.EventBus;
@@ -24,7 +25,7 @@ namespace CView.Modules.Music.ViewModels.Shell;
 /// 本地曲目走 PlayFile(带进度),电台流走 PlayLiveTv(直播态,不落进度)。
 /// 模块对象图由 <see cref="MusicModuleServices" /> 建(每个打开的音乐库一棵,换库整棵销毁)。
 /// </summary>
-public partial class MusicAppViewModel : ShellViewModel
+public partial class MusicAppViewModel : ShellViewModel, IDisposable
 {
     private readonly EventBusSubscriptions _subscriptions;
     private readonly LibraryAutoRescan _autoRescan;
@@ -63,10 +64,28 @@ public partial class MusicAppViewModel : ShellViewModel
             OnPropertyChanged(nameof(ShowMusicPage));
             OnPropertyChanged(nameof(Crumb));
         };
+
+        // 设置页:外壳级的卡(外观 / 关于)现在就能用;随库的卡开库时再挂上。
+        SettingsPage = new MusicSettingsViewModel(this);
     }
 
     /// <summary>内容顶栏面包屑(当前视图名:音乐馆 / 正在播放 / 设置 …)。</summary>
     public string Crumb => _content.Crumb;
+
+    /// <summary>
+    /// 销毁外壳:解除总线订阅、停目录监听、销毁当前库的对象图与设置页。
+    /// 产品退出时进程随之结束不必调;测试与换产品的宿主用它收干净。
+    /// </summary>
+    public void Dispose()
+    {
+        _subscriptions.Dispose();
+        _autoRescan.Dispose();
+        _musicServices?.Dispose();
+        SettingsPage.Dispose();
+    }
+
+    /// <summary>设置页的数据面(原型 #settingsView:各张设置卡 + 「← 返回」)。</summary>
+    public MusicSettingsViewModel SettingsPage { get; }
 
     /// <summary>播放页占住内容区(原型 #playerView 是普通视图,与音乐馆等互斥)。</summary>
     public bool ShowPlayerPage => _content.IsPlayerPage;
@@ -273,6 +292,7 @@ public partial class MusicAppViewModel : ShellViewModel
         OnPropertyChanged(nameof(NowPlaying));
         _content.SetPlayer(NowPlaying);
         _content.SetMusicPage(MusicModule.Page);
+        SettingsPage.AttachLibrary(MusicModule, musicRoot, NowPlaying);
     }
 
     /// <summary>收编 PlayerReady 旧路径(AI 工具播歌/电台直开)进常驻播放条,不再弹模态窗。</summary>

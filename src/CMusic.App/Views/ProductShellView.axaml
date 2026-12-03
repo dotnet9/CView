@@ -44,8 +44,9 @@
             <shell:AiView DataContext="{Binding AiModule}" />
           </Panel>
 
+          <!-- 设置页(原型 #settingsView):整页设置,数据在 SettingsPage(各张设置卡 + 「← 返回」) -->
           <Panel IsVisible="{Binding ShowSettings}">
-            <settings:MusicSettingsView />
+            <settings:MusicSettingsView DataContext="{Binding SettingsPage}" />
           </Panel>
         </Panel>
       </Grid>

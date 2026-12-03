@@ -74,10 +74,23 @@ public partial class MainWindow : ArcWindow
         }
     }
 
-    /// <summary>全局键盘:空格=播放/暂停,Media 键四连(PlayPause/Next/Previous/Stop);打字焦点在输入框时让路。</summary>
+    /// <summary>全局键盘:空格=播放/暂停,Media 键四连(PlayPause/Next/Previous/Stop);设置页里 Esc=「← 返回」;打字焦点在输入框时让路。</summary>
     private void OnWindowKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
     {
-        if (DataContext is not MusicAppViewModel vm || vm.NowPlaying is not { } nowPlaying)
+        if (DataContext is not MusicAppViewModel vm)
+        {
+            return;
+        }
+
+        if (e.Key == Avalonia.Input.Key.Escape && vm.ShowSettings)
+        {
+            // 设置页里 Esc 就是「← 返回」(原型 keydown):回进设置前所在的模块,输入框聚焦时也一样。
+            vm.SettingsPage.BackCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (vm.NowPlaying is not { } nowPlaying)
         {
             return;
         }

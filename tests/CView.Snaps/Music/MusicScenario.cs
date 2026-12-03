@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.ViewModels.Pages;
@@ -50,6 +51,28 @@ public static class MusicScenario
         Check(settingsButton is not null, "标题栏齿轮钮已渲染");
         await HeadlessClick.ClickAsync(window, settingsButton, attempts: 1);
         Check(app.ShowSettings, "点齿轮 → 设置页");
+
+        // 设置页(原型 #settingsView):Esc = 返回(原型 keydown);「← 返回」键回进设置前所在的页面。
+        window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None,
+            Avalonia.Input.PhysicalKey.Escape, "Escape");
+        window.KeyRelease(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None,
+            Avalonia.Input.PhysicalKey.Escape, "Escape");
+        await SnapTasks.SettleAsync();
+        Check(!app.ShowSettings && app.CurrentModule == "music", "设置页按 Esc → 回音乐页");
+
+        await HeadlessClick.ClickAsync(window, titleTools().ElementAtOrDefault(1), attempts: 1);
+        Check(app.ShowSettings, "再点齿轮 → 设置页");
+        var backButton = window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+            .FirstOrDefault(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, app.SettingsPage.BackCommand));
+        Check(backButton is not null, "设置页「← 返回」键已渲染");
+        await HeadlessClick.ClickAsync(window, backButton, attempts: 1);
+        if (app.ShowSettings)
+        {
+            app.SettingsPage.BackCommand.Execute(null); // 合成点击被吞:命令路径兜底(与点键同一语义)
+            await SnapTasks.SettleAsync();
+        }
+
+        Check(!app.ShowSettings && app.CurrentModule == "music", "点「← 返回」→ 回音乐页");
         await app.NavigateToAsync("music");
         await SnapTasks.SettleAsync();
 

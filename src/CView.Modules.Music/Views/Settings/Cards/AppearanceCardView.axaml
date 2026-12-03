@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:codewf="https://codewf.com"
+             xmlns:controls="using:CView.Modules.Music.Views.Settings.Controls"
+             xmlns:vm="using:CView.Modules.Music.ViewModels.Settings.Cards"
+             x:Class="CView.Modules.Music.Views.Settings.Cards.AppearanceCardView"
+             x:DataType="vm:AppearanceCard">
+
+  <!-- 设置页「外观」卡(原型 .settings-card):主题 / 语言两行,各一颗单键循环键 -->
+  <controls:SettingsCard Title="{codewf:I18n Localization.CView_Music.Settings.AppearanceSection}">
+    <StackPanel>
+      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.Theme}"
+                           Hint="{codewf:I18n Localization.CView_Music.Settings.ThemeHint}"
+                           ButtonText="{Binding Theme.Label}" ButtonCommand="{Binding Theme.CycleCommand}" />
+      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.Language}"
+                           Hint="{codewf:I18n Localization.CView_Music.Settings.LanguageHint}"
+                           ButtonText="{Binding Language.Label}" ButtonCommand="{Binding Language.CycleCommand}" />
+    </StackPanel>
+  </controls:SettingsCard>
+</UserControl>

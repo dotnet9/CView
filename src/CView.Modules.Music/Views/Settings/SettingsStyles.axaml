@@ -1,0 +1,89 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+        xmlns:controls="using:CView.Modules.Music.Views.Settings.Controls">
+
+  <!--
+    设置页(原型 #settingsView)的卡片 / 设置行 / 行内键:类名与数值对照 design/CMusic.html
+    (.settings-card / .settings-card h3 / .settings-row / .settings-row button)。
+    颜色一律走 CView* 画刷资源(随深浅主题切换);字体色走 Arc 令牌。
+  -->
+
+  <Styles.Resources>
+    <!-- .settings-card:面板底 + line 描边 + 14 圆角 + 内边距 14px 16px;h3:10px、字距 1、弱色、粗体,下留 8 -->
+    <ControlTheme x:Key="SettingsCardTheme" TargetType="controls:SettingsCard">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{DynamicResource CViewPanelFill}" BorderBrush="{DynamicResource CViewHairline}"
+                  BorderThickness="1" CornerRadius="14" Padding="16,14">
+            <StackPanel>
+              <TextBlock Text="{TemplateBinding Title}" FontSize="10" FontWeight="Bold" LetterSpacing="1"
+                         Margin="2,0,0,8" TextTrimming="CharacterEllipsis"
+                         Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <!-- .settings-row:左「标题 12px + 小字 10px(上留 2)」,右一颗键,上下各留 8;下方可挂展开后才出现的内容 -->
+    <ControlTheme x:Key="SettingRowTheme" TargetType="controls:SettingRow">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel>
+            <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+              <StackPanel Margin="0,0,12,0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{TemplateBinding Title}" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <TextBlock Text="{TemplateBinding Hint}" FontSize="10" TextWrapping="Wrap"
+                           IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              </StackPanel>
+              <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Content="{TemplateBinding Action}" />
+              <arc:Button Grid.Column="1" Classes="setbtn" VerticalAlignment="Center"
+                          Content="{TemplateBinding ButtonText}" Command="{TemplateBinding ButtonCommand}"
+                          IsVisible="{TemplateBinding ButtonText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </Grid>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="Stretch" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <Style Selector="controls|SettingsCard">
+    <Setter Property="Theme" Value="{StaticResource SettingsCardTheme}" />
+  </Style>
+  <Style Selector="controls|SettingRow">
+    <Setter Property="Theme" Value="{StaticResource SettingRowTheme}" />
+  </Style>
+
+  <!-- .settings-row button:chipbg2 底 + sugg-line 描边 + 8 圆角 + 内边距 10px 7px + 11px;悬停描边与文字取品牌色 -->
+  <Style Selector="arc|Button.setbtn">
+    <Setter Property="Background" Value="{DynamicResource CViewChipFill2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewSuggestStroke}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="MinHeight" Value="0" /> <!-- Arc 按钮缺省最小高 44,会顶破原型的小键 -->
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="arc|Button.setbtn TextBlock">
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+  </Style>
+  <Style Selector="arc|Button.setbtn:pointerover">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewFocusStroke}" />
+  </Style>
+  <Style Selector="arc|Button.setbtn:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+</Styles>

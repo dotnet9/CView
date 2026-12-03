@@ -1,0 +1,129 @@
+using System.ComponentModel;
+using System.Reflection;
+using System.Windows.Input;
+using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Settings.Cards;
+using CView.Modules.Music.ViewModels.Shell;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CView.Modules.Music.ViewModels.Settings;
+
+/// <summary>
+/// 设置页(原型 #settingsView):只做编排——页面由一张张设置卡组成,各卡自己管一摊;
+/// 这里决定有哪些卡、「← 返回」回哪、进页时让各卡重读状态。
+/// 外壳级的卡(外观 / 关于)随外壳建一次;随库的卡(音乐库 / 播放)开库时挂上,换库整批换新。
+/// </summary>
+public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
+{
+    private readonly MusicAppViewModel _shell;
+    private readonly SettingsReturn _return = new();
+    private LibraryCard? _library;
+    private PlaybackCard? _playback;
+
+    public MusicSettingsViewModel(MusicAppViewModel shell)
+    {
+        _shell = shell;
+        Appearance = new AppearanceCard(shell.Appearance, () => shell.LanguagePreference, ApplyLanguage);
+        About = new AboutCard(shell.Product, AppVersion.Of(Assembly.GetEntryAssembly() ?? typeof(MusicSettingsViewModel).Assembly));
+        BackCommand = new RelayCommand(() => _ = BackAsync());
+        shell.PropertyChanged += OnShellChanged;
+        shell.LanguageChanged += OnLanguageChanged;
+    }
+
+    /// <summary>产品外壳(换音乐文件夹这类要开库的动作从视图经它走)。</summary>
+    public MusicAppViewModel Shell => _shell;
+
+    /// <summary>「外观」卡。</summary>
+    public AppearanceCard Appearance { get; }
+
+    /// <summary>「关于」卡。</summary>
+    public AboutCard About { get; }
+
+    /// <summary>「← 返回」:回进设置前所在的模块。</summary>
+    public ICommand BackCommand { get; }
+
+    /// <summary>「音乐库」卡(开库后才有)。</summary>
+    public LibraryCard? Library
+    {
+        get => _library;
+        private set
+        {
+            if (SetProperty(ref _library, value))
+            {
+                OnPropertyChanged(nameof(HasLibrary));
+            }
+        }
+    }
+
+    /// <summary>「播放」卡(开库后才有)。</summary>
+    public PlaybackCard? Playback
+    {
+        get => _playback;
+        private set
+        {
+            if (SetProperty(ref _playback, value))
+            {
+                OnPropertyChanged(nameof(HasLibrary));
+            }
+        }
+    }
+
+    /// <summary>开了库(随库的卡才在)。</summary>
+    public bool HasLibrary => Library is not null;
+
+    /// <summary>开库 / 换库:挂上随库重建的卡,上一棵的卡销毁(解除它们对旧对象的订阅)。</summary>
+    public void AttachLibrary(MusicViewModel module, string musicFolder, NowPlayingViewModel nowPlaying)
+    {
+        Library?.Dispose();
+        Playback?.Dispose();
+        Library = new LibraryCard(module.Library.Stats, musicFolder, module.Library);
+        Playback = new PlaybackCard(nowPlaying);
+    }
+
+    /// <summary>进设置页(或设置页开着时界面语言切了):各卡重读状态。</summary>
+    public void Refresh()
+    {
+        Appearance.Refresh();
+        Library?.Refresh();
+        Playback?.Refresh();
+    }
+
+    /// <summary>「← 返回」:回进设置前所在的模块。</summary>
+    public Task BackAsync() => _shell.NavigateToAsync(_return.Target);
+
+    /// <summary>返回键会去哪:进设置前最后待过的模块(没待过别处 = 音乐)。</summary>
+    public string ReturnTarget => _return.Target;
+
+    // 语言切换交给外壳那条既有通路:即时刷新界面并落盘。
+    private void ApplyLanguage(string culture) => _ = _shell.ApplyLanguageCommand.ExecuteAsync(culture);
+
+    // 进设置就刷新键面;离开设置则记下去了哪(返回键的目标)。
+    private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MusicAppViewModel.CurrentModule))
+        {
+            return;
+        }
+
+        if (_shell.CurrentModule == SettingsReturn.SettingsModule)
+        {
+            Refresh();
+        }
+        else
+        {
+            _return.Track(_shell.CurrentModule);
+        }
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => Refresh();
+
+    public void Dispose()
+    {
+        _shell.PropertyChanged -= OnShellChanged;
+        _shell.LanguageChanged -= OnLanguageChanged;
+        Appearance.Dispose();
+        Library?.Dispose();
+        Playback?.Dispose();
+    }
+}

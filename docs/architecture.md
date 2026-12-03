@@ -38,8 +38,11 @@
 Domain/          子域端口 + 值对象 + 领域事件 + 领域服务(ITrackLibrary / IPlaylistRepository / IStationDirectory / 站点墙取数 StationWall / 在线搜歌 IOnlineSongSearch 与值对象 OnlineSong / 音源词汇 MusicSourceKinds 与失败契约 MusicSourceException / 播放顺序 PlaySequence / 播放设置 IPlaybackSettingsStore …,纯 C#)
 Application/     用例(收藏用例、搜歌用例 MusicSearch:本地命中 + 范围内各源并发检索,单源超时按失败计),只依赖 Domain
 Infrastructure/  端口的适配器(SQLite 持久化 / TagLib 重扫 / HTTP 探测 / 音源 Provider 与配置 MusicSourceConfig / 搜歌源检索 OnlineSongSearch),只依赖 Domain
-ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根;外壳只做编排,派生状态单成类(面包屑 / 播放页占位 = ShellContentState);播放中心只编排,会话宿主 / 打开条目 / 封面 / 桌面歌词 / 当前曲目收藏各自成类;搜歌页只管状态与编排,来源芯片 / 历史芯片 / 推荐歌手芯片 / 结果行装配 / AI 点歌数据面各自成类;电台页同理,浏览范围(选源 + 分组过滤,连同两行芯片)= RadioScope
+ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根;外壳只做编排,派生状态单成类(面包屑 / 播放页占位 = ShellContentState);播放中心只编排,会话宿主 / 打开条目 / 封面 / 桌面歌词 / 当前曲目收藏各自成类;搜歌页只管状态与编排,来源芯片 / 历史芯片 / 推荐歌手芯片 / 结果行装配 / AI 点歌数据面各自成类;电台页同理,浏览范围(选源 + 分组过滤,连同两行芯片)= RadioScope;设置页(ViewModels/Settings)只做编排,每张设置卡一个小类(Cards/),「键面显示当前档、点一下换下一档」的单键循环是通用件 CyclingOption<T>(自己不存状态,读写经委托落到真正的持有者——播放中心 / 外壳,与播放条、标题栏月亮钮天然同源)
 ```
+
+共享层的设置分区(`CView.Shell/Views/Settings/`):外观 / AI 助理 / 本地语言模型 / MCP 各自成视图,`SettingsCoreView` 只是按序摆开四块的组合体;
+产品设置页需要自带卡片版式时,单独嵌某几块并关掉分区外壳(附加属性 `SettingsChrome.ShowChrome="False"`),不要复制分区内容。
 
 - 依赖只朝一个方向:ViewModels → Application → Domain;Infrastructure 实现领域的端口。库曲目 → 队列条目这类映射属于展示层(`MusicQueueItems`),领域值对象不返回展示层类型
 - 页面之间、页面与宿主之间只经进程内事件总线(CodeWF.Toolkit.EventBus)协作;订阅一律经 `EventBusSubscriptions` 登记、Dispose 解除

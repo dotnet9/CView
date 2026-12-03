@@ -1,40 +1,73 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:CView.Modules.Music.ViewModels.Shell"
-             xmlns:shell="using:CView.Shell.Views"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:codewf="https://codewf.com"
+             xmlns:vm="using:CView.Modules.Music.ViewModels.Settings"
+             xmlns:cards="using:CView.Modules.Music.Views.Settings.Cards"
+             xmlns:controls="using:CView.Modules.Music.Views.Settings.Controls"
+             xmlns:shellviews="using:CView.Shell.Views.Settings"
+             xmlns:radio="using:CView.Modules.Music.ViewModels.Radio"
+             xmlns:converters="using:CView.Modules.Music.Views.Converters"
              x:Class="CView.Modules.Music.Views.Settings.MusicSettingsView"
-             x:DataType="vm:MusicAppViewModel"
-             xmlns:radio="using:CView.Modules.Music.ViewModels.Radio">
+             x:DataType="vm:MusicSettingsViewModel">
 
-  <!-- CMusic 设置页:音乐库卡 + 共享核心(外观/AI/LLM/MCP)。 -->
-  <ScrollViewer Padding="24,20">
-    <StackPanel Spacing="16" MaxWidth="640" HorizontalAlignment="Left">
+  <!--
+    设置页(原型 #settingsView):页头(眉题 / 标题 / 简介 + 「← 返回」)+ 两列设置网格(.settings-grid),
+    网格里一张张设置卡(.settings-card),卡里一行行设置行(.settings-row)。
+    页面数据在 MusicSettingsViewModel:它只做编排,各卡的数据在各卡自己的 VM 上。
+  -->
+  <UserControl.Styles>
+    <StyleInclude Source="avares://CView.Modules.Music/Views/Controls/MusicStyles.axaml" />
+    <StyleInclude Source="avares://CView.Modules.Music/Views/Settings/SettingsStyles.axaml" />
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <converters:SettingsColumnsConverter x:Key="SettingsColumns" />
+  </UserControl.Resources>
 
-      <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.Title}" FontSize="21" FontWeight="Bold"
-                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="0,12,0,24">
 
-      <!-- 音乐库 -->
-      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
-              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.LibrarySection}" FontSize="15" FontWeight="SemiBold"
-                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <TextBlock Text="{Binding LibraryStatusLine}"
-                     TextWrapping="Wrap" Opacity="0.8"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <arc:Button Content="{codewf:I18n Localization.CView_Music.Settings.Rescan}" Variant="Secondary" Command="{Binding MusicModule.Library.RescanCommand}" />
-            <arc:Button Content="{codewf:I18n Localization.CView_Music.Settings.OpenWelcome}" Click="OnWelcomeClicked" />
-          </StackPanel>
-          <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.LibraryHint}"
-                     Opacity="0.6" FontSize="11"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      <!-- .search-head:眉题 / 标题 / 简介 | ← 返回 -->
+      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,22">
+        <StackPanel>
+          <TextBlock Classes="eyebrow" Text="SETTINGS" />
+          <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Settings.Title}" />
+          <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Settings.Intro}" TextWrapping="Wrap" />
         </StackPanel>
-      </Border>
+        <arc:Button Grid.Column="1" Classes="secondarybtn" VerticalAlignment="Bottom" Command="{Binding BackCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="←" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+            <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.Back}" VerticalAlignment="Center" />
+          </StackPanel>
+        </arc:Button>
+      </Grid>
 
-      <!-- 在线音源管理(M99:此前 UI 只能加 M3U,搜歌源全靠出厂清单) -->
+      <!-- .settings-grid:两列、行列间距 14;窗口宽不超过 1050 时落单列 -->
+      <UniformGrid Columns="{Binding $parent[Window].Bounds.Width, Converter={StaticResource SettingsColumns}}"
+                   ColumnSpacing="14" RowSpacing="14" Margin="0,6,0,30">
+        <cards:AppearanceCardView DataContext="{Binding Appearance}" />
+        <!-- 随库的卡开了库才有:显隐挂在外层 Border 上(卡片自己的 DataContext 已换成卡片 VM) -->
+        <Border IsVisible="{Binding HasLibrary}">
+          <cards:LibraryCardView DataContext="{Binding Library}" />
+        </Border>
+        <Border IsVisible="{Binding HasLibrary}">
+          <cards:PlaybackCardView DataContext="{Binding Playback}" />
+        </Border>
+
+        <!-- AI 助理 / 本地语言模型 / MCP:先嵌共享层分区(关掉分区自己的外壳,用这里的卡片版式) -->
+        <controls:SettingsCard Title="{codewf:I18n Localization.CView_Shell.Settings.AiSection}">
+          <shellviews:AiSection shellviews:SettingsChrome.ShowChrome="False" DataContext="{Binding Shell}" />
+        </controls:SettingsCard>
+        <cards:AboutCardView DataContext="{Binding About}" />
+        <controls:SettingsCard Title="{codewf:I18n Localization.CView_Shell.Settings.LocalLlmTitle}">
+          <shellviews:LocalLlmSection shellviews:SettingsChrome.ShowChrome="False" DataContext="{Binding Shell}" />
+        </controls:SettingsCard>
+        <controls:SettingsCard Title="{codewf:I18n Localization.CView_Shell.Settings.McpTitle}">
+          <shellviews:McpSection shellviews:SettingsChrome.ShowChrome="False" DataContext="{Binding Shell}" />
+        </controls:SettingsCard>
+      </UniformGrid>
+
+      <!-- 在线音源(待下一轮换成原型设置行;先原样保留功能) -->
       <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
         <StackPanel Spacing="8">
@@ -43,7 +76,7 @@
           <TextBlock Text="电台源拉站点清单;搜歌源(GD/自建API)供在线搜歌与连播。添加后站点即拉取,搜歌源立即生效。"
                      Opacity="0.6" FontSize="11" TextWrapping="Wrap"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <ItemsControl ItemsSource="{Binding MusicModule.SourceList.Rows}">
+          <ItemsControl ItemsSource="{Binding Shell.MusicModule.SourceList.Rows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="radio:MusicSourceRowViewModel">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,2">
@@ -63,9 +96,9 @@
           </ItemsControl>
           <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="6" Margin="0,6,0,0">
             <arc:Input Grid.Column="0" Width="140" Size="Small" PlaceholderText="源名(可空)"
-                       Text="{Binding MusicModule.SourceList.SettingsSourceName}" />
+                       Text="{Binding Shell.MusicModule.SourceList.SettingsSourceName}" />
             <arc:Input Grid.Column="1" Size="Small" PlaceholderText="http(s):// 地址(M3U 清单 / 检索端点 / API)"
-                       Text="{Binding MusicModule.SourceList.SettingsSourceUrl}" />
+                       Text="{Binding Shell.MusicModule.SourceList.SettingsSourceUrl}" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
               <arc:Button x:Name="KindM3u" Content="M3U" Variant="Primary" Size="Small" Click="OnSourceKindClicked" Tag="m3u" />
               <arc:Button x:Name="KindRadioBrowser" Content="电台检索" Variant="Ghost" Size="Small" Click="OnSourceKindClicked" Tag="radio-browser" />
@@ -80,32 +113,8 @@
         </StackPanel>
       </Border>
 
-      <!-- 桌面歌词(M99 字号;M113 对齐原型设置行:开关 + 锁定/解锁) -->
-      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
-              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.DeskLyricsSection}" FontSize="15" FontWeight="SemiBold"
-                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBlock Grid.Column="0" Text="{codewf:I18n Localization.CView_Music.Settings.DeskLyricsHint}"
-                       VerticalAlignment="Center" FontSize="11" Opacity="0.6" TextWrapping="Wrap" MaxWidth="330"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-            <arc:Button x:Name="DeskLyricsToggle" Grid.Column="1" Variant="Secondary" Click="OnDeskLyricsToggleClicked" />
-            <arc:Button x:Name="LyricsLockToggle" Grid.Column="2" Variant="Ghost" Click="OnLyricsLockClicked" />
-          </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="字号" VerticalAlignment="Center" FontSize="12"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-            <arc:Button x:Name="LyricsSmall" Content="小" Variant="Ghost" Size="Small" Click="OnLyricsSizeClicked" Tag="14" />
-            <arc:Button x:Name="LyricsMedium" Content="中" Variant="Primary" Size="Small" Click="OnLyricsSizeClicked" Tag="17" />
-            <arc:Button x:Name="LyricsLarge" Content="大" Variant="Ghost" Size="Small" Click="OnLyricsSizeClicked" Tag="22" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-
-      <!-- 共享核心:外观 / AI 助手 / 本地语言模型 / MCP -->
-      <shell:SettingsCoreView />
-
+      <arc:Button Classes="secondarybtn" Margin="0,16,0,0" HorizontalAlignment="Left" Click="OnSaveClicked"
+                  Content="{codewf:I18n Localization.CView_Shell.Settings.Save}" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

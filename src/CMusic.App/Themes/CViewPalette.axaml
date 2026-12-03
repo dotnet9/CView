@@ -85,6 +85,8 @@
       <SolidColorBrush x:Key="CViewChipStroke" Color="#292D35" />
       <SolidColorBrush x:Key="CViewInputFill" Color="#1B1E24" />
       <SolidColorBrush x:Key="CViewSuggestFill" Color="#22272D" />
+      <!-- 建议项 / 设置行内键的描边(变量 sugg-line) -->
+      <SolidColorBrush x:Key="CViewSuggestStroke" Color="#353B43" />
       <SolidColorBrush x:Key="CViewGlassFill" Color="#252A30" />
       <SolidColorBrush x:Key="CViewChatUserFill" Color="#4A2C33" />
       <SolidColorBrush x:Key="CViewChatUserStroke" Color="#5C3A43" />
@@ -181,6 +183,7 @@
       <SolidColorBrush x:Key="CViewChipStroke" Color="#DCDFE6" />
       <SolidColorBrush x:Key="CViewInputFill" Color="#FFFFFF" />
       <SolidColorBrush x:Key="CViewSuggestFill" Color="#F5F6FA" />
+      <SolidColorBrush x:Key="CViewSuggestStroke" Color="#DCDFE6" />
       <SolidColorBrush x:Key="CViewGlassFill" Color="#EEF0F4" />
       <SolidColorBrush x:Key="CViewChatUserFill" Color="#F6DCE2" />
       <SolidColorBrush x:Key="CViewChatUserStroke" Color="#E9C4CD" />
