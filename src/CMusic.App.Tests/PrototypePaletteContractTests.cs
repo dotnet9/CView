@@ -49,6 +49,7 @@ public sealed class PrototypePaletteContractTests
         ("CViewRowSelectedStroke", "#8d4a58"),
         ("CViewFocusStroke", "#a04858"), // .search input:focus 的描边
         ("CViewNumFill", "dark:#777f8c|light:--navlabel"), // .track .num(浅色改为变量 navlabel)
+        ("CViewLyricMuted", "dark:#717986|light:--navlabel"), // .lyric-muted(浅色改为变量 navlabel)
         ("CViewToastFill", "dark:#ffd7e0|light:#3a1220"), // .toast(浅色反过来)
         ("CViewToastText", "dark:#3a1220|light:#ffd7e0"),
     ];

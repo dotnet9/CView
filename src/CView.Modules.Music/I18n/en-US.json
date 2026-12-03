@@ -169,7 +169,12 @@
         "AskAi": "Ask AI",
         "AskAiTip": "Ask AI with the current track (editable draft)",
         "QueueRestoredHint": "Queue restored — click a track or press play to continue",
-        "NowPlayingLabel": "Now Playing"
+        "NowPlayingLabel": "Now Playing",
+        "LyricsTab": "Lyrics",
+        "QueueShort": "Queue",
+        "PlayerCenter": "Player",
+        "PageHint": "Lyrics and queue follow playback",
+        "EqTip": "Sound preset: off / rock / pop / classical… (click to cycle)"
       },
       "Sidebar": {
         "LocalMusic": "Local Library",

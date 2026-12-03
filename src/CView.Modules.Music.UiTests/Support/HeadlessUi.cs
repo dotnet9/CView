@@ -35,14 +35,17 @@ public static class HeadlessUi
     }
 
     /// <summary>在目标控件中心按下并抬起左键。</summary>
-    public static async Task ClickAsync(TopLevel window, Visual target)
+    public static Task ClickAsync(TopLevel window, Visual target) =>
+        ClickAtAsync(window, target, new Point(target.Bounds.Width / 2, target.Bounds.Height / 2));
+
+    /// <summary>在目标上相对左上角的指定位置按下并抬起左键(细进度条按落点取值)。</summary>
+    public static async Task ClickAtAsync(TopLevel window, Visual target, Point relative)
     {
         Dispatcher.UIThread.RunJobs();
-        var matrix = target.TransformToVisual(window) ?? Matrix.Identity;
-        var center = new Point(target.Bounds.Width / 2, target.Bounds.Height / 2).Transform(matrix);
-        window.MouseMove(center);
-        window.MouseDown(center, MouseButton.Left);
-        window.MouseUp(center, MouseButton.Left);
+        var point = relative.Transform(target.TransformToVisual(window) ?? Matrix.Identity);
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
         await SettleAsync();
     }
 

@@ -58,6 +58,8 @@
       <SolidColorBrush x:Key="CViewToolText" Color="#9DA4AE" />
       <SolidColorBrush x:Key="CViewTrackLine" Color="#252930" />
       <SolidColorBrush x:Key="CViewNumFill" Color="#777F8C" />
+      <!-- 播放页弱色文字(.lyric-muted / 队列序号 / 播放提示;浅色改为变量 navlabel) -->
+      <SolidColorBrush x:Key="CViewLyricMuted" Color="#717986" />
 
       <!-- 海报卡:底部压暗、徽标底、悬停描边 -->
       <LinearGradientBrush x:Key="CViewPosterScrim" StartPoint="0,0" EndPoint="0,1">
@@ -156,6 +158,7 @@
       <SolidColorBrush x:Key="CViewToolText" Color="#5C6370" />
       <SolidColorBrush x:Key="CViewTrackLine" Color="#E7E9EE" />
       <SolidColorBrush x:Key="CViewNumFill" Color="#8A93A3" />
+      <SolidColorBrush x:Key="CViewLyricMuted" Color="#8A93A3" />
 
       <LinearGradientBrush x:Key="CViewPosterScrim" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#00000000" Offset="0" />

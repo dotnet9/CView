@@ -3,45 +3,56 @@
                xmlns:vm="using:CView.Modules.Music.ViewModels.Shell"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                xmlns:shell="using:CView.Shell.Views"
-             xmlns:nav="using:CView.Modules.Music.Views.Shell"
+               xmlns:nav="using:CView.Modules.Music.Views.Shell"
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:views="using:CMusic.App.Views"
                xmlns:module="using:CView.Modules.Music.Views"
                xmlns:player="using:CView.Modules.Music.Views.Player"
                xmlns:settings="using:CView.Modules.Music.Views.Settings"
+               xmlns:converters="using:CView.Modules.Music.Views.Converters"
                xmlns:codewf="https://codewf.com"
                x:Class="CMusic.App.Views.ProductShellView"
                x:DataType="vm:MusicAppViewModel">
 
-  <!-- 卡带壳(原型 .app)= 侧栏 208(移动端换底部 Tab)+ 主区(模块面板常驻,按导航切可见)+ 播放页覆盖层 + 常驻播放条。 -->
-  <Grid RowDefinitions="*,Auto,Auto">
-    <Grid Grid.Row="0" ColumnDefinitions="208,*">
+  <!-- 卡带壳(原型 .app)= 侧栏 208(移动端换底部 Tab)+ 主区(main:内容顶栏 + 当前视图;播放页是普通视图,与音乐馆等互斥)+ 常驻播放条。 -->
+  <UserControl.Resources>
+    <converters:FluidHorizontalPaddingConverter x:Key="FluidPadding" />
+  </UserControl.Resources>
 
-      <nav:MusicSidebarView Grid.Column="0" IsVisible="{Binding !IsMobileShell}" />
+  <Grid ColumnDefinitions="208,*" RowDefinitions="*,Auto,Auto">
 
-      <Panel Grid.Column="1">
-        <!-- 播放页覆盖内容区(不盖侧栏);展开态由播放中心驱动。
-             ZIndex 必须落在 Panel 子级(UserControl)上:写进面板内部 Border 不参与兄弟排序,
-             曲库内容会整层压在播放页上(快照 cmusic-nowplaying 暴露的存量 bug)。 -->
-        <player:NowPlayingPanel DataContext="{Binding NowPlaying}" ZIndex="50" />
+    <!-- 侧栏(原型 .sidebar)占满左列全高:播放条只在主列下面,不压到侧栏 -->
+    <nav:MusicSidebarView Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding !IsMobileShell}" />
 
-        <Panel IsVisible="{Binding ShowMusic}">
-          <module:MusicView DataContext="{Binding MusicModule}" />
+    <!-- 主区(原型 main{padding:24px clamp(24px,3.4vw,48px) …}):左右内边距随窗口宽度;顶栏常驻,下面按当前视图切换。 -->
+    <Border Grid.Column="1" Grid.Row="0" Margin="{Binding $parent[Window].Bounds.Width, Converter={StaticResource FluidPadding}}">
+      <Grid RowDefinitions="Auto,*">
+
+        <module:MusicTopBar Crumb="{Binding Crumb}" Search="{Binding MusicModule.Search}" />
+
+        <Panel Grid.Row="1">
+          <!-- 播放页(原型 #playerView):播放中心展开时占住内容区,音乐页面整体让位。 -->
+          <Panel IsVisible="{Binding NowPlaying.IsExpanded}">
+            <player:NowPlayingView DataContext="{Binding NowPlaying}" />
+          </Panel>
+
+          <Panel IsVisible="{Binding ShowMusicPage}">
+            <module:MusicView DataContext="{Binding MusicModule}" />
+          </Panel>
+
+          <Panel IsVisible="{Binding ShowAi}">
+            <shell:AiView DataContext="{Binding AiModule}" />
+          </Panel>
+
+          <Panel IsVisible="{Binding ShowSettings}">
+            <settings:MusicSettingsView />
+          </Panel>
         </Panel>
+      </Grid>
+    </Border>
 
-        <Panel IsVisible="{Binding ShowAi}">
-          <shell:AiView DataContext="{Binding AiModule}" />
-        </Panel>
-
-        <Panel IsVisible="{Binding ShowSettings}">
-          <settings:MusicSettingsView />
-        </Panel>
-      </Panel>
-
-    </Grid>
-
-    <!-- 常驻播放条:任何模块页都可见,点歌即出、可暂停/拖进度/调音量 -->
-    <player:MiniPlayerBar Grid.Row="1" DataContext="{Binding NowPlaying}" />
+    <!-- 常驻播放条(原型 footer.player):任何视图都可见,点歌即出、可暂停/拖进度/调音量 -->
+    <player:MiniPlayerBar Grid.Column="1" Grid.Row="1" DataContext="{Binding NowPlaying}" />
 
     <!-- 移动端底部 Tab 导航(桌面为侧栏;换库/重扫在设置页) -->
     <Border Grid.Row="2" IsVisible="{Binding IsMobileShell}" Height="56"
@@ -67,8 +78,8 @@
     </Border>
 
     <!-- AI 浮窗(原型 .ai-panel):右下角展开的助手对话卡片,390×510、overlay 底、18 圆角;入口在侧栏底部 -->
-    <Border Grid.Column="1" Width="390" Height="510" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-            Margin="0,0,22,10" CornerRadius="18" BorderThickness="1" ClipToBounds="True"
+    <Border Grid.Column="1" Grid.Row="0" Grid.RowSpan="3" Width="390" Height="510" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="0,0,22,18" CornerRadius="18" BorderThickness="1" ClipToBounds="True"
             Background="{DynamicResource CViewOverlayFill}"
             BorderBrush="{DynamicResource CViewOverlayStroke}"
             BoxShadow="0 24 80 0 #99000000"

@@ -1,0 +1,228 @@
+using Avalonia;
+using Avalonia.Controls;
+using CView.Modules.Music.Domain.Favorites;
+using CView.Modules.Music.TestSupport;
+using CView.Shell.ViewModels;
+using CView.Modules.Music.UiTests.Pages;
+using CView.Modules.Music.UiTests.Support;
+using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.Views;
+using CView.Modules.Music.Views.Controls;
+using CView.Modules.Music.Views.Player;
+using Avalonia.VisualTree;
+using ArcButton = TKCode.Arc.Button;
+using Xunit;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
+namespace CView.Modules.Music.UiTests.Player;
+
+/// <summary>
+/// 播放条与播放页的真实交互(原型 footer.player / #playerView):
+/// 「播放中心」「队列」入口键、歌词 / 队列 Tab、队列行跳播、进度与音量按落点取值、面包屑联动。
+/// </summary>
+public sealed class PlayerUiTests : MusicUiTests
+{
+    [Fact]
+    public Task PlayerCenterButton_TogglesThePlayerPage_AndCrumbFollows() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var player = ui.Library.NowPlaying;
+
+        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, Tr.R(Lang.Player.PlayerCenter)));
+
+        Assert.True(player.IsExpanded);
+        Assert.True(ui.Shell.ShowPlayerPage);
+        Assert.Empty(HeadlessUi.Visible<MusicView>(ui.Window)); // 音乐页面整体让位
+        Assert.Single(HeadlessUi.Visible<NowPlayingView>(ui.Window));
+        Assert.Equal(Tr.R(Lang.Player.PlayerCenter), CrumbText(ui));
+
+        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, Tr.R(Lang.Player.PlayerCenter)));
+
+        Assert.False(player.IsExpanded);
+        Assert.Single(HeadlessUi.Visible<MusicView>(ui.Window));
+        Assert.Equal(ui.Page.Crumb, CrumbText(ui));
+    });
+
+    [Fact]
+    public Task PlayerPage_OpensOnTheLyricsTab_WithASquareArtCard() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+
+        ui.Library.NowPlaying.ToggleExpandCommand.Execute(null);
+        await HeadlessUi.SettleAsync();
+
+        Assert.True(ui.Library.NowPlaying.IsLyricsTab);
+        var art = Art(ui);
+        Assert.Equal(art.Bounds.Width, art.Bounds.Height, 1); // 唱盘海报卡恒为正方形(高跟宽走)
+        Assert.InRange(art.Bounds.Width, 200, 480);
+        Assert.Contains(HeadlessUi.Visible<TextBlock>(ui.Window), t => t.Text == Tr.R(Lang.Player.NoLyrics));
+        Assert.Empty(HeadlessUi.Visible<Button>(ui.Window).Where(b => b.Classes.Contains("qrow")));
+    });
+
+    [Fact]
+    public Task QueueButton_OpensTheQueueTab_AndRowClickJumps() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var player = ui.Library.NowPlaying;
+
+        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, Tr.R(Lang.Player.QueueShort)));
+
+        Assert.True(player.IsExpanded);
+        Assert.True(player.IsQueueTab);
+        var rows = HeadlessUi.Visible<Button>(ui.Window).Where(b => b.Classes.Contains("qrow")).ToList();
+        Assert.Equal(player.Queue.Count, rows.Count);
+        Assert.Equal("01", FirstText(rows[0]));
+        Assert.Equal("03", FirstText(rows[2]));
+
+        await HeadlessUi.ClickAsync(ui.Window, rows[2]);
+        await HeadlessUi.WaitUntilAsync(() => player.CurrentIndex == 2);
+
+        Assert.Equal(2, player.CurrentIndex);
+        Assert.True(player.Queue[2].IsCurrent);
+    });
+
+    [Fact]
+    public Task QueueRowRemove_DropsTheRow_WithoutStoppingPlayback() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var player = ui.Library.NowPlaying;
+        player.OpenQueueCommand.Execute(null);
+        await HeadlessUi.SettleAsync();
+        // 当前曲的移除钮不显示(正在播的条目不可移):挑第一条非当前行。
+        var victim = player.Queue.First(r => !r.IsCurrent);
+        var row = HeadlessUi.Visible<Button>(ui.Window).First(b => ReferenceEquals(b.DataContext, victim));
+        var remove = HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => ReferenceEquals(b.DataContext, victim));
+        Assert.Equal(1, remove.Classes.Count(c => c == "qx"));
+
+        remove.Command!.Execute(null); // 移除钮常态透明、悬停才显:直接走它的命令(与点击同一语义)
+        await HeadlessUi.SettleAsync();
+
+        Assert.DoesNotContain(victim, player.Queue);
+        Assert.Equal(2, player.Queue.Count);
+        Assert.Equal("01", player.Queue[0].Number);
+        Assert.Equal("02", player.Queue[1].Number);
+        Assert.Empty(HeadlessUi.Visible<Button>(ui.Window).Where(b => ReferenceEquals(b.DataContext, victim)));
+    });
+
+    [Fact]
+    public Task LyricsAndQueueTabs_SwitchThePaneUnderThem() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var player = ui.Library.NowPlaying;
+        player.OpenQueueCommand.Execute(null);
+        await HeadlessUi.SettleAsync();
+        Assert.True(player.IsQueueTab);
+
+        await HeadlessUi.ClickAsync(ui.Window, LibraryPageUiTests.ButtonWithText(ui, Tr.R(Lang.Player.LyricsTab)));
+
+        Assert.True(player.IsLyricsTab);
+        Assert.Empty(HeadlessUi.Visible<Button>(ui.Window).Where(b => b.Classes.Contains("qrow")));
+        Assert.Contains(HeadlessUi.Visible<TextBlock>(ui.Window), t => t.Text == Tr.R(Lang.Player.NoLyrics));
+
+        await HeadlessUi.ClickAsync(ui.Window, LibraryPageUiTests.ButtonWithText(ui, Tr.R(Lang.Player.QueueTitle)));
+
+        Assert.True(player.IsQueueTab);
+        Assert.Equal(player.Queue.Count, HeadlessUi.Visible<Button>(ui.Window).Count(b => b.Classes.Contains("qrow")));
+    });
+
+    [Fact]
+    public Task SeekBar_Click_SeeksToTheClickedRatio() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var session = ui.Library.NowPlaying.Session!;
+        var seek = HeadlessUi.Visible<ThinBar>(ui.Window).Single(b => b.Maximum == 1000);
+
+        await HeadlessUi.ClickAtAsync(ui.Window, seek, new Point(seek.Bounds.Width * 0.5, seek.Bounds.Height / 2));
+
+        await HeadlessUi.WaitUntilAsync(() => Math.Abs(session.SeekValue - 500) < 5);
+        Assert.InRange(session.SeekValue, 490, 510);
+    });
+
+    [Fact]
+    public Task SeekBar_IsHiddenAndInert_ForLiveStreams() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        var live = new PlayerViewModel(
+            new FakePlaybackSession(lengthMs: 100_000), "直播台", new Uri("http://127.0.0.1:1/live"), isLive: true);
+        await ui.Library.NowPlaying.AdoptAsync(live);
+        await HeadlessUi.SettleAsync();
+        var seek = HeadlessUi.Visible<ThinBar>(ui.Window).Single(b => b.Maximum == 1000);
+
+        Assert.True(seek.Classes.Contains("live")); // 直播流没有进度可言:线隐去且不可拖
+        Assert.False(seek.IsHitTestVisible);
+    });
+
+    [Fact]
+    public Task VolumeBar_ClickAtCenter_SetsHalfVolume() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var volume = HeadlessUi.Visible<ThinBar>(ui.Window).Single(b => b.Maximum == 100);
+
+        await HeadlessUi.ClickAsync(ui.Window, volume);
+
+        Assert.Equal(50, ui.Library.NowPlaying.VolumePercent);
+        Assert.Equal(0.5, ui.Library.NowPlaying.Volume, 3);
+    });
+
+    [Fact]
+    public Task FavoriteButton_TogglesFavorite_WithoutExpandingThePlayerPage() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var player = ui.Library.NowPlaying;
+        var favorites = ui.Library.Service<IMusicFavorites>();
+        player.ConfigureTrackFavorites(favorites.IsFavorite, favorites.SetAtFullPath);
+        var favorite = HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => b.Classes.Contains("barfav"));
+
+        await HeadlessUi.ClickAsync(ui.Window, favorite);
+
+        Assert.True(player.IsCurrentFavorite);
+        Assert.False(player.IsExpanded); // 收藏键是独立热区,不触发「点曲目区开播放页」
+        Assert.Equal(Tr.F(Lang.Player.FavOnFormat, player.CurrentItem!.Title), player.Hint);
+    });
+
+    /// <summary>细进度条的值始终钳在量程里(走 RangeBase 的 coercion)。</summary>
+    [Fact]
+    public Task ThinBar_CoercesItsValueIntoTheRange() => Ui(() =>
+    {
+        var bar = new ThinBar { Minimum = 0, Maximum = 100 };
+        Assert.False(bar.ShowThumb); // 播放进度条原型只有色段
+        Assert.Equal(0, bar.Value);
+
+        bar.Value = 42;
+        Assert.Equal(42, bar.Value);
+        bar.Value = 500;
+        Assert.Equal(100, bar.Value);
+        return Task.CompletedTask;
+    });
+
+    private static async Task PlayAsync(MusicUiWindow ui)
+    {
+        await ui.GoToAsync(MusicPageState.Home);
+        await HeadlessUi.ClickAsync(ui.Window, LibraryPageUiTests.ButtonWithText(ui, Tr.R(Lang.Home.ShuffleAll)));
+        await HeadlessUi.WaitUntilAsync(() => ui.Library.NowPlaying.CurrentItem is not null);
+        await HeadlessUi.SettleAsync();
+    }
+
+    /// <summary>播放条工具区里显示指定文字的键(内容里第一个文本块即键名)。</summary>
+    private static ArcButton ToolButton(MusicUiWindow ui, string text) =>
+        HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => HeadlessUi.TextOf(b) == text);
+
+    /// <summary>内容顶栏的面包屑文字(顶栏里第一个文本块)。</summary>
+    private static string? CrumbText(MusicUiWindow ui) =>
+        HeadlessUi.Visible<MusicTopBar>(ui.Window).Single().GetVisualDescendants().OfType<TextBlock>().First().Text;
+
+    private static Border Art(MusicUiWindow ui) =>
+        HeadlessUi.Visible<Border>(ui.Window).Single(b => b.Classes.Contains("npart"));
+
+    private static string? FirstText(Control control) =>
+        control.GetVisualDescendants().OfType<TextBlock>().First().Text;
+}

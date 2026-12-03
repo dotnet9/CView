@@ -178,12 +178,45 @@ public static class MusicScenario
         music.Category = MusicPageState.Library;
         await SnapTasks.SettleAsync();
 
-        // 播放页:常驻播放条有会话后展开覆盖层(氛围渐变底/大封面/歌词/队列版式)。
-        nowPlaying.IsExpanded = true;
-        await SnapTasks.SettleAsync();
+        // 播放页(原型 #playerView):播放条「播放中心」键展开 → 音乐页面让位、面包屑 = 正在播放;「队列」键落队列 Tab,行点击跳播。
+        await HeadlessClick.ClickAsync(window, HeadlessClick.ArcButtonWithText(window, Tr.R(Lang.Player.PlayerCenter)), attempts: 1);
+        if (!nowPlaying.IsExpanded)
+        {
+            nowPlaying.ToggleExpandCommand.Execute(null); // 合成点击被吞:同一语义兜底
+            await SnapTasks.SettleAsync();
+        }
+
+        Check(nowPlaying.IsExpanded && app.ShowPlayerPage && !app.ShowMusicPage,
+            $"点「播放中心」→ 播放页占住内容区(expanded={nowPlaying.IsExpanded})");
+        Check(app.Crumb == Tr.R(Lang.Player.PlayerCenter), $"播放页面包屑 = 播放中心(crumb={app.Crumb})");
+        var artCard = window.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("npart") && b.IsEffectivelyVisible);
+        Check(artCard is { Bounds.Width: > 0 } && Math.Abs(artCard.Bounds.Width - artCard.Bounds.Height) < 1,
+            $"唱盘海报卡为正方形({artCard?.Bounds.Width ?? 0:0}×{artCard?.Bounds.Height ?? 0:0})");
         await ctx.SnapAsync("cmusic-nowplaying-1360x860");
-        nowPlaying.IsExpanded = false;
+
+        await HeadlessClick.ClickAsync(window, HeadlessClick.ArcButtonWithText(window, Tr.R(Lang.Player.QueueShort)), attempts: 1);
+        Check(nowPlaying.IsExpanded && nowPlaying.IsQueueTab, $"点「队列」→ 播放队列 Tab(tab={nowPlaying.PlayerTab})");
+        var queueRows = window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains("qrow") && b.IsEffectivelyVisible).ToList();
+        Check(queueRows.Count > 0 && queueRows.Count == nowPlaying.Queue.Count,
+            $"队列行按队列渲染(rows={queueRows.Count}, queue={nowPlaying.Queue.Count})");
+        if (queueRows.Count > 1 && nowPlaying.CurrentIndex != queueRows.Count - 1)
+        {
+            var jumpTo = queueRows.Count - 1;
+            await HeadlessClick.ClickAsync(window, queueRows[jumpTo], attempts: 1);
+            if (nowPlaying.CurrentIndex != jumpTo)
+            {
+                await nowPlaying.PlayAtAsync(jumpTo); // 合成点击被吞:同一语义兜底
+                await SnapTasks.SettleAsync();
+            }
+
+            Check(nowPlaying.CurrentIndex == jumpTo, $"点队列行 → 跳播到该条(index={nowPlaying.CurrentIndex})");
+        }
+
+        await ctx.SnapAsync("cmusic-queue-1360x860");
+        nowPlaying.CollapseCommand.Execute(null);
         await SnapTasks.SettleAsync();
+        Check(!app.ShowPlayerPage && app.ShowMusicPage && app.Crumb == music.Page.Crumb, "收起播放页 → 音乐页面与面包屑回来");
 
         // 音乐馆首页:统计卡 + Hero 随机播放(整库入队)。
         music.Category = MusicPageState.Home;

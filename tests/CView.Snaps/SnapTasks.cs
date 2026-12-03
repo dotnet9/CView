@@ -115,7 +115,9 @@ public static class SnapTasks
             }
 
             // 无模板检测:Arc 只给部分原生控件做了主题;ListBox 等会以空白呈现。
+            // 自己拼子控件的自定义控件(如细进度条)没有模板也画得出来,不算。
             if (!scroll && control is TemplatedControl templated && templated.Template is null
+                && !control.GetVisualChildren().Any()
                 && control.Bounds.Width > 2 && control.Bounds.Height > 2)
             {
                 untemplated.Add($"{type} \"{Describe(control)}\"");

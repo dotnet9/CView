@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:pages="using:CView.Modules.Music.ViewModels.Pages"
+             xmlns:controls="using:CView.Modules.Music.Views.Controls"
+             x:Class="CView.Modules.Music.Views.MusicTopBar"
+             x:Name="Root"
+             x:DataType="pages:MusicSearchViewModel">
+
+  <!-- 内容顶栏(原型 .topbar):左面包屑(当前视图名,宿主经 Crumb 给),右搜索框(输入即过滤,回车落在线搜歌);
+       搜索绑哪个搜歌页 VM 由宿主经 Search 给。上下留白 24 / 26,搜索框宽 min(420, 48%)、高 44,放大镜是输入框的前缀槽。 -->
+  <Grid ColumnDefinitions="Auto,*" Margin="0,24,0,26">
+    <TextBlock Text="{Binding #Root.Crumb}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+               Foreground="{arc:ArcDesignTokenResource Foreground}" />
+    <!-- Arc 输入框(裸 TextBox 没有 Arc 模板,会渲染成空白)换上原型的皮;文本显式绑到 Search 属性给的搜歌页 VM 上;
+         顶栏搜索框比通用输入框更圆一点(原型 .search input 圆角 12),放大镜在前缀槽里 -->
+    <arc:Input Grid.Column="1" controls:InputSkin.Apply="True" controls:InputSkin.CornerRadius="12"
+               Width="420" Height="44" HorizontalAlignment="Right"
+               Text="{Binding #Root.Search.SearchBoxText}"
+               PlaceholderText="{codewf:I18n Localization.CView_Music.View.SearchPlaceholder}"
+               KeyDown="OnSearchKeyDown">
+      <arc:Input.Prefix>
+        <lucide:LucideIcon Kind="Search" Size="16" VerticalAlignment="Center"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </arc:Input.Prefix>
+    </arc:Input>
+  </Grid>
+</UserControl>

@@ -3,6 +3,7 @@
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:codewf="https://codewf.com"
              xmlns:radio="using:CView.Modules.Music.ViewModels.Radio"
+             xmlns:controls="using:CView.Modules.Music.Views.Controls"
              x:Class="CView.Modules.Music.Views.Pages.MusicRadioPage"
              x:DataType="radio:MusicRadioViewModel">
 
@@ -15,12 +16,8 @@
 
       <!-- 过滤条(.radio-toolbar):逐字过滤站名/分组 -->
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" MaxWidth="650" HorizontalAlignment="Left" Margin="0,25,0,0">
-        <Border CornerRadius="11" Background="{DynamicResource CViewInputFill}" BorderBrush="{DynamicResource CViewHairline}"
-                BorderThickness="1" Padding="13,0">
-          <arc:Input Text="{Binding StationFilter, Mode=TwoWay}" BorderThickness="0" Background="Transparent"
-                     MinHeight="40" VerticalContentAlignment="Center"
-                     PlaceholderText="{codewf:I18n Localization.CView_Music.Radio.SearchPlaceholder}" />
-        </Border>
+        <arc:Input controls:InputSkin.Apply="True" Text="{Binding StationFilter, Mode=TwoWay}"
+                   PlaceholderText="{codewf:I18n Localization.CView_Music.Radio.SearchPlaceholder}" />
         <arc:Button Grid.Column="1" Classes="primarybtn" Content="{codewf:I18n Localization.CView_Music.Radio.Search}"
                     Command="{Binding SearchStationsCommand}" />
       </Grid>

@@ -38,7 +38,7 @@
 Domain/          子域端口 + 值对象 + 领域事件(ITrackLibrary / IPlaylistRepository / IStationDirectory …,纯 C#)
 Application/     用例(收藏用例、重扫端口),只依赖 Domain
 Infrastructure/  端口的适配器(SQLite 持久化 / TagLib 重扫 / HTTP 探测 / 音源 Provider)
-ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根
+ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根;外壳只做编排,派生状态单成类(面包屑 / 播放页占位 = ShellContentState)
 ```
 
 - 依赖只朝一个方向:ViewModels → Application → Domain;Infrastructure 实现领域的端口
@@ -50,7 +50,7 @@ ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片
 ```
 CView.Modules.Music.Tests       单元测试(领域端口适配器 / 用例 / 总线协作 / 页面 VM;夹具在 TestSupport)
 CView.Modules.Music.TestSupport 测试夹具(临时库 + 假播放会话 + 组合根建的完整对象图),单测与界面自动化共用
-CView.Modules.Music.UiTests     界面自动化:无头 Avalonia 渲染真实 MusicView,鼠标/键盘走真实输入管线后断言 VM 状态
+CView.Modules.Music.UiTests     界面自动化:无头 Avalonia 渲染真实主区(内容顶栏 + 页面区 + 播放页 + 播放条,MusicTestShell),鼠标/键盘走真实输入管线后断言 VM 状态
 ```
 
 ## 产品接缝点(拆分时的切割线)

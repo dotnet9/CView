@@ -27,6 +27,7 @@ public partial class MusicAppViewModel : ShellViewModel
 {
     private readonly EventBusSubscriptions _subscriptions;
     private readonly LibraryAutoRescan _autoRescan;
+    private readonly ShellContentState _content = new();
     private ServiceProvider? _musicServices;
 
     public MusicAppViewModel(
@@ -52,6 +53,34 @@ public partial class MusicAppViewModel : ShellViewModel
                 return library.Tracks.Rows.Count != before;
             },
             () => StatusLine = $"[自动同步] {StatusLine}");
+
+        // 主区当前视图(面包屑 / 播放页占位)由 ShellContentState 算,这里只把结果转发成外壳属性通知。
+        _content.SetModule(CurrentModule);
+        _content.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ShowPlayerPage));
+            OnPropertyChanged(nameof(ShowMusicPage));
+            OnPropertyChanged(nameof(Crumb));
+        };
+    }
+
+    /// <summary>内容顶栏面包屑(当前视图名:音乐馆 / 正在播放 / 设置 …)。</summary>
+    public string Crumb => _content.Crumb;
+
+    /// <summary>播放页占住内容区(原型 #playerView 是普通视图,与音乐馆等互斥)。</summary>
+    public bool ShowPlayerPage => _content.IsPlayerPage;
+
+    /// <summary>音乐页面可见:停在音乐模块,且播放页没占住内容区。</summary>
+    public bool ShowMusicPage => ShowMusic && !ShowPlayerPage;
+
+    /// <summary>模块键变化喂给主区视图状态(基类用分部方法占了 CurrentModule 的变化钩子,这里走通知兜底)。</summary>
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName == nameof(CurrentModule))
+        {
+            _content.SetModule(CurrentModule);
+        }
     }
 
     /// <summary>音乐模块(开库后创建)。</summary>
@@ -241,6 +270,8 @@ public partial class MusicAppViewModel : ShellViewModel
         OnPropertyChanged(nameof(MusicModule));
         OnPropertyChanged(nameof(AiModule));
         OnPropertyChanged(nameof(NowPlaying));
+        _content.SetPlayer(NowPlaying);
+        _content.SetMusicPage(MusicModule.Page);
     }
 
     /// <summary>收编 PlayerReady 旧路径(AI 工具播歌/电台直开)进常驻播放条,不再弹模态窗。</summary>
@@ -330,5 +361,6 @@ public partial class MusicAppViewModel : ShellViewModel
         await base.OnLanguageChanged();
         AiModule?.WelcomeCasesApplyLanguage(IsChineseLanguage);
         MusicModule?.RefreshLocalized();
+        _content.RefreshLanguage();
     }
 }

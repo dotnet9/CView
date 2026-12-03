@@ -169,7 +169,12 @@
         "AskAi": "✳ 问问 AI",
         "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)",
         "QueueRestoredHint": "已恢复上次播放队列,点歌曲或播放键继续",
-        "NowPlayingLabel": "正在播放"
+        "NowPlayingLabel": "正在播放",
+        "LyricsTab": "歌词",
+        "QueueShort": "队列",
+        "PlayerCenter": "播放中心",
+        "PageHint": "歌词与队列随播放进度联动",
+        "EqTip": "音效预置:关闭/摇滚/流行/古典等,点按循环切换"
       },
       "Sidebar": {
         "LocalMusic": "本地曲库",

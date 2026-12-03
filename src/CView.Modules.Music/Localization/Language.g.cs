@@ -87,6 +87,7 @@ public static class Language
         public const string FavOffFormat = "Localization.CView_Music.Player.FavOffFormat";
         public const string FavOnFormat = "Localization.CView_Music.Player.FavOnFormat";
         public const string FavUnavailable = "Localization.CView_Music.Player.FavUnavailable";
+        public const string LyricsTab = "Localization.CView_Music.Player.LyricsTab";
         public const string ModeLoop = "Localization.CView_Music.Player.ModeLoop";
         public const string ModeOneLoop = "Localization.CView_Music.Player.ModeOneLoop";
         public const string ModeShuffle = "Localization.CView_Music.Player.ModeShuffle";
@@ -95,9 +96,11 @@ public static class Language
         public const string NoLyrics = "Localization.CView_Music.Player.NoLyrics";
         public const string NowPlayingLabel = "Localization.CView_Music.Player.NowPlayingLabel";
         public const string NowPlayingTitle = "Localization.CView_Music.Player.NowPlayingTitle";
+        public const string PageHint = "Localization.CView_Music.Player.PageHint";
         public const string PlayFailedFormat = "Localization.CView_Music.Player.PlayFailedFormat";
         public const string PlayNow = "Localization.CView_Music.Player.PlayNow";
         public const string PlayPause = "Localization.CView_Music.Player.PlayPause";
+        public const string PlayerCenter = "Localization.CView_Music.Player.PlayerCenter";
         public const string Previous = "Localization.CView_Music.Player.Previous";
         public const string QualityHq = "Localization.CView_Music.Player.QualityHq";
         public const string QualityLive = "Localization.CView_Music.Player.QualityLive";
@@ -107,6 +110,7 @@ public static class Language
         public const string QualityTip = "Localization.CView_Music.Player.QualityTip";
         public const string QueueEmpty = "Localization.CView_Music.Player.QueueEmpty";
         public const string QueueRestoredHint = "Localization.CView_Music.Player.QueueRestoredHint";
+        public const string QueueShort = "Localization.CView_Music.Player.QueueShort";
         public const string QueueTitle = "Localization.CView_Music.Player.QueueTitle";
         public const string RemoveFromQueue = "Localization.CView_Music.Player.RemoveFromQueue";
         public const string UnknownSourceKindFormat = "Localization.CView_Music.Player.UnknownSourceKindFormat";

@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CView.Modules.Music.UiTests.Support"
+             xmlns:module="using:CView.Modules.Music.Views"
+             xmlns:player="using:CView.Modules.Music.Views.Player"
+             x:Class="CView.Modules.Music.UiTests.Support.MusicTestShell"
+             x:DataType="vm:MusicUiShell">
+
+  <!-- 测试用主区:与产品壳同构(内容顶栏 + 页面区 / 播放页 + 常驻播放条),左右内边距取 1360 宽下的流式值 46。 -->
+  <Grid RowDefinitions="Auto,*,Auto" Margin="46,0">
+    <module:MusicTopBar Crumb="{Binding Crumb}" Search="{Binding MusicModule.Search}" />
+    <Panel Grid.Row="1">
+      <Panel IsVisible="{Binding NowPlaying.IsExpanded}">
+        <player:NowPlayingView DataContext="{Binding NowPlaying}" />
+      </Panel>
+      <Panel IsVisible="{Binding ShowMusicPage}">
+        <module:MusicView DataContext="{Binding MusicModule}" />
+      </Panel>
+    </Panel>
+    <player:MiniPlayerBar Grid.Row="2" DataContext="{Binding NowPlaying}" />
+  </Grid>
+</UserControl>
