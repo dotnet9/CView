@@ -109,6 +109,19 @@ public sealed class MusicHomeViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task RenamePlaylist_UpdatesDbAndHeader()
+    {
+        var created = _db.CreatePlaylist("旧名");
+        _vm.Category = $"playlist:{created.Id}";
+
+        Assert.Equal("旧名", _vm.ContextTitle);
+        await _vm.RenameCurrentPlaylistAsync("新名");
+
+        Assert.Equal("新名", _db.GetPlaylists()[0].Name);
+        Assert.Equal("新名", _vm.ContextTitle); // 头图卡即时跟随
+    }
+
+    [Fact]
     public void FirstSearchKind_FindsSearchKindSource_OrEmpty()
     {
         Assert.Null(_vm.FirstSearchKindSourceId()); // 只有站点源

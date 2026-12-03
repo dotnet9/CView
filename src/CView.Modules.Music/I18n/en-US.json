@@ -46,7 +46,8 @@
         "Cancel": "Cancel",
         "SourcePanelTitle": "Radio sources",
         "SourcePanelHint": "Click a source to browse its content; station sources play on click, search sources search songs online.",
-        "AllStations": "All stations"
+        "AllStations": "All stations",
+        "RenamePlaylist": "Rename playlist"
       },
       "Category": {
         "All": "All",
@@ -103,7 +104,8 @@
         "RemovedFromPlaylist": "Removed from playlist.",
         "PlayNextFormat": "Next up: {0}",
         "HistoryCleared": "Search history cleared",
-        "SourceOpenFailedFormat": "Failed to open music source: {0}"
+        "SourceOpenFailedFormat": "Failed to open music source: {0}",
+        "PlaylistRenamedFormat": "Renamed: \"{0}\" → \"{1}\""
       },
       "Player": {
         "ModeLoop": "Loop queue",

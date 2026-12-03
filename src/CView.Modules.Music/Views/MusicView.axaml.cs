@@ -207,6 +207,25 @@ public partial class MusicView : UserControl
         menu.Open(sender as Button);
     }
 
+    /// <summary>详情页 ✎ 重命名歌单:输入名 → 改 → 头图卡跟随(M94)。</summary>
+    private async void OnRenamePlaylistClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MusicViewModel vm || vm.CurrentPlaylistId is null)
+        {
+            return;
+        }
+
+        var name = await CView.Shell.Views.PromptWindow.ShowAsync(
+            Tr.R(Lang.View.RenamePlaylist), vm.ContextTitle, this,
+            okText: Tr.R(Lang.View.CreatePlaylist), cancelText: Tr.R(Lang.View.Cancel));
+        if (name is null)
+        {
+            return;
+        }
+
+        await vm.RenameCurrentPlaylistAsync(name);
+    }
+
     /// <summary>右键「新歌单」:输入名 → 建 → 加入该曲目。</summary>
     private async Task CreatePlaylistAndAddAsync(MusicViewModel vm, string filePath)
     {

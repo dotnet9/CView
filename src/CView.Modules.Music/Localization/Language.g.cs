@@ -112,6 +112,7 @@ public static class Language
         public const string PlaylistDeletedFormat = "Localization.CView_Music.Status.PlaylistDeletedFormat";
         public const string PlaylistDetailFormat = "Localization.CView_Music.Status.PlaylistDetailFormat";
         public const string PlaylistNameRequired = "Localization.CView_Music.Status.PlaylistNameRequired";
+        public const string PlaylistRenamedFormat = "Localization.CView_Music.Status.PlaylistRenamedFormat";
         public const string PlaylistsFormat = "Localization.CView_Music.Status.PlaylistsFormat";
         public const string PullDoneFormat = "Localization.CView_Music.Status.PullDoneFormat";
         public const string RadioFormat = "Localization.CView_Music.Status.RadioFormat";
@@ -161,6 +162,7 @@ public static class Language
         public const string PlaylistEmptyHint = "Localization.CView_Music.View.PlaylistEmptyHint";
         public const string RefreshSources = "Localization.CView_Music.View.RefreshSources";
         public const string RemoveFromPlaylistRow = "Localization.CView_Music.View.RemoveFromPlaylistRow";
+        public const string RenamePlaylist = "Localization.CView_Music.View.RenamePlaylist";
         public const string SearchHistory = "Localization.CView_Music.View.SearchHistory";
         public const string SearchOnline = "Localization.CView_Music.View.SearchOnline";
         public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";

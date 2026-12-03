@@ -217,6 +217,12 @@
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.ExportPlaylist}">
           <lucide:LucideIcon Kind="Download" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </arc:Button>
+        <!-- 重命名歌单(歌单详情,M94) -->
+        <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
+                    Click="OnRenamePlaylistClicked" IsVisible="{Binding ShowPlaylistDetail}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.RenamePlaylist}">
+          <lucide:LucideIcon Kind="Pencil" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </arc:Button>
         <!-- 删除歌单(歌单详情) -->
         <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
                     Click="OnDeletePlaylistClicked" IsVisible="{Binding ShowPlaylistDetail}"

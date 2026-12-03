@@ -1819,6 +1819,24 @@ public partial class MusicViewModel : ObservableObject
         await Task.CompletedTask;
     }
 
+    /// <summary>重命名当前歌单(详情页 ✎;头图卡与页头即时跟随,M94 补上 M55 就有的 DB 方法 UI)。</summary>
+    public async Task RenameCurrentPlaylistAsync(string name)
+    {
+        var trimmed = name.Trim();
+        if (CurrentPlaylistId is not { } id || trimmed.Length == 0)
+        {
+            return;
+        }
+
+        var old = _db.GetPlaylists().FirstOrDefault(p => p.Id == id)?.Name ?? string.Empty;
+        _db.RenamePlaylist(id, trimmed);
+        SetContextHeader(trimmed, Tr.F(Lang.Summary.PlaylistTracks, Tracks.Count),
+            ContextCoverPath, "ListMusic"); // 头图卡标题即时跟随
+        NotifyPageHeader();
+        StatusLine = Tr.F(Lang.Status.PlaylistRenamedFormat, old, trimmed);
+        await ReloadAsync();
+    }
+
     /// <summary>删除当前歌单(详情页;视图层先确认,删除后回落歌单墙)。</summary>
     public async Task DeleteCurrentPlaylistAsync()
     {
