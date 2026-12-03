@@ -8,6 +8,36 @@
     颜色一律走 CView* 画刷资源(随深浅主题切换);字体色走 Arc 令牌。
   -->
 
+  <Styles.Resources>
+    <!--
+      卡片容器主题:原型的卡片(快速入口 / 专辑 / 歌单 / 电台 / 音源行)是撑满网格格子的块级按钮,内容左对齐撑满。
+      Arc Button 的内容永远按自身尺寸居中(模板里是弹簧尺寸装饰器),装不下这种版式,
+      所以卡片类一律用原生 Button 配这套模板;按钮语义(命令 / 键盘 / 悬停态)照旧。
+    -->
+    <ControlTheme x:Key="MusicCardButton" TargetType="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Foreground="{TemplateBinding Foreground}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+
   <!-- 页头三件套:eyebrow(10px 字距 2 品牌色)/ 标题(29px)/ 简介 -->
   <Style Selector="TextBlock.eyebrow">
     <Setter Property="FontSize" Value="10" />
@@ -189,24 +219,38 @@
   </Style>
 
   <!-- 卡片 -->
-  <Style Selector="arc|Button.card">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="0" />
+  <!-- 专辑 / 歌手卡(.album):无边框,悬停上浮 3px -->
+  <Style Selector="Button.card">
+    <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
-  <Style Selector="arc|Button.quick">
+  <Style Selector="Button.card:pointerover">
+    <Setter Property="RenderTransform" Value="translateY(-3px)" />
+  </Style>
+  <!-- 快速入口卡(.quick):quickbg 底 + quickline 描边,12 内边距,12 圆角;悬停上浮 3px + 描边加深 -->
+  <Style Selector="Button.quick">
+    <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="Background" Value="{DynamicResource CViewQuickFill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewQuickStroke}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Padding" Value="12" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
-  <Style Selector="arc|Button.quick:pointerover">
+  <Style Selector="Button.quick:pointerover">
+    <Setter Property="RenderTransform" Value="translateY(-3px)" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
+  </Style>
+  <!-- 歌单卡(.playlist-card):面板底 + line 描边 + 14 圆角 + 12 内边距;悬停上浮 + 描边加深 -->
+  <Style Selector="Button.playlistcard">
+    <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
+    <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="12" />
+  </Style>
+  <Style Selector="Button.playlistcard:pointerover">
+    <Setter Property="RenderTransform" Value="translateY(-3px)" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
   </Style>
   <Style Selector="Border.quickicon">
@@ -238,41 +282,54 @@
   <Style Selector="Border.cardcover:pointerover arc|Button.cardplay">
     <Setter Property="Opacity" Value="1" />
   </Style>
-  <Style Selector="arc|Button.stationcard">
+  <!-- 电台卡(.radio-card):面板底 + line 描边 + 14 圆角;13 内边距留在卡片内容的网格上 -->
+  <Style Selector="Button.stationcard">
+    <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Padding" Value="13" />
-    <Setter Property="Margin" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <Style Selector="arc|Button.stationcard:pointerover">
+  <Style Selector="Button.stationcard:pointerover">
     <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
   </Style>
-  <Style Selector="arc|Button.sourcerow">
+  <!-- 电台卡右上角的 ♡(.rfav):未收藏 muted,收藏后品牌色 -->
+  <Style Selector="arc|Button.stationfav">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="arc|Button.stationfavon">
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <!-- 电台卡右侧的 ▶(.radio-card strong):品牌色 -->
+  <Style Selector="lucide|LucideIcon.stationplay">
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <!-- 音源行(.source-row):面板底 + line 描边 + 12 圆角 + 14 内边距;状态点取品牌色 -->
+  <Style Selector="Button.sourcerow">
+    <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Padding" Value="12,14" />
-    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="14" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <Style Selector="arc|Button.sourcerow:pointerover">
+  <Style Selector="Button.sourcerow:pointerover">
     <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
   </Style>
-  <Style Selector="arc|Button.sourcesel">
+  <Style Selector="Button.sourcesel">
     <Setter Property="BorderBrush" Value="{DynamicResource CViewAccentStroke}" />
   </Style>
   <Style Selector="Ellipse.sourcedot">
     <Setter Property="Width" Value="8" />
     <Setter Property="Height" Value="8" />
-    <Setter Property="Fill" Value="{DynamicResource CViewNumFill}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Ellipse.sourcedotonline">
     <Setter Property="Fill" Value="{DynamicResource CViewModeResource}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- 封面渐变档(歌单三色 / 电台四色,数值同原型) -->

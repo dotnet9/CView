@@ -68,9 +68,9 @@
 
   <!-- 首页快速入口卡:图标块 + 标题 + 副标 -->
   <DataTemplate x:Key="QuickCardTemplate" x:DataType="home:QuickLink">
-    <arc:Button Classes="quick" Margin="0,0,10,10"
-                Command="{ReflectionBinding $parent[ItemsControl].DataContext.NavigateCommand}"
-                CommandParameter="{Binding Target}">
+    <Button Classes="quick" Margin="0,0,10,10"
+            Command="{ReflectionBinding $parent[ItemsControl].DataContext.NavigateCommand}"
+            CommandParameter="{Binding Target}">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
         <Border Classes="quickicon">
           <lucide:LucideIcon Kind="{Binding Icon, Converter={StaticResource LucideKind}}" Size="19"
@@ -82,12 +82,12 @@
           <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </StackPanel>
       </Grid>
-    </arc:Button>
+    </Button>
   </DataTemplate>
 
   <!-- 专辑卡:封面(无封面显 ♫)+ 悬停播放圆钮 + 专辑名/歌手;点卡进详情 -->
   <DataTemplate x:Key="AlbumCardTemplate" x:DataType="cards:AlbumCardViewModel">
-    <arc:Button Classes="card" Margin="0,0,13,6"
+    <Button Classes="card" Margin="0,0,13,6"
                 Command="{ReflectionBinding $parent[ItemsControl].DataContext.Cards.OpenAlbumCommand}"
                 CommandParameter="{Binding}">
       <StackPanel Spacing="0">
@@ -108,12 +108,12 @@
         <TextBlock Text="{Binding Artist}" FontSize="11" TextTrimming="CharacterEllipsis"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
-    </arc:Button>
+    </Button>
   </DataTemplate>
 
   <!-- 歌手卡:话筒占位块 + 歌手名/概览;点卡进详情 -->
   <DataTemplate x:Key="ArtistCardTemplate" x:DataType="cards:ArtistCardViewModel">
-    <arc:Button Classes="card" Margin="0,0,13,6"
+    <Button Classes="card" Margin="0,0,13,6"
                 Command="{ReflectionBinding $parent[ItemsControl].DataContext.Cards.OpenArtistCommand}"
                 CommandParameter="{Binding}">
       <StackPanel Spacing="0">
@@ -132,44 +132,48 @@
         <TextBlock Text="{Binding Summary}" FontSize="11" TextTrimming="CharacterEllipsis"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
-    </arc:Button>
+    </Button>
   </DataTemplate>
 
-  <!-- 电台卡:渐变首字块 + 站名/分组/状态 + ♡ + ▶;点卡即播 -->
+  <!-- 电台卡:渐变首字块 + 站名/分组/状态 + ▶ 居右;♡ 悬在右上角(原型 .rfav);点卡即播 -->
   <DataTemplate x:Key="StationCardTemplate" x:DataType="radio:MusicStationRowViewModel">
-    <arc:Button Classes="card stationcard" Margin="0,0,13,13" Command="{Binding PlayCommand}">
-      <Grid ColumnDefinitions="54,*,Auto,Auto" ColumnSpacing="13">
-        <Border Classes="radioart" Classes.radioart0="{Binding Art0}" Classes.radioart1="{Binding Art1}"
-                Classes.radioart2="{Binding Art2}" Classes.radioart3="{Binding Art3}">
-          <TextBlock Text="{Binding Initials}" FontSize="17" FontWeight="Black" HorizontalAlignment="Center"
-                     VerticalAlignment="Center" Foreground="White" />
-        </Border>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-          <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <TextBlock Text="{Binding Subline}" FontSize="10" TextTrimming="CharacterEllipsis"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <TextBlock Text="{Binding StatusText}" FontSize="9" FontWeight="SemiBold"
-                     Foreground="{DynamicResource CViewModeResource}" />
-        </StackPanel>
-        <arc:Button Grid.Column="2" Classes="rowtool" Content="{Binding FavoriteGlyph}"
-                    Foreground="{DynamicResource CViewModeResource}"
+    <Button Classes="stationcard" Margin="0,0,13,13" Command="{Binding PlayCommand}">
+      <Panel>
+        <!-- 卡片本身不留内边距:♡ 要按原型的绝对定位(上 8 / 右 38)悬在右上角,13 的内边距留在这层网格上 -->
+        <Grid Margin="13" ColumnDefinitions="54,*,15" ColumnSpacing="13">
+          <Border Classes="radioart" Classes.radioart0="{Binding Art0}" Classes.radioart1="{Binding Art1}"
+                  Classes.radioart2="{Binding Art2}" Classes.radioart3="{Binding Art3}">
+            <TextBlock Text="{Binding Initials}" FontSize="17" FontWeight="Black" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" Foreground="White" />
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <!-- 站名右侧留白:给悬在右上角的 ♡ 让位(原型 b 的 padding-right 56) -->
+            <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Margin="0,0,43,0"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <TextBlock Text="{Binding Subline}" FontSize="10" TextTrimming="CharacterEllipsis"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+            <TextBlock Text="{Binding StatusText}" FontSize="9" FontWeight="SemiBold"
+                       Foreground="{DynamicResource CViewModeResource}" />
+          </StackPanel>
+          <lucide:LucideIcon Grid.Column="2" Classes="stationplay" Kind="Play" Size="15" VerticalAlignment="Center" />
+        </Grid>
+        <arc:Button Classes="stationfav" Classes.stationfavon="{Binding IsFavorite}" Content="{Binding FavoriteGlyph}"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,38,0"
                     Command="{Binding ToggleFavoriteCommand}"
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}" />
-        <lucide:LucideIcon Grid.Column="3" Kind="Play" Size="15" VerticalAlignment="Center"
-                           Foreground="{DynamicResource CViewModeResource}" />
-      </Grid>
-    </arc:Button>
+      </Panel>
+    </Button>
   </DataTemplate>
 
-  <!-- 源行:状态点 + 名字/说明 + 连接状态或「重拉」 -->
+  <!-- 源行:状态点 + 名字/说明(撑满)+ 连接状态或「重拉」(靠右) -->
   <DataTemplate x:Key="SourceRowTemplate" x:DataType="radio:MusicSourceRowViewModel">
-    <arc:Button Classes="card sourcerow" Classes.sourcesel="{Binding IsSelected}" Margin="0,6"
-                Command="{ReflectionBinding $parent[ItemsControl].DataContext.SelectSourceRowCommand}"
-                CommandParameter="{Binding}">
+    <Button Classes="sourcerow" Classes.sourcesel="{Binding IsSelected}" Margin="0,6"
+            Command="{ReflectionBinding $parent[ItemsControl].DataContext.SelectSourceRowCommand}"
+            CommandParameter="{Binding}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-        <Ellipse Classes="sourcedot" Classes.sourcedotonline="{Binding IsOnline}" />
-        <StackPanel Grid.Column="1" Spacing="2">
+        <Ellipse Classes="sourcedot" />
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
           <TextBlock Text="{Binding Description}" FontSize="10"
@@ -181,6 +185,6 @@
                     Content="{codewf:I18n Localization.CView_Music.Settings.Repull}"
                     Command="{Binding RepullCommand}" IsVisible="{Binding ShowRepull}" />
       </Grid>
-    </arc:Button>
+    </Button>
   </DataTemplate>
 </ResourceDictionary>

@@ -6,7 +6,7 @@
              x:Class="CView.Modules.Music.Views.Controls.MusicCreatePlaylistCard">
 
   <!-- 歌单墙末格「＋ 新建歌单」(原型 .create-playlist):点了先问名字 -->
-  <arc:Button Classes="quick" Margin="0,0,15,0" Click="OnCreatePlaylist">
+  <Button Classes="playlistcard" Margin="0,0,15,15" Click="OnCreatePlaylist">
     <StackPanel Spacing="0">
       <Border x:Name="Cover" Classes="cardcover" Height="{Binding #Cover.Bounds.Width}">
         <lucide:LucideIcon Kind="Plus" Size="38" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -16,5 +16,5 @@
       <TextBlock Text="{codewf:I18n Localization.CView_Music.Playlists.CreateSub}" FontSize="10"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
     </StackPanel>
-  </arc:Button>
+  </Button>
 </UserControl>

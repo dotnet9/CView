@@ -137,7 +137,7 @@ public static class MusicScenario
 
         music.Category = MusicPageState.Albums;
         await SnapTasks.SettleAsync();
-        var albumCard = window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        var albumCard = window.GetVisualDescendants().OfType<Button>()
             .FirstOrDefault(b => b.Classes.Contains("card") && b.DataContext is AlbumCardViewModel && b.IsEffectivelyVisible);
         await HeadlessClick.ClickAsync(window, albumCard, attempts: 1);
         if (!music.Page.IsDetailPage && music.Library.Albums.Count > 0)

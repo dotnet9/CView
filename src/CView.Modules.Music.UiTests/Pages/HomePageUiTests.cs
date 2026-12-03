@@ -1,7 +1,7 @@
+using Avalonia.Controls;
 using CView.Modules.Music.UiTests.Support;
 using CView.Modules.Music.ViewModels.Pages;
 using Xunit;
-using ArcButton = TKCode.Arc.Button;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
@@ -28,7 +28,7 @@ public sealed class HomePageUiTests : MusicUiTests
     {
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Home);
-        var recentCard = HeadlessUi.Visible<ArcButton>(ui.Window)
+        var recentCard = HeadlessUi.Visible<Button>(ui.Window)
             .Single(b => b.Classes.Contains("quick") && b.CommandParameter as string == MusicPageState.Recent);
 
         await HeadlessUi.ClickAsync(ui.Window, recentCard);

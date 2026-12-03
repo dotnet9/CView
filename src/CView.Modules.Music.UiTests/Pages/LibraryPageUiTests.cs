@@ -27,7 +27,7 @@ public sealed class LibraryPageUiTests : MusicUiTests
         Assert.Equal(MusicPageState.Albums, ui.Page.Category);
         Assert.True(albumsChip.Classes.Contains("tabcur"));
         Assert.Empty(HeadlessUi.Visible<MusicTrackRow>(ui.Window)); // 歌曲行让位给专辑墙
-        Assert.NotEmpty(HeadlessUi.Visible<ArcButton>(ui.Window).Where(b => b.CommandParameter is AlbumCardViewModel));
+        Assert.NotEmpty(HeadlessUi.Visible<Button>(ui.Window).Where(b => b.CommandParameter is AlbumCardViewModel));
     });
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class LibraryPageUiTests : MusicUiTests
     {
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Albums);
-        var card = HeadlessUi.Visible<ArcButton>(ui.Window).First(b => b.CommandParameter is AlbumCardViewModel);
+        var card = HeadlessUi.Visible<Button>(ui.Window).First(b => b.CommandParameter is AlbumCardViewModel);
         var album = Assert.IsType<AlbumCardViewModel>(card.CommandParameter);
 
         await HeadlessUi.ClickAsync(ui.Window, card);

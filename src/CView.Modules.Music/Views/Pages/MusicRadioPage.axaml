@@ -14,7 +14,7 @@
       <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Radio.Intro}" TextWrapping="Wrap" />
 
       <!-- 过滤条(.radio-toolbar):逐字过滤站名/分组 -->
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" MaxWidth="650" Margin="0,25,0,4">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" MaxWidth="650" HorizontalAlignment="Left" Margin="0,25,0,0">
         <Border CornerRadius="11" Background="{DynamicResource CViewInputFill}" BorderBrush="{DynamicResource CViewHairline}"
                 BorderThickness="1" Padding="13,0">
           <arc:Input Text="{Binding StationFilter, Mode=TwoWay}" BorderThickness="0" Background="Transparent"
@@ -26,7 +26,7 @@
       </Grid>
 
       <!-- 来源芯片 + 分组芯片 -->
-      <ItemsControl Margin="0,12,0,4" ItemsSource="{Binding SourceChips}" ItemTemplate="{DynamicResource ChipTemplate}">
+      <ItemsControl Margin="0,16,0,4" ItemsSource="{Binding SourceChips}" ItemTemplate="{DynamicResource ChipTemplate}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <WrapPanel Orientation="Horizontal" />

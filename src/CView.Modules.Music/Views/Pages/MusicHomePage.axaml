@@ -37,7 +37,7 @@
             </arc:Button>
             <arc:Button Classes="secondarybtn" Command="{Binding SearchMusicCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="⌕" FontSize="15" VerticalAlignment="Center" />
+                <lucide:LucideIcon Kind="Search" Size="14" VerticalAlignment="Center" />
                 <TextBlock Text="{codewf:I18n Localization.CView_Music.Home.SearchMusic}" VerticalAlignment="Center" />
               </StackPanel>
             </arc:Button>

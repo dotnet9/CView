@@ -32,7 +32,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.DataTemplates>
           <DataTemplate DataType="{x:Type cards:PlaylistCardViewModel}">
-            <arc:Button Classes="card" Margin="0,0,15,0"
+            <Button Classes="playlistcard" Margin="0,0,15,15"
                         Command="{ReflectionBinding $parent[ItemsControl].DataContext.Cards.OpenPlaylistCommand}"
                         CommandParameter="{Binding}">
               <StackPanel Spacing="0">
@@ -55,7 +55,7 @@
                 <TextBlock Text="{Binding TrackSummary}" FontSize="10"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
               </StackPanel>
-            </arc:Button>
+            </Button>
           </DataTemplate>
           <DataTemplate DataType="{x:Type pages:PlaylistWallItem+Create}">
             <controls:MusicCreatePlaylistCard />
