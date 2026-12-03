@@ -15,6 +15,61 @@ public partial class MainWindow : ArcWindow
     {
         InitializeComponent();
         KeyDown += OnWindowKeyDown; // 全局键盘控制(M94):输入框聚焦时不抢键
+        Opened += (_, _) => RestoreWindowBounds(); // 窗口几何记忆(M102)
+        Closing += (_, _) => SaveWindowBounds();
+    }
+
+    /// <summary>恢复上次窗口几何:越出当前可视区域的坐标回落居中默认(QQ 音乐式记忆)。</summary>
+    private void RestoreWindowBounds()
+    {
+        var settings = (DataContext as MusicAppViewModel)?.Settings.Load();
+        if (settings is not { } saved
+            || saved.WindowWidth < 400 || saved.WindowHeight < 300)
+        {
+            return; // 从未保存或尺寸过小:保持 XAML 默认
+        }
+
+        Width = saved.WindowWidth;
+        Height = saved.WindowHeight;
+        var target = new Avalonia.PixelPoint((int)saved.WindowX, (int)saved.WindowY);
+        Position = IsPointOnAnyScreen(target) ? target : Position; // 屏外(拔显示器等)回落居中
+    }
+
+    private bool IsPointOnAnyScreen(Avalonia.PixelPoint point)
+    {
+        foreach (var screen in Screens.All)
+        {
+            if (screen.WorkingArea.Contains(point))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>关窗时保存几何;设置落盘失败不影响关闭。</summary>
+    private void SaveWindowBounds()
+    {
+        if (DataContext is not MusicAppViewModel vm)
+        {
+            return;
+        }
+
+        try
+        {
+            vm.Settings.Save(vm.Settings.Load() with
+            {
+                WindowX = Position.X,
+                WindowY = Position.Y,
+                WindowWidth = Width,
+                WindowHeight = Height,
+            });
+        }
+        catch (Exception)
+        {
+            // 几何记忆是锦上添花。
+        }
     }
 
     /// <summary>全局键盘:空格=播放/暂停,Media 键四连(PlayPause/Next/Previous/Stop);打字焦点在输入框时让路。</summary>

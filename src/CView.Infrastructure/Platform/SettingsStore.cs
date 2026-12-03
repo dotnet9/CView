@@ -34,7 +34,11 @@ public sealed record AppSettings(
     bool DeskLyricsEnabled = false,
     double DeskLyricsX = -1,
     double DeskLyricsY = -1,
-    double DeskLyricsFontSize = 17)
+    double DeskLyricsFontSize = 17,
+    double WindowX = 0,
+    double WindowY = 0,
+    double WindowWidth = 0,
+    double WindowHeight = 0)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];
