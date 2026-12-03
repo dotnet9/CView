@@ -1986,6 +1986,47 @@ public partial class MusicViewModel : ObservableObject
         StatusLine = Tr.F(Lang.Status.AddedToPlaylistFormat, name);
     }
 
+    /// <summary>从 M3U 条目导入歌单(M108):仅收库内文件(非库内路径会静默消失,故过滤并报数);
+    /// 路径按库根归一后对账;歌单名空则用文件名兜底由调用方填。</summary>
+    public async Task<string> ImportPlaylistFromM3UAsync(string playlistName, IEnumerable<string> urls)
+    {
+        var trimmedName = playlistName.Trim();
+        if (trimmedName.Length == 0)
+        {
+            return "先给歌单名再导入。";
+        }
+
+        var libraryPaths = _db.GetAllTracks().Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fullPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in libraryPaths)
+        {
+            fullPaths.Add(path);
+            fullPaths.Add(FullPathOf(path));
+        }
+
+        var all = urls.Select(u => u.Trim()).Where(u => u.Length > 0).ToList();
+        var matched = all
+            .Where(u => !u.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            .Select(u => Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : u)
+            .Where(u => fullPaths.Contains(u))
+            .ToList();
+
+        var created = await CreatePlaylistNamedAsync(trimmedName);
+        if (matched.Count > 0)
+        {
+            _db.AddTracksToPlaylist(created, matched.Select(RelativeOf));
+        }
+
+        await ReloadAsync();
+        return Tr.F(Lang.Status.ImportDoneFormat, matched.Count, all.Count, trimmedName);
+    }
+
+    /// <summary>绝对路径 → 库内相对路径(不在根下原样返回;导入对账用,M108)。</summary>
+    private string RelativeOf(string path) =>
+        Path.GetFullPath(path).StartsWith(Path.GetFullPath(_musicRoot), StringComparison.OrdinalIgnoreCase)
+            ? Path.GetRelativePath(Path.GetFullPath(_musicRoot), path)
+            : path;
+
     /// <summary>歌单详情内上移/下移曲目(M100;仅详情态生效,交换后重载列表)。</summary>
     public async Task MovePlaylistTrackAsync(string filePath, int direction)
     {

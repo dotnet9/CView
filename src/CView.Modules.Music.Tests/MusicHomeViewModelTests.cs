@@ -169,3 +169,62 @@ public sealed class MusicHomeViewModelTests : IDisposable
         Assert.NotNull(_vm.FirstSearchKindSourceId());
     }
 }
+
+/// <summary>歌单导入 M3U(M108):只收库内文件,总条目照报。</summary>
+public sealed class PlaylistImportTests : IDisposable
+{
+    private readonly string _dir;
+    private readonly MusicDatabase _db;
+    private readonly NowPlayingViewModel _nowPlaying;
+    private readonly MusicViewModel _vm;
+
+    public PlaylistImportTests()
+    {
+        _dir = Path.Combine(Path.GetTempPath(), $"cview-m3uimport-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_dir);
+        _db = new MusicDatabase(Path.Combine(_dir, "library.db"));
+        _db.UpsertTracks(
+        [
+            new("a.mp3", "歌A", "歌手", "专辑", "歌手", "", null, null, 180_000, 1, 0),
+            new("b.mp3", "歌B", "歌手", "专辑", "歌手", "", null, null, 200_000, 1, 0),
+            new("c.mp3", "歌C", "歌手", "专辑", "歌手", "", null, null, 190_000, 1, 0),
+        ]);
+        _nowPlaying = new NowPlayingViewModel((() => null!),
+            new SettingsStore(Path.Combine(_dir, "settings.json")),
+            new PlaybackProgressStore(Path.Combine(_dir, "playback.db")));
+        _vm = new MusicViewModel(_db, _dir,
+            new SettingsStore(Path.Combine(_dir, "settings.json")), _nowPlaying);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+    [Fact]
+    public async Task Import_KeepsLibraryTracksOnly_AndReportsTotal()
+    {
+        // 曲目已在构造函数种子入库(类自持 harness,不再继承)
+
+        var message = await _vm.ImportPlaylistFromM3UAsync("导入歌单",
+            ["a.mp3", "E:/outside/x.mp3", "http://stream.example/live"]);
+
+        Assert.StartsWith("Localization.CView_Music.Status.ImportDoneFormat", message); // 状态行由视图层落(被 Reload 覆盖是正常链路)
+        Assert.Contains("Localization", message); // 测试态键名前缀
+        var playlist = _db.GetPlaylists().Single(p => p.Name == "导入歌单");
+        Assert.Equal(["a.mp3"], _db.GetPlaylistTracks(playlist.Id).Select(t => t.FilePath).ToList());
+    }
+
+    [Fact]
+    public async Task Import_EmptyName_GivesHint()
+    {
+        var message = await _vm.ImportPlaylistFromM3UAsync("  ", ["a.mp3"]);
+        Assert.NotEqual(string.Empty, message);
+        Assert.Empty(_db.GetPlaylists());
+    }
+}

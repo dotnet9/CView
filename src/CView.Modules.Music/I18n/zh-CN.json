@@ -50,7 +50,8 @@
         "RenamePlaylist": "✎ 重命名歌单",
         "RecentEmptyHint": "还没听过歌:先去「全部」点一首,最近播放就有记录了。",
         "MoveUp": "↑ 上移",
-        "MoveDown": "↓ 下移"
+        "MoveDown": "↓ 下移",
+        "ImportM3U": "⬆ 导入 M3U"
       },
       "Category": {
         "All": "全部",
@@ -114,7 +115,8 @@
         "SourceOpenFailedFormat": "打开音乐源失败:{0}",
         "PlaylistRenamedFormat": "已重命名:「{0}」→「{1}」",
         "MovedUp": "已上移一曲",
-        "MovedDown": "已下移一曲"
+        "MovedDown": "已下移一曲",
+        "ImportDoneFormat": "导入完成:匹配 {0} 首入歌单「{2}」(共 {1} 条)"
       },
       "Player": {
         "ModeLoop": "列表循环",

@@ -102,6 +102,7 @@ public static class Language
         public const string FavOffFormat = "Localization.CView_Music.Status.FavOffFormat";
         public const string FavOnFormat = "Localization.CView_Music.Status.FavOnFormat";
         public const string HistoryCleared = "Localization.CView_Music.Status.HistoryCleared";
+        public const string ImportDoneFormat = "Localization.CView_Music.Status.ImportDoneFormat";
         public const string Initial = "Localization.CView_Music.Status.Initial";
         public const string ListFormat = "Localization.CView_Music.Status.ListFormat";
         public const string MovedDown = "Localization.CView_Music.Status.MovedDown";
@@ -157,6 +158,7 @@ public static class Language
         public const string EmptyHint = "Localization.CView_Music.View.EmptyHint";
         public const string ExportPlaylist = "Localization.CView_Music.View.ExportPlaylist";
         public const string FavoriteToggle = "Localization.CView_Music.View.FavoriteToggle";
+        public const string ImportM3U = "Localization.CView_Music.View.ImportM3U";
         public const string MoreActions = "Localization.CView_Music.View.MoreActions";
         public const string MoveDown = "Localization.CView_Music.View.MoveDown";
         public const string MoveUp = "Localization.CView_Music.View.MoveUp";

@@ -804,6 +804,8 @@
                        Text="{Binding NewPlaylistName}" />
             <arc:Button Content="{codewf:I18n Localization.CView_Music.View.CreatePlaylist}" Variant="Secondary" Size="Small"
                         Command="{Binding CreatePlaylistCommand}" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Music.View.ImportM3U}" Variant="Ghost" Size="Small"
+                        Click="OnImportM3UClicked" />
           </StackPanel>
           <TextBlock Margin="16,4,0,0" TextWrapping="Wrap" FontSize="12" Opacity="0.6"
                      Text="{codewf:I18n Localization.CView_Music.View.PlaylistEmptyHint}"

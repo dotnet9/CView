@@ -222,6 +222,42 @@ public partial class MusicView : UserControl
         menu.Open(sender as Button);
     }
 
+    /// <summary>歌单墙「导入 M3U」(M108):选文件 → 解析 → 只收库内文件入新歌单。</summary>
+    private async void OnImportM3UClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MusicViewModel vm || TopLevel.GetTopLevel(this) is not { } window)
+        {
+            return;
+        }
+
+        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Tr.R(Lang.View.ImportM3U),
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("M3U") { Patterns = ["*.m3u", "*.m3u8"] }],
+        });
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        await using var stream = await files[0].OpenReadAsync();
+        using var reader = new StreamReader(stream);
+        var text = await reader.ReadToEndAsync();
+        var entries = CView.Content.Iptv.M3UPlaylist.Parse(text);
+        var defaultName = System.IO.Path.GetFileNameWithoutExtension(files[0].Name);
+        var name = await CView.Shell.Views.PromptWindow.ShowAsync(
+            Tr.R(Lang.View.ImportM3U), defaultName, this,
+            okText: Tr.R(Lang.View.CreatePlaylist), cancelText: Tr.R(Lang.View.Cancel));
+        if (name is null)
+        {
+            return;
+        }
+
+        vm.StatusLine = await vm.ImportPlaylistFromM3UAsync(name, entries.Select(en => en.Url));
+        vm.Category = CView.Modules.Music.ViewModels.MusicViewModel.CategoryPlaylists;
+    }
+
     /// <summary>详情页 ✎ 重命名歌单:输入名 → 改 → 头图卡跟随(M94)。</summary>
     private async void OnRenamePlaylistClicked(object? sender, RoutedEventArgs e)
     {

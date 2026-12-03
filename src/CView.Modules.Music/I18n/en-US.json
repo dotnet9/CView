@@ -50,7 +50,8 @@
         "RenamePlaylist": "Rename playlist",
         "RecentEmptyHint": "Nothing played yet: play a track under \"All\" and it will show up here.",
         "MoveUp": "Move up",
-        "MoveDown": "Move down"
+        "MoveDown": "Move down",
+        "ImportM3U": "Import M3U"
       },
       "Category": {
         "All": "All",
@@ -114,7 +115,8 @@
         "SourceOpenFailedFormat": "Failed to open music source: {0}",
         "PlaylistRenamedFormat": "Renamed: \"{0}\" → \"{1}\"",
         "MovedUp": "Moved up",
-        "MovedDown": "Moved down"
+        "MovedDown": "Moved down",
+        "ImportDoneFormat": "Imported {0} tracks into \"{2}\" ({1} entries)"
       },
       "Player": {
         "ModeLoop": "Loop queue",
