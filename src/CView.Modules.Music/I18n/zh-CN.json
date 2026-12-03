@@ -130,6 +130,7 @@
         "ModeShuffle": "随机播放",
         "PlayFailedFormat": "播放失败,已跳过:「{0}」",
         "QueueTitle": "播放队列",
+        "NowPlayingTitle": "正在播放",
         "QueueEmpty": "队列为空:点一首歌开始听",
         "NoLyrics": "暂无歌词",
         "ExpandPlayer": "展开播放页",

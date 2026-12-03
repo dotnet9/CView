@@ -130,6 +130,7 @@
         "ModeShuffle": "Shuffle",
         "PlayFailedFormat": "Playback failed, skipped: “{0}”",
         "QueueTitle": "Play queue",
+        "NowPlayingTitle": "Now Playing",
         "QueueEmpty": "Queue is empty: play a song to start",
         "NoLyrics": "No lyrics",
         "ExpandPlayer": "Expand player",

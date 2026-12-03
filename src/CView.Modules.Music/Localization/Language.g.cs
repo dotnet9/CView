@@ -49,6 +49,7 @@ public static class Language
         public const string MuteTip = "Localization.CView_Music.Player.MuteTip";
         public const string Next = "Localization.CView_Music.Player.Next";
         public const string NoLyrics = "Localization.CView_Music.Player.NoLyrics";
+        public const string NowPlayingTitle = "Localization.CView_Music.Player.NowPlayingTitle";
         public const string PlayFailedFormat = "Localization.CView_Music.Player.PlayFailedFormat";
         public const string PlayNow = "Localization.CView_Music.Player.PlayNow";
         public const string PlayPause = "Localization.CView_Music.Player.PlayPause";
