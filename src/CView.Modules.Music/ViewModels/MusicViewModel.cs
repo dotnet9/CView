@@ -1939,6 +1939,22 @@ public partial class MusicViewModel : ObservableObject
         StatusLine = Tr.F(Lang.Status.AddedToPlaylistFormat, name);
     }
 
+    /// <summary>歌单详情内上移/下移曲目(M100;仅详情态生效,交换后重载列表)。</summary>
+    public async Task MovePlaylistTrackAsync(string filePath, int direction)
+    {
+        if (CurrentPlaylistId is not { } id)
+        {
+            return;
+        }
+
+        var moved = _db.MovePlaylistTrack(id, filePath, direction);
+        if (moved)
+        {
+            await ReloadAsync();
+            StatusLine = Tr.R(direction < 0 ? Lang.Status.MovedUp : Lang.Status.MovedDown);
+        }
+    }
+
     /// <summary>歌单详情内移出一首(行内 ✕)。</summary>
     public async Task RemoveTrackFromPlaylistAsync(string filePath)
     {

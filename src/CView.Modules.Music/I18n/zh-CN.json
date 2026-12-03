@@ -48,7 +48,9 @@
         "SourcePanelHint": "点源名查看对应资源;站点源点站点即播,搜歌源输入关键词在线搜歌。",
         "AllStations": "全部电台",
         "RenamePlaylist": "✎ 重命名歌单",
-        "RecentEmptyHint": "还没听过歌:先去「全部」点一首,最近播放就有记录了。"
+        "RecentEmptyHint": "还没听过歌:先去「全部」点一首,最近播放就有记录了。",
+        "MoveUp": "↑ 上移",
+        "MoveDown": "↓ 下移"
       },
       "Category": {
         "All": "全部",
@@ -106,7 +108,9 @@
         "PlayNextFormat": "下一首播放:{0}",
         "HistoryCleared": "已清空搜索历史",
         "SourceOpenFailedFormat": "打开音乐源失败:{0}",
-        "PlaylistRenamedFormat": "已重命名:「{0}」→「{1}」"
+        "PlaylistRenamedFormat": "已重命名:「{0}」→「{1}」",
+        "MovedUp": "已上移一曲",
+        "MovedDown": "已下移一曲"
       },
       "Player": {
         "ModeLoop": "列表循环",

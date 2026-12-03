@@ -104,6 +104,8 @@ public static class Language
         public const string HistoryCleared = "Localization.CView_Music.Status.HistoryCleared";
         public const string Initial = "Localization.CView_Music.Status.Initial";
         public const string ListFormat = "Localization.CView_Music.Status.ListFormat";
+        public const string MovedDown = "Localization.CView_Music.Status.MovedDown";
+        public const string MovedUp = "Localization.CView_Music.Status.MovedUp";
         public const string OnlineKeywordRequired = "Localization.CView_Music.Status.OnlineKeywordRequired";
         public const string OnlinePlayFailedFormat = "Localization.CView_Music.Status.OnlinePlayFailedFormat";
         public const string OnlineSearchDoneFormat = "Localization.CView_Music.Status.OnlineSearchDoneFormat";
@@ -152,6 +154,8 @@ public static class Language
         public const string ExportPlaylist = "Localization.CView_Music.View.ExportPlaylist";
         public const string FavoriteToggle = "Localization.CView_Music.View.FavoriteToggle";
         public const string MoreActions = "Localization.CView_Music.View.MoreActions";
+        public const string MoveDown = "Localization.CView_Music.View.MoveDown";
+        public const string MoveUp = "Localization.CView_Music.View.MoveUp";
         public const string NewPlaylistItem = "Localization.CView_Music.View.NewPlaylistItem";
         public const string NewPlaylistPlaceholder = "Localization.CView_Music.View.NewPlaylistPlaceholder";
         public const string OnlineEmptyHint = "Localization.CView_Music.View.OnlineEmptyHint";

@@ -111,3 +111,58 @@ public sealed class MusicPlaylistTests : IDisposable
         Assert.Equal(string.Empty, playlists.Single(p => p.Id == empty.Id).CoverPath);
     }
 }
+
+/// <summary>歌单曲目排序(M100):与相邻行交换 position,越界无害。</summary>
+public sealed class PlaylistMoveTests : IDisposable
+{
+    private readonly string _path;
+    private readonly MusicDatabase _db;
+
+    public PlaylistMoveTests()
+    {
+        _path = Path.Combine(Path.GetTempPath(), $"cview-move-{Guid.NewGuid():N}.db");
+        _db = new MusicDatabase(_path);
+        // GetPlaylistTracks 与 tracks 表 JOIN:排序测试也要先有曲目行。
+        _db.UpsertTracks(
+        [
+            new("a.mp3", "歌A", "歌手", "专辑", "歌手", "", null, null, 180_000, 1, 0),
+            new("b.mp3", "歌B", "歌手", "专辑", "歌手", "", null, null, 200_000, 1, 0),
+            new("c.mp3", "歌C", "歌手", "专辑", "歌手", "", null, null, 190_000, 1, 0),
+        ]);
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try
+        {
+            File.Delete(_path);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
+    public void MoveDown_SwapsWithNeighbor_AndPersists()
+    {
+        var playlist = _db.CreatePlaylist("排序歌单");
+        _db.AddTracksToPlaylist(playlist.Id, ["a.mp3", "b.mp3", "c.mp3"]);
+
+        Assert.True(_db.MovePlaylistTrack(playlist.Id, "a.mp3", +1));
+
+        var order = _db.GetPlaylistTracks(playlist.Id).Select(t => t.FilePath).ToList();
+        Assert.Equal(["b.mp3", "a.mp3", "c.mp3"], order);
+    }
+
+    [Fact]
+    public void MoveUp_AndBoundary_AreSafe()
+    {
+        var playlist = _db.CreatePlaylist("边界歌单");
+        _db.AddTracksToPlaylist(playlist.Id, ["a.mp3", "b.mp3"]);
+
+        Assert.False(_db.MovePlaylistTrack(playlist.Id, "a.mp3", -1)); // 已在首位
+        Assert.True(_db.MovePlaylistTrack(playlist.Id, "b.mp3", -1));
+        Assert.Equal(["b.mp3", "a.mp3"], _db.GetPlaylistTracks(playlist.Id).Select(t => t.FilePath).ToList());
+    }
+}

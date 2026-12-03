@@ -323,6 +323,55 @@ public sealed class MusicDatabase
     }
 
     /// <summary>曲目加入歌单(幂等;追加到尾部)。</summary>
+    /// <summary>歌单曲目上移/下移(M100):与相邻行交换 position;越界返回 false 不动库。</summary>
+    public bool MovePlaylistTrack(long playlistId, string filePath, int direction)
+    {
+        if (direction is not (-1 or 1))
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            using var connection = Open();
+            var paths = new List<string>();
+            using (var read = connection.CreateCommand())
+            {
+                read.CommandText =
+                    "SELECT file_path FROM playlist_tracks WHERE playlist_id = $id ORDER BY position, added_at";
+                read.Parameters.AddWithValue("$id", playlistId);
+                using var reader = read.ExecuteReader();
+                while (reader.Read())
+                {
+                    paths.Add(reader.GetString(0));
+                }
+            }
+
+            var index = paths.IndexOf(filePath);
+            var target = index + direction;
+            if (index < 0 || target < 0 || target >= paths.Count)
+            {
+                return false;
+            }
+
+            (paths[index], paths[target]) = (paths[target], paths[index]);
+            using var write = connection.CreateCommand();
+            write.CommandText = "UPDATE playlist_tracks SET position = $pos WHERE playlist_id = $id AND file_path = $fp";
+            var pos = write.Parameters.Add("$pos", SqliteType.Integer);
+            var id = write.Parameters.Add("$id", SqliteType.Integer);
+            var fp = write.Parameters.Add("$fp", SqliteType.Text);
+            for (var i = 0; i < paths.Count; i++)
+            {
+                pos.Value = i;
+                id.Value = playlistId;
+                fp.Value = paths[i];
+                write.ExecuteNonQuery();
+            }
+
+            return true;
+        }
+    }
+
     public void AddTracksToPlaylist(long playlistId, IEnumerable<string> filePaths)
     {
         lock (_gate)

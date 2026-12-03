@@ -170,6 +170,21 @@ public partial class MusicView : UserControl
             Header = Tr.R(Lang.View.ViewArtist),
             Command = new ActionCommand(() => _ = vm.ViewArtistOfTrack(row)),
         });
+        // 歌单详情态:排序(上移/下移,M100)置顶插入,优先于跨歌单收歌。
+        if (vm.IsInPlaylistDetail)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Header = Tr.R(Lang.View.MoveUp),
+                Command = new ActionCommand(() => _ = vm.MovePlaylistTrackAsync(row.Track.FilePath, -1)),
+            });
+            menu.Items.Add(new MenuItem
+            {
+                Header = Tr.R(Lang.View.MoveDown),
+                Command = new ActionCommand(() => _ = vm.MovePlaylistTrackAsync(row.Track.FilePath, +1)),
+            });
+            menu.Items.Add(new Separator());
+        }
         menu.Items.Add(new Separator());
         foreach (var playlist in vm.Playlists)
         {

@@ -48,7 +48,9 @@
         "SourcePanelHint": "Click a source to browse its content; station sources play on click, search sources search songs online.",
         "AllStations": "All stations",
         "RenamePlaylist": "Rename playlist",
-        "RecentEmptyHint": "Nothing played yet: play a track under \"All\" and it will show up here."
+        "RecentEmptyHint": "Nothing played yet: play a track under \"All\" and it will show up here.",
+        "MoveUp": "Move up",
+        "MoveDown": "Move down"
       },
       "Category": {
         "All": "All",
@@ -106,7 +108,9 @@
         "PlayNextFormat": "Next up: {0}",
         "HistoryCleared": "Search history cleared",
         "SourceOpenFailedFormat": "Failed to open music source: {0}",
-        "PlaylistRenamedFormat": "Renamed: \"{0}\" → \"{1}\""
+        "PlaylistRenamedFormat": "Renamed: \"{0}\" → \"{1}\"",
+        "MovedUp": "Moved up",
+        "MovedDown": "Moved down"
       },
       "Player": {
         "ModeLoop": "Loop queue",
