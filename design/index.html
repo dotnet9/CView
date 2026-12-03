@@ -50,7 +50,16 @@ main{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 
 
 /* 2026-12 layout and simplification pass */
-.window-frame{width:min(1500px,calc(100vw - 40px));height:min(940px,calc(100vh - 40px));}
+.window-frame{width:min(1480px,calc(100vw - 40px));height:min(920px,calc(100vh - 40px));}
+.sidebar{background:#12151a;}
+.nav button{font-size:12px;}
+.hero-copy p{font-size:13px;line-height:1.7;}
+.feature-art{min-height:220px;border-radius:16px;}
+.quick{background:#181b20;border-color:#262b33;}
+.quick-icon{width:38px;height:38px;}
+.albums .cover{border-radius:11px;}
+.track{padding:9px 8px;}
+
 .app{width:100%;max-width:none;margin:0;grid-template-columns:208px minmax(0,1fr);flex:1;min-height:0;height:auto;}
 .sidebar{padding:24px 14px 18px;gap:22px;}
 .sidebar .nav-label{padding-left:10px;margin-bottom:4px;}
@@ -172,12 +181,12 @@ main{width:100%;min-width:0;padding:24px clamp(24px,3.4vw,48px) 112px;}
   <section class="view" id="searchView">
     <div class="search-head"><div><div class="eyebrow">MUSIC DISCOVERY</div><h1>找到你想听的。</h1><p style="color:var(--muted);margin:0">一个入口搜索音乐，来源清晰，播放操作一致。</p></div></div>
     <div class="search" style="margin:0;width:min(620px,100%)"><span>⌕</span><input id="pageSearch" placeholder="试试歌曲名、歌手或专辑…" /></div>
-    <div class="source-chips" style="margin-top:16px"><button class="chip active">全部来源</button><button class="chip">本地曲库</button><button class="chip">在线音乐源 A</button><button class="chip">在线音乐源 B</button><button class="chip">电台</button></div>
+    <div class="source-chips" style="margin-top:16px"><button class="chip active">全部来源</button><button class="chip">本地曲库</button><button class="chip">GD Music</button><button class="chip">Music API</button></div>
     <div class="results-note">示例搜索结果 · 在线源以来源标签区分</div>
     <div class="tracklist">
-      <div class="track"><span class="num">01</span><div><div class="track-title">Sunset Lover</div><div class="track-sub">Petit Biscuit · Presence</div></div><div class="track-album">在线源 A</div><span class="track-time">03:57</span><button data-song="Sunset Lover">▶</button></div>
+      <div class="track"><span class="num">01</span><div><div class="track-title">Sunset Lover</div><div class="track-sub">Petit Biscuit · Presence</div></div><div class="track-album">GD Music</div><span class="track-time">03:57</span><button data-song="Sunset Lover">▶</button></div>
       <div class="track"><span class="num">02</span><div><div class="track-title">A Walk</div><div class="track-sub">Tycho · Dive</div></div><div class="track-album">本地曲库</div><span class="track-time">05:16</span><button data-song="A Walk">▶</button></div>
-      <div class="track"><span class="num">03</span><div><div class="track-title">Intro</div><div class="track-sub">The xx · xx</div></div><div class="track-album">在线源 B</div><span class="track-time">02:07</span><button data-song="Intro">▶</button></div>
+      <div class="track"><span class="num">03</span><div><div class="track-title">Intro</div><div class="track-sub">The xx · xx</div></div><div class="track-album">Music API</div><span class="track-time">02:07</span><button data-song="Intro">▶</button></div>
       <div class="track"><span class="num">04</span><div><div class="track-title">Weightless</div><div class="track-sub">低苦艾 · 蓝色大门</div></div><div class="track-album">本地曲库</div><span class="track-time">04:12</span><button data-song="Weightless">▶</button></div>
     </div>
   </section>
@@ -225,7 +234,7 @@ main{width:100%;min-width:0;padding:24px clamp(24px,3.4vw,48px) 112px;}
   <div class="settings-group">
     <h3>播放</h3>
     <div class="settings-row"><div>播放模式<small>循环 / 单曲循环 / 随机</small></div><button id="playModeSetting">列表循环</button></div>
-    <div class="settings-row"><div>桌面歌词<small>独立歌词窗口</small></div><button id="deskLyricsSetting">关闭</button></div>
+    <div class="settings-row"><div>桌面歌词<small>独立歌词窗口</small></div><button id="deskLyricsSetting">未开启</button></div>
   </div>
   <div class="settings-group">
     <h3>助手与应用</h3>
@@ -296,7 +305,7 @@ document.querySelector("#settingsBackdrop").onclick=closeSettings;
 document.querySelector("#rescanLibrary").onclick=()=>toast("已发起曲库扫描（原型演示）");
 document.querySelector("#sourceSettings").onclick=()=>{closeSettings();showView("radio");toast("音源管理入口")};
 document.querySelector("#playModeSetting").onclick=()=>{demoPlayMode=(demoPlayMode+1)%modeNames.length;document.querySelector("#playModeSetting").textContent=modeNames[demoPlayMode]};
-document.querySelector("#deskLyricsSetting").onclick=()=>{deskLyricsEnabled=!deskLyricsEnabled;document.querySelector("#deskLyricsSetting").textContent=deskLyricsEnabled?"开启":"关闭";toast(deskLyricsEnabled?"桌面歌词已开启（原型演示）":"桌面歌词已关闭")};
+document.querySelector("#deskLyricsSetting").onclick=()=>{deskLyricsEnabled=!deskLyricsEnabled;document.querySelector("#deskLyricsSetting").textContent=deskLyricsEnabled?"已开启":"未开启";toast(deskLyricsEnabled?"桌面歌词已开启（原型演示）":"桌面歌词已关闭")};
 document.querySelector("#settingsAi").onclick=()=>{closeSettings();openAi()};
 document.querySelector("#appearanceSettings").onclick=()=>{closeSettings();toast("外观与语言使用应用级设置")};
 document.querySelector("#settingsAbout").onclick=()=>toast("CMusic · 桌面音乐播放器");
