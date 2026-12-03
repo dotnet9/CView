@@ -60,11 +60,19 @@ public sealed class MusicHomeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Home_FillsStatsRecentAndAlbums()
+    public void Constructor_LandsOnHome()
+    {
+        Assert.Equal(MusicViewModel.CategoryHome, _vm.Category);
+        Assert.True(_vm.ShowHome);
+    }
+
+    [Fact]
+    public async Task Home_FillsStatsRecentAndAlbums()
     {
         SeedTracks();
 
-        _vm.Category = MusicViewModel.CategoryHome;
+        _vm.Category = MusicViewModel.CategoryHome; // 默认即 home:同值赋值不触发重载
+        await _vm.ReloadAsync();
 
         Assert.True(_vm.ShowHome);
         Assert.False(_vm.ShowHomeEmpty);

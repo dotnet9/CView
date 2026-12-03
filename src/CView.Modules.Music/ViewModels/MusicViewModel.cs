@@ -238,8 +238,9 @@ public partial class MusicViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    /// <summary>初始落「音乐馆」(M109,IA 定案);侧栏「本地曲库」仍复位 all。</summary>
     [ObservableProperty]
-    public partial string Category { get; set; } = CategoryAll;
+    public partial string Category { get; set; } = CategoryHome;
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
