@@ -1,6 +1,5 @@
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Domain.Playlists;
-using CView.Modules.Music.ViewModels.Pages;
 
 namespace CView.Modules.Music.Infrastructure.Persistence;
 

@@ -1,5 +1,5 @@
 using CView.Modules.Music.Application.Search;
-using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Pages.Search.Ai;
 using Xunit;

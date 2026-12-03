@@ -1,5 +1,5 @@
 using CView.Infrastructure.Music;
-using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.Domain.Search;
 
 namespace CView.Modules.Music.Application.Search;
 

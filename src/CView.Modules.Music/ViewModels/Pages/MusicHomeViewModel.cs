@@ -4,6 +4,7 @@ using CView.Modules.Music.Domain.Favorites;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
+using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Rows.Cards;
 using CView.Modules.Music.ViewModels.Rows;
 using CodeWF.Toolkit.EventBus;
@@ -99,7 +100,7 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
             return;
         }
 
-        var items = _root.ItemsOf(tracks).ToList();
+        var items = MusicQueueItems.FromTracks(_root, tracks).ToList();
         for (var i = items.Count - 1; i > 0; i--)
         {
             var j = Random.Shared.Next(i + 1);
@@ -116,7 +117,7 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
     {
         if (album is not null && _library.InAlbum(album.Key) is { Count: > 0 } tracks)
         {
-            _eventBus.Publish(new MusicPlayRequestedEvent(_root.ItemsOf(tracks), 0,
+            _eventBus.Publish(new MusicPlayRequestedEvent(MusicQueueItems.FromTracks(_root, tracks), 0,
                 Tr.F(Lang.Status.PlayingFormat, album.Album, album.Artist), tracks[0].FilePath));
         }
     }

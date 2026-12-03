@@ -1,5 +1,5 @@
 using CView.Infrastructure.Music;
-using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.Domain.Sources;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Modules.Music.Localization.Language;

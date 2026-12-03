@@ -20,7 +20,7 @@ public static class SearchResultRows
         var index = 0;
         foreach (var track in outcome.Local)
         {
-            yield return new SearchResultRowViewModel(root.ItemOf(track), index++, Tr.R(Lang.Category.LocalLibrary),
+            yield return new SearchResultRowViewModel(MusicQueueItems.FromTrack(root, track), index++, Tr.R(Lang.Category.LocalLibrary),
                 playFrom, durationMs: track.DurationMs, queueNext: queueNext)
             {
                 Track = track,

@@ -1,5 +1,5 @@
-
 using CView.Infrastructure.Music;
+using CView.Modules.Music.Domain.Library;
 
 namespace CView.Modules.Music.ViewModels.Player;
 
@@ -11,8 +11,16 @@ public static class MusicQueueItems
             Path.IsPathRooted(track.FilePath) ? track.FilePath : Path.Combine(musicRoot, track.FilePath),
             CoverPath: NullIfEmpty(track.CoverPath));
 
+    /// <summary>库根下的曲目 → 队列条目。</summary>
+    public static NowPlayingItem FromTrack(MusicLibraryRoot root, MusicTrack track) =>
+        FromTrack(root.Folder, track);
+
     public static IReadOnlyList<NowPlayingItem> FromTracks(string musicRoot, IEnumerable<MusicTrack> tracks) =>
         tracks.Select(t => FromTrack(musicRoot, t)).ToList();
+
+    /// <summary>库根下的一批曲目 → 队列条目(保持顺序)。</summary>
+    public static IReadOnlyList<NowPlayingItem> FromTracks(MusicLibraryRoot root, IEnumerable<MusicTrack> tracks) =>
+        FromTracks(root.Folder, tracks);
 
     /// <summary>空白串转 null(封面路径缺失的统一口径)。</summary>
     public static string? NullIfEmpty(string? value) =>

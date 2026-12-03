@@ -1,4 +1,6 @@
 using CView.Infrastructure.Platform;
+using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.Infrastructure.Sources;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Player.Playback;

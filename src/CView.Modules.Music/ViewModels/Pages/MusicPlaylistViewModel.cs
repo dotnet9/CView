@@ -99,7 +99,7 @@ public sealed partial class MusicPlaylistViewModel : ObservableObject, IMusicPag
         var tracks = _playlists.Tracks(playlist.Id);
         if (tracks.Count > 0)
         {
-            _eventBus.Publish(new MusicPlayRequestedEvent(_root.ItemsOf(tracks), 0,
+            _eventBus.Publish(new MusicPlayRequestedEvent(MusicQueueItems.FromTracks(_root, tracks), 0,
                 Tr.F(Lang.Status.PlayingFormat, tracks[0].Title, tracks[0].Artist), tracks[0].FilePath));
         }
     }

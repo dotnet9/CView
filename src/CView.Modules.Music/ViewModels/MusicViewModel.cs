@@ -1,7 +1,7 @@
 using CView.Infrastructure.Messaging;
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Domain.Library;
-using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;

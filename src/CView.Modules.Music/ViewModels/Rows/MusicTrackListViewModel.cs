@@ -72,7 +72,7 @@ public sealed class MusicTrackListViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>行 → 队列条目(PlayTarget 存完整路径,续播/落盘用它)。</summary>
-    public NowPlayingItem ItemOf(MusicTrackRowViewModel row) => _root.ItemOf(row.Track);
+    public NowPlayingItem ItemOf(MusicTrackRowViewModel row) => MusicQueueItems.FromTrack(_root, row.Track);
 
     /// <summary>整列入队、从所点行起播(QQ 音乐式)。</summary>
     public void PlayFrom(MusicTrackRowViewModel row)

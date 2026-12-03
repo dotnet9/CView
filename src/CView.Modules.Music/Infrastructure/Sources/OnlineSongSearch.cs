@@ -1,6 +1,7 @@
 using CView.Infrastructure.Caching;
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 

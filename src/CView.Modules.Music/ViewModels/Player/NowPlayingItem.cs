@@ -1,3 +1,4 @@
+using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.Infrastructure.Sources;
 
 namespace CView.Modules.Music.ViewModels.Player;

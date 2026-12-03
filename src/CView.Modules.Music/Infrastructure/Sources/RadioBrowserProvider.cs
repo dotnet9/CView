@@ -1,11 +1,9 @@
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using CView.Modules.Music.Domain.Sources;
 
 namespace CView.Modules.Music.Infrastructure.Sources;
-
-/// <summary>一条 RadioBrowser 电台检索结果。</summary>
-public sealed record RadioBrowserStation(string Name, string Url, string Group);
 
 /// <summary>
 /// radio-browser.info 社区电台目录提供者(4.5万+ 台,免费开源 API):

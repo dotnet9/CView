@@ -4,6 +4,7 @@ using CView.Modules.Music.Application.Library;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
+using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Rows.Cards;
 using CView.Modules.Music.ViewModels.Rows;
 using CodeWF.Toolkit.EventBus;
@@ -142,7 +143,7 @@ public sealed partial class MusicLibraryViewModel : ObservableObject, IMusicPage
     {
         if (tracks.Count > 0)
         {
-            _eventBus.Publish(new MusicPlayRequestedEvent(_root.ItemsOf(tracks), 0, statusText, tracks[0].FilePath));
+            _eventBus.Publish(new MusicPlayRequestedEvent(MusicQueueItems.FromTracks(_root, tracks), 0, statusText, tracks[0].FilePath));
         }
     }
 

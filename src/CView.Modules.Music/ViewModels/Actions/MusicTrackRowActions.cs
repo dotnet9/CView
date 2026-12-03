@@ -3,6 +3,7 @@ using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Rows.Cards;
 using CView.Modules.Music.ViewModels.Rows;
 using CodeWF.Toolkit.EventBus;
@@ -37,7 +38,7 @@ public sealed class MusicTrackRowActions : IMusicTrackRowActions
 
     public void QueueNext(MusicTrackRowViewModel row)
     {
-        _eventBus.Publish(new MusicInsertNextRequestedEvent(_root.ItemOf(row.Track)));
+        _eventBus.Publish(new MusicInsertNextRequestedEvent(MusicQueueItems.FromTrack(_root, row.Track)));
         _eventBus.Publish(new MusicStatusEvent(Tr.F(Lang.Status.PlayNextFormat, row.Title)));
     }
 

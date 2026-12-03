@@ -1,5 +1,6 @@
 using System.Net.Http;
 using CView.Content.Iptv;
+using CView.Modules.Music.Domain.Sources;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 

@@ -1,7 +1,7 @@
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Application.Search;
 using CView.Modules.Music.Domain.Library;
-using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Pages.Search;
 using CView.Modules.Music.ViewModels.Player;

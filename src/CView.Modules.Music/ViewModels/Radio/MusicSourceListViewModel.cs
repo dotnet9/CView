@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Net.Http;
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Domain.Radio;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.Infrastructure.Sources;
 using CView.Modules.Music.ViewModels.Events;
 using CodeWF.Toolkit.EventBus;

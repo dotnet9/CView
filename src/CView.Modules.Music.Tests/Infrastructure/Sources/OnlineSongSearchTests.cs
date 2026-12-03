@@ -1,4 +1,5 @@
 using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.Infrastructure.Sources;
 using CView.Modules.Music.TestSupport;
 using Lang = CView.Modules.Music.Localization.Language;

@@ -1,3 +1,4 @@
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.Infrastructure.Sources;
 using Xunit;
 

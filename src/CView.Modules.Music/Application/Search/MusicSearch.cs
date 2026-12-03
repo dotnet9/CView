@@ -2,7 +2,7 @@ using CView.Infrastructure.Music;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.Domain.Radio;
 using CView.Modules.Music.Domain.Search;
-using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.Domain.Sources;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 

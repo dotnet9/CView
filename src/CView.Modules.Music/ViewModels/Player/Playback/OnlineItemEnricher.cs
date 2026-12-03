@@ -1,5 +1,7 @@
 using CView.Infrastructure.Caching;
 using CView.Infrastructure.Music;
+using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.Infrastructure.Sources;
 
 namespace CView.Modules.Music.ViewModels.Player.Playback;

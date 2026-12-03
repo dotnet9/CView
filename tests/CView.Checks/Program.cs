@@ -402,6 +402,54 @@ void RunArchitectureChecks()
             }
         }
     }
+
+    // 音乐模块内部(DDD 四层样板)的机器化守门:依赖只朝一个方向、一类型一文件、命名空间跟目录走。
+    // Domain / Application 只认领域的端口与值对象,不得引用模块自己的 Infrastructure 与 ViewModels;
+    // Infrastructure 只实现端口,不得引用 ViewModels;注释里的文字不算引用。
+    var musicModule = Path.Combine(src, "CView.Modules.Music");
+    var layersBelow = new Dictionary<string, string[]>
+    {
+        ["Domain"] = ["Application", "Infrastructure", "ViewModels", "Views"],
+        ["Application"] = ["Infrastructure", "ViewModels", "Views"],
+        ["Infrastructure"] = ["ViewModels", "Views"],
+    };
+    foreach (var file in Directory.EnumerateFiles(musicModule, "*.cs", SearchOption.AllDirectories))
+    {
+        if (file.Contains("obj") || file.Contains("bin") || file.EndsWith(".g.cs"))
+        {
+            continue;
+        }
+
+        var parts = Path.GetRelativePath(musicModule, file).Split(Path.DirectorySeparatorChar);
+        var code = System.Text.RegularExpressions.Regex.Replace(
+            File.ReadAllText(file), @"//[^\n]*|/\*.*?\*/", string.Empty,
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        var where = string.Join('/', parts);
+
+        if (layersBelow.TryGetValue(parts[0], out var banned))
+        {
+            foreach (var layer in banned)
+            {
+                Expect(!code.Contains($"CView.Modules.Music.{layer}."),
+                    $"架构检查:音乐模块 {parts[0]} 层越界引用 {layer} 层({where})");
+            }
+        }
+
+        var types = System.Text.RegularExpressions.Regex.Matches(code,
+                @"^(?:(?:public|internal|private|protected|static|sealed|abstract|partial|readonly|ref|file)\s+)*(?:class|interface|struct|enum|record(?:\s+(?:class|struct))?|delegate\s+\S+)\s+(\w+)",
+                System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(m => m.Groups[1].Value).ToList();
+        Expect(types.Count <= 1, $"架构检查:音乐模块一类型一文件({where}:{string.Join(", ", types)})");
+
+        var declared = System.Text.RegularExpressions.Regex.Match(code,
+            @"^namespace\s+([\w.]+)\s*[;{]", System.Text.RegularExpressions.RegexOptions.Multiline);
+        if (declared.Success)
+        {
+            var expected = "CView.Modules.Music" + (parts.Length > 1 ? "." + string.Join('.', parts[..^1]) : string.Empty);
+            Expect(declared.Groups[1].Value == expected,
+                $"架构检查:音乐模块命名空间没跟目录走({where}:{declared.Groups[1].Value} ≠ {expected})");
+        }
+    }
 }
 
 void RunMusicChecks()

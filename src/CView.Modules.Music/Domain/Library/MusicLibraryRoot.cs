@@ -1,10 +1,9 @@
 using CView.Infrastructure.Music;
-using CView.Modules.Music.ViewModels.Player;
 
 namespace CView.Modules.Music.Domain.Library;
 
 /// <summary>
-/// 音乐库根目录(值对象):库内路径与完整路径互转、库曲目 → 播放队列条目。
+/// 音乐库根目录(值对象):库内路径与完整路径互转。
 /// 容器注入这个,不向容器注册裸字符串。
 /// </summary>
 public sealed record MusicLibraryRoot(string Folder)
@@ -20,10 +19,4 @@ public sealed record MusicLibraryRoot(string Folder)
         var full = Path.GetFullPath(fullPath);
         return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? Path.GetRelativePath(root, full) : fullPath;
     }
-
-    /// <summary>库曲目 → 队列条目(本地条目的 PlayTarget 是完整路径)。</summary>
-    public NowPlayingItem ItemOf(MusicTrack track) => MusicQueueItems.FromTrack(Folder, track);
-
-    public IReadOnlyList<NowPlayingItem> ItemsOf(IEnumerable<MusicTrack> tracks) =>
-        MusicQueueItems.FromTracks(Folder, tracks);
 }

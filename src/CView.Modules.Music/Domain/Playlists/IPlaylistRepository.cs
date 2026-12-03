@@ -1,5 +1,4 @@
 using CView.Infrastructure.Music;
-using CView.Modules.Music.ViewModels.Pages;
 
 namespace CView.Modules.Music.Domain.Playlists;
 

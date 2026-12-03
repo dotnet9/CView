@@ -108,7 +108,7 @@ public sealed class MusicTrackListViewModelTests : IDisposable
     {
         var root = new MusicLibraryRoot(_lib.Root);
 
-        _lib.Bus.Publish(new NowPlayingChangedEvent("歌B", "歌手一", NowPlayingKinds.Local, root.ItemOf(_list.Rows[1].Track)));
+        _lib.Bus.Publish(new NowPlayingChangedEvent("歌B", "歌手一", NowPlayingKinds.Local, MusicQueueItems.FromTrack(root, _list.Rows[1].Track)));
 
         Assert.True(_list.Rows[1].IsCurrent);
         Assert.Equal(1, _list.Rows.Count(r => r.IsCurrent));
@@ -124,7 +124,7 @@ public sealed class MusicTrackListViewModelTests : IDisposable
         _list.Dispose();
         var root = new MusicLibraryRoot(_lib.Root);
 
-        _lib.Bus.Publish(new NowPlayingChangedEvent("歌A", string.Empty, NowPlayingKinds.Local, root.ItemOf(_list.Rows[0].Track)));
+        _lib.Bus.Publish(new NowPlayingChangedEvent("歌A", string.Empty, NowPlayingKinds.Local, MusicQueueItems.FromTrack(root, _list.Rows[0].Track)));
 
         Assert.False(_list.Rows[0].IsCurrent);
     }
