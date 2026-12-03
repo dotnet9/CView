@@ -48,19 +48,85 @@ main{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 @media(max-width:950px){.now-playing-layout{grid-template-columns:1fr;max-width:620px}.now-playing-art{max-width:390px;margin:auto}.playlist-grid{grid-template-columns:repeat(2,1fr)}.radio-grid{grid-template-columns:1fr}}
 @media(max-width:700px){.library-stats{grid-template-columns:repeat(2,1fr)}.now-playing-layout{gap:20px}.now-playing-art{max-width:300px}.lyrics-pane,.queue-pane{height:210px}.playlist-grid{grid-template-columns:repeat(2,1fr)}.radio-toolbar{flex-wrap:wrap}.radio-toolbar input{flex-basis:100%}}
 
+
+/* 2026-12 layout and simplification pass */
+.window-frame{width:min(1500px,calc(100vw - 40px));height:min(940px,calc(100vh - 40px));}
+.app{width:100%;max-width:none;margin:0;grid-template-columns:208px minmax(0,1fr);flex:1;min-height:0;height:auto;}
+.sidebar{padding:24px 14px 18px;gap:22px;}
+.sidebar .nav-label{padding-left:10px;margin-bottom:4px;}
+.sidebar .nav button{padding:10px 11px;border-radius:9px;}
+main{width:100%;min-width:0;padding:24px clamp(24px,3.4vw,48px) 112px;}
+.view,.view.active{width:100%;min-width:0;}
+.topbar{width:100%;margin-bottom:26px;min-width:0;}
+.topbar .crumb{font-size:13px;font-weight:650;color:#e1e4e9;white-space:nowrap;}
+.topbar .search{width:min(420px,48%);max-width:420px;}
+.window-titlebar{padding:0 12px 0 16px;}
+.window-brand{min-width:0;gap:9px;font-size:13px;}
+.window-brand strong{font-size:13px;letter-spacing:.2px;}
+.window-title-actions{margin-left:auto;display:flex;align-items:center;padding-right:10px;}
+.settings-trigger{width:32px;height:32px;border-radius:8px;background:transparent;color:#aeb5c0;font-size:17px;}
+.settings-trigger:hover{background:#ffffff12;color:#fff;}
+.window-controls{margin-left:0;}
+.compact-ai{padding:0;border:0;background:transparent;}
+.compact-ai button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 11px;border-radius:9px;background:#ffffff08;color:#b9c0ca;text-align:left;font-size:12px;}
+.compact-ai button span{font-size:15px;color:var(--accent);}
+.compact-ai button:hover{background:#c7f36b18;color:var(--accent);}
+.hero{gap:26px;margin-bottom:28px;}
+.hero-copy{padding-top:22px;}
+.hero h1{font-size:clamp(32px,3.4vw,48px);}
+.section-head{margin:24px 0 13px;}
+.quick-grid{gap:10px;}
+.quick{padding:12px;border-radius:12px;}
+.albums{gap:13px;}
+.track{grid-template-columns:28px minmax(0,1fr) minmax(90px,.55fr) 48px 30px;gap:10px;}
+.search-head{margin:12px 0 22px;}
+.search-head h1,.page-title{font-size:29px;}
+.collection-toolbar{margin:18px 0 12px;}
+.player{left:208px;padding:10px 22px;grid-template-columns:minmax(150px,1fr) minmax(240px,1.25fr) minmax(130px,.8fr);}
+.settings-backdrop{position:absolute;inset:48px 0 0;z-index:11;background:#0005;display:none;}
+.settings-backdrop.open{display:block;}
+.settings-panel{position:absolute;z-index:12;right:84px;top:56px;width:min(360px,calc(100% - 28px));padding:18px;background:#1b1f25;border:1px solid #3a414a;border-radius:14px;box-shadow:0 22px 70px #000b;display:none;}
+.settings-panel.open{display:block;}
+.settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.settings-head b{font-size:14px;}
+.settings-head button{background:transparent;color:#929aa6;font-size:18px;}
+.settings-group{padding:12px 0;border-top:1px solid #ffffff10;}
+.settings-group h3{font-size:10px;letter-spacing:1px;color:#87909c;margin:0 0 8px;font-weight:700;}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;color:#e2e5e9;font-size:12px;}
+.settings-row small{display:block;color:#858e9a;font-size:10px;margin-top:2px;}
+.settings-row button,.settings-action{background:#ffffff0b;border:1px solid #353c45;border-radius:8px;color:#dfe4e9;padding:7px 10px;font-size:11px;white-space:nowrap;}
+.settings-row button:hover,.settings-action:hover{border-color:#788d53;color:var(--accent);}
+.settings-foot{display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;}
+.settings-foot button{flex:1;}
+@media(max-width:1050px){
+ .app{grid-template-columns:190px minmax(0,1fr);}
+ .player{left:190px;grid-template-columns:minmax(140px,1fr) minmax(220px,1.2fr);padding:10px 16px;}
+ main{padding-left:24px;padding-right:24px;}
+ .player-tools{display:none;}
+}
+@media(max-width:700px){
+ .window-frame{width:100vw;height:100vh;min-height:0;border:0;border-radius:0;}
+ .app{grid-template-columns:1fr;}
+ .sidebar{display:none;}
+ main{padding:18px 16px 130px;width:100%;}
+ .topbar{gap:12px;margin-bottom:20px;}
+ .topbar .search{width:auto;flex:1;}
+ .player{left:0;grid-template-columns:1fr auto;}
+ .settings-panel{right:10px;top:50px;}
+}
+
 </style>
 </head>
 <body>
 <div class="window-frame">
   <div class="window-titlebar">
-    <div class="window-brand"><span class="window-appicon">♫</span><strong>CMusic</strong><span class="window-separator">/</span><span class="window-caption">音乐空间</span></div>
-    <div class="window-menu"><span>文件</span><span>播放</span><span>视图</span><span>工具</span><span>帮助</span></div>
+    <div class="window-brand"><span class="window-appicon">♫</span><strong>CMusic</strong></div>
+    <div class="window-title-actions"><button id="settingsButton" class="settings-trigger" aria-label="设置" title="设置">⚙</button></div>
     <div class="window-controls"><button aria-label="最小化" title="最小化">−</button><button aria-label="最大化" title="最大化">□</button><button class="close" aria-label="关闭" title="关闭">×</button></div>
   </div>
 <div class="app">
 <aside class="sidebar">
-  <div class="brand"><div class="logo">♫</div><div><b>CMusic</b><small>MUSIC, IN MOTION</small></div></div>
-  <div><div class="nav-label">发现音乐</div><nav class="nav">
+  <div><div class="nav-label">音乐</div><nav class="nav">
     <button class="active" data-view="home"><span class="ico">⌂</span>音乐馆</button>
     <button data-view="search"><span class="ico">⌕</span>在线搜歌</button>
     <button data-view="recent"><span class="ico">◷</span>最近播放</button>
@@ -71,10 +137,10 @@ main{min-height:0;overflow-y:auto;overscroll-behavior:contain}
     <button data-view="playlists"><span class="ico">▧</span>我的歌单</button>
     <button data-view="radio"><span class="ico">◉</span>在线电台</button>
   </nav></div>
-  <div class="side-bottom ai-side"><span class="spark">✳</span><b>AI 音乐助理</b><p>搜歌曲、查曲库、管理收藏，让音乐操作更自然。</p><button id="openAi">和 AI 聊聊 ↗</button></div>
+  <div class="side-bottom ai-side compact-ai"><button id="openAi"><span>✳</span> AI 音乐助理</button></div>
 </aside>
 <main>
-  <header class="topbar"><div class="crumb">CMusic <span style="color:#59616d">/</span> <span id="crumbName">音乐馆</span></div><div class="search"><span>⌕</span><input id="globalSearch" placeholder="搜索歌曲、歌手、专辑…" /></div><div class="avatar">M</div></header>
+  <header class="topbar"><div class="crumb" id="crumbName">音乐馆</div><div class="search"><span>⌕</span><input id="globalSearch" placeholder="搜索歌曲、歌手、专辑…" /></div></header>
   <section class="view active" id="home">
     <div class="hero">
       <div class="hero-copy"><div class="eyebrow">YOUR PERSONAL MUSIC SPACE</div><h1>让喜欢的音乐，<br><em>自然发生。</em></h1><p>本地收藏、在线音乐与电台汇聚一处。找到下一首喜欢的歌，也可以从 AI 助理开始。</p><div class="actions"><button class="primary" id="heroPlay">▶ 随机播放</button><button class="secondary" id="heroSearch">⌕ 搜索音乐</button></div></div>
@@ -147,6 +213,28 @@ main{min-height:0;overflow-y:auto;overscroll-behavior:contain}
   <div class="ai-body" id="aiBody"><div class="bubble">你好！我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏，也可以按你的描述播放指定歌曲。你想从哪里开始？</div><div class="suggestions"><button>帮我找一下 Tycho 的歌曲</button><button>看看我收藏了哪些歌</button><button>统计一下我的音乐库</button><button>播放 Sunset Lover</button></div></div>
   <div class="ai-input"><input id="aiInput" placeholder="说说你想听什么…" /><button id="sendAi">发送</button></div>
 </div>
+
+<div class="settings-backdrop" id="settingsBackdrop"></div>
+<section class="settings-panel" id="settingsPanel" aria-label="应用设置">
+  <div class="settings-head"><b>设置</b><button id="closeSettings" aria-label="关闭设置">×</button></div>
+  <div class="settings-group">
+    <h3>音乐库</h3>
+    <div class="settings-row"><div>本地音乐扫描<small>管理本机音乐文件与曲库</small></div><button id="rescanLibrary">重新扫描</button></div>
+    <div class="settings-row"><div>在线音源<small>GD Music · Music API · Radio Browser · M3U</small></div><button id="sourceSettings">音源管理</button></div>
+  </div>
+  <div class="settings-group">
+    <h3>播放</h3>
+    <div class="settings-row"><div>播放模式<small>循环 / 单曲循环 / 随机</small></div><button id="playModeSetting">列表循环</button></div>
+    <div class="settings-row"><div>桌面歌词<small>独立歌词窗口</small></div><button id="deskLyricsSetting">关闭</button></div>
+  </div>
+  <div class="settings-group">
+    <h3>助手与应用</h3>
+    <div class="settings-row"><div>AI 音乐助理<small>搜索、曲库、收藏与播放操作</small></div><button id="settingsAi">打开助手</button></div>
+    <div class="settings-row"><div>外观与语言<small>沿用应用级设置</small></div><button id="appearanceSettings">应用设置</button></div>
+  </div>
+  <div class="settings-foot"><button class="settings-action" id="settingsAbout">关于 CMusic</button><button class="settings-action" id="settingsDone">完成</button></div>
+</section>
+
 <div class="toast" id="toast">已切换播放</div>
 </div><!-- /.window-frame -->
 <script>
@@ -195,5 +283,24 @@ function openAi(){$("#aiPanel").classList.add("open")}$("#openAi").onclick=openA
 document.querySelectorAll(".suggestions button").forEach(b=>b.onclick=()=>send(b.textContent));
 function send(value){if(!value.trim())return;const body=$("#aiBody");const user=document.createElement("div");user.className="bubble user";user.textContent=value;body.append(user);const answer=document.createElement("div");answer.className="bubble";let msg="我可以通过现有音乐工具帮你搜索歌曲、查询歌手/专辑/收藏或播放指定曲目。告诉我具体的歌曲名或歌手吧。";let cards="";if(/播放/.test(value)){msg="我找到了可能匹配的曲目。点击播放即可切换底部播放器（原型模拟）。";cards='<div class="ai-result">'+demoTracks.slice(0,2).map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/收藏/.test(value)){msg="这是当前示例收藏列表。正式接入后会通过 list_favorite_tracks 获取真实数据。";cards='<div class="ai-result">'+demoTracks.filter(t=>favorites.has(t.title)).map(t=>'<div class="ai-result-row"><span class="result-art">♡</span><div><b>'+t.title+'</b><small>'+t.artist+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/统计|曲库/.test(value)){msg="当前曲库概览（示例数据）。正式接入后由 music_stats 返回实际统计。";cards='<div class="ai-result"><div class="ai-result-row"><div><b>1,286 首歌曲</b><small>96 张专辑 · 214 位歌手</small></div></div></div>'}else if(/Tycho|歌曲|找/.test(value)){msg="根据你的描述，找到以下示例结果。搜索能力对应现有 search_music 工具。";cards='<div class="ai-result">'+demoTracks.filter(t=>t.artist==="Tycho").map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}answer.innerHTML=msg+cards;body.append(answer);answer.querySelectorAll("[data-ai-play]").forEach(b=>b.onclick=()=>play(b.dataset.aiPlay));body.scrollTop=body.scrollHeight;$("#aiInput").value=""}
 $("#sendAi").onclick=()=>send($("#aiInput").value);$("#aiInput").addEventListener("keydown",e=>{if(e.key==="Enter")send(e.target.value)});
+
+/* Compact settings popover */
+let demoPlayMode=0,deskLyricsEnabled=false;
+const modeNames=["列表循环","单曲循环","随机播放"];
+function closeSettings(){document.querySelector("#settingsPanel").classList.remove("open");document.querySelector("#settingsBackdrop").classList.remove("open")}
+function openSettings(){document.querySelector("#settingsPanel").classList.add("open");document.querySelector("#settingsBackdrop").classList.add("open")}
+document.querySelector("#settingsButton").onclick=openSettings;
+document.querySelector("#closeSettings").onclick=closeSettings;
+document.querySelector("#settingsDone").onclick=closeSettings;
+document.querySelector("#settingsBackdrop").onclick=closeSettings;
+document.querySelector("#rescanLibrary").onclick=()=>toast("已发起曲库扫描（原型演示）");
+document.querySelector("#sourceSettings").onclick=()=>{closeSettings();showView("radio");toast("音源管理入口")};
+document.querySelector("#playModeSetting").onclick=()=>{demoPlayMode=(demoPlayMode+1)%modeNames.length;document.querySelector("#playModeSetting").textContent=modeNames[demoPlayMode]};
+document.querySelector("#deskLyricsSetting").onclick=()=>{deskLyricsEnabled=!deskLyricsEnabled;document.querySelector("#deskLyricsSetting").textContent=deskLyricsEnabled?"开启":"关闭";toast(deskLyricsEnabled?"桌面歌词已开启（原型演示）":"桌面歌词已关闭")};
+document.querySelector("#settingsAi").onclick=()=>{closeSettings();openAi()};
+document.querySelector("#appearanceSettings").onclick=()=>{closeSettings();toast("外观与语言使用应用级设置")};
+document.querySelector("#settingsAbout").onclick=()=>toast("CMusic · 桌面音乐播放器");
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings()});
+
 </script>
 </body></html>
