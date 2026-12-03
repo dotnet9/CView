@@ -148,6 +148,24 @@ public sealed class NowPlayingFavoriteTests : IDisposable
     }
 
     [Fact]
+    public async Task AskAi_RaisesCurrentTrackContext()
+    {
+        var vm = CreateVm();
+        string? raised = null;
+        vm.AskAiRequested += (_, prompt) => raised = prompt;
+
+        await vm.PlayQueueAsync(
+        [
+            new("歌一", "歌手A", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/1.mp3"),
+        ], 0);
+        vm.AskAiCommand.Execute(null);
+
+        Assert.NotNull(raised);
+        Assert.Contains("歌一", raised);
+        Assert.Contains("歌手A", raised);
+    }
+
+    [Fact]
     public async Task Toggle_Online_ShowsHintAndSkipsWrite()
     {
         var favs = new FakeFavorites();

@@ -863,6 +863,18 @@
         </StackPanel>
       </ScrollViewer>
 
+      <!-- 空态:最近播放/最常听(M96,没播过就没有记录) -->
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="0,0,0,60"
+                  IsVisible="{Binding ShowRecentEmpty}">
+        <lucide:LucideIcon Kind="History" Size="72" HorizontalAlignment="Center" Opacity="0.4"
+                           Foreground="{DynamicResource CViewModeTv}" />
+        <TextBlock Text="{codewf:I18n Localization.CView_Music.View.RecentEmptyHint}" TextWrapping="Wrap"
+                   TextAlignment="Center" MaxWidth="420" FontSize="{arc:ArcDesignTokenResource TypeSM}" Opacity="0.8"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Music.Category.All}" Variant="Primary" Size="Small"
+                    HorizontalAlignment="Center" Command="{Binding SelectCategoryCommand}" CommandParameter="all" />
+      </StackPanel>
+
       <!-- 空态:QQ 音乐式大线条图标 + 指引 + 动作(曲库/收藏空) -->
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="0,0,0,60"
                   IsVisible="{Binding IsEmpty}">

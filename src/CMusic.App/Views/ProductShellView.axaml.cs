@@ -61,6 +61,11 @@ public partial class ProductShellView : UserControl
                 _vm = viewModel;
                 // 播放器就绪收编进常驻播放条(QQ 音乐式),不再弹模态窗。
                 viewModel.PlayerReady += (_, player) => _ = viewModel.AdoptPlayerAsync(player);
+                // 播放页「问问 AI」(M96):草稿预填当前曲目上下文,不自动发送。
+                viewModel.AskAiRequested = prompt =>
+                {
+                    viewModel.OpenAiDockDraft(prompt);
+                };
                 viewModel.RequestWelcome += (_, _) => ShowWelcome();
                 // 桌面歌词:随播放中心的开关挂/摘悬浮窗(换库重建模块后重新挂钩)。
                 viewModel.PropertyChanged += (_, e) =>

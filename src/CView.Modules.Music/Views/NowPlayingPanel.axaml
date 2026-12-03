@@ -189,6 +189,15 @@
                         ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.Next}">
               <lucide:LucideIcon Kind="SkipForward" Size="19" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </arc:Button>
+            <!-- 播放页「问问 AI」(M96,定案入口之二):预填当前曲目草稿,浮窗可改后发送 -->
+            <arc:Button Classes="ctrl" Variant="Ghost" Height="36" Margin="14,0,0,0"
+                        Command="{Binding AskAiCommand}" IsVisible="{Binding HasSession}"
+                        ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.AskAiTip}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <lucide:LucideIcon Kind="Sparkles" Size="14" VerticalAlignment="Center" />
+                <TextBlock Text="{codewf:I18n Localization.CView_Music.Player.AskAi}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </arc:Button>
           </StackPanel>
         </Grid>
 

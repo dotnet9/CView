@@ -32,6 +32,8 @@ public static class Language
     }
     public static class Player
     {
+        public const string AskAi = "Localization.CView_Music.Player.AskAi";
+        public const string AskAiTip = "Localization.CView_Music.Player.AskAiTip";
         public const string CollapsePlayer = "Localization.CView_Music.Player.CollapsePlayer";
         public const string DeskLyrics = "Localization.CView_Music.Player.DeskLyrics";
         public const string ExpandPlayer = "Localization.CView_Music.Player.ExpandPlayer";
@@ -160,6 +162,7 @@ public static class Language
         public const string PlaylistDeleteConfirmFormat = "Localization.CView_Music.View.PlaylistDeleteConfirmFormat";
         public const string PlaylistDeleteTitle = "Localization.CView_Music.View.PlaylistDeleteTitle";
         public const string PlaylistEmptyHint = "Localization.CView_Music.View.PlaylistEmptyHint";
+        public const string RecentEmptyHint = "Localization.CView_Music.View.RecentEmptyHint";
         public const string RefreshSources = "Localization.CView_Music.View.RefreshSources";
         public const string RemoveFromPlaylistRow = "Localization.CView_Music.View.RemoveFromPlaylistRow";
         public const string RenamePlaylist = "Localization.CView_Music.View.RenamePlaylist";

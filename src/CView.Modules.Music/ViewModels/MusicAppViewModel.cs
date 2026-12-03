@@ -250,6 +250,7 @@ public partial class MusicAppViewModel : ShellViewModel
             path.StartsWith(musicRoot, StringComparison.OrdinalIgnoreCase)
                 ? Path.GetRelativePath(musicRoot, path)
                 : path;
+        NowPlaying.AskAiRequested += (_, prompt) => AskAiRequested?.Invoke(prompt);
         NowPlaying.ConfigureTrackFavorites(
             path =>
             {
@@ -306,6 +307,9 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>收编 PlayerReady 旧路径(AI 工具播歌/电台直开)进常驻播放条,不再弹模态窗。</summary>
     public Task AdoptPlayerAsync(PlayerViewModel player) =>
         NowPlaying?.AdoptAsync(player) ?? Task.CompletedTask;
+
+    /// <summary>播放页「问问 AI」转发器(M96):宿主(ProductShellView)挂接,模块重建随 NowPlaying 更新。</summary>
+    public Action<string>? AskAiRequested { get; set; }
 
     /// <summary>侧栏「本地音乐」:进音乐模块并复位默认曲库视图(否则电台页点它无反应)。</summary>
     protected override Task OnNavigateModuleAsync(string module)

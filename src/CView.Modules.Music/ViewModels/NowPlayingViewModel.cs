@@ -196,6 +196,19 @@ public partial class NowPlayingViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowFavoriteDim));
     }
 
+    /// <summary>播放页「问问 AI」:模块抛当前曲目上下文,宿主接壳层浮窗(模块不经 Shell 引用,M96)。</summary>
+    public event EventHandler<string>? AskAiRequested;
+
+    /// <summary>预填草稿并请求打开 AI 浮窗(草稿模式不自动发送,用户可改)。</summary>
+    [RelayCommand]
+    private void AskAi()
+    {
+        var prompt = CurrentItem is { } item
+            ? $"正在播放《{item.Title}》 - {item.Artist},"
+            : string.Empty;
+        AskAiRequested?.Invoke(this, prompt);
+    }
+
     /// <summary>队列概览文本(AI queue_info 工具数据面;当前条目带 ◀ 标记,M95)。</summary>
     public string QueueInfo()
     {

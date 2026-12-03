@@ -47,7 +47,8 @@
         "SourcePanelTitle": "电台源",
         "SourcePanelHint": "点源名查看对应资源;站点源点站点即播,搜歌源输入关键词在线搜歌。",
         "AllStations": "全部电台",
-        "RenamePlaylist": "✎ 重命名歌单"
+        "RenamePlaylist": "✎ 重命名歌单",
+        "RecentEmptyHint": "还没听过歌:先去「全部」点一首,最近播放就有记录了。"
       },
       "Category": {
         "All": "全部",
@@ -134,7 +135,9 @@
         "UnknownSourceKindFormat": "未知源类型:{0}",
         "FavOnFormat": "已收藏「{0}」",
         "FavOffFormat": "已取消收藏「{0}」",
-        "FavUnavailable": "在线歌曲暂不支持收藏"
+        "FavUnavailable": "在线歌曲暂不支持收藏",
+        "AskAi": "✳ 问问 AI",
+        "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)"
       },
       "Sidebar": {
         "LocalMusic": "本地音乐",

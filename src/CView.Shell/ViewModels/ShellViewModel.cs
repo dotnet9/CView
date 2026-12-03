@@ -613,6 +613,16 @@ public partial class ShellViewModel : ObservableObject
         }
     }
 
+    /// <summary>打开 AI 浮窗并预填草稿(播放页「问问 AI」;不自动发送,用户可改,M96)。</summary>
+    public void OpenAiDockDraft(string draft)
+    {
+        IsAiDockOpen = true;
+        if (AiModule is { } ai && draft.Length > 0)
+        {
+            ai.Input = draft;
+        }
+    }
+
     /// <summary>收起 AI 浮窗。</summary>
     [RelayCommand]
     private void CloseAiDock() => IsAiDockOpen = false;

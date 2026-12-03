@@ -87,6 +87,21 @@ public sealed class MusicHomeViewModelTests : IDisposable
     }
 
     [Fact]
+    public void RecentEmpty_ShowsWhenNothingPlayed()
+    {
+        // 入库但未播放(SeedTracks 带 BumpPlay,最近播放会有记录,不能用它)
+        _db.UpsertTracks(
+        [
+            new("a.mp3", "歌A", "歌手一", "专辑一", "歌手一", "", null, null, 180_000, 100, 0),
+        ]);
+
+        _vm.Category = MusicViewModel.CategoryRecent;
+
+        Assert.True(_vm.ShowRecent);
+        Assert.True(_vm.ShowRecentEmpty);
+    }
+
+    [Fact]
     public void SourceChips_FillOnRadio_AndStayInSyncWithSelectedSource()
     {
         SeedStationSources();

@@ -47,7 +47,8 @@
         "SourcePanelTitle": "Radio sources",
         "SourcePanelHint": "Click a source to browse its content; station sources play on click, search sources search songs online.",
         "AllStations": "All stations",
-        "RenamePlaylist": "Rename playlist"
+        "RenamePlaylist": "Rename playlist",
+        "RecentEmptyHint": "Nothing played yet: play a track under \"All\" and it will show up here."
       },
       "Category": {
         "All": "All",
@@ -134,7 +135,9 @@
         "UnknownSourceKindFormat": "Unknown source kind: {0}",
         "FavOnFormat": "Added \"{0}\" to favorites",
         "FavOffFormat": "Removed \"{0}\" from favorites",
-        "FavUnavailable": "Online tracks can't be favorited yet"
+        "FavUnavailable": "Online tracks can't be favorited yet",
+        "AskAi": "Ask AI",
+        "AskAiTip": "Ask AI with the current track (editable draft)"
       },
       "Sidebar": {
         "LocalMusic": "Local Music",

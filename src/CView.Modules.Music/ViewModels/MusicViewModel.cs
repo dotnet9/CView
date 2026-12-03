@@ -265,6 +265,9 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>首页空态(整库无曲目:引导去添加本地音乐)。</summary>
     public bool ShowHomeEmpty => ShowHome && HomeStats.Tracks == 0;
 
+    /// <summary>最近播放/最常听空态(没播过就没有记录,引导回「全部」点一首,M96)。</summary>
+    public bool ShowRecentEmpty => (ShowRecent || ShowMostPlayed) && Tracks.Count == 0;
+
     /// <summary>整库随机播放(音乐馆主键):全部曲目洗牌入队从头起播。</summary>
     [RelayCommand]
     private void ShuffleAll()
@@ -1149,6 +1152,7 @@ public partial class MusicViewModel : ObservableObject
         // (切组后旧视图不关、新视图不开——用户看到的"电台页还是曲库/空白"即此因)。
         OnPropertyChanged(nameof(ShowAll));
         OnPropertyChanged(nameof(ShowHome));
+        OnPropertyChanged(nameof(ShowRecentEmpty));
         OnPropertyChanged(nameof(ShowAlbums));
         OnPropertyChanged(nameof(ShowArtists));
         OnPropertyChanged(nameof(ShowRadio));
@@ -1214,6 +1218,7 @@ public partial class MusicViewModel : ObservableObject
                 OnPropertyChanged(nameof(HomeStats));
                 OnPropertyChanged(nameof(HomeSizeText));
                 OnPropertyChanged(nameof(ShowHomeEmpty));
+                OnPropertyChanged(nameof(ShowRecentEmpty));
                 HomeRecent.Clear();
                 foreach (var track in _db.GetRecentlyPlayed(6))
                 {
