@@ -3,9 +3,16 @@
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
              xmlns:codewf="https://codewf.com"
+             xmlns:converters="using:CView.Modules.Music.Views.Converters"
+             xmlns:controls="using:CView.Modules.Music.Views.Controls"
              xmlns:home="using:CView.Modules.Music.ViewModels.Pages"
              x:Class="CView.Modules.Music.Views.Pages.MusicHomePage"
              x:DataType="home:MusicHomeViewModel">
+
+  <UserControl.Resources>
+    <converters:RatioConverter x:Key="Ratio" />
+    <converters:ClampSizeConverter x:Key="ClampSize" />
+  </UserControl.Resources>
 
   <!-- 音乐馆(原型 #home):Hero(文案 + 精选唱盘)/ 快速进入 / 为你精选 / 最近在听 -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -21,12 +28,16 @@
       <Grid IsVisible="{Binding !IsEmpty}" ColumnDefinitions="1.2*,0.8*" ColumnSpacing="26" Margin="0,0,0,28">
         <StackPanel VerticalAlignment="Center" Margin="0,22,0,24">
           <TextBlock Classes="eyebrow" Text="YOUR PERSONAL MUSIC SPACE" />
-          <TextBlock FontSize="44" FontWeight="Bold" LineHeight="50" TextWrapping="Wrap" Margin="0,12,0,14"
+          <!-- 大标题(原型 .hero h1):clamp(32px, 3.4vw, 48px) 随窗口宽流式取值;行高 1.08 跟着字号走 -->
+          <TextBlock x:Name="HeroTitle" MaxWidth="580" Margin="0,12,0,14" TextWrapping="Wrap"
+                     FontSize="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ClampSize}, ConverterParameter='32,0.034,48'}"
+                     LineHeight="{Binding #HeroTitle.FontSize, Converter={StaticResource Ratio}, ConverterParameter=1.08}"
+                     FontWeight="Bold" LetterSpacing="-1.8"
                      Foreground="{arc:ArcDesignTokenResource Foreground}">
             <Run Text="{codewf:I18n Localization.CView_Music.Home.HeroTitle}" /><LineBreak />
             <Run Text="{codewf:I18n Localization.CView_Music.Home.HeroTitleAccent}" Foreground="{DynamicResource CViewModeResource}" />
           </TextBlock>
-          <TextBlock Classes="muted" FontSize="13" LineHeight="22" TextWrapping="Wrap" MaxWidth="520" Margin="0,0,0,24"
+          <TextBlock Classes="muted" FontSize="13" LineHeight="22" TextWrapping="Wrap" MaxWidth="510" Margin="0,0,0,24"
                      Text="{codewf:I18n Localization.CView_Music.Home.HeroTagline}" />
           <StackPanel Orientation="Horizontal" Spacing="10">
             <arc:Button Classes="primarybtn" Command="{Binding ShuffleAllCommand}">
@@ -42,10 +53,11 @@
           </StackPanel>
         </StackPanel>
 
-        <!-- 精选唱盘(.feature-art):渐变底 + 两圈描边 + 唱盘 + 角标 -->
-        <Border Grid.Column="1" MinHeight="220" CornerRadius="16" ClipToBounds="True">
+        <!-- 精选唱盘(.feature-art):130° 渐变底 + 两圈描边 + 真唱盘纹路 + 角标 -->
+        <Border Grid.Column="1" x:Name="FeatureArt" MinHeight="220" CornerRadius="16" ClipToBounds="True">
           <Border.Background>
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <!-- 130°:横向走满一格时纵向走 1.6 格(起点终点越界只是为了让方向与原型一致) -->
+            <LinearGradientBrush StartPoint="0%,-30%" EndPoint="100%,130%">
               <GradientStop Color="#FFD98A9C" Offset="0" />
               <GradientStop Color="#FF4A2C34" Offset="0.5" />
               <GradientStop Color="#FF281D21" Offset="1" />
@@ -56,18 +68,12 @@
                     HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
             <Border Width="190" Height="190" CornerRadius="190" BorderThickness="1" BorderBrush="#35FFFFFF"
                     HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
-            <Border Width="180" Height="180" CornerRadius="180" Background="#FF15191A"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    BoxShadow="0 18 40 0 #80000000">
-              <Border Width="120" Height="120" CornerRadius="120" BorderThickness="1" BorderBrush="#FF303638"
+            <!-- 唱盘(.disc):180 定宽,纹路从圆心铺到边;封面 82(含 5px 圈边)居中 -->
+            <Border Width="180" Height="180" CornerRadius="180" Background="{x:Static controls:VinylGrooveBrush.Feature}"
+                    BoxShadow="0 18 40 0 #88000000" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border Width="82" Height="82" CornerRadius="82" BorderThickness="5" BorderBrush="#FF171A19" ClipToBounds="True"
                       HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Border Width="100" Height="100" CornerRadius="100" BorderThickness="1" BorderBrush="#FF303638"
-                        HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Border Width="92" Height="92" CornerRadius="999" BorderThickness="5" BorderBrush="#FF171A19"
-                          ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Image Source="{Binding FeatureAlbum.CoverPath}" Stretch="UniformToFill" />
-                  </Border>
-                </Border>
+                <Image Source="{Binding FeatureAlbum.CoverPath}" Stretch="UniformToFill" />
               </Border>
             </Border>
             <TextBlock Text="EDITOR'S PICK · 01" FontSize="10" LetterSpacing="1.6" Foreground="#FFF6E9EE"

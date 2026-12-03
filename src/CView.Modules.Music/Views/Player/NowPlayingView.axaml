@@ -7,7 +7,7 @@
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:codewf="https://codewf.com"
                xmlns:converters="using:CView.Modules.Music.Views.Converters"
-               xmlns:player="using:CView.Modules.Music.Views.Player"
+               xmlns:controls="using:CView.Modules.Music.Views.Controls"
                x:Class="CView.Modules.Music.Views.Player.NowPlayingView"
                x:DataType="vm:NowPlayingViewModel">
 
@@ -190,7 +190,7 @@
               <Panel.RenderTransform>
                 <RotateTransform />
               </Panel.RenderTransform>
-              <Ellipse Fill="{x:Static player:VinylGrooveBrush.Instance}" />
+              <Ellipse Fill="{x:Static controls:VinylGrooveBrush.Player}" />
               <!-- 封面圆芯(占盘面 40%,6px 深色圈边);无封面回落唱盘图标 -->
               <Border Width="{Binding #Disc.Bounds.Width, Converter={StaticResource Ratio}, ConverterParameter=0.4}"
                       Height="{Binding #Disc.Bounds.Width, Converter={StaticResource Ratio}, ConverterParameter=0.4}"

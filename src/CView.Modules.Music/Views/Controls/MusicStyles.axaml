@@ -62,7 +62,8 @@
   </Style>
   <Style Selector="TextBlock.sectiontitle">
     <Setter Property="FontSize" Value="19" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <!-- 原型是 h2(缺省粗体 700) -->
+    <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
   </Style>
@@ -173,7 +174,8 @@
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="32" />
     <Setter Property="CornerRadius" Value="999" />
-    <Setter Property="Background" Value="#33CC1A1C" />
+    <!-- 原型 #cc1a1c22 -->
+    <Setter Property="Background" Value="#22CC1A1C" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
@@ -273,11 +275,20 @@
     <Setter Property="FontSize" Value="10" />
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
   </Style>
+  <!-- 卡片封面(.cover / .playlist-cover):封面缺失时的底与占位字形 -->
   <Style Selector="Border.cardcover">
     <Setter Property="CornerRadius" Value="11" />
-    <Setter Property="ClipToBounds" Value="True" />
-    <Setter Property="Background" Value="{DynamicResource CViewCoverFill}" />
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource CViewCoverGlyph}" />
+    <!-- 原型 .cover 无图时是定死的紫灰渐变底(不随主题)+ 投影 0 10 24px #0003;
+         裁圆角交给模板里包的那层(同原型 overflow:hidden 裁的是子元素,投影在盒外不被裁) -->
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FF8C5B68" Offset="0" />
+        <GradientStop Color="#FF2A1E24" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="BoxShadow" Value="0 10 24 0 #33000000" />
+    <!-- 占位字形 #ffffffaa -->
+    <Setter Property="TextElement.Foreground" Value="#AAFFFFFF" />
   </Style>
   <Style Selector="Border.cardcover:pointerover arc|Button.cardplay">
     <Setter Property="Opacity" Value="1" />
