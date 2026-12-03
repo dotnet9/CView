@@ -194,11 +194,17 @@
         </StackPanel>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-        <!-- 收藏切换(本地曲库组) -->
+        <!-- 收藏切换(收藏组;全部曲库页不放批量收藏键防误触整库) -->
         <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
-                    Command="{Binding ToggleFavoriteCommand}" IsVisible="{Binding ShowAll}"
+                    Command="{Binding ToggleFavoriteCommand}" IsVisible="{Binding ShowFavorites}"
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
           <lucide:LucideIcon Kind="Heart" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </arc:Button>
+        <!-- 重拉全部源(电台组:网络失败后补拉站点,M90 缺失入口回补) -->
+        <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"
+                    Command="{Binding RefreshStationsCommand}" IsVisible="{Binding ShowRadio}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.RefreshSources}">
+          <lucide:LucideIcon Kind="RadioTower" Size="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </arc:Button>
         <!-- 导出歌单(曲库组 / 歌单详情) -->
         <arc:Button Classes="headtool" Variant="Ghost" Width="32" Height="30"

@@ -1,4 +1,6 @@
 using System.Net.Http;
+using Tr = CView.Shell.Localization.Tr;
+using Lang = CView.Modules.Music.Localization.Language;
 using CView.Content.Iptv;
 
 namespace CView.Modules.Music.Sources;
@@ -28,7 +30,7 @@ public sealed class M3uSourceProvider : IMusicSourceProvider
             using var response = await Http.GetAsync(source.Url, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                throw new MusicSourceException($"源返回 {(int)response.StatusCode}:{source.Url}");
+                throw new MusicSourceException(Tr.F(Lang.Provider.FetchFailedFormat, (int)response.StatusCode, source.Url));
             }
 
             text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

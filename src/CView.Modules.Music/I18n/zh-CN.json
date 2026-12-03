@@ -56,7 +56,8 @@
         "Favorites": "收藏",
         "MostPlayed": "最常听",
         "RecentlyPlayed": "最近播放",
-        "Playlists": "歌单"
+        "Playlists": "歌单",
+        "Ungrouped": "未分组"
       },
       "Summary": {
         "AlbumTracksMinutes": "{0} 首 · {1} 分钟",
@@ -101,7 +102,8 @@
         "AddedToPlaylistFormat": "已加入歌单「{0}」。",
         "RemovedFromPlaylist": "已从歌单移出。",
         "PlayNextFormat": "下一首播放:{0}",
-        "HistoryCleared": "已清空搜索历史"
+        "HistoryCleared": "已清空搜索历史",
+        "SourceOpenFailedFormat": "打开音乐源失败:{0}"
       },
       "Player": {
         "ModeLoop": "列表循环",
@@ -126,7 +128,8 @@
         "QualityLossless": "无损",
         "QualityHq": "HQ",
         "QualityStandard": "标准",
-        "QualityLocal": "本地"
+        "QualityLocal": "本地",
+        "UnknownSourceKindFormat": "未知源类型:{0}"
       },
       "Sidebar": {
         "LocalMusic": "本地音乐",
@@ -135,6 +138,12 @@
         "AddLocalMusic": "添加本地音乐",
         "AllStations": "全部电台",
         "FavoriteStations": "收藏电台"
+      },
+      "Provider": {
+        "NoPlayableUrl": "该音源没有返回可用的播放地址",
+        "InvalidJson": "音源响应不是有效 JSON",
+        "FetchFailedFormat": "源返回 {0}:{1}",
+        "ResolveNotSupportedFormat": "源 {0} 不支持按歌曲解析播放地址"
       }
     }
   }

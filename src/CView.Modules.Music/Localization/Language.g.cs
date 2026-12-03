@@ -13,6 +13,7 @@ public static class Language
         public const string Playlists = "Localization.CView_Music.Category.Playlists";
         public const string Radio = "Localization.CView_Music.Category.Radio";
         public const string RecentlyPlayed = "Localization.CView_Music.Category.RecentlyPlayed";
+        public const string Ungrouped = "Localization.CView_Music.Category.Ungrouped";
     }
     public static class Player
     {
@@ -38,7 +39,15 @@ public static class Language
         public const string QueueEmpty = "Localization.CView_Music.Player.QueueEmpty";
         public const string QueueTitle = "Localization.CView_Music.Player.QueueTitle";
         public const string RemoveFromQueue = "Localization.CView_Music.Player.RemoveFromQueue";
+        public const string UnknownSourceKindFormat = "Localization.CView_Music.Player.UnknownSourceKindFormat";
         public const string VolumeTip = "Localization.CView_Music.Player.VolumeTip";
+    }
+    public static class Provider
+    {
+        public const string FetchFailedFormat = "Localization.CView_Music.Provider.FetchFailedFormat";
+        public const string InvalidJson = "Localization.CView_Music.Provider.InvalidJson";
+        public const string NoPlayableUrl = "Localization.CView_Music.Provider.NoPlayableUrl";
+        public const string ResolveNotSupportedFormat = "Localization.CView_Music.Provider.ResolveNotSupportedFormat";
     }
     public static class Settings
     {
@@ -96,6 +105,7 @@ public static class Language
         public const string SourceAddedFormat = "Localization.CView_Music.Status.SourceAddedFormat";
         public const string SourceAddedPullFailedFormat = "Localization.CView_Music.Status.SourceAddedPullFailedFormat";
         public const string SourceExistsFormat = "Localization.CView_Music.Status.SourceExistsFormat";
+        public const string SourceOpenFailedFormat = "Localization.CView_Music.Status.SourceOpenFailedFormat";
         public const string SourceRemovedFormat = "Localization.CView_Music.Status.SourceRemovedFormat";
         public const string SourceUrlInvalid = "Localization.CView_Music.Status.SourceUrlInvalid";
         public const string SourceUrlRequired = "Localization.CView_Music.Status.SourceUrlRequired";

@@ -535,7 +535,7 @@ public partial class NowPlayingViewModel : ObservableObject
             if (item.OnlineRef is { } song && item.OnlineSource is { } config)
             {
                 var provider = MusicSourceProviders.Resolve(config.Kind)
-                    ?? throw new MusicSourceException($"未知源类型:{config.Kind}");
+                    ?? throw new MusicSourceException(Tr.F(Lang.Player.UnknownSourceKindFormat, config.Kind));
                 target = await provider.ResolvePlayUrlAsync(config, song);
             }
 

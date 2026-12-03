@@ -291,6 +291,9 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>向导勾选项(按产品 WizardLabels 生成,IsChecked 双向接 Enable* 开关)。</summary>
     public IReadOnlyList<WizardOption> WizardOptions { get; private set; } = [];
 
+    /// <summary>有无可选模块勾选(无则向导只剩标题与创建钮,音乐产品即此形态)。</summary>
+    public bool HasWizardOptions => WizardOptions.Count > 0;
+
     /// <summary>产品模块集(恒开 + 可插拔)里有没有某模块。</summary>
     public bool IsProductModule(string key) =>
         Product.AlwaysModules.Contains(key) || Product.OptionalModules.Contains(key);
@@ -618,16 +621,11 @@ public partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void OpenAiDock() => IsAiDockOpen = true;
 
-    /// <summary>标题栏搜索:回车走产品功能搜索(快、准、落点跳转)。</summary>
+    /// <summary>标题栏搜索:回车走产品功能搜索;空查询也路由(音乐产品借此清除曲库筛选)。</summary>
     [RelayCommand]
     private async Task SubmitTitleSearchAsync()
     {
         var query = TitleSearch.Trim();
-        if (query.Length == 0)
-        {
-            return;
-        }
-
         await RouteSearchAsync(query);
     }
 

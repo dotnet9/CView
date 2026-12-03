@@ -30,7 +30,8 @@
       },
       "Search": {
         "Placeholder": "Search (Enter) · Ask AI (right)",
-        "AskAi": "Ask AI"
+        "AskAi": "Ask AI",
+        "AskAiTip": "Send this line to the AI assistant"
       },
       "AiDock": {
         "Title": "AI Assistant",

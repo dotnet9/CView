@@ -2,6 +2,7 @@
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
           xmlns:vm="using:CView.Shell.ViewModels"
           xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+          xmlns:codewf="https://codewf.com"
           xmlns:views="using:CVideo.App.Views"
           x:Class="CVideo.App.MainWindow"
           x:DataType="vm:ShellViewModel"
@@ -18,11 +19,11 @@
       </arc:TitleBar.Icon>
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
-          <arc:Input Width="220" Height="28" PlaceholderText="搜索(回车) · 问 AI(右侧)"
+          <arc:Input Width="220" Height="28" PlaceholderText="{codewf:I18n Localization.CView_Shell.Search.Placeholder}"
                    Text="{Binding TitleSearch}"
                    KeyDown="OnSearchKeyDown" />
-          <arc:Button Content="问 AI" Height="28" Click="OnAskAiClicked"
-                  ToolTip.Tip="把这句话发给 AI 助手" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Shell.Search.AskAi}" Height="28" Click="OnAskAiClicked"
+                  ToolTip.Tip="{codewf:I18n Localization.CView_Shell.Search.AskAiTip}" />
         </StackPanel>
       </arc:TitleBar.RightContent>
     </arc:TitleBar>

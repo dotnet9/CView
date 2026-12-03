@@ -56,7 +56,8 @@
         "Favorites": "Favorites",
         "MostPlayed": "Most Played",
         "RecentlyPlayed": "Recently played",
-        "Playlists": "Playlists"
+        "Playlists": "Playlists",
+        "Ungrouped": "Ungrouped"
       },
       "Summary": {
         "AlbumTracksMinutes": "{0} tracks · {1} min",
@@ -101,7 +102,8 @@
         "AddedToPlaylistFormat": "Added to playlist “{0}”.",
         "RemovedFromPlaylist": "Removed from playlist.",
         "PlayNextFormat": "Next up: {0}",
-        "HistoryCleared": "Search history cleared"
+        "HistoryCleared": "Search history cleared",
+        "SourceOpenFailedFormat": "Failed to open music source: {0}"
       },
       "Player": {
         "ModeLoop": "Loop queue",
@@ -126,7 +128,8 @@
         "QualityLossless": "FLAC",
         "QualityHq": "HQ",
         "QualityStandard": "STD",
-        "QualityLocal": "Local"
+        "QualityLocal": "Local",
+        "UnknownSourceKindFormat": "Unknown source kind: {0}"
       },
       "Sidebar": {
         "LocalMusic": "Local Music",
@@ -135,6 +138,12 @@
         "AddLocalMusic": "Add local music",
         "AllStations": "All stations",
         "FavoriteStations": "Favorite stations"
+      },
+      "Provider": {
+        "NoPlayableUrl": "This source returned no playable URL",
+        "InvalidJson": "Source response is not valid JSON",
+        "FetchFailedFormat": "Source returned {0}: {1}",
+        "ResolveNotSupportedFormat": "Source {0} does not support resolving play URLs"
       }
     }
   }

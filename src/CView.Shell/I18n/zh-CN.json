@@ -30,7 +30,8 @@
       },
       "Search": {
         "Placeholder": "搜索(回车) · 问 AI(右侧)",
-        "AskAi": "问 AI"
+        "AskAi": "问 AI",
+        "AskAiTip": "把这句话发给 AI 助手"
       },
       "AiDock": {
         "Title": "AI 助手",

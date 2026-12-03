@@ -1,3 +1,5 @@
+using Tr = CView.Shell.Localization.Tr;
+using Lang = CView.Modules.Music.Localization.Language;
 namespace CView.Modules.Music.Sources;
 
 /// <summary>音乐源类型(kind,与配置文件/库列一致)。</summary>
@@ -129,7 +131,7 @@ public interface IMusicSourceProvider
     /// <summary>解析一首歌的播放地址。</summary>
     Task<string> ResolvePlayUrlAsync(
         MusicSourceConfig source, OnlineSong song, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException($"源 {source.Name} 不支持按歌曲解析播放地址");
+        throw new NotSupportedException(Tr.F(Lang.Provider.ResolveNotSupportedFormat, source.Name));
 
     /// <summary>取一首歌的歌词文本(LRC 或纯文本;不支持返回 null,接口默认实现即 null)。</summary>
     Task<string?> FetchLyricAsync(

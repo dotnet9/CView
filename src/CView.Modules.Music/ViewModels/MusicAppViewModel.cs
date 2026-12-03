@@ -163,7 +163,7 @@ public partial class MusicAppViewModel : ShellViewModel
         catch (Exception ex)
         {
             // 侧栏点击绝不无声失败:任何异常落状态行可见。
-            StatusLine = $"打开音乐源失败:{ex.Message}";
+            StatusLine = Tr.F(MusicLang.Status.SourceOpenFailedFormat, ex.Message);
         }
     }
 

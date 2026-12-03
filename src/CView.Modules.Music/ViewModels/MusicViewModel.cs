@@ -667,6 +667,10 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
+    /// <summary>分组显示名:「未分组」键走资源翻译,其余组名原样(键稳定与显示解耦)。</summary>
+    private static string GroupLabel(string key) =>
+        key == "未分组" ? Tr.R(Lang.Category.Ungrouped) : key;
+
     /// <summary>选中源变化后重建分组芯片(该源站点按归一化组聚合,组数上限 40,站点数降序)。</summary>
     private void RebuildGroupChips()
     {
@@ -686,7 +690,7 @@ public partial class MusicViewModel : ObservableObject
             .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
             .Take(40))
         {
-            GroupChips.Add(new CategoryChipViewModel(group.Key, group.Key));
+            GroupChips.Add(new CategoryChipViewModel(group.Key, GroupLabel(group.Key)));
         }
 
         SyncGroupChipSelection();

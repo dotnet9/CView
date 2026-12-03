@@ -39,8 +39,10 @@
       <!-- 建库向导:第 2 步选模块与档位 -->
       <StackPanel x:Name="WizardPane" Spacing="14" IsVisible="False" Margin="0,8,0,0">
         <TextBlock Text="{Binding WizardHeadline}" FontSize="17" FontWeight="SemiBold"
+                   IsVisible="{Binding HasWizardOptions}"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <TextBlock Text="{codewf:I18n Localization.CView_Shell.Welcome.WizardHint}"
+                   IsVisible="{Binding HasWizardOptions}"
                    Opacity="0.7" FontSize="12"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         <arc:Checkbox Content="{Binding GalleryRowLabel}" IsChecked="True" IsEnabled="False"
@@ -53,12 +55,14 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Text="{codewf:I18n Localization.CView_Shell.Welcome.ThumbProfileTitle}" FontWeight="SemiBold" Margin="0,10,0,0"
-                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <arc:Button x:Name="ProfileSpace" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileSpace}" Click="OnProfileClicked" />
-          <arc:Button x:Name="ProfileBalanced" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileBalanced}" Click="OnProfileClicked" />
-          <arc:Button x:Name="ProfileBig" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileBig}" Click="OnProfileClicked" />
+        <StackPanel IsVisible="{Binding HasGalleryModule}" Spacing="8" Margin="0,10,0,0">
+          <TextBlock Text="{codewf:I18n Localization.CView_Shell.Welcome.ThumbProfileTitle}" FontWeight="SemiBold"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button x:Name="ProfileSpace" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileSpace}" Click="OnProfileClicked" />
+            <arc:Button x:Name="ProfileBalanced" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileBalanced}" Click="OnProfileClicked" />
+            <arc:Button x:Name="ProfileBig" Content="{codewf:I18n Localization.CView_Shell.Welcome.ProfileBig}" Click="OnProfileClicked" />
+          </StackPanel>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,14,0,0">

@@ -181,6 +181,7 @@ public static class Language
     public static class Search
     {
         public const string AskAi = "Localization.CView_Shell.Search.AskAi";
+        public const string AskAiTip = "Localization.CView_Shell.Search.AskAiTip";
         public const string Placeholder = "Localization.CView_Shell.Search.Placeholder";
     }
     public static class Settings

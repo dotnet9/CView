@@ -1,4 +1,6 @@
 using System.Net.Http;
+using Tr = CView.Shell.Localization.Tr;
+using Lang = CView.Modules.Music.Localization.Language;
 using System.Text.Json;
 
 namespace CView.Modules.Music.Sources;
@@ -48,7 +50,7 @@ public sealed class GdMusicProvider : IMusicSourceProvider
     /// 放出去会让 new Uri 抛 UriFormatException 逃出失败链,点击播放静默无反应。</summary>
     public static string EnsurePlayableUrl(string? url) =>
         string.IsNullOrWhiteSpace(url)
-            ? throw new MusicSourceException("该音源没有返回可用的播放地址")
+            ? throw new MusicSourceException(Tr.R(Lang.Provider.NoPlayableUrl))
             : url;
 
     public async Task<string?> FetchLyricAsync(
@@ -220,10 +222,10 @@ public sealed class MusicApiProvider : IMusicSourceProvider
         catch (JsonException)
         {
             // 代理返回了非 JSON(如错误页/空体):统一转用户可读错误,避免炸调用方。
-            throw new MusicSourceException("音源响应不是有效 JSON");
+            throw new MusicSourceException(Tr.R(Lang.Provider.InvalidJson));
         }
 
-        throw new MusicSourceException("该音源没有返回可用的播放地址");
+        throw new MusicSourceException(Tr.R(Lang.Provider.NoPlayableUrl));
     }
 
     /// <summary>解析 /v1/search 响应(宽松取字段:兼容自建代理的键名差异)。</summary>

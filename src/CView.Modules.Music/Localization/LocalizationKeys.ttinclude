@@ -1,4 +1,4 @@
-﻿<#@ assembly name="System.Core" #>
+<#@ assembly name="System.Core" #>
 <#@ assembly name="System.Text.Json" #>
 <#@ assembly name="System.Runtime" #>
 <#@ import namespace="System" #>
@@ -7,7 +7,8 @@
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="System.Text.Json" #>
 <#
-var templateDirectory = Path.GetDirectoryName(Host.TemplateFile);
+// 语言 JSON 在工程 I18n/ 子目录(随包输出给 CodeWF.AvaloniaLang);T4 从模板目录的 ../I18n 取。
+var templateDirectory = Path.Combine(Path.GetDirectoryName(Host.TemplateFile)!, "..", "I18n");
 using (var document = JsonDocument.Parse(File.ReadAllText(Directory.GetFiles(templateDirectory, "*en-US.json").Single())))
 {
     var root = new ResourceNode();

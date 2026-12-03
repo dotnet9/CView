@@ -1,6 +1,7 @@
 <ArcWindow xmlns="https://github.com/avaloniaui"
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
           xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+          xmlns:codewf="https://codewf.com"
           xmlns:vm="using:CView.Shell.ViewModels"
           xmlns:views="using:CMusic.App.Views"
           x:Class="CMusic.App.MainWindow"
@@ -19,14 +20,14 @@
       </arc:TitleBar.Icon>
       <arc:TitleBar.CenterContent>
         <arc:Input Width="380" Height="30"
-                   PlaceholderText="搜索本地曲库(回车)"
+                   PlaceholderText="{codewf:I18n Localization.CView_Shell.Search.Placeholder}"
                    Text="{Binding TitleSearch}"
                    KeyDown="OnSearchKeyDown" />
       </arc:TitleBar.CenterContent>
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
-          <arc:Button Content="问 AI" Height="28" Click="OnAskAiClicked"
-                  ToolTip.Tip="把这句话发给 AI 助手" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Shell.Search.AskAi}" Height="28" Click="OnAskAiClicked"
+                  ToolTip.Tip="{codewf:I18n Localization.CView_Shell.Search.AskAiTip}" />
         </StackPanel>
       </arc:TitleBar.RightContent>
     </arc:TitleBar>
