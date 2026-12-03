@@ -311,6 +311,78 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>播放页「问问 AI」转发器(M96):宿主(ProductShellView)挂接,模块重建随 NowPlaying 更新。</summary>
     public Action<string>? AskAiRequested { get; set; }
 
+    // —— 曲库目录监听自动重扫(M97,相册同款 FileSystemWatcherAdapter 管线) ——
+
+    private CView.Infrastructure.Platform.FileSystemWatcherAdapter? _watcher;
+    private int _autoRescanning;
+
+    /// <summary>监听曲库根目录:增删改文件静止 1.5 秒后自动重扫(监听不可用则退回手动重扫)。</summary>
+    private void StartWatching(string musicRoot)
+    {
+        StopWatching();
+        try
+        {
+            var watcher = new CView.Infrastructure.Platform.FileSystemWatcherAdapter();
+            watcher.Changed += OnMusicFolderChanged;
+            watcher.Watch(musicRoot, recursive: true);
+            _watcher = watcher;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException
+            or System.ComponentModel.Win32Exception)
+        {
+            // 监听是锦上添花:路径不可监听(网络盘等)就退回手动重扫,不打扰。
+            _watcher = null;
+            System.Diagnostics.Trace.WriteLine($"[CMusic] 曲库监听不可用:{ex.Message}");
+        }
+    }
+
+    private void StopWatching()
+    {
+        if (_watcher is not { } watcher)
+        {
+            return;
+        }
+
+        watcher.Changed -= OnMusicFolderChanged;
+        watcher.Dispose();
+        _watcher = null;
+    }
+
+    private void OnMusicFolderChanged(object? sender, string path) => _ = AutoRescanAsync();
+
+    /// <summary>监听触发的静默重扫:忙中跳过(手动操作结束时自然再触发),闲时才动。</summary>
+    private async Task AutoRescanAsync()
+    {
+        if (_session is null
+            || Interlocked.Exchange(ref _autoRescanning, 1) == 1
+            || MusicModule is { } busy && busy.IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(300);
+            if (_session is null || MusicModule is not { } music || music.IsBusy)
+            {
+                return;
+            }
+
+            var before = music.Tracks.Count;
+            await music.RescanAsync();
+            await music.ReloadAsync();
+            if (music.Tracks.Count != before)
+            {
+                // 重扫自带完成状态行;计数有变化才多补一句来源说明。
+                StatusLine = $"[自动同步] {StatusLine}";
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _autoRescanning, 0);
+        }
+    }
+
     /// <summary>侧栏「本地音乐」:进音乐模块并复位默认曲库视图(否则电台页点它无反应)。</summary>
     protected override Task OnNavigateModuleAsync(string module)
     {
@@ -343,13 +415,18 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>开库首扫:自动扫一遍曲库 + 出厂电台源逐条确保(按「新开」对待:缺了就补,清单升级随包触达存量安装)。</summary>
     protected override async Task OnLibraryOpenedAsync()
     {
-        if (MusicModule is { } music)
-        {
-            await music.RescanAsync();
-            await music.ReloadAsync();
-            await SeedBuiltinRadioAsync(music);
+            if (MusicModule is { } music)
+            {
+                await music.RescanAsync();
+                await music.ReloadAsync();
+                await SeedBuiltinRadioAsync(music);
+            }
+
+            if (_session is { } session && !string.IsNullOrWhiteSpace(session.PhotoRoot))
+            {
+                StartWatching(session.PhotoRoot);
+            }
         }
-    }
 
     /// <summary>内置电台源:出厂清单逐条确保在场(同 kind+url 已在即跳过;网络失败留给下次开库重试)。</summary>
     private async Task SeedBuiltinRadioAsync(MusicViewModel music)
