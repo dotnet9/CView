@@ -11,7 +11,7 @@ using CView.Infrastructure.TV;
 namespace CView.Infrastructure.Intelligence;
 
 /// <summary>
-/// CView 的 AI 工具集(82 件,目录见 AiToolCatalog):图库 36 + 影院 14 + 网络资源 10 + 电视 7 + 音乐 14。
+/// CView 的 AI 工具集(85 件,目录见 AiToolCatalog):图库 36 + 影院 14 + 网络资源 10 + 电视 7 + 音乐 17。
 /// 只读直通;写操作按审批档先问用户再执行。派发结果一律是 JSON 字符串,回喂给模型形成执行轨迹。
 /// CMS 检索与长任务(体检/重扫)走异步;其余处理器同步直查各模块库。
 /// </summary>
@@ -22,7 +22,10 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
     Action<string, string>? playFile = null,
     Music.MusicDatabase? music = null,
     Func<string, Task<string?>>? playLocalQueue = null,
-    Func<string, Task<string>>? searchAndPlayOnline = null)
+    Func<string, Task<string>>? searchAndPlayOnline = null,
+    Func<string>? queueInfo = null,
+    Func<Task<string>>? queueNext = null,
+    Func<Task<string>>? queuePrevious = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -70,7 +73,11 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
                 case "play_music":
                     return await PlayMusic(args); // 本地连播管线(playLocalQueue)是异步的
                 case "play_online_music":
-                    return await PlayOnlineMusicAsync(args); // 在线解析是异步的
+                    return await PlayOnlineMusicAsync(args);
+                case "queue_next":
+                    return queueNext is null ? Err("播放中心未就绪。") : Ok(new { result = await queueNext() });
+                case "queue_previous":
+                    return queuePrevious is null ? Err("播放中心未就绪。") : Ok(new { result = await queuePrevious() }); // 在线解析是异步的
                 case "rescan_cinema":
                     if (cinema is null)
                     {
@@ -164,6 +171,7 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         "add_radio_source" => AddRadioSource(args),
         "remove_radio_source" => RemoveRadioSource(args),
         "list_music_playlists" => ListMusicPlaylists(args),
+        "queue_info" => queueInfo is null ? Err("播放中心未就绪。") : Ok(new { queue = queueInfo() }),
         "create_playlist" => CreatePlaylist(args),
         "add_track_to_playlist" => AddTrackToPlaylist(args),
 

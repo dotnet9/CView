@@ -119,6 +119,38 @@ public sealed class AiToolsMusicToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task QueueTools_InfoAndSkip_ViaDelegates()
+    {
+        string? skipped = null;
+        var tools = new AiTools(new MetadataStore(new GalleryDatabase(Path.Combine(_dir, "gallery3"))), _dir,
+            queueInfo: () => "队列 2 首,当前第 1 首",
+            queueNext: () => { skipped = "next"; return Task.FromResult("已切到下一首:歌B"); },
+            queuePrevious: () => Task.FromResult("已切到上一首:歌A"));
+
+        var info = await tools.DispatchAsync("queue_info", "{}");
+        Assert.Contains("队列 2 首", info);
+
+        var next = await tools.DispatchAsync("queue_next", "{}");
+        Assert.Equal("next", skipped);
+        Assert.Contains("已切到下一首", next);
+
+        var prev = await tools.DispatchAsync("queue_previous", "{}");
+        Assert.Contains("已切到上一首", prev);
+    }
+
+    [Fact]
+    public async Task QueueTools_WithoutDelegates_GiveReadableError()
+    {
+        var tools = new AiTools(new MetadataStore(new GalleryDatabase(Path.Combine(_dir, "gallery4"))), _dir);
+
+        var info = await tools.DispatchAsync("queue_info", "{}");
+        Assert.Contains("未就绪", info);
+
+        var next = await tools.DispatchAsync("queue_next", "{}");
+        Assert.Contains("未就绪", next);
+    }
+
+    [Fact]
     public async Task PlayMusic_WithQueueDelegate_PlaysWholeList()
     {
         SeedTracks();

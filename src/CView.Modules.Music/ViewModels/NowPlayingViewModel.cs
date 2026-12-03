@@ -196,6 +196,46 @@ public partial class NowPlayingViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowFavoriteDim));
     }
 
+    /// <summary>队列概览文本(AI queue_info 工具数据面;当前条目带 ◀ 标记,M95)。</summary>
+    public string QueueInfo()
+    {
+        if (Queue.Count == 0)
+        {
+            return "队列为空";
+        }
+
+        var lines = Queue.Select((row, index) =>
+        {
+            var current = index == CurrentIndex ? "  ◀ 正在播放" : string.Empty;
+            return $"{index + 1}. {row.Title} - {row.Artist}{current}";
+        });
+        return $"队列 {Queue.Count} 首,当前第 {CurrentIndex + 1} 首:\n" + string.Join("\n", lines);
+    }
+
+    /// <summary>切下一首并回报新曲目(AI queue_next 工具;队列为空给提示)。</summary>
+    public async Task<string> SkipNextAsync()
+    {
+        if (Queue.Count == 0)
+        {
+            return "队列为空,没有下一首";
+        }
+
+        await NextAsync();
+        return CurrentItem is { } item ? $"已切到下一首:{item.Title} - {item.Artist}" : "已切下一首";
+    }
+
+    /// <summary>切上一首并回报新曲目(AI queue_previous 工具)。</summary>
+    public async Task<string> SkipPreviousAsync()
+    {
+        if (Queue.Count == 0)
+        {
+            return "队列为空,没有上一首";
+        }
+
+        await PreviousAsync();
+        return CurrentItem is { } item ? $"已切到上一首:{item.Title} - {item.Artist}" : "已切上一首";
+    }
+
     /// <summary>切换当前曲目收藏:本地写库即时回显;在线/电台给提示不报错。</summary>
     [RelayCommand]
     private void ToggleCurrentFavorite()

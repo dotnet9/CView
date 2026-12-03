@@ -197,6 +197,9 @@ public static class AiToolCatalog
             ["create_playlist"] = AiToolModule.Music,
             ["add_track_to_playlist"] = AiToolModule.Music,
             ["play_online_music"] = AiToolModule.Music,
+            ["queue_info"] = AiToolModule.Music,
+            ["queue_next"] = AiToolModule.Music,
+            ["queue_previous"] = AiToolModule.Music,
         };
 
     public static IReadOnlyList<AiToolSpec> Build()
@@ -484,6 +487,15 @@ public static class AiToolCatalog
         W("play_online_music", AiToolKind.Write, 1,
             "在线搜歌并整列连播(需已配置搜歌音源)",
             Json([("query", "string", "歌名/歌手关键词")], ["query"])),
+        W("queue_info", AiToolKind.Read, 1,
+            "当前播放队列(条目与正在播放标记)",
+            Json([], [])),
+        W("queue_next", AiToolKind.Write, 1,
+            "切到队列下一首",
+            Json([], [])),
+        W("queue_previous", AiToolKind.Write, 1,
+            "切回队列上一首",
+            Json([], [])),
 
         W("play_channel", AiToolKind.Write, 1,
             "播放电视频道(直播流)",

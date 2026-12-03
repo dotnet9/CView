@@ -291,7 +291,10 @@ public partial class MusicAppViewModel : ShellViewModel
             },
             searchAndPlayOnline: query => MusicModule is { } module
                 ? module.SearchAndPlayOnlineAsync(query)
-                : Task.FromResult("音乐模块未就绪。"));
+                : Task.FromResult("音乐模块未就绪。"),
+            queueInfo: () => NowPlaying?.QueueInfo() ?? "播放中心未就绪。",
+            queueNext: () => NowPlaying?.SkipNextAsync() ?? Task.FromResult("播放中心未就绪。"),
+            queuePrevious: () => NowPlaying?.SkipPreviousAsync() ?? Task.FromResult("播放中心未就绪。"));
         _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
         MusicModule.SourcesChanged += (_, _) => RebuildNavItems();
