@@ -181,12 +181,22 @@ public sealed class PlayerUiTests : MusicUiTests
         var favorites = ui.Library.Service<IMusicFavorites>();
         player.ConfigureTrackFavorites(favorites.IsFavorite, favorites.SetAtFullPath);
         var favorite = HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => b.Classes.Contains("barfav"));
+        Assert.Equal("♡", HeadlessUi.TextOf(favorite)); // 未收藏:空心
 
         await HeadlessUi.ClickAsync(ui.Window, favorite);
 
-        Assert.True(player.IsCurrentFavorite);
+        Assert.True(player.Favorite.IsFavorite);
         Assert.False(player.IsExpanded); // 收藏键是独立热区,不触发「点曲目区开播放页」
         Assert.Equal(Tr.F(Lang.Player.FavOnFormat, player.CurrentItem!.Title), player.Hint);
+        Assert.Equal("♥", HeadlessUi.TextOf(favorite)); // 播放条收藏键回显
+        Assert.Contains("barfavon", favorite.Classes);
+
+        // 播放页的收藏圆钮与播放条同状态源:开页即显已收藏
+        player.ToggleExpandCommand.Execute(null);
+        await HeadlessUi.SettleAsync();
+        var pageFavorite = HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => b.Classes.Contains("iconaction"));
+        Assert.Equal("♥", HeadlessUi.TextOf(pageFavorite));
+        Assert.Contains("iconon", pageFavorite.Classes);
     });
 
     /// <summary>细进度条的值始终钳在量程里(走 RangeBase 的 coercion)。</summary>

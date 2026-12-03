@@ -1,5 +1,6 @@
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.Playback;
+using CView.Modules.Music.Domain.Playback;
 using CView.Modules.Music.Infrastructure.Sources;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Player;
@@ -254,6 +255,19 @@ public sealed class NowPlayingViewModelTests : IDisposable
             [new NowPlayingItem("续播测试", Kind: NowPlayingKinds.Local, PlayTarget: file)], 0);
 
         Assert.Equal(42_000, created!.ResumeMs); // 续播起点从进度库取到
+    }
+
+    [Fact]
+    public void Startup_DoesNotClobberTheSavedEqualizerPreset()
+    {
+        // 构造播放中心时播放模式一落值就会存一次设置:音效预置必须先读回,否则存档被缺省值冲掉。
+        _settings.Save(_settings.Load() with { EqualizerPreset = 3 });
+
+        var vm = CreateVm(this);
+
+        Assert.Equal(3, _settings.Load().EqualizerPreset);
+        vm.Volume = 0.5; // 之后任何一次存设置也带着它
+        Assert.Equal(3, _settings.Load().EqualizerPreset);
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using CView.Modules.Music.Domain.Favorites;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Player.Ai;
 using CView.Modules.Music.ViewModels.Radio;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
@@ -262,9 +263,9 @@ public partial class MusicAppViewModel : ShellViewModel
             searchAndPlayOnline: query => MusicModule is { } module
                 ? module.Search.PlayKeywordAsync(query)
                 : Task.FromResult("音乐模块未就绪。"),
-            queueInfo: () => NowPlaying?.QueueInfo() ?? "播放中心未就绪。",
-            queueNext: () => NowPlaying?.SkipNextAsync() ?? Task.FromResult("播放中心未就绪。"),
-            queuePrevious: () => NowPlaying?.SkipPreviousAsync() ?? Task.FromResult("播放中心未就绪。"));
+            queueInfo: () => PlayerQueueTools.QueueInfo(NowPlaying),
+            queueNext: () => PlayerQueueTools.SkipNextAsync(NowPlaying),
+            queuePrevious: () => PlayerQueueTools.SkipPreviousAsync(NowPlaying));
         _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
         OnPropertyChanged(nameof(MusicModule));

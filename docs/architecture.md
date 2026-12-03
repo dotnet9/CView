@@ -35,10 +35,10 @@
 模块内部再按 DDD 四层分目录,命名空间跟目录走,一类型一文件:
 
 ```
-Domain/          子域端口 + 值对象 + 领域事件(ITrackLibrary / IPlaylistRepository / IStationDirectory …,纯 C#)
+Domain/          子域端口 + 值对象 + 领域事件 + 领域服务(ITrackLibrary / IPlaylistRepository / IStationDirectory / 播放顺序 PlaySequence / 播放设置 IPlaybackSettingsStore …,纯 C#)
 Application/     用例(收藏用例、重扫端口),只依赖 Domain
 Infrastructure/  端口的适配器(SQLite 持久化 / TagLib 重扫 / HTTP 探测 / 音源 Provider)
-ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根;外壳只做编排,派生状态单成类(面包屑 / 播放页占位 = ShellContentState)
+ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根;外壳只做编排,派生状态单成类(面包屑 / 播放页占位 = ShellContentState);播放中心只编排,会话宿主 / 打开条目 / 封面 / 桌面歌词 / 当前曲目收藏各自成类
 ```
 
 - 依赖只朝一个方向:ViewModels → Application → Domain;Infrastructure 实现领域的端口

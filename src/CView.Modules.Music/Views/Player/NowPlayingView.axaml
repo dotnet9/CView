@@ -227,11 +227,11 @@
               <TextBlock Classes="muted npartist" Text="{Binding CurrentSubline}" />
             </StackPanel>
             <!-- 当前曲目收藏:与播放条的收藏键同状态源 -->
-            <arc:Button Grid.Column="1" Classes="iconaction" Classes.iconon="{Binding IsCurrentFavorite}"
-                        Classes.dim="{Binding ShowFavoriteDim}"
+            <arc:Button Grid.Column="1" Classes="iconaction" Classes.iconon="{Binding Favorite.IsFavorite}"
+                        Classes.dim="{Binding Favorite.IsDim}"
                         Command="{Binding ToggleCurrentFavoriteCommand}"
                         ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
-              <TextBlock Text="{Binding CurrentFavoriteGlyph}" />
+              <TextBlock Text="{Binding Favorite.Glyph}" />
             </arc:Button>
           </Grid>
 

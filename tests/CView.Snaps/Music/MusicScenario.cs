@@ -233,11 +233,11 @@ public static class MusicScenario
             $"最近播放摘要(summary={music.Recent.Summary})");
 
         // 播放条收藏键:切两次落库又还原,字形随库读回。
-        var barFavoriteBefore = nowPlaying.IsCurrentFavorite;
+        var barFavoriteBefore = nowPlaying.Favorite.IsFavorite;
         nowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
-        Check(nowPlaying.IsCurrentFavorite != barFavoriteBefore, "播放条收藏键切换生效");
+        Check(nowPlaying.Favorite.IsFavorite != barFavoriteBefore, "播放条收藏键切换生效");
         nowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
-        Check(nowPlaying.IsCurrentFavorite == barFavoriteBefore, "播放条收藏键还原");
+        Check(nowPlaying.Favorite.IsFavorite == barFavoriteBefore, "播放条收藏键还原");
 
         // 设置页音源管理:不可达地址拉取失败仍入库,删除回落。
         await app.NavigateToAsync("settings");

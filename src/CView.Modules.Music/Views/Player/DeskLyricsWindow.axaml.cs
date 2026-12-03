@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia;
 using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Player.Playback;
 using MusicLang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
@@ -50,18 +51,14 @@ public partial class DeskLyricsWindow : Window
             }
         };
         // 歌词全空(没在放/纯音乐)时不占屏:自适应宽高,此处置零尺寸托底。
-        vm.PropertyChanged += (_, e) =>
+        var lyrics = vm.DeskLyrics;
+        lyrics.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(NowPlayingViewModel.DeskLyricsLine))
+            if (e.PropertyName == nameof(DeskLyricsFeed.Line))
             {
-                if (string.IsNullOrEmpty(vm.DeskLyricsLine) && string.IsNullOrEmpty(vm.DeskLyricsNextLine))
-                {
-                    Opacity = 0.35; // 待播/无词:弱存在感(可拖走/关闭)
-                }
-                else
-                {
-                    Opacity = 1;
-                }
+                Opacity = string.IsNullOrEmpty(lyrics.Line) && string.IsNullOrEmpty(lyrics.NextLine)
+                    ? 0.35 // 待播/无词:弱存在感(可拖走/关闭)
+                    : 1;
             }
         };
     }

@@ -123,11 +123,11 @@
             </StackPanel>
           </Grid>
         <!-- 当前曲目收藏:本地即时写库回显;在线 / 电台弱化,点击给提示 -->
-        <arc:Button Grid.Column="1" Classes="barfav" Classes.barfavon="{Binding IsCurrentFavorite}"
+        <arc:Button Grid.Column="1" Classes="barfav" Classes.barfavon="{Binding Favorite.IsFavorite}"
                     Margin="11,0,0,0" VerticalAlignment="Center"
                     Command="{Binding ToggleCurrentFavoriteCommand}"
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
-          <TextBlock Text="{Binding CurrentFavoriteGlyph}" />
+          <TextBlock Text="{Binding Favorite.Glyph}" />
         </arc:Button>
         </Grid>
       </Border>

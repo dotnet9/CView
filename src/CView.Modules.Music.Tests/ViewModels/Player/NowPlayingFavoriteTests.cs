@@ -66,20 +66,20 @@ public sealed class NowPlayingFavoriteTests : IDisposable
             new("歌二", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/2.mp3"),
         ], 0);
 
-        Assert.True(vm.CanFavoriteCurrent);
-        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+        Assert.True(vm.Favorite.CanFavorite);
+        Assert.Equal("♡", vm.Favorite.Glyph);
 
         vm.ToggleCurrentFavoriteCommand.Execute(null);
 
         Assert.Single(favs.Writes);
         Assert.Equal(("http://test/1.mp3", true), favs.Writes[0]);
-        Assert.Equal("♥", vm.CurrentFavoriteGlyph);
+        Assert.Equal("♥", vm.Favorite.Glyph);
 
         vm.ToggleCurrentFavoriteCommand.Execute(null);
 
         Assert.Equal(2, favs.Writes.Count);
         Assert.Equal(("http://test/1.mp3", false), favs.Writes[1]);
-        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+        Assert.Equal("♡", vm.Favorite.Glyph);
     }
 
     [Fact]
@@ -96,9 +96,9 @@ public sealed class NowPlayingFavoriteTests : IDisposable
             new("歌二", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/2.mp3"),
         ], 0);
 
-        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+        Assert.Equal("♡", vm.Favorite.Glyph);
         await vm.NextAsync();
-        Assert.Equal("♥", vm.CurrentFavoriteGlyph); // 换歌联动
+        Assert.Equal("♥", vm.Favorite.Glyph); // 换歌联动
     }
 
     [Fact]
@@ -131,9 +131,9 @@ public sealed class NowPlayingFavoriteTests : IDisposable
             new("在线歌", Kind: NowPlayingKinds.Online, PlayTarget: "http://test/online.mp3"),
         ], 0);
 
-        Assert.False(vm.CanFavoriteCurrent);
-        Assert.True(vm.ShowFavoriteDim);
-        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+        Assert.False(vm.Favorite.CanFavorite);
+        Assert.True(vm.Favorite.IsDim);
+        Assert.Equal("♡", vm.Favorite.Glyph);
 
         vm.ToggleCurrentFavoriteCommand.Execute(null);
 

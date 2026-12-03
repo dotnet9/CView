@@ -52,7 +52,7 @@ public sealed class ShellContentStateTests : IDisposable
         var before = _changes;
 
         _library.NowPlaying.Volume = 0.33;
-        _library.NowPlaying.Mode = CView.Modules.Music.ViewModels.Player.MusicPlayMode.Shuffle;
+        _library.NowPlaying.Mode = CView.Modules.Music.Domain.Playback.MusicPlayMode.Shuffle;
 
         Assert.Equal(before, _changes);
     }
