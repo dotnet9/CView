@@ -11,7 +11,13 @@
         "LibraryNone": "No music folder selected",
         "Rescan": "Rescan Library",
         "OpenWelcome": "Open Welcome / Switch Music Library",
-        "LibraryHint": "Scanning reads tags and durations (TagLibSharp); metadata is saved as sidecar data and audio files are untouched. Radio M3U sources are managed on the Music page under Radio."
+        "LibraryHint": "Scanning reads tags and durations (TagLibSharp); metadata is saved as sidecar data and audio files are untouched. Radio M3U sources are managed on the Music page under Radio.",
+        "DeskLyricsSection": "Desk Lyrics",
+        "DeskLyricsOn": "On",
+        "DeskLyricsOff": "Off",
+        "DeskLyricsLock": "Lock",
+        "DeskLyricsLocked": "Locked",
+        "DeskLyricsHint": "A separate lyric window that remembers its position. When locked, clicks pass through; unlock here."
       },
       "View": {
         "SearchPlaceholder": "Search title/artist/album/radio",
@@ -146,6 +152,9 @@
         "FavOnFormat": "Added \"{0}\" to favorites",
         "FavOffFormat": "Removed \"{0}\" from favorites",
         "FavUnavailable": "Online tracks can't be favorited yet",
+        "DeskLyricsLockTip": "Lock: clicks pass through to prevent accidental drags (unlock in Settings)",
+        "DeskLyricsUnlockTip": "Unlock: dragging restored",
+        "DeskLyricsCloseTip": "Close desktop lyrics",
         "AskAi": "Ask AI",
         "AskAiTip": "Ask AI with the current track (editable draft)",
         "QueueRestoredHint": "Queue restored — click a track or press play to continue"

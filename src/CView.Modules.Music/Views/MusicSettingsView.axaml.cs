@@ -12,13 +12,48 @@ public partial class MusicSettingsView : UserControl
 {
     private MusicAppViewModel? Vm => DataContext as MusicAppViewModel;
 
+    private bool _hookedLyrics;
+
     /// <summary>进入设置页装载源列表并同步按钮高亮(页面随导航可见,Loaded 兜底)。</summary>
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
         Vm?.MusicModule?.ReloadSettingsSources();
+        if (!_hookedLyrics && Vm?.NowPlaying is { } np)
+        {
+            _hookedLyrics = true; // 悬浮窗里切了锁定,设置页按钮同步(M113)
+            np.PropertyChanged += (_, ev) =>
+            {
+                if (ev.PropertyName is nameof(NowPlayingViewModel.ShowDeskLyrics)
+                    or nameof(NowPlayingViewModel.DeskLyricsLocked))
+                {
+                    SyncLyricsButtons();
+                }
+            };
+        }
+
         SyncKindButtons();
         SyncLyricsButtons();
+    }
+
+    /// <summary>桌面歌词开关(M113,对齐原型设置行):与播放条「词」同一状态源。</summary>
+    private void OnDeskLyricsToggleClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.NowPlaying is { } np)
+        {
+            np.ShowDeskLyrics = !np.ShowDeskLyrics;
+            SyncLyricsButtons();
+        }
+    }
+
+    /// <summary>桌面歌词锁定开关(M113):悬浮窗穿透后其按钮不可达,在此解锁。</summary>
+    private void OnLyricsLockClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.NowPlaying is { } np)
+        {
+            np.DeskLyricsLocked = !np.DeskLyricsLocked;
+            SyncLyricsButtons();
+        }
     }
 
     /// <summary>源类型芯片:单选高亮 + 记忆 kind。</summary>
@@ -93,7 +128,22 @@ public partial class MusicSettingsView : UserControl
 
     private void SyncLyricsButtons()
     {
-        var size = Vm?.NowPlaying?.DeskLyricsFontSize ?? 17;
+        var np = Vm?.NowPlaying;
+        if (this.FindControl<TKCode.Arc.Button>("DeskLyricsToggle") is { } toggle)
+        {
+            var on = np?.ShowDeskLyrics == true;
+            toggle.Content = Tr.R(on ? MusicLang.Settings.DeskLyricsOn : MusicLang.Settings.DeskLyricsOff);
+            toggle.Variant = on ? TKCode.Arc.ButtonVariant.Primary : TKCode.Arc.ButtonVariant.Secondary;
+        }
+
+        if (this.FindControl<TKCode.Arc.Button>("LyricsLockToggle") is { } lockBtn)
+        {
+            var locked = np?.DeskLyricsLocked == true;
+            lockBtn.Content = Tr.R(locked ? MusicLang.Settings.DeskLyricsLocked : MusicLang.Settings.DeskLyricsLock);
+            lockBtn.Variant = locked ? TKCode.Arc.ButtonVariant.Primary : TKCode.Arc.ButtonVariant.Ghost;
+        }
+
+        var size = np?.DeskLyricsFontSize ?? 17;
         foreach (var (name, value) in new[] { ("LyricsSmall", 14.0), ("LyricsMedium", 17.0), ("LyricsLarge", 22.0) })
         {
             if (this.FindControl<TKCode.Arc.Button>(name) is { } btn)

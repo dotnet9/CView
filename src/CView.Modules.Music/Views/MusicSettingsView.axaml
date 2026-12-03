@@ -79,20 +79,25 @@
         </StackPanel>
       </Border>
 
-      <!-- 桌面歌词字号(M99) -->
+      <!-- 桌面歌词(M99 字号;M113 对齐原型设置行:开关 + 锁定/解锁) -->
       <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
               BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-        <StackPanel Spacing="8">
-          <TextBlock Text="桌面歌词" FontSize="15" FontWeight="SemiBold"
+        <StackPanel Spacing="10">
+          <TextBlock Text="{codewf:I18n Localization.CView_Music.Settings.DeskLyricsSection}" FontSize="15" FontWeight="SemiBold"
                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Text="{codewf:I18n Localization.CView_Music.Settings.DeskLyricsHint}"
+                       VerticalAlignment="Center" FontSize="11" Opacity="0.6" TextWrapping="Wrap" MaxWidth="330"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+            <arc:Button x:Name="DeskLyricsToggle" Grid.Column="1" Variant="Secondary" Click="OnDeskLyricsToggleClicked" />
+            <arc:Button x:Name="LyricsLockToggle" Grid.Column="2" Variant="Ghost" Click="OnLyricsLockClicked" />
+          </Grid>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="字号" VerticalAlignment="Center" FontSize="12"
                        Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
             <arc:Button x:Name="LyricsSmall" Content="小" Variant="Ghost" Size="Small" Click="OnLyricsSizeClicked" Tag="14" />
             <arc:Button x:Name="LyricsMedium" Content="中" Variant="Primary" Size="Small" Click="OnLyricsSizeClicked" Tag="17" />
             <arc:Button x:Name="LyricsLarge" Content="大" Variant="Ghost" Size="Small" Click="OnLyricsSizeClicked" Tag="22" />
-            <TextBlock Text="开关在播放条「词」按钮;悬浮窗可拖动记忆位置。" VerticalAlignment="Center" FontSize="11" Opacity="0.6"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           </StackPanel>
         </StackPanel>
       </Border>

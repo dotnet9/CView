@@ -36,6 +36,9 @@ public static class Language
         public const string AskAiTip = "Localization.CView_Music.Player.AskAiTip";
         public const string CollapsePlayer = "Localization.CView_Music.Player.CollapsePlayer";
         public const string DeskLyrics = "Localization.CView_Music.Player.DeskLyrics";
+        public const string DeskLyricsCloseTip = "Localization.CView_Music.Player.DeskLyricsCloseTip";
+        public const string DeskLyricsLockTip = "Localization.CView_Music.Player.DeskLyricsLockTip";
+        public const string DeskLyricsUnlockTip = "Localization.CView_Music.Player.DeskLyricsUnlockTip";
         public const string ExpandPlayer = "Localization.CView_Music.Player.ExpandPlayer";
         public const string FavOffFormat = "Localization.CView_Music.Player.FavOffFormat";
         public const string FavOnFormat = "Localization.CView_Music.Player.FavOnFormat";
@@ -72,6 +75,12 @@ public static class Language
     }
     public static class Settings
     {
+        public const string DeskLyricsHint = "Localization.CView_Music.Settings.DeskLyricsHint";
+        public const string DeskLyricsLock = "Localization.CView_Music.Settings.DeskLyricsLock";
+        public const string DeskLyricsLocked = "Localization.CView_Music.Settings.DeskLyricsLocked";
+        public const string DeskLyricsOff = "Localization.CView_Music.Settings.DeskLyricsOff";
+        public const string DeskLyricsOn = "Localization.CView_Music.Settings.DeskLyricsOn";
+        public const string DeskLyricsSection = "Localization.CView_Music.Settings.DeskLyricsSection";
         public const string LibraryCurrent = "Localization.CView_Music.Settings.LibraryCurrent";
         public const string LibraryHint = "Localization.CView_Music.Settings.LibraryHint";
         public const string LibraryNone = "Localization.CView_Music.Settings.LibraryNone";

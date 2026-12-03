@@ -11,7 +11,13 @@
         "LibraryNone": "当前:未打开",
         "Rescan": "重扫曲库",
         "OpenWelcome": "打开欢迎页 / 换音乐库",
-        "LibraryHint": "扫描读标签与时长(TagLibSharp),元数据旁挂保存,不改音频文件;电台 M3U 源在音乐页「电台」里管理。"
+        "LibraryHint": "扫描读标签与时长(TagLibSharp),元数据旁挂保存,不改音频文件;电台 M3U 源在音乐页「电台」里管理。",
+        "DeskLyricsSection": "桌面歌词",
+        "DeskLyricsOn": "已开启",
+        "DeskLyricsOff": "未开启",
+        "DeskLyricsLock": "锁定",
+        "DeskLyricsLocked": "已锁定",
+        "DeskLyricsHint": "独立歌词窗口,位置记忆;锁定后鼠标穿透防误拖,可在此解锁。"
       },
       "View": {
         "SearchPlaceholder": "搜 歌名/歌手/专辑/电台",
@@ -146,6 +152,9 @@
         "FavOnFormat": "已收藏「{0}」",
         "FavOffFormat": "已取消收藏「{0}」",
         "FavUnavailable": "在线歌曲暂不支持收藏",
+        "DeskLyricsLockTip": "锁定:鼠标点击穿透,防误拖(在设置页解锁)",
+        "DeskLyricsUnlockTip": "解锁:恢复拖动",
+        "DeskLyricsCloseTip": "关闭桌面歌词",
         "AskAi": "✳ 问问 AI",
         "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)",
         "QueueRestoredHint": "已恢复上次播放队列,点歌曲或播放键继续"
