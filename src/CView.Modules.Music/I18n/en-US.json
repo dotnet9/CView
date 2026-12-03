@@ -137,13 +137,29 @@
         "SourcesSection": "Online sources",
         "AddLocalMusic": "Add local music",
         "AllStations": "All stations",
-        "FavoriteStations": "Favorite stations"
+        "FavoriteStations": "Favorite stations",
+        "OnlineSearch": "Online search",
+        "LibrarySection": "My music"
       },
       "Provider": {
         "NoPlayableUrl": "This source returned no playable URL",
         "InvalidJson": "Source response is not valid JSON",
         "FetchFailedFormat": "Source returned {0}: {1}",
         "ResolveNotSupportedFormat": "Source {0} does not support resolving play URLs"
+      },
+      "Home": {
+        "Title": "Home",
+        "ShuffleAll": "▶ Shuffle all",
+        "ShuffleStarted": "Shuffling the whole library into the queue",
+        "EmptyHint": "Your library is empty: use \"Add local music\" to pick a folder with music, or listen to online radio first.",
+        "StatsTracks": "tracks",
+        "StatsAlbums": "albums",
+        "StatsArtists": "artists",
+        "StatsSize": "on disk",
+        "ForYou": "Made for you",
+        "RecentPlaying": "Recently played",
+        "SizeGb": "{0} GB",
+        "SizeMb": "{0} MB"
       }
     }
   }

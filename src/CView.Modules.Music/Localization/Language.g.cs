@@ -15,6 +15,21 @@ public static class Language
         public const string RecentlyPlayed = "Localization.CView_Music.Category.RecentlyPlayed";
         public const string Ungrouped = "Localization.CView_Music.Category.Ungrouped";
     }
+    public static class Home
+    {
+        public const string EmptyHint = "Localization.CView_Music.Home.EmptyHint";
+        public const string ForYou = "Localization.CView_Music.Home.ForYou";
+        public const string RecentPlaying = "Localization.CView_Music.Home.RecentPlaying";
+        public const string ShuffleAll = "Localization.CView_Music.Home.ShuffleAll";
+        public const string ShuffleStarted = "Localization.CView_Music.Home.ShuffleStarted";
+        public const string SizeGb = "Localization.CView_Music.Home.SizeGb";
+        public const string SizeMb = "Localization.CView_Music.Home.SizeMb";
+        public const string StatsAlbums = "Localization.CView_Music.Home.StatsAlbums";
+        public const string StatsArtists = "Localization.CView_Music.Home.StatsArtists";
+        public const string StatsSize = "Localization.CView_Music.Home.StatsSize";
+        public const string StatsTracks = "Localization.CView_Music.Home.StatsTracks";
+        public const string Title = "Localization.CView_Music.Home.Title";
+    }
     public static class Player
     {
         public const string CollapsePlayer = "Localization.CView_Music.Player.CollapsePlayer";
@@ -64,7 +79,9 @@ public static class Language
         public const string AddLocalMusic = "Localization.CView_Music.Sidebar.AddLocalMusic";
         public const string AllStations = "Localization.CView_Music.Sidebar.AllStations";
         public const string FavoriteStations = "Localization.CView_Music.Sidebar.FavoriteStations";
+        public const string LibrarySection = "Localization.CView_Music.Sidebar.LibrarySection";
         public const string LocalMusic = "Localization.CView_Music.Sidebar.LocalMusic";
+        public const string OnlineSearch = "Localization.CView_Music.Sidebar.OnlineSearch";
         public const string SourcesSection = "Localization.CView_Music.Sidebar.SourcesSection";
         public const string SwitchFolder = "Localization.CView_Music.Sidebar.SwitchFolder";
     }

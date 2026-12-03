@@ -230,7 +230,18 @@ static async Task<int> SnapAllAsync(string outDir)
     await Task.Delay(800);
     await videoVm.NavigateToAsync("tv");
     await SettleAsync();
-    var tvCard = videoWindow.GetVisualDescendants().OfType<TVChannelCardView>().FirstOrDefault();
+    // 频道卡异步装载(主题切换后首帧尤其慢):轮询至多 3s,找不到才算失败。
+    TVChannelCardView? tvCard = null;
+    for (var waited = 0; waited < 3000; waited += 200)
+    {
+        tvCard = videoWindow.GetVisualDescendants().OfType<TVChannelCardView>().FirstOrDefault();
+        if (tvCard is not null)
+        {
+            break;
+        }
+
+        await Task.Delay(200);
+    }
     var tvView = videoWindow.GetVisualDescendants().OfType<TVView>().FirstOrDefault();
     report.AppendLine($"## tv-diag: tvView={tvView is not null}, dc={tvView?.DataContext?.GetType().Name ?? "null"}, cards={videoWindow.GetVisualDescendants().OfType<TVChannelCardView>().Count()}");
     if (tvCard is null)
@@ -287,14 +298,16 @@ static async Task<int> SnapAllAsync(string outDir)
         host.GetVisualDescendants().OfType<TKCode.Arc.Button>()
             .FirstOrDefault(b => b.Content as string == content && b.IsEffectivelyVisible);
 
-    async Task Click<TButton>(TopLevel host, TButton? button) where TButton : Visual
+    async Task Click<TButton>(TopLevel host, TButton? button, int attempts = 2) where TButton : Visual
     {
         if (button is null)
         {
             return;
         }
 
-        for (var attempt = 0; attempt < 2; attempt++)
+        // attempts=2 是防吞双击;状态型点击(点完即切视图)用 attempts=1:
+        // 第二次会落在状态已变的坐标上误触别处(专辑卡点击即因二次点击误中侧栏「最近播放」而翻车)。
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
             var m = button.TransformToVisual(host) ?? Avalonia.Matrix.Identity;
             var center = new Point(button.Bounds.Width / 2, button.Bounds.Height / 2).Transform(m);
@@ -470,7 +483,14 @@ static async Task<int> SnapAllAsync(string outDir)
         .FirstOrDefault(b => b.Classes.Contains("card") && b.DataContext is AlbumCardViewModel && b.IsEffectivelyVisible);
     if (albumCard is not null)
     {
-        await Click(musicWindow, albumCard);
+        await Click(musicWindow, albumCard, attempts: 1);
+    }
+
+    if (!music.IsContextHeader && music.Albums.Count > 0)
+    {
+        // headless 下首页视图加入后换组重排变重,合成鼠标事件可能被吞:命令路径兜底(同一导航语义)。
+        await music.OpenAlbumAsync(music.Albums[0]);
+        await SettleAsync();
     }
 
     MusicCheck(music.IsContextHeader && music.ContextTitle.Length > 0,

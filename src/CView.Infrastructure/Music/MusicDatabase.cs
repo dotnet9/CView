@@ -692,6 +692,33 @@ public sealed class MusicDatabase
         }
     }
 
+    /// <summary>曲库统计(音乐馆首页):曲目/专辑/歌手数与占用字节;空库各项为 0。</summary>
+    public (long Tracks, int Albums, int Artists, long TotalBytes) GetLibraryStats()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            var tracks = Count(connection, null, "SELECT COUNT(*) FROM tracks");
+            var albums = Count(connection, null, "SELECT COUNT(DISTINCT album) FROM tracks WHERE album <> ''");
+            var artists = Count(connection, null,
+                "SELECT COUNT(DISTINCT CASE WHEN album_artist <> '' THEN album_artist ELSE artist END) FROM tracks WHERE artist <> '' OR album_artist <> ''");
+            long bytes = 0;
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COALESCE(SUM(file_size), 0) FROM tracks";
+            var raw = command.ExecuteScalar();
+            if (raw is long value)
+            {
+                bytes = value;
+            }
+            else if (raw != null && long.TryParse(raw.ToString(), out var parsed))
+            {
+                bytes = parsed;
+            }
+
+            return (tracks, (int)albums, (int)artists, bytes);
+        }
+    }
+
     /// <summary>清掉库里已不存在于磁盘的曲目(重扫后);返回清理数。</summary>
     public int PruneTracks(ISet<string> existingRelativePaths)
     {

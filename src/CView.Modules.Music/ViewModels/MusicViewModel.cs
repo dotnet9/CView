@@ -159,6 +159,7 @@ public sealed partial class MusicStationRowViewModel : ObservableObject
 public partial class MusicViewModel : ObservableObject
 {
     public const string CategoryAll = "all";
+    public const string CategoryHome = "home";
     public const string CategoryAlbums = "albums";
     public const string CategoryArtists = "artists";
     public const string CategoryRadio = "radio";
@@ -210,6 +211,7 @@ public partial class MusicViewModel : ObservableObject
     // —— 分组视图显隐 ——
 
     public bool ShowAll => Category == CategoryAll;
+    public bool ShowHome => Category == CategoryHome;
     public bool ShowAlbums => Category == CategoryAlbums;
     public bool ShowArtists => Category == CategoryArtists;
     public bool ShowRadio => Category == CategoryRadio;
@@ -236,6 +238,79 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>曲库空态(全部组且无曲目)。</summary>
     public bool IsEmpty => Category is CategoryAll or CategoryFavorites && Tracks.Count == 0;
 
+    // —— 音乐馆首页(M91) ——
+
+    private (long Tracks, int Albums, int Artists, long TotalBytes)? _homeStats;
+
+    /// <summary>曲库统计(曲数/专辑/歌手/占用),随 Reload 刷新。</summary>
+    public (long Tracks, int Albums, int Artists, long TotalBytes) HomeStats => _homeStats ?? _db.GetLibraryStats();
+
+    /// <summary>统计卡绑定文本(ValueTuple 字段过不了 Avalonia 编译绑定,经标量属性中转)。</summary>
+    public string HomeTracksText => HomeStats.Tracks.ToString();
+    public string HomeAlbumsText => HomeStats.Albums.ToString();
+    public string HomeArtistsText => HomeStats.Artists.ToString();
+
+    /// <summary>占用空间展示文本(GB 一位小数;不足 1GB 显示 MB)。</summary>
+    public string HomeSizeText
+    {
+        get
+        {
+            var bytes = HomeStats.TotalBytes;
+            return bytes >= 1L * 1024 * 1024 * 1024
+                ? Tr.F(Lang.Home.SizeGb, bytes / 1024.0 / 1024 / 1024)
+                : Tr.F(Lang.Home.SizeMb, bytes / 1024.0 / 1024);
+        }
+    }
+
+    /// <summary>首页空态(整库无曲目:引导去添加本地音乐)。</summary>
+    public bool ShowHomeEmpty => ShowHome && HomeStats.Tracks == 0;
+
+    /// <summary>整库随机播放(音乐馆主键):全部曲目洗牌入队从头起播。</summary>
+    [RelayCommand]
+    private void ShuffleAll()
+    {
+        var tracks = _db.GetAllTracks();
+        if (tracks.Count == 0)
+        {
+            return;
+        }
+
+        var items = tracks.Select(t => new NowPlayingItem(t.Title, t.Artist, t.Album,
+            NowPlayingKinds.Local, FullPathOf(t.FilePath), CoverPath: NullIfEmpty(t.CoverPath))).ToList();
+        for (var i = items.Count - 1; i > 0; i--)
+        {
+            var j = Random.Shared.Next(i + 1);
+            (items[i], items[j]) = (items[j], items[i]);
+        }
+
+        _db.BumpPlay(tracks[Random.Shared.Next(tracks.Count)].FilePath);
+        _ = _nowPlaying.PlayQueueAsync(items, 0);
+        StatusLine = Tr.R(Lang.Home.ShuffleStarted);
+    }
+
+    /// <summary>侧栏「在线搜歌」:进电台组并选中首个搜歌源(推荐歌手开屏随即填充;移动端唯一直达入口)。</summary>
+    public long? FirstSearchKindSourceId() =>
+        _db.GetSources().FirstOrDefault(s => MusicSourceKinds.IsSearchKind(s.Kind))?.Id;
+
+    /// <summary>电台页源芯片点击:全部=null 选聚合,其余按 id 选中源(复用侧栏同管线,组过滤清零)。</summary>
+    [RelayCommand]
+    private async Task SelectSourceChip(string? key)
+    {
+        if (string.IsNullOrEmpty(key) || key == "all")
+        {
+            ClearSourceSelection();
+            await ReloadAsync();
+            return;
+        }
+
+        if (long.TryParse(key, out var id))
+        {
+            SelectSourceById(id);
+            GroupFilter = null;
+            await ReloadAsync();
+        }
+    }
+
     /// <summary>歌单墙空态(该组且无歌单)。</summary>
     public bool IsPlaylistsEmpty => ShowPlaylists && Playlists.Count == 0;
 
@@ -254,6 +329,15 @@ public partial class MusicViewModel : ObservableObject
 
     /// <summary>在线搜歌结果(选中 GD/自建API 源时,搜索框搜歌)。</summary>
     public ObservableCollection<OnlineSongRow> OnlineSongs { get; } = [];
+
+    /// <summary>音乐馆·最近在听(last_played 降序取前 6;行播放走 HomeRecent 整列入队)。</summary>
+    public ObservableCollection<MusicTrackRowViewModel> HomeRecent { get; } = [];
+
+    /// <summary>音乐馆·为你精选(专辑按曲目数降序取前 5;悬停播放键整张入队)。</summary>
+    public ObservableCollection<AlbumCardViewModel> HomeAlbums { get; } = [];
+
+    /// <summary>电台页·源芯片(全部电台 + 各站点/搜歌源;移动端无侧栏时此处是唯一选源入口)。</summary>
+    public ObservableCollection<CategoryChipViewModel> SourceChips { get; } = [];
 
     /// <summary>在线结果对应的队列条目(与 OnlineSongs 同序;点播/连播共用)。</summary>
     private readonly List<NowPlayingItem> _onlineItems = [];
@@ -856,6 +940,7 @@ public partial class MusicViewModel : ObservableObject
             ? ContextTitle
             : Category switch
             {
+                CategoryHome => Tr.R(Lang.Home.Title),
                 CategoryAlbums => Tr.R(Lang.Category.Albums),
                 CategoryArtists => Tr.R(Lang.Category.Artists),
                 CategoryRadio => RadioTitle,
@@ -872,6 +957,7 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>标题旁计数(QQ 音乐式裸数字;随重载广播)。0 不显示——QQ 音乐无「0」态。</summary>
     public string PageCount => Category switch
     {
+        CategoryHome => HomeStats.Tracks.ToString(),
         CategoryAlbums => Albums.Count.ToString(),
         CategoryArtists => Artists.Count.ToString(),
         CategoryRadio => IsSearchKindSource ? OnlineSongs.Count.ToString() : Stations.Count.ToString(),
@@ -969,6 +1055,7 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowOnlineWelcome));
         OnPropertyChanged(nameof(SelectedSourceName));
         SyncSourceSelection();
+        SyncSourceChipSelection();
         if (reload)
         {
             _ = ReloadAsync();
@@ -982,6 +1069,16 @@ public partial class MusicViewModel : ObservableObject
         foreach (var row in Sources)
         {
             row.RefreshSelection(id);
+        }
+    }
+
+    /// <summary>源芯片选中态与 SelectedSource 同步(装载与换源后调用)。</summary>
+    private void SyncSourceChipSelection()
+    {
+        var id = _selectedSource?.Source.Id.ToString();
+        foreach (var chip in SourceChips)
+        {
+            chip.IsCurrent = chip.Key == "all" ? id is null : chip.Key == id;
         }
     }
 
@@ -1051,6 +1148,7 @@ public partial class MusicViewModel : ObservableObject
         // Show* 是 Category 的派生计算属性:必须逐个广播,否则视图 IsVisible 绑定停在初始状态
         // (切组后旧视图不关、新视图不开——用户看到的"电台页还是曲库/空白"即此因)。
         OnPropertyChanged(nameof(ShowAll));
+        OnPropertyChanged(nameof(ShowHome));
         OnPropertyChanged(nameof(ShowAlbums));
         OnPropertyChanged(nameof(ShowArtists));
         OnPropertyChanged(nameof(ShowRadio));
@@ -1111,6 +1209,26 @@ public partial class MusicViewModel : ObservableObject
         Stations.Clear();
         switch (Category)
         {
+            case CategoryHome:
+                _homeStats = _db.GetLibraryStats();
+                OnPropertyChanged(nameof(HomeStats));
+                OnPropertyChanged(nameof(HomeSizeText));
+                OnPropertyChanged(nameof(ShowHomeEmpty));
+                HomeRecent.Clear();
+                foreach (var track in _db.GetRecentlyPlayed(6))
+                {
+                    HomeRecent.Add(HomeRow(track));
+                }
+
+                HomeAlbums.Clear();
+                foreach (var album in _db.GetAlbums().OrderByDescending(a => a.Tracks).Take(5))
+                {
+                    HomeAlbums.Add(new AlbumCardViewModel(album.AlbumKey, album.Album, album.Artist,
+                        album.Tracks, album.DurationMs, NullIfEmpty(album.CoverPath)));
+                }
+
+                StatusLine = Tr.R(Lang.Home.Title);
+                break;
             case CategoryAlbums:
                 foreach (var album in _db.GetAlbums()
                     .Where(a => search.Length == 0
@@ -1148,6 +1266,16 @@ public partial class MusicViewModel : ObservableObject
                 {
                     Sources.Add(new MusicSourceRow(source, select: SelectSource));
                 }
+
+                // 源芯片(全部电台 + 各源):移动端无侧栏时的唯一选源入口;桌面与侧栏双入口等价。
+                SourceChips.Clear();
+                SourceChips.Add(new CategoryChipViewModel("all", Tr.R(Lang.Sidebar.AllStations)));
+                foreach (var source in _db.GetSources())
+                {
+                    SourceChips.Add(new CategoryChipViewModel(source.Id.ToString(), source.Name));
+                }
+
+                SyncSourceChipSelection();
 
                 // 行对象是重建的:按 id 找回选中(源已删则回落全部源),不触发二次重载。
                 var selected = Sources.FirstOrDefault(s => s.Source.Id == _selectedSource?.Source.Id);
@@ -1270,6 +1398,22 @@ public partial class MusicViewModel : ObservableObject
         });
         return row;
     }
+
+    /// <summary>首页「最近在听」行:点击整列入队从该行起播(与曲库行同语义)。</summary>
+    private MusicTrackRowViewModel HomeRow(MusicTrack track) =>
+        new(track, r =>
+        {
+            _db.BumpPlay(r.Track.FilePath);
+            RefreshCurrentHighlight();
+            var start = HomeRecent.IndexOf(r);
+            _ = _nowPlaying.PlayQueueAsync(HomeRecent.Select(TrackItem).ToList(), Math.Max(0, start));
+            StatusLine = Tr.F(Lang.Status.PlayingFormat, r.Track.Title, r.Track.Artist);
+        }, r =>
+        {
+            _db.SetTracksFavorite([r.Track.FilePath], !r.Track.Favorite);
+            r.Track = r.Track with { Favorite = !r.Track.Favorite };
+            r.RefreshFavorite();
+        });
 
     private MusicStationRowViewModel StationRow(MusicStation station) =>
         new(station, r =>
@@ -1408,11 +1552,17 @@ public partial class MusicViewModel : ObservableObject
     private static string? NullIfEmpty(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    /// <summary>连播换歌/手动切歌时联动曲库行高亮(按播放中心当前条目)。</summary>
+    /// <summary>连播换歌/手动切歌时联动曲库行高亮(按播放中心当前条目;首页最近在听行同参)。</summary>
     private void RefreshCurrentHighlight()
     {
         var current = _nowPlaying.CurrentItem;
         foreach (var row in Tracks)
+        {
+            row.IsCurrent = current is { Kind: NowPlayingKinds.Local }
+                && row.Track.FilePath == current.PlayTarget;
+        }
+
+        foreach (var row in HomeRecent)
         {
             row.IsCurrent = current is { Kind: NowPlayingKinds.Local }
                 && row.Track.FilePath == current.PlayTarget;

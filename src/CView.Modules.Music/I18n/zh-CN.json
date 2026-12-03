@@ -137,13 +137,29 @@
         "SourcesSection": "在线源",
         "AddLocalMusic": "添加本地音乐",
         "AllStations": "全部电台",
-        "FavoriteStations": "收藏电台"
+        "FavoriteStations": "收藏电台",
+        "OnlineSearch": "在线搜歌",
+        "LibrarySection": "我的音乐"
       },
       "Provider": {
         "NoPlayableUrl": "该音源没有返回可用的播放地址",
         "InvalidJson": "音源响应不是有效 JSON",
         "FetchFailedFormat": "源返回 {0}:{1}",
         "ResolveNotSupportedFormat": "源 {0} 不支持按歌曲解析播放地址"
+      },
+      "Home": {
+        "Title": "音乐馆",
+        "ShuffleAll": "▶ 随机播放",
+        "ShuffleStarted": "随机播放:整库洗牌入队",
+        "EmptyHint": "曲库还是空的:左侧「添加本地音乐」选一个有音乐的文件夹,或先去「在线电台」听点声音。",
+        "StatsTracks": "首歌曲",
+        "StatsAlbums": "张专辑",
+        "StatsArtists": "位歌手",
+        "StatsSize": "占用空间",
+        "ForYou": "为你精选",
+        "RecentPlaying": "最近在听",
+        "SizeGb": "{0} GB",
+        "SizeMb": "{0} MB"
       }
     }
   }

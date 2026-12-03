@@ -56,8 +56,15 @@ public partial class MusicAppViewModel : ShellViewModel
         var items = new List<ShellNavItem>
         {
             new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeTv"),
-            new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "Music"),
+            new("action:cat:home", Tr.R(MusicLang.Home.Title), "Home"),
+            new("action:opensearch", Tr.R(MusicLang.Sidebar.OnlineSearch), "Globe"),
+            new("action:cat:recent", Tr.R(MusicLang.Category.RecentlyPlayed), "History"),
+            new("action:cat:favorites", Tr.R(MusicLang.Category.Favorites), "Heart"),
+            new("", Tr.R(MusicLang.Sidebar.LibrarySection), "", isSection: true, accent: "CViewModeTv"),
+            new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "LibraryBig"),
             new("addlibrary", Tr.R(MusicLang.Sidebar.AddLocalMusic), "FolderPlus", isSub: true),
+            new("action:cat:playlists", Tr.R(MusicLang.Category.Playlists), "ListMusic"),
+            new("action:cat:radio", Tr.R(MusicLang.Category.Radio), "Radio"),
         };
 
         if (_session is { } session)
@@ -100,11 +107,26 @@ public partial class MusicAppViewModel : ShellViewModel
         kind is "gdmusic" or "musicapi" ? "Globe" : "Radio";
 
     /// <summary>
-    /// 侧栏动作:source:{id} 进该源资源;allstations 回全部电台;
+    /// 侧栏动作:cat:{key} 落曲库归组视图;opensearch 进首个搜歌源;
+    /// source:{id} 进该源资源;allstations 回全部电台;
     /// removesource:{id} 删源;addsource:{url} 建在线源(默认 m3u,名取 host)。
     /// </summary>
     public override void RunSidebarAction(string action)
     {
+        if (action.StartsWith("cat:", StringComparison.Ordinal))
+        {
+            _ = OpenCategoryAsync(action["cat:".Length..]);
+            HighlightNavItem(action); // 浏览型动作:模块键不匹配 action:*,选中态显式点名。
+            return;
+        }
+
+        if (action == "opensearch")
+        {
+            _ = OpenOnlineSearchAsync();
+            HighlightNavItem(action);
+            return;
+        }
+
         if (action.StartsWith("source:", StringComparison.Ordinal)
             && long.TryParse(action["source:".Length..], out var id))
         {
@@ -137,6 +159,44 @@ public partial class MusicAppViewModel : ShellViewModel
         if (action.StartsWith("addsource:", StringComparison.Ordinal))
         {
             _ = MusicModule?.AddOnlineSourceAsync(action["addsource:".Length..]);
+        }
+    }
+
+    /// <summary>一级目的地(cat:*):进音乐模块并切到对应归组视图;复位钩子先落 all,再显式切目标。</summary>
+    private async Task OpenCategoryAsync(string key)
+    {
+        try
+        {
+            await NavigateToAsync("music");
+            if (MusicModule is { } m)
+            {
+                m.Category = key;
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusLine = Tr.F(MusicLang.Status.SourceOpenFailedFormat, ex.Message);
+        }
+    }
+
+    /// <summary>侧栏「在线搜歌」:进电台组并选中首个搜歌源(推荐歌手随即开屏;移动端无侧栏时经电台页源芯片可达)。</summary>
+    private async Task OpenOnlineSearchAsync()
+    {
+        try
+        {
+            await NavigateToAsync("music");
+            if (MusicModule is { } m)
+            {
+                m.Category = MusicViewModel.CategoryRadio;
+                if (m.FirstSearchKindSourceId() is { } id)
+                {
+                    m.OpenSourceById(id);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusLine = Tr.F(MusicLang.Status.SourceOpenFailedFormat, ex.Message);
         }
     }
 
