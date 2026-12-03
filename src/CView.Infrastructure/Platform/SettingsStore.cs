@@ -33,7 +33,8 @@ public sealed record AppSettings(
     string MusicPlayMode = "loop",
     bool DeskLyricsEnabled = false,
     double DeskLyricsX = -1,
-    double DeskLyricsY = -1)
+    double DeskLyricsY = -1,
+    double DeskLyricsFontSize = 17)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];

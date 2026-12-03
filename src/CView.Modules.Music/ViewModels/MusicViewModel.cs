@@ -97,6 +97,15 @@ public sealed partial class MusicSourceRow : ObservableObject
         _ => "📻",
     };
 
+    /// <summary>源类型中文名(设置页行尾提示,M99)。</summary>
+    public string KindBadgeTip => Source.Kind switch
+    {
+        MusicSourceKinds.RadioBrowser => "电台检索",
+        MusicSourceKinds.GdMusic => "GD 搜歌",
+        MusicSourceKinds.MusicApi => "自建 API 搜歌",
+        _ => "电台 M3U",
+    };
+
     public bool IsSelected => Source.Id == _currentSelectedId;
     private long _currentSelectedId;
 
@@ -1107,6 +1116,66 @@ public partial class MusicViewModel : ObservableObject
 
     /// <summary>归组芯片(选中态随 Category 刷新)。</summary>
     public ObservableCollection<CategoryChipViewModel> CategoryChips { get; } = [];
+
+    // —— 设置页·在线音源管理(M99;此前 UI 只能加 M3U,搜歌源全靠出厂清单) ——
+
+    /// <summary>设置页源列表(独立于电台组 Sources,打开设置页时装载)。</summary>
+    public ObservableCollection<MusicSourceRow> SettingsSources { get; } = [];
+
+    /// <summary>设置页添加行:名称/地址/类型(芯片维护,M99)。</summary>
+    [ObservableProperty]
+    public partial string SettingsSourceName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SettingsSourceUrl { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SettingsSourceKind { get; set; } = MusicSourceKinds.M3u;
+
+    /// <summary>设置页状态行(添加/删除结果;空 = 静默)。</summary>
+    [ObservableProperty]
+    public partial string SettingsStatus { get; set; } = string.Empty;
+
+    /// <summary>重载设置页源列表(名称+类型徽标,行选中动作在设置页不用)。</summary>
+    public void ReloadSettingsSources()
+    {
+        SettingsSources.Clear();
+        foreach (var source in _db.GetSources())
+        {
+            SettingsSources.Add(new MusicSourceRow(source, select: _ => { }));
+        }
+    }
+
+    /// <summary>设置页添加音源(名称可空取 host;kind 芯片选择;成功后刷新列表与侧栏)。</summary>
+    public async Task<string> AddSourceFromSettingsAsync(string name, string url, string kind)
+    {
+        var trimmedUrl = url.Trim();
+        if (trimmedUrl.Length == 0)
+        {
+            return "先填源地址再添加。";
+        }
+
+        if (!Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var parsed)
+            || parsed.Scheme is not ("http" or "https"))
+        {
+            return "源地址无效:填 http(s):// 开头的完整地址。";
+        }
+
+        var config = new MusicSourceConfig(
+            string.IsNullOrWhiteSpace(name) ? parsed.Host : name.Trim(),
+            string.IsNullOrWhiteSpace(kind) ? MusicSourceKinds.M3u : kind,
+            trimmedUrl);
+        await AddConfiguredSourceAsync(config);
+        ReloadSettingsSources();
+        return string.Empty;
+    }
+
+    /// <summary>设置页删除音源(确认在视图层做;成功后刷新列表与侧栏)。</summary>
+    public async Task RemoveSettingsSourceAsync(long id)
+    {
+        await RemoveSourceByIdAsync(id);
+        ReloadSettingsSources();
+    }
 
     /// <summary>按当前语言重建归组芯片(稳定键保留,选中态按当前 Category 恢复)。</summary>
     private void BuildCategoryChips()

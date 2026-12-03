@@ -114,6 +114,7 @@ public partial class NowPlayingViewModel : ObservableObject
         Mode = ParseMode(saved.MusicPlayMode);
         Volume = Math.Clamp(saved.Volume, 0.0, 1.0);
         ShowDeskLyrics = saved.DeskLyricsEnabled;
+        DeskLyricsFontSize = saved.DeskLyricsFontSize is > 8 and < 72 ? saved.DeskLyricsFontSize : 17;
     }
 
     /// <summary>播放队列(顺序 = 播放顺序;随机模式下由洗牌序列决定游标)。</summary>
@@ -130,6 +131,10 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>桌面歌词开关(持久化;悬浮窗由产品宿主按此开关挂/摘)。</summary>
     [ObservableProperty]
     public partial bool ShowDeskLyrics { get; set; }
+
+    /// <summary>桌面歌词主行字号(持久化;设置页三档 14/17/22,M99)。</summary>
+    [ObservableProperty]
+    public partial double DeskLyricsFontSize { get; set; }
 
     /// <summary>桌面歌词当前行(无歌词/无会话为空串=窗体自适应隐藏)。</summary>
     [ObservableProperty]
@@ -363,6 +368,11 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         UpdateDeskLyrics();
         SaveSettings();
+    }
+
+    partial void OnDeskLyricsFontSizeChanged(double value)
+    {
+        SaveSettings(); // 悬浮窗绑定此属性,字号即时生效
     }
 
     /// <summary>入队并起播(曲库/在线搜索/电台统一入口;items 由调用方构造)。</summary>
@@ -877,6 +887,7 @@ public partial class NowPlayingViewModel : ObservableObject
                 Volume = Volume,
                 MusicPlayMode = ModeKey(Mode),
                 DeskLyricsEnabled = ShowDeskLyrics,
+                DeskLyricsFontSize = DeskLyricsFontSize,
             });
         }
         catch (Exception)
