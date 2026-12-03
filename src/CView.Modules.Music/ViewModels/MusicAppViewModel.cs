@@ -270,7 +270,28 @@ public partial class MusicAppViewModel : ShellViewModel
         MusicModule = new MusicViewModel(session.Music, session.PhotoRoot, _settings, NowPlaying);
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             session.Store, session.PhotoRoot, progress: session.Playback,
-            playFile: PlayFile, music: session.Music);
+            playFile: PlayFile, music: session.Music,
+            playLocalQueue: async query =>
+            {
+                if (MusicModule is not { } module)
+                {
+                    return null;
+                }
+
+                var hits = session.Music.SearchTracks(query, 30).ToList();
+                if (hits.Count == 0)
+                {
+                    return null; // 曲库没命中:回落旧行为(单曲 playFile/电台站点)。
+                }
+
+                var items = hits.Select(module.TrackItemOf).ToList();
+                await NowPlaying!.PlayQueueAsync(items, 0);
+                StatusLine = $"AI 连播:{hits[0].Title} · 共 {items.Count} 首";
+                return $"本地命中 {hits.Count} 首,从「{hits[0].Title}」起播整列连播";
+            },
+            searchAndPlayOnline: query => MusicModule is { } module
+                ? module.SearchAndPlayOnlineAsync(query)
+                : Task.FromResult("音乐模块未就绪。"));
         _aiTools = aiTools;
         AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
         MusicModule.SourcesChanged += (_, _) => RebuildNavItems();

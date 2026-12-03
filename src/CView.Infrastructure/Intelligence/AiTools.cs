@@ -11,7 +11,7 @@ using CView.Infrastructure.TV;
 namespace CView.Infrastructure.Intelligence;
 
 /// <summary>
-/// CView 的 AI 工具集(67 件,目录见 AiToolCatalog):图库 36 + 影院 14 + 网络资源 10 + 电视 7。
+/// CView 的 AI 工具集(82 件,目录见 AiToolCatalog):图库 36 + 影院 14 + 网络资源 10 + 电视 7 + 音乐 14。
 /// 只读直通;写操作按审批档先问用户再执行。派发结果一律是 JSON 字符串,回喂给模型形成执行轨迹。
 /// CMS 检索与长任务(体检/重扫)走异步;其余处理器同步直查各模块库。
 /// </summary>
@@ -20,7 +20,9 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
     ResourceDatabase? resources = null,
     PlaybackProgressStore? progress = null,
     Action<string, string>? playFile = null,
-    Music.MusicDatabase? music = null)
+    Music.MusicDatabase? music = null,
+    Func<string, Task<string?>>? playLocalQueue = null,
+    Func<string, Task<string>>? searchAndPlayOnline = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -65,6 +67,10 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
                     return await BookmarkResourceAsync(args);
                 case "run_health_check":
                     return await Task.Run(RunHealthCheck);
+                case "play_music":
+                    return await PlayMusic(args); // 本地连播管线(playLocalQueue)是异步的
+                case "play_online_music":
+                    return await PlayOnlineMusicAsync(args); // 在线解析是异步的
                 case "rescan_cinema":
                     if (cinema is null)
                     {
@@ -154,10 +160,12 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         "music_albums" => ListMusicAlbums(args),
         "music_artists" => ListMusicArtists(args),
         "list_favorite_tracks" => ListFavoriteTracks(),
-        "play_music" => PlayMusic(args),
         "toggle_favorite_music" => ToggleFavoriteMusic(args),
         "add_radio_source" => AddRadioSource(args),
         "remove_radio_source" => RemoveRadioSource(args),
+        "list_music_playlists" => ListMusicPlaylists(args),
+        "create_playlist" => CreatePlaylist(args),
+        "add_track_to_playlist" => AddTrackToPlaylist(args),
 
         // 网盘
 
@@ -1454,7 +1462,7 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         });
     }
 
-    private string PlayMusic(JsonElement args)
+    private async Task<string> PlayMusic(JsonElement args)
     {
         if (music is null)
         {
@@ -1465,6 +1473,16 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
         if (query.Length == 0)
         {
             return Err("query 不能为空。");
+        }
+
+        // M93:接线了本地连播管线时,整列命中入队从最优先命中起播(QQ 音乐式连播)。
+        if (playLocalQueue is not null)
+        {
+            var message = await playLocalQueue(query);
+            if (message is not null)
+            {
+                return Ok(new { played = query, kind = "queue", note = message });
+            }
         }
 
         var hit = music.SearchTracks(query, 1).FirstOrDefault();
@@ -1483,6 +1501,119 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
         playFile?.Invoke(hit.Title, hit.FilePath);
         return Ok(new { played = hit.Title, artist = hit.Artist, file = hit.FilePath });
+    }
+
+    /// <summary>歌单列表(AI 工具,M93):名称与曲目数。</summary>
+    private string ListMusicPlaylists(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var limit = IntOpt(args, "limit") ?? 30;
+        var all = music.GetPlaylists();
+        return Ok(new
+        {
+            total = all.Count,
+            playlists = all.Take(limit).Select(p => new { id = p.Id, name = p.Name, tracks = p.TrackCount }),
+        });
+    }
+
+    /// <summary>建歌单并收歌(AI 工具,M93):from=most-played/favorites,覆盖欢迎案例「整理最常听」。</summary>
+    private string CreatePlaylist(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var name = Str(args, "name");
+        if (name.Length == 0)
+        {
+            return Err("name 不能为空。");
+        }
+
+        if (music.GetPlaylists().Any(p => string.Equals(p.Name, name, StringComparison.Ordinal)))
+        {
+            return Err($"歌单「{name}」已存在,收歌请用 add_track_to_playlist。");
+        }
+
+        var from = Str(args, "from");
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 20, 1, 100);
+        var byFavorites = from.Equals("favorites", StringComparison.OrdinalIgnoreCase);
+        var tracks = byFavorites
+            ? music.GetFavoriteTracks().Take(limit).ToList()
+            : music.GetMostPlayed(limit).ToList();
+        var created = music.CreatePlaylist(name);
+        if (tracks.Count > 0)
+        {
+            music.AddTracksToPlaylist(created.Id, tracks.Select(t => t.FilePath));
+        }
+
+        return Ok(new
+        {
+            id = created.Id,
+            name = created.Name,
+            added = tracks.Count,
+            source = tracks.Count == 0 ? "empty" : byFavorites ? "favorites" : "most-played",
+        });
+    }
+
+    /// <summary>按关键词收歌进歌单(AI 工具,M93;歌单名精确优先,退含匹配)。</summary>
+    private string AddTrackToPlaylist(JsonElement args)
+    {
+        if (music is null)
+        {
+            return Err("音乐模块未就绪。");
+        }
+
+        var query = Str(args, "query");
+        var name = Str(args, "name");
+        if (query.Length == 0 || name.Length == 0)
+        {
+            return Err("query 与 name 不能为空。");
+        }
+
+        var playlist = music.GetPlaylists().FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal))
+            ?? music.GetPlaylists().FirstOrDefault(p => p.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+        if (playlist is null)
+        {
+            return Err($"没找到歌单「{name}」,可先 list_playlists 查看。");
+        }
+
+        var limit = Math.Clamp(IntOpt(args, "limit") ?? 3, 1, 20);
+        var hits = music.SearchTracks(query, limit).ToList();
+        if (hits.Count == 0)
+        {
+            return Err($"没找到与「{query}」匹配的曲目。");
+        }
+
+        music.AddTracksToPlaylist(playlist.Id, hits.Select(t => t.FilePath));
+        return Ok(new
+        {
+            playlist = playlist.Name,
+            added = hits.Count,
+            titles = hits.Select(t => t.Title).Take(10),
+        });
+    }
+
+    /// <summary>在线搜歌连播(AI 工具,M93):管线在音乐模块(解析直链/连播由播放中心承担)。</summary>
+    private async Task<string> PlayOnlineMusicAsync(JsonElement args)
+    {
+        var query = Str(args, "query");
+        if (query.Length == 0)
+        {
+            return Err("query 不能为空。");
+        }
+
+        if (searchAndPlayOnline is null)
+        {
+            return Err("在线搜歌源未就绪:先在「在线电台」添加搜歌音源。");
+        }
+
+        var message = await searchAndPlayOnline(query);
+        return Ok(new { result = message });
     }
 
     private string ToggleFavoriteMusic(JsonElement args)

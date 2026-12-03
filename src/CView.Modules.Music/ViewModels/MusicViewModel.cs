@@ -1519,6 +1519,59 @@ public partial class MusicViewModel : ObservableObject
             NowPlayingKinds.Local, FullPathOf(row.Track.FilePath), CoverPath: NullIfEmpty(row.Track.CoverPath));
     }
 
+    /// <summary>库曲目 → 队列条目(AI 本地连播管线复用;绝对路径 + 封面,M93)。</summary>
+    public NowPlayingItem TrackItemOf(MusicTrack track) =>
+        new(track.Title, track.Artist, track.Album, NowPlayingKinds.Local,
+            FullPathOf(track.FilePath), CoverPath: NullIfEmpty(track.CoverPath));
+
+    /// <summary>在线搜歌并整列连播(AI play_online_music 工具管线,M93):
+    /// 优先当前选中搜歌源,回落首个搜歌源;直链解析与连播由播放中心承担。</summary>
+    public async Task<string> SearchAndPlayOnlineAsync(string keyword)
+    {
+        var trimmed = keyword.Trim();
+        if (trimmed.Length == 0)
+        {
+            return "先给一个歌名或歌手关键词。";
+        }
+
+        var source = SelectedSource is { } selected && MusicSourceKinds.IsSearchKind(selected.Source.Kind)
+            ? selected.Source
+            : _db.GetSources().FirstOrDefault(s => MusicSourceKinds.IsSearchKind(s.Kind));
+        if (source is null)
+        {
+            return "没有已配置的搜歌音源:先在「在线电台」添加 GD 音乐台或自建 API 源。";
+        }
+
+        var config = MusicSourceConfig.FromSource(source);
+        var provider = MusicSourceProviders.Resolve(source.Kind);
+        if (provider is null || !provider.SupportsSearch)
+        {
+            return $"源「{source.Name}」不支持在线搜歌。";
+        }
+
+        IReadOnlyList<OnlineSong> songs;
+        try
+        {
+            songs = await provider.SearchAsync(config, trimmed, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+            return $"在线搜歌失败:{ex.Message}";
+        }
+
+        if (songs.Count == 0)
+        {
+            return $"没搜到与「{trimmed}」相关的歌曲。";
+        }
+
+        var items = songs.Select(s => new NowPlayingItem(s.Name, s.Artist, s.Album,
+            NowPlayingKinds.Online, OnlineRef: s, OnlineSource: config)).ToList();
+        await _nowPlaying.PlayQueueAsync(items, 0);
+        StatusLine = Tr.F(Lang.Status.PlayingFormat, items[0].Title, items[0].Artist);
+        return $"已播放「{items[0].Title}」,搜索结果 {items.Count} 首全部入队连播(源:{source.Name})。";
+    }
+
     /// <summary>库内相对路径 → 完整路径(绝对路径原样)。</summary>
     private string FullPathOf(string filePath) =>
         Path.IsPathRooted(filePath) ? filePath : Path.Combine(_musicRoot, filePath);

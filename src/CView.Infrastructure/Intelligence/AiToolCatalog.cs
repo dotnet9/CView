@@ -193,6 +193,10 @@ public static class AiToolCatalog
             ["toggle_favorite_music"] = AiToolModule.Music,
             ["add_radio_source"] = AiToolModule.Music,
             ["remove_radio_source"] = AiToolModule.Music,
+            ["list_music_playlists"] = AiToolModule.Music,
+            ["create_playlist"] = AiToolModule.Music,
+            ["add_track_to_playlist"] = AiToolModule.Music,
+            ["play_online_music"] = AiToolModule.Music,
         };
 
     public static IReadOnlyList<AiToolSpec> Build()
@@ -464,6 +468,22 @@ public static class AiToolCatalog
         W("remove_radio_source", AiToolKind.Write, 3,
             "删除电台源及其站点",
             Json([("name", "string", "源名或 ID")], ["name"]), AiToolRisk.High),
+        W("list_music_playlists", AiToolKind.Read, 1,
+            "歌单列表(名称与曲目数;注意与电视播放列表 list_playlists 区分) ",
+            Json([("limit", "integer", "条数上限,默认 30")], [])),
+        W("create_playlist", AiToolKind.Write, 2,
+            "建歌单并收歌(可从最常听/收藏取曲)",
+            Json([("name", "string", "歌单名"), ("from", "string", "most-played / favorites,可空"),
+                ("limit", "integer", "收歌上限,默认 20")],
+                ["name"])),
+        W("add_track_to_playlist", AiToolKind.Write, 2,
+            "按关键词把匹配曲目收进歌单",
+            Json([("query", "string", "歌名/歌手关键词"), ("name", "string", "目标歌单名"),
+                ("limit", "integer", "收歌上限,默认 3")],
+                ["query", "name"])),
+        W("play_online_music", AiToolKind.Write, 1,
+            "在线搜歌并整列连播(需已配置搜歌音源)",
+            Json([("query", "string", "歌名/歌手关键词")], ["query"])),
 
         W("play_channel", AiToolKind.Write, 1,
             "播放电视频道(直播流)",
