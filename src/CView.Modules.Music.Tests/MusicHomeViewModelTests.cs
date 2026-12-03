@@ -236,3 +236,60 @@ public sealed class PlaylistImportTests : IDisposable
         Assert.Empty(_db.GetPlaylists());
     }
 }
+
+/// <summary>近 7 天明细展开(M111):取数映射行,开关往返。</summary>
+public sealed class HistoryDetailTests : IDisposable
+{
+    private readonly string _dir;
+    private readonly MusicDatabase _db;
+    private readonly NowPlayingViewModel _nowPlaying;
+    private readonly MusicViewModel _vm;
+
+    public HistoryDetailTests()
+    {
+        _dir = Path.Combine(Path.GetTempPath(), $"cview-hdetail-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_dir);
+        _db = new MusicDatabase(Path.Combine(_dir, "library.db"));
+        _db.UpsertTracks(
+        [
+            new("a.mp3", "歌A", "歌手一", "专辑一", "歌手一", "", null, null, 180_000, 1, 0),
+            new("c.mp3", "歌C", "歌手二", "专辑二", "歌手二", "", null, null, 190_000, 1, 0),
+        ]);
+        _nowPlaying = new NowPlayingViewModel((() => null!),
+            new SettingsStore(Path.Combine(_dir, "settings.json")),
+            new PlaybackProgressStore(Path.Combine(_dir, "playback.db")));
+        _vm = new MusicViewModel(_db, _dir,
+            new SettingsStore(Path.Combine(_dir, "settings.json")), _nowPlaying);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
+    public async Task Toggle_FillsDetailsFromHistory()
+    {
+        _db.BumpPlay("a.mp3");
+        _db.BumpPlay("c.mp3");
+        _vm.Category = MusicViewModel.CategoryRecent;
+        await _vm.ReloadAsync();
+
+        Assert.True(_vm.ShowHistoryDetails == false);
+        _vm.ToggleHistoryDetailsCommand.Execute(null);
+
+        Assert.True(_vm.ShowHistoryDetails);
+        Assert.Equal(2, _vm.HistoryDetails.Count); // 两次播放两条明细
+        Assert.Equal("歌C", _vm.HistoryDetails[0].Title); // 最新在前
+        Assert.NotEqual(string.Empty, _vm.HistoryDetails[0].PlayedText);
+
+        _vm.ToggleHistoryDetailsCommand.Execute(null);
+        Assert.False(_vm.ShowHistoryDetails);
+    }
+}

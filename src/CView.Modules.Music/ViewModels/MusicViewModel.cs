@@ -317,6 +317,38 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
+    /// <summary>近 7 天播放明细行(M111;时间+曲名+歌手,按播放次序倒序)。</summary>
+    public sealed record HistoryDetailRow(string PlayedText, string Title, string Artist);
+
+    /// <summary>近 7 天播放明细(M111;展开时装载)。</summary>
+    public ObservableCollection<HistoryDetailRow> HistoryDetails { get; } = [];
+
+    /// <summary>明细展开态(默认收起;M111)。</summary>
+    [ObservableProperty]
+    public partial bool ShowHistoryDetails { get; set; }
+
+    /// <summary>展开/收起明细(展开时从 play_history 取数并映射曲目行)。</summary>
+    [RelayCommand]
+    private void ToggleHistoryDetails()
+    {
+        ShowHistoryDetails = !ShowHistoryDetails;
+        if (!ShowHistoryDetails)
+        {
+            return;
+        }
+
+        var metas = _db.GetAllTracks().ToDictionary(t => t.FilePath, t => (t.Title, t.Artist));
+        HistoryDetails.Clear();
+        foreach (var (filePath, playedAt) in _db.GetPlayHistory(7, 200))
+        {
+            var (title, artist) = metas.TryGetValue(filePath, out var meta)
+                ? meta
+                : (System.IO.Path.GetFileNameWithoutExtension(filePath), string.Empty);
+            HistoryDetails.Add(new HistoryDetailRow(
+                MusicTrackRowViewModel.FormatLastPlayed(playedAt), title, artist));
+        }
+    }
+
     /// <summary>整库随机播放(音乐馆主键):全部曲目洗牌入队从头起播。</summary>
     [RelayCommand]
     private void ShuffleAll()
@@ -1473,6 +1505,8 @@ public partial class MusicViewModel : ObservableObject
             case CategoryRecent:
                 FillTracks(_db.GetRecentlyPlayed(), Tr.R(Lang.Category.RecentlyPlayed));
                 OnPropertyChanged(nameof(RecentSummary)); // 页头摘要随装载刷新(M105)
+                ShowHistoryDetails = false; // 离开重进收起(M111)
+                HistoryDetails.Clear();
                 break;
             default:
                 FillTracks(search.Length == 0

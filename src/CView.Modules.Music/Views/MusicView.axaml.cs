@@ -222,6 +222,21 @@ public partial class MusicView : UserControl
         menu.Open(sender as Button);
     }
 
+    /// <summary>近 7 天明细开关(M111):展开/收起并同步按钮文案。</summary>
+    private void OnToggleHistoryClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MusicViewModel vm)
+        {
+            return;
+        }
+
+        vm.ToggleHistoryDetailsCommand.Execute(null);
+        if (sender is TKCode.Arc.Button button)
+        {
+            button.Content = vm.ShowHistoryDetails ? "收起 ▴" : "明细 ▾";
+        }
+    }
+
     /// <summary>歌单墙「导入 M3U」(M108):选文件 → 解析 → 只收库内文件入新歌单。</summary>
     private async void OnImportM3UClicked(object? sender, RoutedEventArgs e)
     {

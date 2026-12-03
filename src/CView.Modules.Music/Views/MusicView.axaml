@@ -869,6 +869,39 @@
         </StackPanel>
       </ScrollViewer>
 
+      <!-- 近 7 天明细(M111):摘要行右开关,展开列时间+曲名+歌手 -->
+      <StackPanel IsVisible="{Binding ShowRecent}" Margin="0,0,0,6">
+        <Grid ColumnDefinitions="*,Auto" Margin="2,0">
+          <TextBlock Grid.Column="0" Text="{Binding RecentSummary}" FontSize="11.5" Opacity="0.7"
+                     VerticalAlignment="Center"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <arc:Button Grid.Column="1" x:Name="HistoryToggle" Variant="Ghost" Size="Small"
+                      Content="明细 ▾"
+                      IsVisible="{Binding RecentSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                      Click="OnToggleHistoryClicked" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding HistoryDetails}" Margin="8,4,0,0"
+                      IsVisible="{Binding ShowHistoryDetails}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MusicViewModel+HistoryDetailRow">
+              <Border Padding="8,4" CornerRadius="6" Background="{DynamicResource CViewRowHover}">
+                <Grid ColumnDefinitions="110,2*,*" ColumnSpacing="10" Margin="0">
+                <TextBlock Grid.Column="0" Text="{Binding PlayedText}" FontSize="11" Opacity="0.7"
+                           VerticalAlignment="Center"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                  <TextBlock Grid.Column="2" Text="{Binding Artist}" FontSize="11" Opacity="0.7"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
       <!-- 空态:最近播放/最常听(M96,没播过就没有记录) -->
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="0,0,0,60"
                   IsVisible="{Binding ShowRecentEmpty}">
