@@ -121,6 +121,14 @@
                 <TextBlock Text="{Binding CurrentItem.Artist}" FontSize="13" Opacity="0.65" Margin="0,4,0,0"
                            TextAlignment="Center" TextTrimming="CharacterEllipsis"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                <!-- 当前曲目收藏(M92):与播放条同状态源 -->
+                <arc:Button Classes="ctrl" Variant="Ghost" HorizontalAlignment="Center" Margin="0,8,0,0"
+                            Padding="10,4" Classes.chipdim="{Binding ShowFavoriteDim}"
+                            Command="{Binding ToggleCurrentFavoriteCommand}"
+                            ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
+                  <TextBlock Text="{Binding CurrentFavoriteGlyph}" FontSize="15"
+                             Foreground="{DynamicResource CViewModeResource}" />
+                </arc:Button>
               </StackPanel>
 
               <!-- 歌词滚动(当前行居中);无歌词给占位提示 -->

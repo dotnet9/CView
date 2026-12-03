@@ -244,6 +244,29 @@ public partial class MusicAppViewModel : ShellViewModel
         // 旧音乐模块先退订进程内事件总线(总线持强引用,不退订会滞留上一库的模块)。
         MusicModule?.DetachEventBus();
         NowPlaying = new NowPlayingViewModel(_playerFactory, _settings, session.Playback);
+        // 当前曲目收藏(M92):PlayTarget 是绝对路径,库里存相对路径——接线时归一后按行读写。
+        var musicRoot = session.PhotoRoot;
+        string RelativeOf(string path) =>
+            path.StartsWith(musicRoot, StringComparison.OrdinalIgnoreCase)
+                ? Path.GetRelativePath(musicRoot, path)
+                : path;
+        NowPlaying.ConfigureTrackFavorites(
+            path =>
+            {
+                var rel = RelativeOf(path);
+                return session.Music.GetAllTracks()
+                    .FirstOrDefault(t => t.FilePath == rel || t.FilePath == path)?.Favorite ?? false;
+            },
+            (path, favorite) =>
+            {
+                var rel = RelativeOf(path);
+                var hit = session.Music.GetAllTracks()
+                    .FirstOrDefault(t => t.FilePath == rel || t.FilePath == path);
+                if (hit is not null)
+                {
+                    session.Music.SetTracksFavorite([hit.FilePath], favorite);
+                }
+            });
         MusicModule = new MusicViewModel(session.Music, session.PhotoRoot, _settings, NowPlaying);
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             session.Store, session.PhotoRoot, progress: session.Playback,

@@ -1,0 +1,171 @@
+using CView.Infrastructure.Platform;
+using CView.Infrastructure.Playback;
+using CView.Modules.Music.ViewModels;
+using CView.Playback;
+using CView.Playback.Engine;
+using CView.Shell.ViewModels;
+
+using Xunit;
+
+namespace CView.Modules.Music.Tests;
+
+/// <summary>当前曲目收藏(M92):本地条目写库回显换歌联动;在线/电台条目弱化只给提示。</summary>
+public sealed class NowPlayingFavoriteTests : IDisposable
+{
+    private readonly string _dir;
+    private readonly SettingsStore _settings;
+    private readonly PlaybackProgressStore _playback;
+
+    public NowPlayingFavoriteTests()
+    {
+        _dir = Path.Combine(Path.GetTempPath(), $"cview-npfav-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_dir);
+        _settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        _playback = new PlaybackProgressStore(Path.Combine(_dir, "playback.db"));
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private NowPlayingViewModel CreateVm() =>
+        new((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => Task.FromResult(
+                new PlayerViewModel(new FakeSession(lengthMs: 100_000), item.Title, uri, isLive: isLive)));
+
+    private sealed class FakeSession : IPlaybackSession
+    {
+        public FakeSession(long lengthMs = 0)
+        {
+            LengthMs = lengthMs;
+        }
+
+        public string EngineName => "fake";
+        public bool IsPlaying { get; private set; }
+        public long TimeMs { get; set; }
+        public long LengthMs { get; }
+        public (int Width, int Height) NaturalSize => (0, 0);
+        public int PlayCount { get; private set; }
+        public bool Stopped { get; private set; }
+        public double Volume { get; set; }
+        public bool IsMuted { get; set; }
+
+        public void Play(Uri source)
+        {
+            PlayCount++;
+            IsPlaying = true;
+        }
+
+        public void Resume() => IsPlaying = true;
+        public void Pause() => IsPlaying = false;
+        public void SetRate(double rate) { }
+        public void SetAspect(string? ratio) { }
+        public void Stop()
+        {
+            Stopped = true;
+            IsPlaying = false;
+        }
+
+        public IReadOnlyList<string> AudioTrackNames => [];
+        public string? SelectAudioTrack(int index) => null;
+        public IReadOnlyList<string> SubtitleTrackNames => [];
+        public string? SelectSubtitleTrack(int index) => null;
+
+        public event EventHandler? Ended;
+        public event EventHandler<string>? Failed;
+        public event EventHandler<string?>? SubtitleCueChanged;
+
+        public void Dispose() { }
+    }
+
+    private sealed class FakeFavorites
+    {
+        public Dictionary<string, bool> State { get; } = new();
+        public List<(string Path, bool Favorite)> Writes { get; } = [];
+
+        public bool Get(string path) => State.TryGetValue(path, out var value) && value;
+
+        public void Set(string path, bool favorite)
+        {
+            Writes.Add((path, favorite));
+            State[path] = favorite;
+        }
+    }
+
+    [Fact]
+    public async Task Toggle_Local_WritesAndFlipsGlyph()
+    {
+        var favs = new FakeFavorites();
+        var vm = CreateVm();
+        vm.ConfigureTrackFavorites(favs.Get, favs.Set);
+
+        await vm.PlayQueueAsync(
+        [
+            new("歌一", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/1.mp3"),
+            new("歌二", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/2.mp3"),
+        ], 0);
+
+        Assert.True(vm.CanFavoriteCurrent);
+        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+
+        vm.ToggleCurrentFavoriteCommand.Execute(null);
+
+        Assert.Single(favs.Writes);
+        Assert.Equal(("http://test/1.mp3", true), favs.Writes[0]);
+        Assert.Equal("♥", vm.CurrentFavoriteGlyph);
+
+        vm.ToggleCurrentFavoriteCommand.Execute(null);
+
+        Assert.Equal(2, favs.Writes.Count);
+        Assert.Equal(("http://test/1.mp3", false), favs.Writes[1]);
+        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+    }
+
+    [Fact]
+    public async Task SwitchTracks_GlyphFollowsEachTrackState()
+    {
+        var favs = new FakeFavorites();
+        favs.Set("http://test/2.mp3", true); // 第二首已收藏
+        var vm = CreateVm();
+        vm.ConfigureTrackFavorites(favs.Get, favs.Set);
+
+        await vm.PlayQueueAsync(
+        [
+            new("歌一", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/1.mp3"),
+            new("歌二", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/2.mp3"),
+        ], 0);
+
+        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+        await vm.NextAsync();
+        Assert.Equal("♥", vm.CurrentFavoriteGlyph); // 换歌联动
+    }
+
+    [Fact]
+    public async Task Toggle_Online_ShowsHintAndSkipsWrite()
+    {
+        var favs = new FakeFavorites();
+        var vm = CreateVm();
+        vm.ConfigureTrackFavorites(favs.Get, favs.Set);
+
+        await vm.PlayQueueAsync(
+        [
+            new("在线歌", Kind: NowPlayingKinds.Online, PlayTarget: "http://test/online.mp3"),
+        ], 0);
+
+        Assert.False(vm.CanFavoriteCurrent);
+        Assert.True(vm.ShowFavoriteDim);
+        Assert.Equal("♡", vm.CurrentFavoriteGlyph);
+
+        vm.ToggleCurrentFavoriteCommand.Execute(null);
+
+        Assert.Empty(favs.Writes); // 不写库
+        Assert.Equal("Localization.CView_Music.Player.FavUnavailable", vm.Hint); // 测试态 Tr 返回键名(套件既有行为)
+    }
+}

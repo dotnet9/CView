@@ -115,6 +115,14 @@
 
       <!-- 右区:来源/音质徽标 / 桌面歌词 / 静音+音量 / 展开播放页 -->
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+        <!-- 当前曲目收藏(M92):本地即时写库回显;在线/电台弱化,点击给提示 -->
+        <arc:Button Classes="ctrl" Variant="Ghost" Size="Small" Width="32" Height="30" Margin="0,0,4,0"
+                    Classes.chipdim="{Binding ShowFavoriteDim}"
+                    Command="{Binding ToggleCurrentFavoriteCommand}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}">
+          <TextBlock Text="{Binding CurrentFavoriteGlyph}" FontSize="14"
+                     Foreground="{DynamicResource CViewModeResource}" />
+        </arc:Button>
         <Border CornerRadius="4" BorderThickness="1" Padding="5,2" VerticalAlignment="Center" Margin="0,0,8,0"
                 BorderBrush="{DynamicResource CViewHairline}"
                 ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.QualityTip}">

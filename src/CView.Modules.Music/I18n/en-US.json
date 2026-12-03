@@ -129,7 +129,10 @@
         "QualityHq": "HQ",
         "QualityStandard": "STD",
         "QualityLocal": "Local",
-        "UnknownSourceKindFormat": "Unknown source kind: {0}"
+        "UnknownSourceKindFormat": "Unknown source kind: {0}",
+        "FavOnFormat": "Added \"{0}\" to favorites",
+        "FavOffFormat": "Removed \"{0}\" from favorites",
+        "FavUnavailable": "Online tracks can't be favorited yet"
       },
       "Sidebar": {
         "LocalMusic": "Local Music",

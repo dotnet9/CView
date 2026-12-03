@@ -129,7 +129,10 @@
         "QualityHq": "HQ",
         "QualityStandard": "标准",
         "QualityLocal": "本地",
-        "UnknownSourceKindFormat": "未知源类型:{0}"
+        "UnknownSourceKindFormat": "未知源类型:{0}",
+        "FavOnFormat": "已收藏「{0}」",
+        "FavOffFormat": "已取消收藏「{0}」",
+        "FavUnavailable": "在线歌曲暂不支持收藏"
       },
       "Sidebar": {
         "LocalMusic": "本地音乐",

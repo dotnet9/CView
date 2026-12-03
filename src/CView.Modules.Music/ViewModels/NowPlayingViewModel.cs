@@ -162,6 +162,62 @@ public partial class NowPlayingViewModel : ObservableObject
     [ObservableProperty]
     public partial string Hint { get; set; } = string.Empty;
 
+    // —— 当前曲目收藏(M92) ——
+
+    private Func<string, bool>? _trackFavoriteGetter;
+    private Action<string, bool>? _trackFavoriteSetter;
+
+    /// <summary>宿主接线当前曲目收藏读写(路径以库形态归一;在线/电台条目不可收藏)。</summary>
+    public void ConfigureTrackFavorites(Func<string, bool> getter, Action<string, bool> setter)
+    {
+        _trackFavoriteGetter = getter;
+        _trackFavoriteSetter = setter;
+        RefreshFavoriteState();
+    }
+
+    /// <summary>当前条目可收藏:仅本地曲目(在线/电台条目在库里没有文件行)。</summary>
+    public bool CanFavoriteCurrent => CurrentItem is { Kind: NowPlayingKinds.Local };
+
+    /// <summary>当前曲目收藏态(接线后按库即时读;未接线/不可收藏恒 false)。</summary>
+    public bool IsCurrentFavorite => CanFavoriteCurrent && (_trackFavoriteGetter?.Invoke(CurrentItem!.PlayTarget) ?? false);
+
+    /// <summary>收藏键字形(♥/♡)。</summary>
+    public string CurrentFavoriteGlyph => IsCurrentFavorite ? "♥" : "♡";
+
+    /// <summary>收藏键弱化态(在线/电台条目;点击只给提示)。</summary>
+    public bool ShowFavoriteDim => !CanFavoriteCurrent;
+
+    /// <summary>收藏态随换歌/接线/切换刷新。</summary>
+    private void RefreshFavoriteState()
+    {
+        OnPropertyChanged(nameof(CanFavoriteCurrent));
+        OnPropertyChanged(nameof(IsCurrentFavorite));
+        OnPropertyChanged(nameof(CurrentFavoriteGlyph));
+        OnPropertyChanged(nameof(ShowFavoriteDim));
+    }
+
+    /// <summary>切换当前曲目收藏:本地写库即时回显;在线/电台给提示不报错。</summary>
+    [RelayCommand]
+    private void ToggleCurrentFavorite()
+    {
+        var item = CurrentItem;
+        if (item is null)
+        {
+            return;
+        }
+
+        if (!CanFavoriteCurrent)
+        {
+            Hint = Tr.R(Lang.Player.FavUnavailable);
+            return;
+        }
+
+        var now = !IsCurrentFavorite;
+        _trackFavoriteSetter?.Invoke(item.PlayTarget, now);
+        RefreshFavoriteState();
+        Hint = Tr.F(now ? Lang.Player.FavOnFormat : Lang.Player.FavOffFormat, item.Title);
+    }
+
     /// <summary>当前条目封面位图(本地文件/在线 URL;null 回落图标)。</summary>
     [ObservableProperty]
     public partial Avalonia.Media.Imaging.Bitmap? CoverImage { get; private set; }
@@ -216,6 +272,7 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CurrentItem));
         OnPropertyChanged(nameof(QualityBadge)); // 换歌联动来源/音质徽标(QQ 音乐式)。
+        RefreshFavoriteState(); // 换歌联动收藏键字形。
         PublishNowPlayingChanged();
     }
 
