@@ -41,8 +41,15 @@ public sealed class GdMusicProvider : IMusicSourceProvider
         var url = $"{source.Url.TrimEnd('/')}?types=url&source={Uri.EscapeDataString(sourceId)}" +
                   $"&br={source.Br}&id={Uri.EscapeDataString(song.UrlId)}";
         var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return ParseUrl(body) ?? throw new MusicSourceException("该音源没有返回可用的播放地址");
+        return EnsurePlayableUrl(ParseUrl(body));
     }
+
+    /// <summary>空地址统一转 MusicSourceException:上游偶发 {"url":""}(null/空串/纯空白同视),
+    /// 放出去会让 new Uri 抛 UriFormatException 逃出失败链,点击播放静默无反应。</summary>
+    public static string EnsurePlayableUrl(string? url) =>
+        string.IsNullOrWhiteSpace(url)
+            ? throw new MusicSourceException("该音源没有返回可用的播放地址")
+            : url;
 
     public async Task<string?> FetchLyricAsync(
         MusicSourceConfig source, OnlineSong song, CancellationToken cancellationToken = default)

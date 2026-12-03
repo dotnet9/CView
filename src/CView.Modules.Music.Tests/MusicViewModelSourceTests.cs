@@ -283,8 +283,106 @@ public sealed class MusicViewModelSourceTests : IDisposable
         Assert.True(_vm.CategoryChips.Single(c => c.Key == MusicViewModel.CategoryPlaylists).IsCurrent); // 详情态芯片保持亮
     }
 
-    // —— 侧栏源直达(M60/M61) ——
+    /// <summary>本地假 GD 服务:回环端口应答 search/pic/lyric/url 四类请求,全程无外网依赖。</summary>
+    private sealed class GdStub : IDisposable
+    {
+        private readonly System.Net.Sockets.TcpListener _listener;
 
+        public GdStub()
+        {
+            _listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            _listener.Start();
+            _ = AcceptLoopAsync();
+        }
+
+        public int Port => ((System.Net.IPEndPoint)_listener.LocalEndpoint).Port;
+
+        /// <summary>已应答的请求数(证明搜索确实打到了假服务,而非缓存静默通过)。</summary>
+        public int Requests { get; private set; }
+
+        private async Task AcceptLoopAsync()
+        {
+            while (true)
+            {
+                try
+                {
+                    using var client = await _listener.AcceptTcpClientAsync();
+                    using var stream = client.GetStream();
+                    var buffer = new byte[4096];
+                    var head = new System.Text.StringBuilder();
+                    while (!head.ToString().Contains("\r\n\r\n"))
+                    {
+                        var read = await stream.ReadAsync(buffer);
+                        if (read == 0)
+                        {
+                            return;
+                        }
+
+                        head.Append(System.Text.Encoding.ASCII.GetString(buffer, 0, read));
+                    }
+
+                    var path = head.ToString().Split(' ')[1];
+                    var body = path.Contains("types=search") ? SearchBody : """{"url":null}""";
+                    var payload = System.Text.Encoding.UTF8.GetBytes(body);
+                    var header = System.Text.Encoding.ASCII.GetBytes(
+                        $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {payload.Length}\r\nConnection: close\r\n\r\n");
+                    await stream.WriteAsync(header);
+                    await stream.WriteAsync(payload);
+                    Requests++;
+                }
+                catch (System.Net.Sockets.SocketException)
+                {
+                    return; // 监听已停:退出循环。
+                }
+                catch (System.IO.IOException)
+                {
+                    // 客户端提前断开:继续下一次接受。
+                }
+            }
+        }
+
+        private const string SearchBody = """
+            [
+              { "id": "1", "url_id": "1u", "name": "晴天", "artist": ["周杰伦"], "album": "叶惠美", "pic_id": "p1", "lyric_id": "1", "source": "netease" },
+              { "id": "2", "url_id": "2u", "name": "七里香", "artist": ["周杰伦"], "album": "七里香", "pic_id": "p2", "lyric_id": "2", "source": "netease" }
+            ]
+            """;
+
+        public void Dispose() => _listener.Stop();
+    }
+
+    /// <summary>轮询直到条件成立(异步装载完成)或超时。</summary>
+    private static async Task WaitUntilAsync(Func<bool> done, int timeoutMs = 5000)
+    {
+        var start = Environment.TickCount;
+        while (!done() && Environment.TickCount - start < timeoutMs)
+        {
+            await Task.Delay(50);
+        }
+    }
+
+    [Fact]
+    public async Task ReenterSearchSource_RecommendsReloadAfterListCleared()
+    {
+        // 回归:侧栏重进同一搜歌源,行对象重建回指清空 OnlineSongs;防重装哨兵若不复位,
+        // 推荐列表永远不再填充——重进后 ▶ 列表凭空消失(UI 自动化实测复现)。
+        using var stub = new GdStub();
+        var source = _db.AddSource("GD", $"http://127.0.0.1:{stub.Port}/", "gdmusic");
+        _vm.Category = MusicViewModel.CategoryRadio; // 落电台组,未选源
+        _vm.OpenSourceById(source.Id);               // 侧栏点击:选中源并装载推荐
+
+        await WaitUntilAsync(() => _vm.OnlineSongs.Count == 2);
+        Assert.Equal(2, _vm.OnlineSongs.Count); // 首次进入:推荐(周杰伦)自动装载
+        Assert.True(stub.Requests >= 1);        // 搜索确实打到假服务
+
+        _vm.OpenSourceById(source.Id); // 重进同一源:清空后必须重新装载
+
+        await WaitUntilAsync(() => _vm.OnlineSongs.Count == 2);
+        Assert.Equal(2, _vm.OnlineSongs.Count);
+        Assert.True(_vm.HasRecommendChips);
+    }
+
+    // —— 侧栏源直达(M60/M61) ——
     [Fact]
     public void OpenSourceById_FromAllView_LandsRadioAndSelects()
     {

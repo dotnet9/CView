@@ -454,12 +454,12 @@ public partial class NowPlayingViewModel : ObservableObject
                 SetSession(player);
                 _ = LoadCoverAsync(item, index);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException
-                or InvalidOperationException or MusicSourceException or TaskCanceledException
-                || ex.GetType().Name == "VLCException")
+            catch (Exception ex)
             {
                 // 失败链:先放锁再递进下一首(await 链,整圈全失败才停)。
-                // VLCException(libvlc 打不开/初始化失败)按类型名匹配:编译闭包无 LibVLCSharp 引用。
+                // 兜底放宽为全量捕获:直链串异常(UriFormat/NotSupported)、HTTP 超时(TaskCanceled)、
+                // libvlc 初始化失败等任何单条目错误都按跳下一首走,绝不逃出 fire-and-forget 任务
+                // 让点击静默无反应。本路径全程 CancellationToken.None,无真实取消源。
                 _advancing = false;
                 HandleFailure(item, ex);
                 if (_consecutiveFailures < Queue.Count && Queue.Count > 0)

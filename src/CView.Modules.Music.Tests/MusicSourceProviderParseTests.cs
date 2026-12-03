@@ -53,6 +53,18 @@ public sealed class MusicSourceProviderParseTests
     }
 
     [Fact]
+    public void GdMusic_EnsurePlayableUrl_EmptyAddressThrows()
+    {
+        // 回归:上游偶发 {"url":""},空地址必须转 MusicSourceException(失败链按单曲跳过),
+        // 原样放出去会让 new Uri("") 抛 UriFormatException 逃出失败链,点击播放静默无反应。
+        Assert.Equal("http://s/a.flac", GdMusicProvider.EnsurePlayableUrl("http://s/a.flac"));
+        var empty = Assert.Throws<MusicSourceException>(() => GdMusicProvider.EnsurePlayableUrl(""));
+        Assert.NotNull(empty);
+        Assert.Throws<MusicSourceException>(() => GdMusicProvider.EnsurePlayableUrl(null));
+        Assert.Throws<MusicSourceException>(() => GdMusicProvider.EnsurePlayableUrl("   "));
+    }
+
+    [Fact]
     public void MusicApi_ParseSearch_LenientFields()
     {
         const string json = """

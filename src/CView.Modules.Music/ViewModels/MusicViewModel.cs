@@ -952,6 +952,9 @@ public partial class MusicViewModel : ObservableObject
         OnlineSongs.Clear();
         _onlineItems.Clear();
         HasSearchedOnline = false;
+        // 列表已清,推荐防重装哨兵一并复位:侧栏重进同一源时推荐能重新装载
+        // (结果有进程内缓存,秒回不打骨架屏;不复位则列表清空后永远不再填充)。
+        _loadedRecommendsForSourceId = null;
         OnPropertyChanged(nameof(SelectedSource));
         OnPropertyChanged(nameof(IsSearchKindSource));
         OnPropertyChanged(nameof(HasGroupChips));

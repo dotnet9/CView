@@ -217,6 +217,20 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenFailure_UnexpectedExceptionStillWalksQueue()
+    {
+        // 回归:失败链兜底前,opener 抛非名单异常(UriFormatException 等)会逃出
+        // fire-and-forget 任务——PlayQueueAsync 的 Task 直接故障,点击播放静默无反应。
+        var vm = CreateVm(this, onOpen: item => item.Title == "歌一"
+            ? throw new UriFormatException("上游返回空地址")
+            : Task.CompletedTask);
+        await vm.PlayQueueAsync(ThreeItems(), 0); // 不应抛:异常按单曲失败处理
+
+        Assert.Equal(1, vm.CurrentIndex); // 跳过坏条目继续播
+        Assert.Equal("歌二", vm.CurrentItem!.Title);
+    }
+
+    [Fact]
     public async Task AllOpenFailures_StopsWithHint()
     {
         var vm = CreateVm(this, onOpen: _ => throw new MusicSourceException("全部失败"));
