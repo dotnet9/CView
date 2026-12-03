@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:codewf="https://codewf.com"
+             xmlns:home="using:CView.Modules.Music.ViewModels.Pages"
+             x:Class="CView.Modules.Music.Views.Pages.MusicHomePage"
+             x:DataType="home:MusicHomeViewModel">
+
+  <!-- 音乐馆(原型 #home):Hero(文案 + 精选唱盘)/ 快速进入 / 为你精选 / 最近在听 -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="0,0,0,24">
+
+      <!-- 空库:一行提示(换库/添加音乐走侧栏与设置) -->
+      <StackPanel Classes="stateblock" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="stateico" Text="♪" />
+        <TextBlock Classes="statetitle" Text="{codewf:I18n Localization.CView_Music.Home.Title}" />
+        <TextBlock Classes="statehint" Text="{codewf:I18n Localization.CView_Music.Home.EmptyHint}" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Grid IsVisible="{Binding !IsEmpty}" ColumnDefinitions="1.2*,0.8*" ColumnSpacing="26" Margin="0,0,0,28">
+        <StackPanel VerticalAlignment="Center" Margin="0,22,0,24">
+          <TextBlock Classes="eyebrow" Text="YOUR PERSONAL MUSIC SPACE" />
+          <TextBlock FontSize="44" FontWeight="Bold" LineHeight="50" TextWrapping="Wrap" Margin="0,12,0,14"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}">
+            <Run Text="{codewf:I18n Localization.CView_Music.Home.HeroTitle}" /><LineBreak />
+            <Run Text="{codewf:I18n Localization.CView_Music.Home.HeroTitleAccent}" Foreground="{DynamicResource CViewModeResource}" />
+          </TextBlock>
+          <TextBlock Classes="muted" FontSize="13" LineHeight="22" TextWrapping="Wrap" MaxWidth="520" Margin="0,0,0,24"
+                     Text="{codewf:I18n Localization.CView_Music.Home.HeroTagline}" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <arc:Button Classes="primarybtn" Command="{Binding ShuffleAllCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <lucide:LucideIcon Kind="Shuffle" Size="14" VerticalAlignment="Center" />
+                <TextBlock Text="{codewf:I18n Localization.CView_Music.Home.ShuffleAll}" VerticalAlignment="Center" />
+              </StackPanel>
+            </arc:Button>
+            <arc:Button Classes="secondarybtn" Command="{Binding SearchMusicCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="⌕" FontSize="15" VerticalAlignment="Center" />
+                <TextBlock Text="{codewf:I18n Localization.CView_Music.Home.SearchMusic}" VerticalAlignment="Center" />
+              </StackPanel>
+            </arc:Button>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- 精选唱盘(.feature-art):渐变底 + 两圈描边 + 唱盘 + 角标 -->
+        <Border Grid.Column="1" MinHeight="220" CornerRadius="16" ClipToBounds="True">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+              <GradientStop Color="#FFD98A9C" Offset="0" />
+              <GradientStop Color="#FF4A2C34" Offset="0.5" />
+              <GradientStop Color="#FF281D21" Offset="1" />
+            </LinearGradientBrush>
+          </Border.Background>
+          <Panel>
+            <Border Width="250" Height="250" CornerRadius="250" BorderThickness="1" BorderBrush="#35FFFFFF"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            <Border Width="190" Height="190" CornerRadius="190" BorderThickness="1" BorderBrush="#35FFFFFF"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            <Border Width="180" Height="180" CornerRadius="180" Background="#FF15191A"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    BoxShadow="0 18 40 0 #80000000">
+              <Border Width="120" Height="120" CornerRadius="120" BorderThickness="1" BorderBrush="#FF303638"
+                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Width="100" Height="100" CornerRadius="100" BorderThickness="1" BorderBrush="#FF303638"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Border Width="92" Height="92" CornerRadius="999" BorderThickness="5" BorderBrush="#FF171A19"
+                          ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Image Source="{Binding FeatureAlbum.CoverPath}" Stretch="UniformToFill" />
+                  </Border>
+                </Border>
+              </Border>
+            </Border>
+            <TextBlock Text="EDITOR'S PICK · 01" FontSize="10" LetterSpacing="1.6" Foreground="#FFF6E9EE"
+                       HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20,18" />
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,20,18"
+                        TextBlock.TextAlignment="Right">
+              <TextBlock Text="{Binding FeatureAlbum.Album}" FontSize="15" FontWeight="Bold" Foreground="#FFF2F3F5" />
+              <TextBlock Text="{codewf:I18n Localization.CView_Music.Home.PickCaption}" FontSize="11" Foreground="#FFE3CCD3" />
+            </StackPanel>
+          </Panel>
+        </Border>
+      </Grid>
+
+      <!-- 快速进入 -->
+      <Grid Classes="sectionhead" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="sectiontitle" Text="{codewf:I18n Localization.CView_Music.Home.QuickTitle}" />
+        <arc:Button Grid.Column="1" Classes="linkbtn" Content="{codewf:I18n Localization.CView_Music.Home.ExploreMore}"
+                    Command="{Binding NavigateCommand}" CommandParameter="search" />
+      </Grid>
+      <ItemsControl ItemsSource="{Binding QuickLinks}" ItemTemplate="{DynamicResource QuickCardTemplate}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="4" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+
+      <!-- 为你精选 -->
+      <Grid Classes="sectionhead" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="sectiontitle" Text="{codewf:I18n Localization.CView_Music.Home.ForYou}" />
+        <arc:Button Grid.Column="1" Classes="linkbtn" Content="{codewf:I18n Localization.CView_Music.Home.ViewAll}"
+                    Command="{Binding NavigateCommand}" CommandParameter="albums" />
+      </Grid>
+      <ItemsControl ItemsSource="{Binding Albums}" ItemTemplate="{DynamicResource AlbumCardTemplate}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="5" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+
+      <!-- 最近在听 -->
+      <Grid Classes="sectionhead" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="sectiontitle" Text="{codewf:I18n Localization.CView_Music.Home.RecentPlaying}" />
+        <arc:Button Grid.Column="1" Classes="linkbtn" Content="{codewf:I18n Localization.CView_Music.Home.FullTracks}"
+                    Command="{Binding NavigateCommand}" CommandParameter="recent" />
+      </Grid>
+      <Border Classes="tracklist">
+        <ItemsControl ItemsSource="{Binding Recent.Rows}" ItemTemplate="{DynamicResource TrackRowTemplate}" />
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

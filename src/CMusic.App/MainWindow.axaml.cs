@@ -1,11 +1,12 @@
 using Avalonia.Controls;
-using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using TKCode.Arc;
-
+using Avalonia.VisualTree;
+using CView.Modules.Music.ViewModels.Shell;
 using CView.Modules.Music.ViewModels;
 using CView.Shell.ViewModels;
+using TKCode.Arc;
+
 namespace CMusic.App;
 
 /// <summary>CMusic 主窗口:壳层宿主(ArcWindow 自绘标题栏)。</summary>

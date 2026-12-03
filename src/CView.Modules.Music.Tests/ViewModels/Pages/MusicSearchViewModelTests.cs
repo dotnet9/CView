@@ -1,0 +1,170 @@
+using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.TestSupport;
+using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.ViewModels.Player;
+using Xunit;
+
+namespace CView.Modules.Music.Tests.ViewModels.Pages;
+
+/// <summary>在线搜歌页:本地命中 + 多源在线检索、空词短路、全源失败、输入即过滤、来源范围与历史。</summary>
+public sealed class MusicSearchViewModelTests : IDisposable
+{
+    private readonly MusicTestLibrary _lib = new();
+
+    public MusicSearchViewModelTests() => _lib.SeedThreeTracks();
+
+    public void Dispose() => _lib.Dispose();
+
+    [Fact]
+    public void EnterPage_WithoutSearchSources_ShowsLocalOnlyScope()
+    {
+        _lib.Page.Category = MusicPageState.Search;
+
+        Assert.True(_lib.Page.ShowSearch);
+        Assert.Equal(["all", "local"], _lib.Search.SearchChips.Select(c => c.Key).ToList());
+        Assert.Equal(10, _lib.Search.RecommendChips.Count);
+    }
+
+    [Fact]
+    public async Task RunSearch_EmptyKeyword_ResetsToWelcome()
+    {
+        _lib.Page.Category = MusicPageState.Search;
+
+        await _lib.Search.RunSearchAsync("   ");
+
+        // 清空后回开屏态:结果清掉,默认搜首位推荐歌手(本地无命中 → 空态),不留错误与历史。
+        await Polling.WaitUntilAsync(() => !_lib.Search.ShowSearchLoading, 3000);
+        Assert.False(_lib.Search.ShowSearchError);
+        Assert.False(_lib.Search.HasSearchResults);
+        Assert.Empty(_lib.Search.SearchHistoryChips);
+    }
+
+    [Fact]
+    public async Task RunSearch_LocalHits_ComeFirst_AndRecordHistory()
+    {
+        _lib.Page.Category = MusicPageState.Search;
+
+        await _lib.Search.RunSearchAsync("歌");
+
+        Assert.Equal(3, _lib.Search.SearchResults.Count);
+        Assert.Equal("歌A", _lib.Search.SearchResults[0].Item.Title);
+        Assert.Equal(NowPlayingKinds.Local, _lib.Search.SearchResults[0].Item.Kind);
+        Assert.Equal("Localization.CView_Music.Category.LocalLibrary", _lib.Search.SearchResults[0].SourceLabel);
+        Assert.True(_lib.Search.HasSearchResults);
+        Assert.Equal("歌", Assert.Single(_lib.Service<ISearchHistory>().Recent()));
+        Assert.StartsWith("Localization.CView_Music.Status.SearchDoneFormat", _lib.Module.StatusLine);
+    }
+
+    [Fact]
+    public async Task RunSearch_NoHitsNoSources_StaysEmptyWithoutError()
+    {
+        _lib.Page.Category = MusicPageState.Search;
+
+        await _lib.Search.RunSearchAsync("没有这首歌");
+
+        Assert.True(_lib.Search.ShowSearchEmpty);
+        Assert.False(_lib.Search.ShowSearchError);
+        Assert.Empty(_lib.Service<ISearchHistory>().Recent());
+    }
+
+    [Fact]
+    public async Task RunSearch_AllSourcesUnreachable_FallsIntoErrorState()
+    {
+        _lib.Database.AddSource("GD", "http://127.0.0.1:9/api.php", "gdmusic");
+        _lib.Page.Category = MusicPageState.Search;
+
+        await _lib.Search.RunSearchAsync("周杰伦");
+
+        Assert.True(_lib.Search.ShowSearchError);
+        Assert.NotEmpty(_lib.Search.SearchError);
+        Assert.Empty(_lib.Search.SearchResults);
+        Assert.StartsWith("Localization.CView_Music.Status.OnlineSearchFailedFormat", _lib.Module.StatusLine);
+    }
+
+    [Fact]
+    public async Task LocalScope_DropsOnlineSources_AndSwitchingBackClearsStaleRows()
+    {
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2); // 开屏默认搜首位推荐歌手
+        Assert.True(stub.Requests >= 1);
+
+        await _lib.Search.SelectSearchScopeAsync("local");
+        await _lib.Search.RunSearchAsync("周杰伦");
+
+        Assert.Empty(_lib.Search.SearchResults); // 本地曲库范围:无在线源,本地也没命中
+        Assert.True(_lib.Search.SearchChips.Single(c => c.Key == "local").IsCurrent);
+    }
+
+    [Fact]
+    public async Task RowPlay_EnqueuesWholeResultListFromClickedRow()
+    {
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+
+        _lib.Search.SearchResults[1].PlayCommand.Execute(null); // 点第二行
+        await Polling.WaitUntilAsync(() => _lib.NowPlaying.CurrentItem is not null);
+
+        Assert.Equal(2, _lib.NowPlaying.Queue.Count); // 整列入队
+        Assert.Equal("七里香", _lib.NowPlaying.CurrentItem?.Title); // 从所点行起播
+    }
+
+    [Fact]
+    public async Task ReenterSearchSource_ReloadsResultsAfterListCleared()
+    {
+        // 回归:侧栏重进同一搜歌源,行对象重建回指清空结果;防重装哨兵若不复位,推荐列表永远不再填充。
+        using var stub = new GdStub();
+        var source = stub.AddSource(_lib.Database);
+
+        _lib.Module.OpenSource(source.Id);
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+        _lib.Module.OpenSource(source.Id); // 重进同一源:清空后必须重新装载
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+
+        Assert.Equal(2, _lib.Search.SearchResults.Count);
+        Assert.True(_lib.Search.HasRecommendChips);
+        Assert.True(_lib.Search.SearchChips.Single(c => c.Key == source.Id.ToString()).IsCurrent);
+    }
+
+    [Fact]
+    public async Task ApplySearchFilter_FiltersResultRowsWithoutSearching()
+    {
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+
+        _lib.Search.ApplySearchFilter("七里");
+
+        Assert.Equal(1, _lib.Search.VisibleSearchCount);
+        Assert.Equal("七里香", Assert.Single(_lib.Search.SearchResults, r => r.IsVisible).Item.Title);
+
+        _lib.Search.ApplySearchFilter(string.Empty);
+        Assert.Equal(2, _lib.Search.VisibleSearchCount);
+    }
+
+    [Fact]
+    public async Task ClearSearchHistory_EmptiesChipsAndPort()
+    {
+        _lib.Page.Category = MusicPageState.Search;
+        await _lib.Search.RunSearchAsync("歌");
+        Assert.True(_lib.Search.HasSearchHistory);
+
+        _lib.Search.ClearSearchHistoryCommand.Execute(null);
+
+        Assert.False(_lib.Search.HasSearchHistory);
+        Assert.Empty(_lib.Service<ISearchHistory>().Recent());
+    }
+
+    [Fact]
+    public async Task PlayKeywordAsync_WithoutSources_ReportsFailure()
+    {
+        var message = await _lib.Search.PlayKeywordAsync("随便");
+
+        Assert.NotEqual(string.Empty, message);
+        Assert.Empty(_lib.NowPlaying.Queue);
+    }
+}

@@ -17,10 +17,11 @@
         "DeskLyricsOff": "Off",
         "DeskLyricsLock": "Lock",
         "DeskLyricsLocked": "Locked",
-        "DeskLyricsHint": "A separate lyric window that remembers its position. When locked, clicks pass through; unlock here."
+        "DeskLyricsHint": "A separate lyric window that remembers its position. When locked, clicks pass through; unlock here.",
+        "Repull": "Repull"
       },
       "View": {
-        "SearchPlaceholder": "Search title/artist/album/radio",
+        "SearchPlaceholder": "Search songs, artists, albums… Enter searches online",
         "FavoriteToggle": "♥ Toggle Favorites",
         "PlayAll": "Play all",
         "SourceNamePlaceholder": "Source name (optional)",
@@ -63,12 +64,17 @@
         "All": "All",
         "Albums": "Albums",
         "Artists": "Artists",
-        "Radio": "Radio",
+        "Radio": "Online Radio",
         "Favorites": "Favorites",
         "MostPlayed": "Most Played",
         "RecentlyPlayed": "Recently played",
         "Playlists": "Playlists",
-        "Ungrouped": "Ungrouped"
+        "Ungrouped": "Ungrouped",
+        "LocalLibrary": "Local Library",
+        "Songs": "Songs",
+        "Album": "Album",
+        "Artist": "Artist",
+        "Playlist": "Playlist"
       },
       "Summary": {
         "AlbumTracksMinutes": "{0} tracks · {1} min",
@@ -77,7 +83,8 @@
         "LastToday": "Today {0}",
         "LastYesterday": "Yesterday {0}",
         "LastDays": "{0}d ago {1}",
-        "RecentSummaryFormat": "{0} plays in 7 days · {1} tracks"
+        "RecentSummaryFormat": "{0} plays in 7 days · {1} tracks",
+        "PlaylistSongs": "{0} songs"
       },
       "Status": {
         "Initial": "Pick a music folder and scan to import; tags and durations are read from the files, audio is untouched.",
@@ -122,7 +129,9 @@
         "PlaylistRenamedFormat": "Renamed: \"{0}\" → \"{1}\"",
         "MovedUp": "Moved up",
         "MovedDown": "Moved down",
-        "ImportDoneFormat": "Imported {0} tracks into \"{2}\" ({1} entries)"
+        "ImportDoneFormat": "Imported {0} tracks into \"{2}\" ({1} entries)",
+        "SearchDoneFormat": "{0} results",
+        "SourceRepullFormat": "Refreshed \"{0}\", {1} new stations"
       },
       "Player": {
         "ModeLoop": "Loop queue",
@@ -158,17 +167,25 @@
         "DeskLyricsCloseTip": "Close desktop lyrics",
         "AskAi": "Ask AI",
         "AskAiTip": "Ask AI with the current track (editable draft)",
-        "QueueRestoredHint": "Queue restored — click a track or press play to continue"
+        "QueueRestoredHint": "Queue restored — click a track or press play to continue",
+        "NowPlayingLabel": "Now Playing"
       },
       "Sidebar": {
-        "LocalMusic": "Local Music",
+        "LocalMusic": "Local Library",
         "SwitchFolder": "Switch music folder",
         "SourcesSection": "Online sources",
         "AddLocalMusic": "Add local music",
-        "AllStations": "All stations",
+        "AllStations": "All Sources",
         "FavoriteStations": "Favorite stations",
         "OnlineSearch": "Online search",
-        "LibrarySection": "My music"
+        "LibrarySection": "My music",
+        "KindRadioBrowser": "Radio Browser",
+        "KindGdMusic": "GD Music",
+        "KindMusicApi": "Music API",
+        "KindM3u": "M3U Radio",
+        "SourceStationsFormat": "{0} stations",
+        "SourceConnected": "Connected",
+        "SourceFailed": "Failed"
       },
       "Provider": {
         "NoPlayableUrl": "This source returned no playable URL",
@@ -188,7 +205,80 @@
         "ForYou": "Made for you",
         "RecentPlaying": "Recently played",
         "SizeGb": "{0} GB",
-        "SizeMb": "{0} MB"
+        "SizeMb": "{0} MB",
+        "HeroTitle": "Let the music you love",
+        "HeroTitleAccent": "happen naturally.",
+        "HeroTagline": "Local library, online music and radio in one place. Find your next favorite song, or start with the AI assistant.",
+        "SearchMusic": "⌕ Search music",
+        "PickCaption": "Something different for tonight",
+        "QuickTitle": "Quick access",
+        "ExploreMore": "Explore more ↗",
+        "QuickRecent": "Recent",
+        "QuickRecentSub": "Pick up where you left off",
+        "QuickFavorites": "Favorites",
+        "QuickFavoritesSub": "Every song you love",
+        "QuickLibrary": "Local library",
+        "QuickLibrarySub": "Your music collection",
+        "QuickRadio": "Online radio",
+        "QuickRadioSub": "Discover new sounds",
+        "ViewAll": "View all →",
+        "FullTracks": "All tracks ↗"
+      },
+      "Favorites": {
+        "CountFormat": "{0} songs favorited",
+        "Intro": "Songs you love are all here, ready to play.",
+        "EmptyTitle": "No favorites yet",
+        "EmptyHint": "Light up ♡ in the player bar or on the player page and songs will appear here.",
+        "GoLibrary": "Browse local library"
+      },
+      "Radio": {
+        "Broadcasting": "● On Air",
+        "OnlineStation": "Online station",
+        "Intro": "Explore radio worldwide and keep the voices you love; light up ♡ to pin a station to the sidebar.",
+        "SearchPlaceholder": "Search stations by name, country or genre…",
+        "Search": "Search stations",
+        "MySources": "My station sources"
+      },
+      "Recent": {
+        "SortByRecent": "By recent",
+        "SortByPlays": "By plays",
+        "SortByTitle": "By title",
+        "Intro": "Continue your last music journey, ordered by recent plays.",
+        "Last7Days": "Last 7 days",
+        "Sort": "⌁ Sort",
+        "ShowDetails": "Details ▾",
+        "HideDetails": "Hide ▴"
+      },
+      "Search": {
+        "NoteResultsFormat": "{0} results · online sources are tagged",
+        "NoteIdle": "Type a keyword to search · online sources are tagged",
+        "PartialFailureFormat": "{0} online source(s) did not respond; try another source or retry later",
+        "Timeout": "Upstream source timed out",
+        "FailedFormat": "{0}; try another source or retry later",
+        "Title": "Find what you want to hear.",
+        "Intro": "One entry to search music with clear sources and consistent playback: typing filters, Enter searches.",
+        "Recommend": "Recommended artists",
+        "EmptyTitle": "No matching songs",
+        "EmptyHint": "Try another keyword or source.",
+        "FailedTitleFormat": "Search failed: {0}",
+        "FailedHint": "Try another source or retry later; you can also clear the keyword.",
+        "Retry": "↻ Retry"
+      },
+      "Library": {
+        "Intro": "Manage music on this device by songs, albums and artists."
+      },
+      "Playlists": {
+        "Intro": "Organize music by scene so every mood has its own sound.",
+        "Create": "New playlist",
+        "CreateSub": "Organize the music you love"
+      },
+      "Detail": {
+        "Back": "Back",
+        "Favorite": "♡ Favorite"
+      },
+      "Ai": {
+        "PanelTitle": "✳ AI Music Assistant",
+        "PanelSub": "Music tools connected · can query and perform music actions"
       }
     }
   }

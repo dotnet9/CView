@@ -1,14 +1,18 @@
-using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia;
+using CMusic.App.Views;
 using CView.Infrastructure.Library;
+using CView.Infrastructure.Messaging;
 using CView.Infrastructure.Platform;
+using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.ViewModels.Shell;
+using CView.Modules.Music.ViewModels;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
-using CView.Modules.Music.ViewModels;
+using CodeWF.Toolkit.EventBus;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using CMusic.App.Views;
 
 namespace CMusic.App;
 
@@ -97,6 +101,8 @@ public partial class App : Avalonia.Application
         builder.Services.AddSingleton<ILibrarySessionFactory>(new LibrarySessionFactory(dataRoot,
             CView.Core.Data.AppData.LegacyRoot()));
         builder.Services.AddSingleton<Func<VideoPlayerSession>>(() => VideoPlayerSession.CreateShared());
+        // 进程内事件总线:模块之间、模块与宿主之间只经这条总线通信(单例,全应用一条)。
+        builder.Services.AddSingleton<IEventBus>(InProcessEventBus.Instance);
         builder.Services.AddSingleton<MusicAppViewModel>(sp => ActivatorUtilities.CreateInstance<MusicAppViewModel>(
             sp, App.Product, sp.GetRequiredService<ILibrarySessionFactory>(),
             sp.GetRequiredService<Func<VideoPlayerSession>>(),

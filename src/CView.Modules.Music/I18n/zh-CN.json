@@ -17,10 +17,11 @@
         "DeskLyricsOff": "未开启",
         "DeskLyricsLock": "锁定",
         "DeskLyricsLocked": "已锁定",
-        "DeskLyricsHint": "独立歌词窗口,位置记忆;锁定后鼠标穿透防误拖,可在此解锁。"
+        "DeskLyricsHint": "独立歌词窗口,位置记忆;锁定后鼠标穿透防误拖,可在此解锁。",
+        "Repull": "重拉"
       },
       "View": {
-        "SearchPlaceholder": "搜 歌名/歌手/专辑/电台",
+        "SearchPlaceholder": "搜索歌曲、歌手、专辑…回车落在线搜歌",
         "FavoriteToggle": "♥ 收藏切换",
         "PlayAll": "播放全部",
         "SourceNamePlaceholder": "源名(可空)",
@@ -63,12 +64,17 @@
         "All": "全部",
         "Albums": "专辑",
         "Artists": "歌手",
-        "Radio": "电台",
-        "Favorites": "收藏",
+        "Radio": "在线电台",
+        "Favorites": "我的收藏",
         "MostPlayed": "最常听",
         "RecentlyPlayed": "最近播放",
-        "Playlists": "歌单",
-        "Ungrouped": "未分组"
+        "Playlists": "我的歌单",
+        "Ungrouped": "未分组",
+        "LocalLibrary": "本地曲库",
+        "Songs": "歌曲",
+        "Album": "专辑",
+        "Artist": "歌手",
+        "Playlist": "歌单"
       },
       "Summary": {
         "AlbumTracksMinutes": "{0} 首 · {1} 分钟",
@@ -77,7 +83,8 @@
         "LastToday": "今天 {0}",
         "LastYesterday": "昨天 {0}",
         "LastDays": "{0} 天前 {1}",
-        "RecentSummaryFormat": "近 7 天播放 {0} 次 · 去重 {1} 首"
+        "RecentSummaryFormat": "近 7 天播放 {0} 次 · 去重 {1} 首",
+        "PlaylistSongs": "{0} 首歌曲"
       },
       "Status": {
         "Initial": "选择音乐文件夹后扫描入库;标签与时长随文件读取,不改音频。",
@@ -122,7 +129,9 @@
         "PlaylistRenamedFormat": "已重命名:「{0}」→「{1}」",
         "MovedUp": "已上移一曲",
         "MovedDown": "已下移一曲",
-        "ImportDoneFormat": "导入完成:匹配 {0} 首入歌单「{2}」(共 {1} 条)"
+        "ImportDoneFormat": "导入完成:匹配 {0} 首入歌单「{2}」(共 {1} 条)",
+        "SearchDoneFormat": "搜到 {0} 首",
+        "SourceRepullFormat": "已重拉「{0}」,新增 {1} 个站点"
       },
       "Player": {
         "ModeLoop": "列表循环",
@@ -158,17 +167,25 @@
         "DeskLyricsCloseTip": "关闭桌面歌词",
         "AskAi": "✳ 问问 AI",
         "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)",
-        "QueueRestoredHint": "已恢复上次播放队列,点歌曲或播放键继续"
+        "QueueRestoredHint": "已恢复上次播放队列,点歌曲或播放键继续",
+        "NowPlayingLabel": "正在播放"
       },
       "Sidebar": {
-        "LocalMusic": "本地音乐",
+        "LocalMusic": "本地曲库",
         "SwitchFolder": "切换音乐文件夹",
         "SourcesSection": "在线源",
         "AddLocalMusic": "添加本地音乐",
-        "AllStations": "全部电台",
+        "AllStations": "全部来源",
         "FavoriteStations": "收藏电台",
         "OnlineSearch": "在线搜歌",
-        "LibrarySection": "我的音乐"
+        "LibrarySection": "我的音乐",
+        "KindRadioBrowser": "Radio Browser",
+        "KindGdMusic": "GD Music",
+        "KindMusicApi": "Music API",
+        "KindM3u": "M3U 电台",
+        "SourceStationsFormat": "{0} 个站点",
+        "SourceConnected": "已连接",
+        "SourceFailed": "连接失败"
       },
       "Provider": {
         "NoPlayableUrl": "该音源没有返回可用的播放地址",
@@ -188,7 +205,80 @@
         "ForYou": "为你精选",
         "RecentPlaying": "最近在听",
         "SizeGb": "{0} GB",
-        "SizeMb": "{0} MB"
+        "SizeMb": "{0} MB",
+        "HeroTitle": "让喜欢的音乐，",
+        "HeroTitleAccent": "自然发生。",
+        "HeroTagline": "本地收藏、在线音乐与电台汇聚一处。找到下一首喜欢的歌，也可以从 AI 助理开始。",
+        "SearchMusic": "⌕ 搜索音乐",
+        "PickCaption": "今晚，听点不一样的",
+        "QuickTitle": "快速进入",
+        "ExploreMore": "探索更多 ↗",
+        "QuickRecent": "最近播放",
+        "QuickRecentSub": "接着上次的旋律",
+        "QuickFavorites": "我的收藏",
+        "QuickFavoritesSub": "珍藏每一首喜欢",
+        "QuickLibrary": "本地曲库",
+        "QuickLibrarySub": "你的音乐收藏",
+        "QuickRadio": "在线电台",
+        "QuickRadioSub": "发现新的声音",
+        "ViewAll": "查看全部 →",
+        "FullTracks": "完整曲目 ↗"
+      },
+      "Favorites": {
+        "CountFormat": "已收藏 {0} 首歌曲",
+        "Intro": "喜欢的歌曲都在这里,随时可以加入播放队列。",
+        "EmptyTitle": "还没有收藏的歌曲",
+        "EmptyHint": "在播放条或播放页点亮 ♡,歌曲就会出现在这里。",
+        "GoLibrary": "去本地曲库逛逛"
+      },
+      "Radio": {
+        "Broadcasting": "● 正在广播",
+        "OnlineStation": "在线电台",
+        "Intro": "探索全球广播,收藏常听的声音;电台可点亮 ♡ 收进侧栏「收藏电台」。",
+        "SearchPlaceholder": "搜索电台名称、国家或音乐类型…",
+        "Search": "搜索电台",
+        "MySources": "我的电台源"
+      },
+      "Recent": {
+        "SortByRecent": "按最近播放",
+        "SortByPlays": "按播放次数",
+        "SortByTitle": "按歌名",
+        "Intro": "继续上次的音乐旅程,按最近播放时间整理。",
+        "Last7Days": "最近 7 天",
+        "Sort": "⌁ 排序",
+        "ShowDetails": "明细 ▾",
+        "HideDetails": "收起 ▴"
+      },
+      "Search": {
+        "NoteResultsFormat": "{0} 条结果 · 在线源以来源标签区分",
+        "NoteIdle": "输入关键词开始搜索 · 在线源以来源标签区分",
+        "PartialFailureFormat": "{0} 个在线源没有应答,可换来源或稍后再试",
+        "Timeout": "上游音源超时",
+        "FailedFormat": "{0};换个来源或稍后再试",
+        "Title": "找到你想听的。",
+        "Intro": "一个入口搜索音乐,来源清晰,播放操作一致:输入即过滤,回车开始搜索。",
+        "Recommend": "推荐歌手",
+        "EmptyTitle": "没搜到相关歌曲",
+        "EmptyHint": "换个关键词,或换一个音源试试。",
+        "FailedTitleFormat": "搜索失败:{0}",
+        "FailedHint": "换个音源或稍后再试,也可以清掉关键词重来。",
+        "Retry": "↻ 重试"
+      },
+      "Library": {
+        "Intro": "管理本机音乐,按歌曲、专辑和歌手浏览。"
+      },
+      "Playlists": {
+        "Intro": "按场景整理音乐,让每种心情都有自己的声音。",
+        "Create": "新建歌单",
+        "CreateSub": "整理你喜欢的音乐"
+      },
+      "Detail": {
+        "Back": "返回",
+        "Favorite": "♡ 收藏"
+      },
+      "Ai": {
+        "PanelTitle": "✳ AI 音乐助理",
+        "PanelSub": "已连接音乐工具 · 可查询与执行音乐操作"
       }
     }
   }

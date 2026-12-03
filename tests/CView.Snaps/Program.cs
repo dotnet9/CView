@@ -1,30 +1,36 @@
 using System.Text;
-using Avalonia;
-using Avalonia.Input;
-using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Avalonia;
+using CView.Infrastructure.Data;
+using CView.Infrastructure.Intelligence;
+using CView.Infrastructure.Library;
+using CView.Infrastructure.Platform;
 using CView.Modules.Gallery.ViewModels;
 using CView.Modules.Gallery.Views;
+using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.ViewModels.Rows.Cards;
+using CView.Modules.Music.ViewModels.Rows;
+using CView.Modules.Music.ViewModels.Shell;
 using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.Views;
 using CView.Modules.Video.ViewModels;
 using CView.Modules.Video.Views;
-using CView.Infrastructure.Data;
-using CView.Infrastructure.Intelligence;
-using CView.Snaps;
-using CView.Shell;
+using CView.Playback.Engine;
 using CView.Shell.ViewModels;
 using CView.Shell.Views;
-using CView.Infrastructure.Library;
-using CView.Infrastructure.Platform;
-using CView.Playback.Engine;
+using CView.Shell;
+using CView.Snaps;
+using CView.Snaps.Music;
+using CodeWF.Toolkit.EventBus;
 using SkiaSharp;
 
 // 界面快照:无头渲染各视图为 PNG,并做布局自检——
@@ -120,7 +126,7 @@ static async Task<int> SnapAllAsync(string outDir)
     GenerateMusic(musicRoot);
     var musicVm = new MusicAppViewModel(SnapsProducts.CMusic,
         new LibrarySessionFactory(dataRoot), () => VideoPlayerSession.CreateShared(),
-        new SettingsStore(Path.Combine(dataRoot, "settings.cmusic.json")));
+        new SettingsStore(Path.Combine(dataRoot, "settings.cmusic.json")), new EventBus());
     await musicVm.OpenLibraryAsync(musicRoot);
 
     var report = new StringBuilder();
@@ -137,7 +143,7 @@ static async Task<int> SnapAllAsync(string outDir)
         foreach (var module in new[] { "gallery", "ai", "settings" })
         {
             await galleryVm.NavigateToAsync(module);
-            await SettleAsync();
+            await SnapTasks.SettleAsync();
             if (module == "ai")
             {
                 // 快照前原地种两条示例对话(幂等),让 AI 快照覆盖助手版式。
@@ -148,10 +154,10 @@ static async Task<int> SnapAllAsync(string outDir)
                     "好的,我来处理。先按时间筛选,再建「去年截图」相簿并加入。",
                     toolLines: ["search_photos(query=截图, 去年) → 12 张", "create_album(name=去年截图) → ok"],
                     steps: 2, seconds: 4.6));
-                await SettleAsync();
+                await SnapTasks.SettleAsync();
             }
 
-            clippedTotal += await SnapAsync(galleryWindow, $"cviewer-{module}-{width}x{height}", outDir, width, height, report);
+            clippedTotal += await SnapTasks.SnapAsync(galleryWindow, $"cviewer-{module}-{width}x{height}", outDir, width, height, report);
         }
 
         galleryWindow.Hide();
@@ -160,8 +166,8 @@ static async Task<int> SnapAllAsync(string outDir)
         foreach (var module in new[] { "cinema", "netcinema", "resources", "tv", "ai", "settings" })
         {
             await videoVm.NavigateToAsync(module);
-            await SettleAsync();
-            clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-{width}x{height}", outDir, width, height, report);
+            await SnapTasks.SettleAsync();
+            clippedTotal += await SnapTasks.SnapAsync(videoWindow, $"cvideo-{module}-{width}x{height}", outDir, width, height, report);
         }
 
         videoWindow.Hide();
@@ -170,31 +176,31 @@ static async Task<int> SnapAllAsync(string outDir)
         foreach (var module in new[] { "music", "ai", "settings" })
         {
             await musicVm.NavigateToAsync(module);
-            await SettleAsync();
-            clippedTotal += await SnapAsync(musicWindow, $"cmusic-{module}-{width}x{height}", outDir, width, height, report);
+            await SnapTasks.SettleAsync();
+            clippedTotal += await SnapTasks.SnapAsync(musicWindow, $"cmusic-{module}-{width}x{height}", outDir, width, height, report);
         }
     }
 
     await galleryVm.NavigateToAsync("gallery");
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
     await galleryVm.OpenPeopleAsync();
-    await SettleAsync();
-    clippedTotal += await SnapAsync(galleryWindow, "gallery-people-1360x860", outDir, 1360, 860, report);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-people-1360x860", outDir, 1360, 860, report);
     galleryVm.ExitPeople();
     await galleryVm.OpenScenesAsync();
-    await SettleAsync();
-    clippedTotal += await SnapAsync(galleryWindow, "gallery-scenes-1360x860", outDir, 1360, 860, report);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-scenes-1360x860", outDir, 1360, 860, report);
     galleryVm.CloseScenes();
 
     // 深色外观各来一张主视图。
     // 注意:外观切换必须走 ArcThemeManager(ThemeSwitcher 的正路)——直接设 Application 的
     // RequestedThemeVariant 只会翻 x:ThemeDictionaries 字典,Arc 令牌不会重算,两半各亮各的。
-    TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));    await SettleAsync();
+    TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));    await SnapTasks.SettleAsync();
     foreach (var module in new[] { "gallery" })
     {
         await galleryVm.NavigateToAsync(module);
-        await SettleAsync();
-        clippedTotal += await SnapAsync(galleryWindow, $"{module}-dark-1360x860", outDir, 1360, 860, report);
+        await SnapTasks.SettleAsync();
+        clippedTotal += await SnapTasks.SnapAsync(galleryWindow, $"{module}-dark-1360x860", outDir, 1360, 860, report);
     }
 
     galleryWindow.Hide();
@@ -203,35 +209,35 @@ static async Task<int> SnapAllAsync(string outDir)
     foreach (var module in new[] { "cinema", "netcinema", "tv" })
     {
         await videoVm.NavigateToAsync(module);
-        await SettleAsync();
-        clippedTotal += await SnapAsync(videoWindow, $"cvideo-{module}-dark-1360x860", outDir, 1360, 860, report);
+        await SnapTasks.SettleAsync();
+        clippedTotal += await SnapTasks.SnapAsync(videoWindow, $"cvideo-{module}-dark-1360x860", outDir, 1360, 860, report);
     }
 
     videoWindow.Hide();
     musicWindow.Show();
     await Task.Delay(800);
     await musicVm.NavigateToAsync("music");
-    await SettleAsync();
-    clippedTotal += await SnapAsync(musicWindow, "music-dark-1360x860", outDir, 1360, 860, report);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(musicWindow, "music-dark-1360x860", outDir, 1360, 860, report);
 
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
 
     // 设置页暗色态:本地语言模型与 MCP 卡片的暗色可读性。
     await galleryVm.NavigateToAsync("settings");
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Dark));
-    await SettleAsync();
-    clippedTotal += await SnapAsync(galleryWindow, "settings-dark-1360x860", outDir, 1360, 860, report);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "settings-dark-1360x860", outDir, 1360, 860, report);
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
 
     // —— UI 自动化点击:电视频道卡单击即播(无头鼠标事件走真实输入管线) ——
     var clickFailures = 0;
     videoWindow.Show();
     await Task.Delay(800);
     await videoVm.NavigateToAsync("tv");
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
     // 频道卡异步装载(主题切换后首帧尤其慢):轮询至多 3s,找不到才算失败。
     TVChannelCardView? tvCard = null;
     for (var waited = 0; waited < 3000; waited += 200)
@@ -258,7 +264,7 @@ static async Task<int> SnapAllAsync(string outDir)
         videoWindow.MouseMove(clickPoint);
         videoWindow.MouseDown(clickPoint, MouseButton.Left);
         videoWindow.MouseUp(clickPoint, MouseButton.Left);
-        await SettleAsync();
+        await SnapTasks.SettleAsync();
         var tv = videoVm.TvModule!;
         var clickedName = tv.SelectedItem?.Name ?? string.Empty;
         var playOk = tv.IsPlaying && tv.PlayingTitle == clickedName;
@@ -272,281 +278,18 @@ static async Task<int> SnapAllAsync(string outDir)
             : $"## tv-click: 单击后未进入播放态(selected={clickedName}, playing={tv.IsPlaying})");
     }
 
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
 
-    // —— 交互自动化:音乐(真实点击芯片/播放/下一首,VM 状态断言) ——
+    // —— 交互自动化:音乐(真实点击芯片/播放/下一首,VM 状态断言)——场景本体在 MusicScenario ——
     videoWindow.Hide();
     musicWindow.Show();
     await Task.Delay(800);
     await musicVm.NavigateToAsync("music");
-    await SettleAsync();
-    var music = musicVm.MusicModule!;
-    var musicFailures = 0;
-    var allButtons = musicWindow.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-        .Select(b => b.Content?.ToString() ?? "?").ToList();
-    Console.WriteLine("## music-diag: buttons=[" + string.Join(",", allButtons.Take(20)) + "]");
+    await SnapTasks.SettleAsync();
 
-    void MusicCheck(bool ok, string name)
-    {
-        if (!ok)
-        {
-            musicFailures++;
-        }
-
-        report.AppendLine(ok ? $"## music-ui: {name} ✓" : $"## music-ui: {name} ✗");
-    }
-
-    TKCode.Arc.Button? FindArcButton(TopLevel host, string content) =>
-        host.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-            .FirstOrDefault(b => b.Content as string == content && b.IsEffectivelyVisible);
-
-    async Task Click<TButton>(TopLevel host, TButton? button, int attempts = 2) where TButton : Visual
-    {
-        if (button is null)
-        {
-            return;
-        }
-
-        // attempts=2 是防吞双击;状态型点击(点完即切视图)用 attempts=1:
-        // 第二次会落在状态已变的坐标上误触别处(专辑卡点击即因二次点击误中侧栏「最近播放」而翻车)。
-        for (var attempt = 0; attempt < attempts; attempt++)
-        {
-            var m = button.TransformToVisual(host) ?? Avalonia.Matrix.Identity;
-            var center = new Point(button.Bounds.Width / 2, button.Bounds.Height / 2).Transform(m);
-            host.MouseMove(center);
-            host.MouseDown(center, MouseButton.Left);
-            host.MouseUp(center, MouseButton.Left);
-            await SettleAsync();
-        }
-    }
-
-    // M78 归组芯片改 QQ 音乐式下划线 Tab(内容为组合面板):按内嵌文字定位。
-    TKCode.Arc.Button? FindTabButton(TopLevel host, string text) =>
-        host.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-            .FirstOrDefault(b => b.IsEffectivelyVisible
-                && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text))
-        ?? FindArcButton(host, text);
-
-    var albumChip = FindTabButton(musicWindow, "专辑");
-    await Click(musicWindow, albumChip);
-    MusicCheck(music.Category == "albums",
-        $"归组芯片切专辑(chip={albumChip is not null}, category={music.Category})");
-
-    var allChip = FindTabButton(musicWindow, "全部");
-    await Click(musicWindow, allChip);
-    MusicCheck(music.Category == "all" && music.Tracks.Count >= 4, "切回全部且曲库在列");
-
-    // M54 起播放走播放中心(NowPlaying):点行内 ▶ = 整列入队并起播。
-    var np = musicVm.NowPlaying!;
-    // M78 曲库行换 QQ 音乐式悬停播放键(Lucide Play 图标,非文本按钮):按「行播放命令」语义定位。
-    var playBtn = musicWindow.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-        .FirstOrDefault(b => b.IsEffectivelyVisible && b.Command is not null
-            && (b.DataContext as MusicTrackRowViewModel)?.PlayCommand == b.Command)
-        ?? FindArcButton(musicWindow, "▶") ?? FindArcButton(musicWindow, "▷") ?? FindArcButton(musicWindow, "►");
-    await Click(musicWindow, playBtn);
-    var playByClick = np.CurrentItem is not null;
-    if (!playByClick && playBtn?.Command is { } playCmd)
-    {
-        playCmd.Execute(playBtn.CommandParameter);
-        await SettleAsync();
-        await SettleAsync();
-    }
-
-    // headless 无音频输出:断言队列装载与当前条目(vlc 真播由真机/桌面验证)。
-    MusicCheck(np.CurrentItem is not null && np.Queue.Count > 0,
-        $"点击 ▶ 整列入队并落当前条(queue={np.Queue.Count}, current={np.CurrentItem?.Title ?? "null"}, session={np.HasSession})");
-
-    var before = np.CurrentItem?.PlayTarget;
-    await np.NextAsync();
-    await SettleAsync();
-    MusicCheck(np.CurrentItem?.PlayTarget != before,
-        $"⏭ 播放中心切下一曲({np.CurrentItem?.Title ?? "null"})");
-
-    var favBefore = music.Tracks.Any(t => t.IsFavorite);
-    music.ToggleFavoriteCommand.Execute(null);
-    await SettleAsync();
-    MusicCheck(music.Tracks.Any(t => t.IsFavorite) != favBefore, "收藏切换生效");
-
-    // —— 交互自动化:侧栏音乐源导航(真实点击侧栏项,断言右栏随源切换) ——
-    // 本地 m3u 测试源(零网络):引用库内生成的 wav,拉取入库稳定。
-    var m3uPath = Path.Combine(musicRoot, "local-test.m3u");
-    File.WriteAllLines(m3uPath,
-    [
-        "#EXTM3U",
-        .. Directory.GetFiles(musicRoot, "*.wav")
-            .Select(f => $"#EXTINF:-1,{Path.GetFileNameWithoutExtension(f)}" + '\n' + f),
-    ]);
-    music.NewSourceUrl = new Uri(m3uPath).ToString();
-    music.NewSourceName = "本地测试台";
-    await music.AddSourceAsync("m3u");
-    await SettleAsync();
-    MusicCheck(music.HasAnySource, $"测试电台源已入库(status={music.StatusLine})");
-
-    // 点「全部电台」入口 → 电台浏览页(全部聚合,搜索框过滤台名)
-    var allEntryBtn = musicWindow.GetVisualDescendants()
-        .OfType<Button>()
-        .FirstOrDefault(b => b.Tag as string == "action:allstations" && b.IsEffectivelyVisible);
-    MusicCheck(allEntryBtn is not null, "侧栏「全部电台」入口已渲染");
-    await Click(musicWindow, allEntryBtn);
-    if (music.Category != "radio")
-    {
-        // headless 下重布局可能吞掉合成鼠标事件:命令路径兜底(与侧栏动作同一导航语义)。
-        musicVm.RunSidebarAction("action:allstations");
-        await SettleAsync();
-    }
-
-    MusicCheck(music.Category == "radio" && music.ShowStationWall,
-        $"点全部电台 → 电台浏览页(category={music.Category}, show={music.ShowStationWall})");
-    MusicCheck(music.Stations.Count > 0,
-        $"聚合站点在列(stations={music.Stations.Count})");
-
-    // 收藏电台分区(M66):收藏一个台 → 侧栏 ⭐ 项 → 点击即播(直播态入播放中心)
-    MusicCheck(music.Stations.Count > 0, $"收藏前置:站点列表非空(count={music.Stations.Count})");
-    var favTarget = music.Stations.Count > 0 ? music.Stations[0] : null;
-    if (favTarget is null)
-    {
-        // 电台链路断 here:落报告再退,别静默(report.txt 与 radio 快照会停在上一轮)。
-        report.AppendLine($"## music-ui: 电台链路前置失败(stations={music.Stations.Count}, sources={music.Sources.Count}, category={music.Category}, status={music.StatusLine})");
-        File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
-        Console.WriteLine(report.ToString());
-        return clickFailures;
-    }
-
-    favTarget.ToggleFavoriteCommand.Execute(null);
-    await SettleAsync();
-    var starBtn = musicWindow.GetVisualDescendants()
-        .OfType<Button>()
-        .FirstOrDefault(b => (b.Tag as string)?.StartsWith("action:playstation:", StringComparison.Ordinal) == true
-            && b.IsEffectivelyVisible);
-    MusicCheck(starBtn is not null,
-        $"侧栏「收藏电台」项已渲染(tag={starBtn?.Tag as string ?? "null"})");
-    musicVm.NowPlaying!.Queue.Clear(); // 收藏电台单独入队(清本地曲库残留队列,断言语义干净)
-    var npQueueBefore = musicVm.NowPlaying!.Queue.Count;
-    if (starBtn is not null)
-    {
-        await Click(musicWindow, starBtn);
-        await SettleAsync();
-        if (musicVm.NowPlaying!.Queue.Count == 0)
-        {
-            // headless 合成点击被吞时:命令路径兜底(同一「收藏电台点击即播」语义)。
-            musicVm.RunSidebarAction(starBtn.Tag as string ?? string.Empty);
-            await SettleAsync();
-        }
-    }
-
-    var npFav = musicVm.NowPlaying!;
-    MusicCheck(npFav.Queue.Count == 1 && npFav.CurrentItem is not null,
-        $"点收藏电台 → 直播态入播放中心(queue={npFav.Queue.Count}, current={npFav.CurrentItem?.Title ?? "null"})");
-
-    // 「本地音乐」项回曲库
-    var localBtn = musicWindow.GetVisualDescendants()
-        .OfType<Button>()
-        .FirstOrDefault(b => b.Tag as string == "music" && b.IsEffectivelyVisible);
-    MusicCheck(localBtn is not null,
-        $"本地音乐项存在(tag={localBtn?.Tag as string ?? "null"}, vis={localBtn?.IsEffectivelyVisible})");
-    await Click(musicWindow, localBtn);
-    if (music.Category != "all")
-    {
-        // headless 下重布局(784 站点墙)可能吞掉合成鼠标事件:命令路径兜底(同一导航语义)。
-        await musicVm.NavigateToAsync("music");
-        await SettleAsync();
-    }
-
-    var fellBack = music.Category != "all";
-    MusicCheck(music.Category == "all",
-        $"点本地音乐复位视图(category={music.Category}, 兜底={(fellBack ? "是" : "否")})");
-    MusicCheck(music.Tracks.Count > 0,
-        $"点本地音乐曲库在列(tracks={music.Tracks.Count}, selected={music.SelectedSource?.Source.Name ?? "null"})");
-
-    // 电台组渲染截图:站点墙在真产品壳下是否可见(锁屏环境靠 headless 截图分析)。
-    await musicVm.NavigateToAsync("music");
-    music.Category = "radio";
-    await SettleAsync();
-    clippedTotal += await SnapAsync(musicWindow, "cmusic-radio-1360x860", outDir, 1360, 860, report);
-
-    // 渲染层事实:可见的 ScrollViewer/Grid 及其绑定属性值(ShowRadio 断言为真时,哪个视图真显示了)。
-    var radioViews = musicWindow.GetVisualDescendants()
-        .OfType<ScrollViewer>()
-        .Where(v => v.IsEffectivelyVisible)
-        .Select(v => v.Bounds.Width > 400 ? $"w={v.Bounds.Width:0}" : $"w={v.Bounds.Width:0}")
-        .ToList();
-    var radioGrid = musicWindow.GetVisualDescendants()
-        .OfType<Grid>()
-        .FirstOrDefault(g => g.ColumnDefinitions.Count == 2 && g.IsEffectivelyVisible);
-    Console.WriteLine($"## radio-render: showRadio={music.ShowRadio}, visibleScrollViewers=[{string.Join(",", radioViews.Take(6))}], twoColGrid={radioGrid is not null}");
-    MusicCheck(radioGrid is not null, "电台双栏 Grid 实际渲染(twoColGrid)");
-    music.Category = "all";
-    await SettleAsync();
-
-    // M80 详情头图卡:专辑墙 → 点专辑卡 → 上下文头落位 + 快照(QQ 音乐式详情页头)。
-    music.Category = "albums";
-    await SettleAsync();
-    var albumCard = musicWindow.GetVisualDescendants().OfType<Border>()
-        .FirstOrDefault(b => b.Classes.Contains("card") && b.DataContext is AlbumCardViewModel && b.IsEffectivelyVisible);
-    if (albumCard is not null)
-    {
-        await Click(musicWindow, albumCard, attempts: 1);
-    }
-
-    if (!music.IsContextHeader && music.Albums.Count > 0)
-    {
-        // headless 下首页视图加入后换组重排变重,合成鼠标事件可能被吞:命令路径兜底(同一导航语义)。
-        await music.OpenAlbumAsync(music.Albums[0]);
-        await SettleAsync();
-    }
-
-    MusicCheck(music.IsContextHeader && music.ContextTitle.Length > 0,
-        $"专辑详情头图卡(ctx={music.ContextTitle}, sub={music.ContextSubtitle})");
-    clippedTotal += await SnapAsync(musicWindow, "cmusic-album-detail-1360x860", outDir, 1360, 860, report);
-    music.Category = "all";
-    await SettleAsync();
-
-    // M78 播放页快照:常驻播放条有会话后展开覆盖层(氛围渐变底/大封面/歌词/队列版式)。
-    musicVm.NowPlaying!.IsExpanded = true;
-    await SettleAsync();
-    clippedTotal += await SnapAsync(musicWindow, "cmusic-nowplaying-1360x860", outDir, 1360, 860, report);
-    musicVm.NowPlaying!.IsExpanded = false;
-    await SettleAsync();
-
-    // —— M101:今日新功能回归(音乐馆首页/播放条收藏键/设置页音源管理) ——
-    music.Category = "home";
-    await SettleAsync();
-    MusicCheck(music.ShowHome && music.HomeStats.Tracks == 4,
-        $"音乐馆统计卡(显示={music.ShowHome}, tracks={music.HomeStats.Tracks})");
-    var shuffleBtn = FindTabButton(musicWindow, "▶ 随机播放");
-    await Click(musicWindow, shuffleBtn, attempts: 1);
-    MusicCheck(musicVm.NowPlaying!.Queue.Count == 4,
-        $"整库随机播放入队(queue={musicVm.NowPlaying!.Queue.Count})");
-    clippedTotal += await SnapAsync(musicWindow, "cmusic-home-1360x860", outDir, 1360, 860, report);
-
-    // 最近播放摘要(M105):随机播放后必有近 7 天记录。
-    music.Category = "recent";
-    await SettleAsync();
-    MusicCheck(music.RecentSummary.Contains("近 7 天播放"),
-        $"最近播放摘要(summary={music.RecentSummary})");
-
-    // 播放条收藏键(M92):切两次落库又还原,字形随库读回。
-    var barFavBefore = musicVm.NowPlaying.IsCurrentFavorite;
-    musicVm.NowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
-    MusicCheck(musicVm.NowPlaying.IsCurrentFavorite != barFavBefore, "播放条收藏键切换生效");
-    musicVm.NowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
-    MusicCheck(musicVm.NowPlaying.IsCurrentFavorite == barFavBefore, "播放条收藏键还原");
-
-    // 设置页音源管理(M99):不可达地址拉取失败仍入库,删除回落。
-    await musicVm.NavigateToAsync("settings");
-    await SettleAsync();
-    music.ReloadSettingsSources();
-    var srcBefore = music.SettingsSources.Count;
-    var addErr = await music.AddSourceFromSettingsAsync("快照源", "http://127.0.0.1:9/snap.m3u", "m3u");
-    music.ReloadSettingsSources();
-    MusicCheck(addErr.Length == 0 && music.SettingsSources.Count == srcBefore + 1,
-        $"设置页添加音源(err={addErr}, count={music.SettingsSources.Count})");
-    var addedId = music.SettingsSources.Single(s => s.Source.Name == "快照源").Source.Id;
-    await music.RemoveSettingsSourceAsync(addedId);
-    MusicCheck(music.SettingsSources.Count == srcBefore, "设置页删除音源回落");
-    clippedTotal += await SnapAsync(musicWindow, "cmusic-settings-music-1360x860", outDir, 1360, 860, report);
-    await musicVm.NavigateToAsync("music");
-    await SettleAsync();
+    var musicScenario = new SnapContext(musicWindow, report, outDir);
+    var musicFailures = await MusicScenario.RunAsync(musicScenario, musicVm, musicRoot);
+    clippedTotal += musicScenario.Clipped;
 
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——
     var galleryFailures = 0;
@@ -693,8 +436,8 @@ static async Task<int> SnapAllAsync(string outDir)
     videoWindow.Show();
     await Task.Delay(800);
     await videoVm.NavigateToAsync("settings");
-    await SettleAsync();
-    var saveButton = FindArcButton(videoWindow, "保存设置");
+    await SnapTasks.SettleAsync();
+    var saveButton = HeadlessClick.ArcButtonWithText(videoWindow, "保存设置");
     if (saveButton is null)
     {
         videoFailures++;
@@ -702,7 +445,7 @@ static async Task<int> SnapAllAsync(string outDir)
     }
     else
     {
-        await Click(videoWindow, saveButton);
+        await HeadlessClick.ClickAsync(videoWindow, saveButton);
         var settingsFile = Path.Combine(dataRoot, "settings.cvideo.json");
         var saved = File.Exists(settingsFile);
         if (!saved)
@@ -719,16 +462,16 @@ static async Task<int> SnapAllAsync(string outDir)
     // 独立窗口:欢迎页、查看器、编辑器、MCP 写操作确认弹窗。
     var welcome = new WelcomeWindow { DataContext = galleryVm };
     welcome.Show();
-    await SettleAsync();
-    clippedTotal += await SnapAsync(welcome, "welcome-1360x860", outDir, 1360, 860, report);
-    clippedTotal += await SnapAsync(welcome, "welcome-980x680", outDir, 980, 680, report);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(welcome, "welcome-1360x860", outDir, 1360, 860, report);
+    clippedTotal += await SnapTasks.SnapAsync(welcome, "welcome-980x680", outDir, 980, 680, report);
     welcome.Close();
 
     var viewerVm = new ViewerViewModel(galleryVm.Session!, 0);
     var viewer = new ViewerWindow(viewerVm);
     viewer.Show();
-    await SettleAsync();
-    clippedTotal += await SnapAsync(viewer, "viewer-1360x860", outDir, 1360, 860, report);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(viewer, "viewer-1360x860", outDir, 1360, 860, report);
 
     // —— 交互自动化:查看器信息面板(ℹ 开关 / 评分与收藏就地写库) ——
 
@@ -749,7 +492,7 @@ static async Task<int> SnapAllAsync(string outDir)
         viewer.MouseMove(c);
         viewer.MouseDown(c, MouseButton.Left);
         viewer.MouseUp(c, MouseButton.Left);
-        await SettleAsync();
+        await SnapTasks.SettleAsync();
     }
 
     var infoButton = viewer.GetVisualDescendants().OfType<TKCode.Arc.Button>()
@@ -776,7 +519,7 @@ static async Task<int> SnapAllAsync(string outDir)
     ViewerCheck(viewerVm.Current?.Rating == 3 && stored?.Rating == 3, "评分 ★3 就地写库回读");
 
     viewerVm.ToggleFavoriteCommand.Execute(null);
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
     var storedFavorite = galleryVm.Session!.Store.QueryPage(0, 1).FirstOrDefault();
     ViewerCheck(storedFavorite?.Favorite == true, "收藏切换写库回读");
 
@@ -800,7 +543,7 @@ static async Task<int> SnapAllAsync(string outDir)
     var editorVm = new EditorViewModel(photos[0]);
     var editor = new EditorWindow(editorVm);
     editor.Show();
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
 
     // —— 交互自动化:编辑器(HSL 芯片点击/滑杆赋值/裁剪拖拽) ——
     var editorFailures = 0;
@@ -824,13 +567,13 @@ static async Task<int> SnapAllAsync(string outDir)
         editor.MouseMove(c);
         editor.MouseDown(c, MouseButton.Left);
         editor.MouseUp(c, MouseButton.Left);
-        await SettleAsync();
+        await SnapTasks.SettleAsync();
     }
 
     EditorCheck(editorVm.HslChannelIndex == 3, $"HSL 芯片「绿」点击切通道(chip={greenChip is not null}, idx={editorVm.HslChannelIndex})");
 
     editorVm.HslSat = 0.4f;
-    await SettleAsync();
+    await SnapTasks.SettleAsync();
     EditorCheck(editorVm.HslLabel.Contains("绿"), $"滑杆赋值入 HSL 标签({editorVm.HslLabel})");
 
     // 裁剪拖拽:预览区中段按下 → 斜拖 → 松手;断言归一化矩形落位。
@@ -850,11 +593,11 @@ static async Task<int> SnapAllAsync(string outDir)
             var mid = new Point(start.X + (end.X - start.X) * step / 4,
                 start.Y + (end.Y - start.Y) * step / 4);
             editor.MouseMove(mid);
-            await SettleAsync();
+            await SnapTasks.SettleAsync();
         }
 
         editor.MouseUp(end, MouseButton.Left);
-        await SettleAsync();
+        await SnapTasks.SettleAsync();
         EditorCheck(editorVm.HasCrop
             && MathF.Abs(editorVm.CropW - 0.5f) < 0.02f
             && MathF.Abs(editorVm.CropH - 0.5f) < 0.02f,
@@ -868,7 +611,7 @@ static async Task<int> SnapAllAsync(string outDir)
 
     interactionTotal += editorFailures;
 
-    clippedTotal += await SnapAsync(editor, "editor-crop-1100x700", outDir, 1100, 700, report);
+    clippedTotal += await SnapTasks.SnapAsync(editor, "editor-crop-1100x700", outDir, 1100, 700, report);
     editor.Close();
 
     // MCP 写操作确认弹窗(预填示例工具与目标,验证真实文案下布局不越界)。
@@ -876,138 +619,14 @@ static async Task<int> SnapAllAsync(string outDir)
     mcpConfirm.ToolText.Text = "工具:create_album";
     mcpConfirm.TargetText.Text = "目标:外部相簿(来自 Claude Desktop)";
     mcpConfirm.Show();
-    await SettleAsync();
-    clippedTotal += await SnapAsync(mcpConfirm, "mcp-confirm-460xauto", outDir, 460, 320, report);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(mcpConfirm, "mcp-confirm-460xauto", outDir, 460, 320, report);
     mcpConfirm.Close();
 
     var boundaryFailures = RunBoundaryChecks(report);
     File.WriteAllText(Path.Combine(outDir, "report.txt"), report.ToString());
     Console.WriteLine(report.ToString());
     return clickFailures + interactionTotal + boundaryFailures;
-}
-
-static async Task SettleAsync()
-{
-    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-    await Task.Delay(900);
-    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-}
-
-static async Task<int> SnapAsync(Window window, string name, string outDir, int width, int height, StringBuilder report)
-{
-    window.Width = width;
-    window.Height = height;
-    window.Position = new PixelPoint(0, 0);
-    await SettleAsync();
-
-    var frame = window.CaptureRenderedFrame();
-    if (frame is not null)
-    {
-        frame.Save(Path.Combine(outDir, name + ".png"));
-        frame.Dispose();
-    }
-
-    var clipped = new List<string>();
-    var squeezed = new List<string>();
-    var untemplated = new List<string>();
-    FindOffenders(window, window, false, clipped, squeezed, untemplated);
-    if (clipped.Count > 0 || squeezed.Count > 0 || untemplated.Count > 0)
-    {
-        report.AppendLine($"## {name} ({width}x{height}) 越界 {clipped.Count} / 挤压 {squeezed.Count} / 无模板 {untemplated.Count}");
-        foreach (var line in clipped)
-        {
-            report.AppendLine("  ✂ " + line);
-        }
-
-        foreach (var line in squeezed.Take(12))
-        {
-            report.AppendLine("  ▤ " + line);
-        }
-
-        foreach (var line in untemplated.Take(10))
-        {
-            report.AppendLine("  ⌀ " + line);
-        }
-    }
-
-    return clipped.Count;
-}
-
-/// <summary>
-/// 越界:可见的交互控件/文字有一部分落在窗口客户区之外(被窗口边缘切掉)。
-/// 挤压:容器/控件被安排到小于期望尺寸(内容装不下,通常意味着被裁或互相遮挡)。
-/// 无模板:TemplatedControl 没拿到模板(Arc 未覆盖的类型如 ListBox,渲染出来就是空白)。
-/// 滚动内容区内部跳过(滚动区里的内容本来就可以滚出视口)。
-/// </summary>
-static void FindOffenders(TopLevel root, Visual visual, bool inScroll, List<string> clipped, List<string> squeezed,
-    List<string> untemplated)
-{
-    if (!visual.IsVisible)
-    {
-        return;
-    }
-
-    var scroll = inScroll || visual is ScrollViewer or ScrollContentPresenter;
-    var client = root.ClientSize;
-    if (visual is Control control && control.Bounds.Width > 0 && control.Bounds.Height > 0)
-    {
-        var type = control.GetType().Name;
-        var isText = control is TextBlock { Text: { Length: > 0 } };
-        var isInteractive = control is Button or TextBox or ToggleButton or Slider;
-        // 滚动容器内的元素(含折叠区/压线)可滚动到达,不算越界。
-        var hasScrollAncestor = inScroll || control.GetVisualAncestors()
-            .OfType<Visual>().Any(a => a is ScrollViewer or ScrollContentPresenter);
-        if (!scroll && !hasScrollAncestor && (isText || isInteractive))
-        {
-            var origin = control.TranslatePoint(default, root);
-            if (origin is { } point)
-            {
-                var bounds = new Rect(point, control.Bounds.Size);
-                if (bounds.Left < -0.5 || bounds.Top < -0.5
-                    || bounds.Right > client.Width + 0.5 || bounds.Bottom > client.Height + 0.5)
-                {
-                    clipped.Add($"{type} \"{Describe(control)}\" {bounds} 窗口 {client}");
-                }
-            }
-        }
-
-        // 带省略号的文字自己会收尾,不算挤压;滚动条/进度条本来就是被拉满的。
-        var trims = control is TextBlock { TextTrimming: not null } block && block.TextTrimming != TextTrimming.None;
-        if (!scroll && !trims && control is Layoutable layoutable
-            && (layoutable.DesiredSize.Width - control.Margin.Left - control.Margin.Right > control.Bounds.Width + 1
-                || layoutable.DesiredSize.Height - control.Margin.Top - control.Margin.Bottom > control.Bounds.Height + 1)
-            && control is not (ScrollBar or ProgressBar))
-        {
-            squeezed.Add($"{type} \"{Describe(control)}\" 期望 {layoutable.DesiredSize - control.Margin} 实际 {control.Bounds.Size}");
-        }
-
-        // 无模板检测:Arc 只给部分原生控件做了主题;ListBox 等会以空白呈现。
-        if (!scroll && control is TemplatedControl templated && templated.Template is null
-            && control.Bounds.Width > 2 && control.Bounds.Height > 2)
-        {
-            untemplated.Add($"{type} \"{Describe(control)}\"");
-        }
-    }
-
-    foreach (var child in visual.GetVisualChildren())
-    {
-        FindOffenders(root, child, scroll, clipped, squeezed, untemplated);
-    }
-}
-
-static string Describe(Control control)
-{
-    if (control.Name is { Length: > 0 } name)
-    {
-        return name;
-    }
-
-    if (control is ContentControl { Content: string content })
-    {
-        return content;
-    }
-
-    return control is TextBlock { Text: { Length: > 0 } blockText } ? blockText : control.GetType().Name;
 }
 
 static List<string> GeneratePhotos(string root)

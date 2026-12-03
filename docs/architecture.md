@@ -30,6 +30,29 @@
 额外红线:`Core/Content/Infrastructure/Shell` 的 .cs/.axaml 源码(注释除外)不得出现
 `CViewer`/`CVideo`/`CMusic` 字样——产品身份只经 `ShellProduct` 配置对象进入共享层。
 
+## 模块内部分层(以 CView.Modules.Music 为样板)
+
+模块内部再按 DDD 四层分目录,命名空间跟目录走,一类型一文件:
+
+```
+Domain/          子域端口 + 值对象 + 领域事件(ITrackLibrary / IPlaylistRepository / IStationDirectory …,纯 C#)
+Application/     用例(收藏用例、重扫端口),只依赖 Domain
+Infrastructure/  端口的适配器(SQLite 持久化 / TagLib 重扫 / HTTP 探测 / 音源 Provider)
+ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根
+```
+
+- 依赖只朝一个方向:ViewModels → Application → Domain;Infrastructure 实现领域的端口
+- 页面之间、页面与宿主之间只经进程内事件总线(CodeWF.Toolkit.EventBus)协作;订阅一律经 `EventBusSubscriptions` 登记、Dispose 解除
+- 对象图由组合根 `MusicModuleServices` 建(Microsoft.Extensions.DependencyInjection,`ValidateOnBuild`),宿主注入 `IEventBus`,换库整棵销毁
+
+测试工程(与源码同目录,一工程一 *.Tests):
+
+```
+CView.Modules.Music.Tests       单元测试(领域端口适配器 / 用例 / 总线协作 / 页面 VM;夹具在 TestSupport)
+CView.Modules.Music.TestSupport 测试夹具(临时库 + 假播放会话 + 组合根建的完整对象图),单测与界面自动化共用
+CView.Modules.Music.UiTests     界面自动化:无头 Avalonia 渲染真实 MusicView,鼠标/键盘走真实输入管线后断言 VM 状态
+```
+
 ## 产品接缝点(拆分时的切割线)
 
 所有"因产品而异"的东西都必须落在以下接缝,禁止在共享层写产品分支:

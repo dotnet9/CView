@@ -2,56 +2,58 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
-    CView(拾光)品牌色与场景画刷:Arc 令牌词表之外的颜色,按主题字典区分深浅。
-    数值来源:cview/Sources/CView/Support/CViewDesign.swift(CViewBrand)、
-    docs/cview-2.0-sidebar/index.html(:root)、TVBrand.swift。
-    侧栏/工具条/卡片等视图层通过 {DynamicResource CView*} 引用(ThemeDictionaries 只能经 DynamicResource 解析)。
+    CMusic(卡带)品牌色与场景画刷:Arc 令牌词表之外的颜色,按主题字典区分深浅。
+    数值来源:design/CMusic.html 原型 :root 与 body.light 的 CSS 变量(品牌珊瑚色 #E85570,浅色下加深为 #C92846)。
+    视图层通过 {DynamicResource CView*} 引用(ThemeDictionaries 只能经 DynamicResource 解析)。
   -->
 
   <ResourceDictionary.ThemeDictionaries>
 
     <!-- ============ 深色(默认) ============ -->
     <ResourceDictionary x:Key="Dark">
-      <!-- 品牌六色(CViewBrand) -->
-      <Color x:Key="CViewCoral">#FF8F7A</Color>
-      <Color x:Key="CViewAmber">#FFC46B</Color>
+      <!-- 品牌六色(沿用 CView 命名;音乐产品只主用珊瑚色) -->
+      <Color x:Key="CViewCoral">#E85570</Color>
+      <Color x:Key="CViewAmber">#E8A86B</Color>
       <Color x:Key="CViewMint">#7DF7BF</Color>
       <Color x:Key="CViewCyan">#5ED9FF</Color>
       <Color x:Key="CViewViolet">#A88CFF</Color>
       <Color x:Key="CViewPink">#FF7AC7</Color>
 
-      <!-- 模式色:图库=amber 云盘=cyan 影院=violet 资源=pink 电视=mint -->
-      <SolidColorBrush x:Key="CViewModeGallery" Color="#FFC46B" />
-      <SolidColorBrush x:Key="CViewModeCinema" Color="#A88CFF" />
-      <SolidColorBrush x:Key="CViewModeResource" Color="#FF7AC7" />
-      <SolidColorBrush x:Key="CViewModeTv" Color="#7DF7BF" />
+      <!-- 模式色:音乐产品统一落品牌色(变量 accent-text) -->
+      <SolidColorBrush x:Key="CViewModeGallery" Color="#E85570" />
+      <SolidColorBrush x:Key="CViewModeCinema" Color="#E85570" />
+      <SolidColorBrush x:Key="CViewModeResource" Color="#E85570" />
+      <SolidColorBrush x:Key="CViewModeTv" Color="#E85570" />
+      <!-- 品牌色淡底 / 品牌色描边(变量 accent-soft,兼作芯片当前态描边与输入聚焦) -->
+      <SolidColorBrush x:Key="CViewAccentSoft" Color="#22E85570" />
+      <SolidColorBrush x:Key="CViewAccentStroke" Color="#8D4A58" />
+      <SolidColorBrush x:Key="CViewFocusStroke" Color="#A04858" />
 
-      <!-- 侧栏:面板渐变 + 顶部高光 + 环境光晕(原型 .sidebar 背景) -->
-      <LinearGradientBrush x:Key="CViewSidebarFill" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#D51F232B" Offset="0" />
-        <GradientStop Color="#EB111318" Offset="1" />
-      </LinearGradientBrush>
+      <!-- 侧栏(变量 sidebar)与顶栏(变量 titlebar、titlebar-line) -->
+      <SolidColorBrush x:Key="CViewSidebarFill" Color="#12151A" />
+      <SolidColorBrush x:Key="CViewTitleBarFill" Color="#15181D" />
+      <SolidColorBrush x:Key="CViewTitleBarLine" Color="#30353E" />
       <LinearGradientBrush x:Key="CViewSidebarSheen" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#0AFFFFFF" Offset="0" />
         <GradientStop Color="#00FFFFFF" Offset="0.26" />
       </LinearGradientBrush>
+      <!-- 环境光晕:内容区右上角一抹品牌色(原型 body 的径向渐变) -->
       <RadialGradientBrush x:Key="CViewAmbientTopRight" RadiusX="0.55" RadiusY="0.55">
-        <GradientStop Color="#12FFC46B" Offset="0" />
-        <GradientStop Color="#00FFC46B" Offset="1" />
+        <GradientStop Color="#402F2126" Offset="0" />
+        <GradientStop Color="#002F2126" Offset="1" />
       </RadialGradientBrush>
       <RadialGradientBrush x:Key="CViewAmbientBottomLeft" RadiusX="0.6" RadiusY="0.6">
-        <GradientStop Color="#0B5ED9FF" Offset="0" />
-        <GradientStop Color="#005ED9FF" Offset="1" />
+        <GradientStop Color="#002F2126" Offset="0" />
+        <GradientStop Color="#002F2126" Offset="1" />
       </RadialGradientBrush>
 
-      <!-- 行交互:悬停 / 选中(accent 渐变 + inset accent 描边) -->
-      <SolidColorBrush x:Key="CViewRowHover" Color="#0EFFFFFF" />
-      <LinearGradientBrush x:Key="CViewRowSelectedFill" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#24FFC46B" Offset="0" />
-        <GradientStop Color="#09FFC46B" Offset="1" />
-      </LinearGradientBrush>
-      <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#4DFFC46B" />
-      <SolidColorBrush x:Key="CViewHairline" Color="#11FFFFFF" />
+      <!-- 行交互:悬停(变量 hover)、当前行(accent-soft)、行分隔线(trackline) -->
+      <SolidColorBrush x:Key="CViewRowHover" Color="#0AFFFFFF" />
+      <SolidColorBrush x:Key="CViewRowSelectedFill" Color="#22E85570" />
+      <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#8D4A58" />
+      <SolidColorBrush x:Key="CViewHairline" Color="#292D35" />
+      <SolidColorBrush x:Key="CViewTrackLine" Color="#252930" />
+      <SolidColorBrush x:Key="CViewNumFill" Color="#777F8C" />
 
       <!-- 海报卡:底部压暗、徽标底、悬停描边 -->
       <LinearGradientBrush x:Key="CViewPosterScrim" StartPoint="0,0" EndPoint="0,1">
@@ -60,77 +62,90 @@
         <GradientStop Color="#BD000000" Offset="1" />
       </LinearGradientBrush>
       <SolidColorBrush x:Key="CViewBadgeFill" Color="#80000000" />
-      <SolidColorBrush x:Key="CViewCardHoverStroke" Color="#66FFFFFF" />
+      <SolidColorBrush x:Key="CViewCardHoverStroke" Color="#6B4750" />
 
-      <!-- 覆盖层/气泡玻璃底(替换原 #E816181C / #14808080) -->
-      <SolidColorBrush x:Key="CViewOverlayFill" Color="#E816181C" />
-      <SolidColorBrush x:Key="CViewGlassFill" Color="#14808080" />
-      <SolidColorBrush x:Key="CViewPanelFill" Color="#78191C23" />
-      <!-- AI 助手用户气泡:琥珀低透明度底 + 描边(对齐 CView userRow 的强调色气泡) -->
-      <SolidColorBrush x:Key="CViewChatUserFill" Color="#2EFFC46B" />
-      <SolidColorBrush x:Key="CViewChatUserStroke" Color="#3DFFC46B" />
+      <!-- 面板 / 覆盖层 / 快速入口卡 / 封面占位(变量 panel、overlay、quickbg、quickline、coverbg、coverfg) -->
+      <SolidColorBrush x:Key="CViewPanelFill" Color="#17191E" />
+      <SolidColorBrush x:Key="CViewOverlayFill" Color="#1A1E23" />
+      <SolidColorBrush x:Key="CViewQuickFill" Color="#181B20" />
+      <SolidColorBrush x:Key="CViewQuickStroke" Color="#262B33" />
+      <SolidColorBrush x:Key="CViewCoverFill" Color="#2D343C" />
+      <SolidColorBrush x:Key="CViewCoverGlyph" Color="#AEB7C3" />
 
-      <!-- accent 徽标渐变(#ffd88f→#ffb45e) -->
-      <LinearGradientBrush x:Key="CViewAccentBadgeFill" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FFFFD88F" Offset="0" />
-        <GradientStop Color="#FFFFB45E" Offset="1" />
-      </LinearGradientBrush>
-      <!-- 播放页氛围底:品牌 amber→pink 烘焙进深色底的对角渐变(全屏面板须不透明,否则内容透出) -->
+      <!-- 芯片 / 输入框 / 建议 / 气泡(变量 chipbg、input、sugg、bubble) -->
+      <SolidColorBrush x:Key="CViewChipFill" Color="#08FFFFFF" />
+      <SolidColorBrush x:Key="CViewChipStroke" Color="#353B43" />
+      <SolidColorBrush x:Key="CViewInputFill" Color="#1B1E24" />
+      <SolidColorBrush x:Key="CViewSuggestFill" Color="#22272D" />
+      <SolidColorBrush x:Key="CViewGlassFill" Color="#252A30" />
+      <SolidColorBrush x:Key="CViewChatUserFill" Color="#4A2C33" />
+      <SolidColorBrush x:Key="CViewChatUserStroke" Color="#5C3A43" />
+      <SolidColorBrush x:Key="CViewAiResultFill" Color="#2B2026" />
+      <SolidColorBrush x:Key="CViewAiResultStroke" Color="#46323A" />
+
+      <!-- toast(深色:粉底深字;浅色反过来) -->
+      <SolidColorBrush x:Key="CViewToastFill" Color="#FFD7E0" />
+      <SolidColorBrush x:Key="CViewToastText" Color="#3A1220" />
+
+      <!-- 播放条(变量 playerbg、player-line、bar-track) -->
+      <SolidColorBrush x:Key="CViewPlayerBarFill" Color="#ED171A20" />
+      <SolidColorBrush x:Key="CViewPlayerBarLine" Color="#333841" />
+      <SolidColorBrush x:Key="CViewBarTrack" Color="#41464F" />
+
+      <!-- accent 徽标 / 播放页氛围底 / 品牌全渐变 -->
+      <SolidColorBrush x:Key="CViewAccentBadgeFill" Color="#E85570" />
       <LinearGradientBrush x:Key="CViewPlayerBackdrop" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FF3D3420" Offset="0" />
-        <GradientStop Color="#FF14171E" Offset="0.45" />
+        <GradientStop Color="#FF3A2A30" Offset="0" />
+        <GradientStop Color="#FF101114" Offset="0.45" />
         <GradientStop Color="#FF33202B" Offset="1" />
       </LinearGradientBrush>
-      <!-- 品牌全渐变(amber→coral→pink→violet→cyan) -->
       <LinearGradientBrush x:Key="CViewBrandGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#FFFFC46B" Offset="0" />
-        <GradientStop Color="#FFFF8F7A" Offset="0.25" />
-        <GradientStop Color="#FFFF7AC7" Offset="0.5" />
-        <GradientStop Color="#FFA88CFF" Offset="0.75" />
-        <GradientStop Color="#FF5ED9FF" Offset="1" />
+        <GradientStop Color="#FFE85570" Offset="0" />
+        <GradientStop Color="#FFE8A86B" Offset="0.3" />
+        <GradientStop Color="#FFFF7AC7" Offset="0.6" />
+        <GradientStop Color="#FFA88CFF" Offset="1" />
       </LinearGradientBrush>
     </ResourceDictionary>
 
-    <!-- ============ 浅色 ============ -->
+    <!-- ============ 浅色(品牌珊瑚色加深一档保证白底可读) ============ -->
     <ResourceDictionary x:Key="Light">
-      <!-- 品牌六色:浅色下按 CView 文本渐变惯例压深,保证白底可读 -->
-      <Color x:Key="CViewCoral">#D96C55</Color>
-      <Color x:Key="CViewAmber">#E8A93D</Color>
+      <Color x:Key="CViewCoral">#C92846</Color>
+      <Color x:Key="CViewAmber">#D98A3D</Color>
       <Color x:Key="CViewMint">#1FA06A</Color>
       <Color x:Key="CViewCyan">#0E7C99</Color>
       <Color x:Key="CViewViolet">#6F55D6</Color>
       <Color x:Key="CViewPink">#D63384</Color>
 
-      <SolidColorBrush x:Key="CViewModeGallery" Color="#E8A93D" />
-      <SolidColorBrush x:Key="CViewModeCinema" Color="#6F55D6" />
-      <SolidColorBrush x:Key="CViewModeResource" Color="#D63384" />
-      <SolidColorBrush x:Key="CViewModeTv" Color="#1FA06A" />
+      <SolidColorBrush x:Key="CViewModeGallery" Color="#C92846" />
+      <SolidColorBrush x:Key="CViewModeCinema" Color="#C92846" />
+      <SolidColorBrush x:Key="CViewModeResource" Color="#C92846" />
+      <SolidColorBrush x:Key="CViewModeTv" Color="#C92846" />
+      <SolidColorBrush x:Key="CViewAccentSoft" Color="#14C92846" />
+      <SolidColorBrush x:Key="CViewAccentStroke" Color="#E3B4BE" />
+      <SolidColorBrush x:Key="CViewFocusStroke" Color="#C92846" />
 
-      <!-- 侧栏:白玻璃面板 + 细边(浅色用surface底而非黑面板) -->
-      <LinearGradientBrush x:Key="CViewSidebarFill" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#F2FFFFFF" Offset="0" />
-        <GradientStop Color="#E8EDF0F6" Offset="1" />
-      </LinearGradientBrush>
+      <SolidColorBrush x:Key="CViewSidebarFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="CViewTitleBarFill" Color="#EEF0F5" />
+      <SolidColorBrush x:Key="CViewTitleBarLine" Color="#DCDFE6" />
       <LinearGradientBrush x:Key="CViewSidebarSheen" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#4CFFFFFF" Offset="0" />
         <GradientStop Color="#00FFFFFF" Offset="0.26" />
       </LinearGradientBrush>
       <RadialGradientBrush x:Key="CViewAmbientTopRight" RadiusX="0.55" RadiusY="0.55">
-        <GradientStop Color="#1AFFC46B" Offset="0" />
-        <GradientStop Color="#00FFC46B" Offset="1" />
+        <GradientStop Color="#40F3E2E8" Offset="0" />
+        <GradientStop Color="#00F3E2E8" Offset="1" />
       </RadialGradientBrush>
       <RadialGradientBrush x:Key="CViewAmbientBottomLeft" RadiusX="0.6" RadiusY="0.6">
-        <GradientStop Color="#145ED9FF" Offset="0" />
-        <GradientStop Color="#005ED9FF" Offset="1" />
+        <GradientStop Color="#00F3E2E8" Offset="0" />
+        <GradientStop Color="#00F3E2E8" Offset="1" />
       </RadialGradientBrush>
 
-      <SolidColorBrush x:Key="CViewRowHover" Color="#0F000000" />
-      <LinearGradientBrush x:Key="CViewRowSelectedFill" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#42FFC46B" Offset="0" />
-        <GradientStop Color="#17FFC46B" Offset="1" />
-      </LinearGradientBrush>
-      <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#66E8A93D" />
-      <SolidColorBrush x:Key="CViewHairline" Color="#0D000000" />
+      <SolidColorBrush x:Key="CViewRowHover" Color="#0A000000" />
+      <SolidColorBrush x:Key="CViewRowSelectedFill" Color="#14C92846" />
+      <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#E3B4BE" />
+      <SolidColorBrush x:Key="CViewHairline" Color="#DCDFE6" />
+      <SolidColorBrush x:Key="CViewTrackLine" Color="#E7E9EE" />
+      <SolidColorBrush x:Key="CViewNumFill" Color="#8A93A3" />
 
       <LinearGradientBrush x:Key="CViewPosterScrim" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#00000000" Offset="0" />
@@ -138,30 +153,43 @@
         <GradientStop Color="#BD000000" Offset="1" />
       </LinearGradientBrush>
       <SolidColorBrush x:Key="CViewBadgeFill" Color="#80000000" />
-      <SolidColorBrush x:Key="CViewCardHoverStroke" Color="#88000000" />
+      <SolidColorBrush x:Key="CViewCardHoverStroke" Color="#B58894" />
 
-      <SolidColorBrush x:Key="CViewOverlayFill" Color="#F2FFFFFF" />
-      <SolidColorBrush x:Key="CViewGlassFill" Color="#14616161" />
-      <SolidColorBrush x:Key="CViewPanelFill" Color="#B3FFFFFF" />
-      <SolidColorBrush x:Key="CViewChatUserFill" Color="#2FE8A93D" />
-      <SolidColorBrush x:Key="CViewChatUserStroke" Color="#45E8A93D" />
+      <SolidColorBrush x:Key="CViewPanelFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="CViewOverlayFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="CViewQuickFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="CViewQuickStroke" Color="#DCDFE6" />
+      <SolidColorBrush x:Key="CViewCoverFill" Color="#E7EAF0" />
+      <SolidColorBrush x:Key="CViewCoverGlyph" Color="#6A7280" />
 
-      <LinearGradientBrush x:Key="CViewAccentBadgeFill" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FFFFD88F" Offset="0" />
-        <GradientStop Color="#FFFFB45E" Offset="1" />
-      </LinearGradientBrush>
-      <!-- 播放页氛围底:浅色暖沙→樱粉烘焙渐变(全屏面板不透明,保持白底可读) -->
+      <SolidColorBrush x:Key="CViewChipFill" Color="#0A000000" />
+      <SolidColorBrush x:Key="CViewChipStroke" Color="#DCDFE6" />
+      <SolidColorBrush x:Key="CViewInputFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="CViewSuggestFill" Color="#F5F6FA" />
+      <SolidColorBrush x:Key="CViewGlassFill" Color="#EEF0F4" />
+      <SolidColorBrush x:Key="CViewChatUserFill" Color="#F6DCE2" />
+      <SolidColorBrush x:Key="CViewChatUserStroke" Color="#E9C4CD" />
+      <SolidColorBrush x:Key="CViewAiResultFill" Color="#FDF1F4" />
+      <SolidColorBrush x:Key="CViewAiResultStroke" Color="#ECD2DA" />
+
+      <SolidColorBrush x:Key="CViewToastFill" Color="#3A1220" />
+      <SolidColorBrush x:Key="CViewToastText" Color="#FFD7E0" />
+
+      <SolidColorBrush x:Key="CViewPlayerBarFill" Color="#EEFFFFFF" />
+      <SolidColorBrush x:Key="CViewPlayerBarLine" Color="#DCDFE6" />
+      <SolidColorBrush x:Key="CViewBarTrack" Color="#D9DCE3" />
+
+      <SolidColorBrush x:Key="CViewAccentBadgeFill" Color="#C92846" />
       <LinearGradientBrush x:Key="CViewPlayerBackdrop" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FFF3E2C4" Offset="0" />
-        <GradientStop Color="#FFFCFBFD" Offset="0.45" />
-        <GradientStop Color="#FFFADCEB" Offset="1" />
+        <GradientStop Color="#FFF3E2E8" Offset="0" />
+        <GradientStop Color="#FFF5F6FA" Offset="0.45" />
+        <GradientStop Color="#FFF3E2E8" Offset="1" />
       </LinearGradientBrush>
       <LinearGradientBrush x:Key="CViewBrandGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#FFE8A93D" Offset="0" />
-        <GradientStop Color="#FFD96C55" Offset="0.25" />
-        <GradientStop Color="#FFD63384" Offset="0.5" />
-        <GradientStop Color="#FF6F55D6" Offset="0.75" />
-        <GradientStop Color="#FF0E7C99" Offset="1" />
+        <GradientStop Color="#FFC92846" Offset="0" />
+        <GradientStop Color="#FFD98A3D" Offset="0.3" />
+        <GradientStop Color="#FFD63384" Offset="0.6" />
+        <GradientStop Color="#FF6F55D6" Offset="1" />
       </LinearGradientBrush>
     </ResourceDictionary>
 

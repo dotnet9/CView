@@ -1,0 +1,154 @@
+using CView.Infrastructure.Music;
+using CView.Modules.Music.ViewModels.Contracts;
+using CView.Modules.Music.ViewModels.Rows.Cards;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
+namespace CView.Modules.Music.ViewModels.Rows;
+
+/// <summary>
+/// 曲目行(首页最近在听/本地曲库/收藏/最近播放/各详情页共用)。
+/// 行自己不认识数据库与播放中心:播放与收藏经构造注入的回调交给拥有它的列表,
+/// 「⋯」菜单动作经 <see cref="IMusicTrackRowActions" />(首页的行不传,菜单里就没有库动作)。
+/// </summary>
+public sealed partial class MusicTrackRowViewModel : ObservableObject
+{
+    /// <summary>扫描器给无标签文件补的专辑占位;副行/专辑列遇到它按「无专辑」处理。</summary>
+    public const string UnknownAlbum = "未知专辑";
+
+    private readonly Action<MusicTrackRowViewModel> _play;
+    private readonly Action<MusicTrackRowViewModel, bool>? _toggleFavorite;
+    private readonly IMusicTrackRowActions? _actions;
+
+    public MusicTrackRowViewModel(MusicTrack track, Action<MusicTrackRowViewModel> play,
+        Action<MusicTrackRowViewModel, bool>? toggleFavorite = null, IMusicTrackRowActions? actions = null)
+    {
+        Track = track;
+        _play = play;
+        _toggleFavorite = toggleFavorite;
+        _actions = actions;
+    }
+
+    public MusicTrack Track { get; set; }
+
+    public string Title => Track.Title;
+
+    public string Artist => Track.Artist;
+
+    /// <summary>专辑列文本(占位专辑留空)。</summary>
+    public string AlbumText => Track.Album == UnknownAlbum ? string.Empty : Track.Album;
+
+    /// <summary>副行「歌手 · 专辑」(原型 .track-sub;专辑缺失只显歌手)。</summary>
+    public string Subline => AlbumText.Length > 0 ? $"{Artist} · {AlbumText}" : Artist;
+
+    public string Duration => FormatDuration(Track.DurationMs);
+
+    public bool IsFavorite => Track.Favorite;
+
+    public string FavoriteGlyph => IsFavorite ? "♥" : "♡";
+
+    /// <summary>上次播放相对时间(最近播放页副行;未播过为空,M103)。</summary>
+    public string LastPlayedText => FormatLastPlayed(Track.LastPlayedAt);
+
+    /// <summary>内嵌封面缓存路径(QQ 音乐式行内缩略图;缺失回落 ♪ 占位)。</summary>
+    public string? CoverPath => string.IsNullOrWhiteSpace(Track.CoverPath) ? null : Track.CoverPath;
+
+    /// <summary>行首两位序号(原型 .track .num「01」;拥有它的列表装行时赋值)。</summary>
+    [ObservableProperty]
+    public partial string Number { get; set; } = string.Empty;
+
+    /// <summary>列表内位次(0 起;整行播放据此定位)。</summary>
+    [ObservableProperty]
+    public partial int Index { get; set; } = -1;
+
+    /// <summary>正在播放的行(标题落品牌色,封面压 ♫ 徽标)。</summary>
+    [ObservableProperty]
+    public partial bool IsCurrent { get; set; }
+
+    /// <summary>这一行带不带「⋯」菜单动作(首页的行不带)。</summary>
+    public bool HasActions => _actions is not null;
+
+    /// <summary>当前在歌单详情里:菜单多出「移出歌单 / 上移 / 下移」。</summary>
+    public bool CanEditPlaylist => _actions?.CanEditPlaylist == true;
+
+    /// <summary>「添加到歌单」子菜单的可选歌单。</summary>
+    public IReadOnlyList<PlaylistCardViewModel> PlaylistChoices => _actions?.Playlists ?? [];
+
+    [RelayCommand]
+    private void Play() => _play(this);
+
+    /// <summary>行内收藏切换(QQ 音乐式;拥有它的列表负责落库并回写展示态)。</summary>
+    [RelayCommand]
+    private void ToggleFavorite()
+    {
+        _toggleFavorite?.Invoke(this, !IsFavorite);
+        RefreshFavorite();
+    }
+
+    [RelayCommand]
+    private void QueueNext() => _actions?.QueueNext(this);
+
+    [RelayCommand]
+    private void ViewAlbum() => _actions?.ViewAlbum(this);
+
+    [RelayCommand]
+    private void ViewArtist() => _actions?.ViewArtist(this);
+
+    [RelayCommand]
+    private Task AddToPlaylist(PlaylistCardViewModel? playlist) =>
+        playlist is null ? Task.CompletedTask : _actions?.AddToPlaylistAsync(this, playlist.Id) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task RemoveFromPlaylist() => _actions?.RemoveFromPlaylistAsync(this) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task MoveUp() => _actions?.MoveInPlaylistAsync(this, -1) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task MoveDown() => _actions?.MoveInPlaylistAsync(this, 1) ?? Task.CompletedTask;
+
+    /// <summary>菜单「＋ 新歌单」(参数是歌单名)。</summary>
+    [RelayCommand]
+    private Task CreatePlaylistAndAdd(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? Task.CompletedTask : _actions?.CreatePlaylistAndAddAsync(this, name.Trim()) ?? Task.CompletedTask;
+
+    /// <summary>曲目对象被替换(收藏态回写)后刷新派生展示。</summary>
+    public void RefreshFavorite()
+    {
+        OnPropertyChanged(nameof(IsFavorite));
+        OnPropertyChanged(nameof(FavoriteGlyph));
+    }
+
+    /// <summary>unix 秒 → 今天/昨天/N 天前 相对描述(双语经资源;测试态返回键名前缀,纯逻辑可测)。</summary>
+    public static string FormatLastPlayed(long unixSeconds, DateTime? now = null)
+    {
+        if (unixSeconds <= 0)
+        {
+            return string.Empty;
+        }
+
+        var played = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
+        var today = (now ?? DateTime.Now).Date;
+        var days = (today - played.Date).Days;
+        var clock = played.ToString("HH:mm");
+        return days switch
+        {
+            0 => Tr.F(Lang.Summary.LastToday, clock),
+            1 => Tr.F(Lang.Summary.LastYesterday, clock),
+            _ => Tr.F(Lang.Summary.LastDays, days, clock),
+        };
+    }
+
+    public static string FormatDuration(long ms)
+    {
+        if (ms <= 0)
+        {
+            return "--:--";
+        }
+
+        var total = (int)TimeSpan.FromMilliseconds(ms).TotalSeconds;
+        return $"{total / 60:D2}:{total % 60:D2}";
+    }
+}

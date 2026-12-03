@@ -1,7 +1,9 @@
-using Avalonia;
 using Avalonia.Controls;
+using Avalonia;
 using CView.Modules.Gallery.ViewModels;
 using CView.Modules.Gallery.Views;
+using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.ViewModels.Shell;
 using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.Views;
 using CView.Modules.Video.ViewModels;

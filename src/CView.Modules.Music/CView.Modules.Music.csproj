@@ -14,6 +14,8 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="CodeWF.Avalonia.Lang" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- 音乐模块组合根(MusicModuleServices):每个打开的音乐库建一棵对象图 -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="TKCode.Arc" />
     <PackageReference Include="TKCode.Arc.Icons.Lucide" />
   </ItemGroup>

@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
+             xmlns:radio="using:CView.Modules.Music.ViewModels.Radio"
+             x:Class="CView.Modules.Music.Views.Pages.MusicRadioPage"
+             x:DataType="radio:MusicRadioViewModel">
+
+  <!-- 在线电台(原型 #radioView):站名过滤条 + 来源芯片 + 站点卡两列 + 「我的电台源」 -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="0,12,0,24">
+      <TextBlock Classes="eyebrow" Text="RADIO DISCOVERY" />
+      <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Category.Radio}" />
+      <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Radio.Intro}" TextWrapping="Wrap" />
+
+      <!-- 过滤条(.radio-toolbar):逐字过滤站名/分组 -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" MaxWidth="650" Margin="0,25,0,4">
+        <Border CornerRadius="11" Background="{DynamicResource CViewInputFill}" BorderBrush="{DynamicResource CViewHairline}"
+                BorderThickness="1" Padding="13,0">
+          <arc:Input Text="{Binding StationFilter, Mode=TwoWay}" BorderThickness="0" Background="Transparent"
+                     MinHeight="40" VerticalContentAlignment="Center"
+                     PlaceholderText="{codewf:I18n Localization.CView_Music.Radio.SearchPlaceholder}" />
+        </Border>
+        <arc:Button Grid.Column="1" Classes="primarybtn" Content="{codewf:I18n Localization.CView_Music.Radio.Search}"
+                    Command="{Binding SearchStationsCommand}" />
+      </Grid>
+
+      <!-- 来源芯片 + 分组芯片 -->
+      <ItemsControl Margin="0,12,0,4" ItemsSource="{Binding SourceChips}" ItemTemplate="{DynamicResource ChipTemplate}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+      <ItemsControl IsVisible="{Binding HasGroupChips}" Margin="0,6,0,0" ItemsSource="{Binding GroupChips}"
+                    ItemTemplate="{DynamicResource ChipTemplate}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+
+      <!-- 站点卡两列(.radio-grid):点卡即播 -->
+      <ItemsControl Margin="0,20,0,0" ItemsSource="{Binding Stations}" ItemTemplate="{DynamicResource StationCardTemplate}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="2" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+
+      <!-- 我的电台源 -->
+      <Grid Classes="sectionhead" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="sectiontitle" Text="{codewf:I18n Localization.CView_Music.Radio.MySources}" />
+        <TextBlock Grid.Column="1" Classes="muted" FontSize="10" VerticalAlignment="Bottom"
+                   Text="{Binding RadioTitle}" />
+      </Grid>
+      <ItemsControl ItemsSource="{Binding Sources.StationRows}" ItemTemplate="{DynamicResource SourceRowTemplate}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

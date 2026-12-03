@@ -1,9 +1,11 @@
+using System.IO;
 using Avalonia.Controls;
 using CView.Infrastructure.Messaging;
-using System.IO;
+using CView.Modules.Music.ViewModels.Events;
+using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Shell;
+using CView.Modules.Music.Views.Player;
 using CView.Shell.ViewModels;
-using CView.Modules.Music.ViewModels;
-using CView.Modules.Music.Views;
 using CView.Shell.Views;
 
 namespace CMusic.App.Views;
@@ -14,15 +16,20 @@ namespace CMusic.App.Views;
 /// </summary>
 public partial class ProductShellView : UserControl
 {
-    private ShellViewModel Vm => (ShellViewModel)DataContext!;
+    private MusicAppViewModel Vm => (MusicAppViewModel)DataContext!;
     private DeskLyricsWindow? _deskLyrics;
+
+    // 总线订阅夹:进可视树时挂接、离开时整包解除(总线持委托强引用,只订不退会让壳视图滞留)。
+    private readonly EventBusSubscriptions _bus = new(InProcessEventBus.Instance);
 
     public ProductShellView()
     {
         InitializeComponent();
 
-        // 窗口标题跟播(QQ 音乐任务栏形态):经进程内事件总线订阅,本控件生命周期内一次性挂接。
-        InProcessEventBus.Instance.Subscribe<CView.Infrastructure.Music.NowPlayingChangedEvent>(OnNowPlayingChangedForTitle);
+        // 窗口标题跟播(QQ 音乐任务栏形态):经进程内事件总线订阅播放中心的变化。
+        AttachedToVisualTree += (_, _) =>
+            _bus.Add<NowPlayingChangedEvent>(OnNowPlayingChangedForTitle);
+        DetachedFromVisualTree += (_, _) => _bus.Dispose();
 
         Loaded += async (_, _) =>
         {
@@ -83,7 +90,7 @@ public partial class ProductShellView : UserControl
     private MusicAppViewModel? _vm;
 
     /// <summary>标题跟播:有曲目显示「歌名 - 歌手 · 产品名」,无曲目回落产品名。</summary>
-    private void OnNowPlayingChangedForTitle(CView.Infrastructure.Music.NowPlayingChangedEvent e)
+    private void OnNowPlayingChangedForTitle(NowPlayingChangedEvent e)
     {
         if (TopLevel.GetTopLevel(this) is not Window window)
         {

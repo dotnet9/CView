@@ -1,3 +1,4 @@
+
 using Microsoft.Data.Sqlite;
 
 namespace CView.Infrastructure.Music;
@@ -480,6 +481,19 @@ public sealed class MusicDatabase
         }
     }
 
+    /// <summary>按库内相对路径取一条曲目(没有返回 null;播放条收藏键按路径回查用,免整表扫描)。</summary>
+    public MusicTrack? FindTrack(string filePath)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT * FROM tracks WHERE file_path = $p LIMIT 1";
+            command.Parameters.AddWithValue("$p", filePath);
+            return ReadTracks(command).FirstOrDefault();
+        }
+    }
+
     /// <summary>按关键词搜曲目(标题/艺术家/专辑/流派,大小写不敏感)。</summary>
     public IReadOnlyList<MusicTrack> SearchTracks(string query, int limit = 20)
     {
@@ -586,8 +600,15 @@ public sealed class MusicDatabase
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
+        // last_played 是秒级:同一秒内连播/快切的先后靠播放明细的自增 id 定,没有明细的老数据回落时间戳。
         command.CommandText =
-            "SELECT * FROM tracks WHERE last_played > 0 ORDER BY last_played DESC LIMIT $limit";
+            """
+            SELECT * FROM tracks AS t
+            WHERE t.last_played > 0
+            ORDER BY (SELECT MAX(id) FROM play_history AS h WHERE h.file_path = t.file_path) DESC,
+                     t.last_played DESC
+            LIMIT $limit
+            """;
         command.Parameters.AddWithValue("$limit", limit);
         return ReadTracks(command);
     }
@@ -765,19 +786,25 @@ public sealed class MusicDatabase
 
     public IReadOnlyList<MusicTrack> GetTracksByAlbum(string albumKey)
     {
+        // 归并键 = 专辑艺术家 + 换行 + 专辑名;没有换行的键(只有专辑名的旧键)按专辑名查。
         var separator = albumKey.IndexOf('\n');
-        var albumArtist = albumKey[..separator];
-        var album = albumKey[(separator + 1)..];
+        var albumArtist = separator < 0 ? string.Empty : albumKey[..separator];
+        var album = separator < 0 ? albumKey : albumKey[(separator + 1)..];
         lock (_gate)
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
-            command.CommandText =
-                """
-                SELECT * FROM tracks WHERE album_artist = $aa AND album = $al
-                ORDER BY track_number, title COLLATE NOCASE
-                """;
-            command.Parameters.AddWithValue("$aa", albumArtist);
+            command.CommandText = separator < 0
+                ? "SELECT * FROM tracks WHERE album = $al ORDER BY track_number, title COLLATE NOCASE"
+                : """
+                  SELECT * FROM tracks WHERE album_artist = $aa AND album = $al
+                  ORDER BY track_number, title COLLATE NOCASE
+                  """;
+            if (separator >= 0)
+            {
+                command.Parameters.AddWithValue("$aa", albumArtist);
+            }
+
             command.Parameters.AddWithValue("$al", album);
             return ReadTracks(command);
         }

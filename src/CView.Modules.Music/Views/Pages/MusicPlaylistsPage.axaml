@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:codewf="https://codewf.com"
+             xmlns:views="using:CView.Shell.Views"
+             xmlns:rows="using:CView.Modules.Music.ViewModels.Rows"
+             xmlns:cards="using:CView.Modules.Music.ViewModels.Rows.Cards"
+             xmlns:pages="using:CView.Modules.Music.ViewModels.Pages"
+             xmlns:controls="using:CView.Modules.Music.Views.Controls"
+             x:Class="CView.Modules.Music.Views.Pages.MusicPlaylistsPage"
+             x:DataType="pages:MusicPlaylistViewModel">
+
+  <!-- 我的歌单(原型 #playlistsView):四列歌单卡 + 末格「＋ 新建歌单」;卡悬停播放圆钮直接播,点卡进详情 -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="0,12,0,24">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel>
+          <TextBlock Classes="eyebrow" Text="YOUR PLAYLISTS" />
+          <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Category.Playlists}" />
+          <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Playlists.Intro}" TextWrapping="Wrap" />
+        </StackPanel>
+        <arc:Button Grid.Column="1" Classes="linkbtn" VerticalAlignment="Bottom" Click="OnImportM3U"
+                    Content="{codewf:I18n Localization.CView_Music.View.ImportM3U}" />
+      </Grid>
+
+      <ItemsControl Margin="0,24,0,0" ItemsSource="{Binding Wall}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="4" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.DataTemplates>
+          <DataTemplate DataType="{x:Type cards:PlaylistCardViewModel}">
+            <arc:Button Classes="card" Margin="0,0,15,0"
+                        Command="{ReflectionBinding $parent[ItemsControl].DataContext.Cards.OpenPlaylistCommand}"
+                        CommandParameter="{Binding}">
+              <StackPanel Spacing="0">
+                <Border x:Name="Cover" Classes="plcover" Classes.plcover0="{Binding CoverCoral}"
+                        Classes.plcover1="{Binding CoverPurple}" Classes.plcover2="{Binding CoverBlue}"
+                        Height="{Binding #Cover.Bounds.Width}">
+                  <Panel>
+                    <Image Source="{Binding CoverPath}" Stretch="UniformToFill"
+                           IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Text="{Binding Glyph}" FontSize="38" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <arc:Button Classes="cardplay"
+                                Command="{ReflectionBinding $parent[ItemsControl].DataContext.PlayPlaylistCommand}"
+                                CommandParameter="{Binding}" ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
+                      <lucide:LucideIcon Kind="Play" Size="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </arc:Button>
+                  </Panel>
+                </Border>
+                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0"
+                           TextTrimming="CharacterEllipsis" Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <TextBlock Text="{Binding TrackSummary}" FontSize="10"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              </StackPanel>
+            </arc:Button>
+          </DataTemplate>
+          <DataTemplate DataType="{x:Type pages:PlaylistWallItem+Create}">
+            <controls:MusicCreatePlaylistCard />
+          </DataTemplate>
+        </ItemsControl.DataTemplates>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,370 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+        xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide">
+
+  <!--
+    音乐模块共用样式:类名与数值对照原型 design/CMusic.html(.eyebrow/.page-title/.track/.chip/.tab/.quick/.cover…)。
+    颜色一律走 CView* 画刷资源(随深浅主题切换);字体色走 Arc 令牌。
+  -->
+
+  <!-- 页头三件套:eyebrow(10px 字距 2 品牌色)/ 标题(29px)/ 简介 -->
+  <Style Selector="TextBlock.eyebrow">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="2" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <Style Selector="TextBlock.pagetitle">
+    <Setter Property="FontSize" Value="29" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="-1" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+  </Style>
+  <Style Selector="TextBlock.pageintro">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Margin" Value="0,0,0,0" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="TextBlock.sectiontitle">
+    <Setter Property="FontSize" Value="19" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="-0.3" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+  </Style>
+  <Style Selector="TextBlock.num">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewNumFill}" />
+  </Style>
+  <Style Selector="TextBlock.nowglyph">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+
+  <!-- 区块标题行(.section-head):左标题右链接 -->
+  <Style Selector="Grid.sectionhead">
+    <Setter Property="Margin" Value="0,24,0,13" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="TextBlock.sectionlink">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+
+  <!-- 曲目行(.track):序号 | 封面 | 标题/副行 | 专辑 | 时长 | ⋯ | ▶ -->
+  <Style Selector="Border.tracklist">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewTrackLine}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="Border.trackrow">
+    <Setter Property="CornerRadius" Value="8" />
+    <!-- 透明底:无底色的 Border 不参与命中测试,整行「点行即播」会只在文字上生效 -->
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewTrackLine}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="8,9" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Border.trackrow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
+  </Style>
+  <Style Selector="Border.trackcurrent TextBlock.tracktitle">
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <Style Selector="Border.thumb">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{DynamicResource CViewCoverFill}" />
+  </Style>
+  <!-- 播放中:封面压品牌色 ♫ 徽标(.thumb .eq) -->
+  <Style Selector="Border.nowbadge">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+  </Style>
+
+  <!-- 按钮:主键(.primary)/ 次键(.secondary)/ 文字链接 -->
+  <Style Selector="arc|Button.primarybtn">
+    <Setter Property="Background" Value="{arc:ArcDesignTokenResource Accent}" />
+    <Setter Property="BorderBrush" Value="{arc:ArcDesignTokenResource AccentStrong}" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource AccentForeground}" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Padding" Value="17,11" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="arc|Button.secondarybtn">
+    <Setter Property="Background" Value="{DynamicResource CViewChipFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Padding" Value="17,11" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="arc|Button.linkbtn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="arc|Button.linkbtn:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <Style Selector="arc|Button.rowtool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="arc|Button.rowtool:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <Style Selector="arc|Button.cardplay">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Background" Value="#33CC1A1C" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Margin" Value="0,0,8,8" />
+  </Style>
+
+  <!-- 芯片(.chip):圆角胶囊;当前态品牌色淡底 + 品牌色描边 -->
+  <Style Selector="arc|Button.chip">
+    <Setter Property="Background" Value="{DynamicResource CViewChipFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="arc|Button.chip:pointerover">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewFocusStroke}" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <Style Selector="arc|Button.chipcur">
+    <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewAccentStroke}" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+
+  <!-- Tab(.tab):文字 + 底部 2px 下划线,当前态品牌色 -->
+  <Style Selector="arc|Button.tab">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="2,12" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewNumFill}" />
+  </Style>
+  <Style Selector="arc|Button.tab:pointerover">
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+  </Style>
+  <Style Selector="arc|Button.tabcur">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewModeResource}" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+
+  <!-- 卡片 -->
+  <Style Selector="arc|Button.card">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="arc|Button.quick">
+    <Setter Property="Background" Value="{DynamicResource CViewQuickFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewQuickStroke}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="arc|Button.quick:pointerover">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
+  </Style>
+  <Style Selector="Border.quickicon">
+    <Setter Property="Width" Value="38" />
+    <Setter Property="Height" Value="38" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+  </Style>
+  <Style Selector="Border.quickicon lucide|LucideIcon">
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <Style Selector="Border.panelcard">
+    <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="13" />
+    <Setter Property="Padding" Value="16" />
+  </Style>
+  <Style Selector="Border.statcard TextBlock.statlabel">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="Border.cardcover">
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{DynamicResource CViewCoverFill}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource CViewCoverGlyph}" />
+  </Style>
+  <Style Selector="Border.cardcover:pointerover arc|Button.cardplay">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="arc|Button.stationcard">
+    <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="13" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="arc|Button.stationcard:pointerover">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
+  </Style>
+  <Style Selector="arc|Button.sourcerow">
+    <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="12,14" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="arc|Button.sourcerow:pointerover">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
+  </Style>
+  <Style Selector="arc|Button.sourcesel">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewAccentStroke}" />
+  </Style>
+  <Style Selector="Ellipse.sourcedot">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="Fill" Value="{DynamicResource CViewNumFill}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.sourcedotonline">
+    <Setter Property="Fill" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+
+  <!-- 封面渐变档(歌单三色 / 电台四色,数值同原型) -->
+  <Style Selector="Border.plcover0">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FFE39AAE" Offset="0" />
+        <GradientStop Color="#FF4B2A33" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="TextElement.Foreground" Value="#FFFDEEF1" />
+  </Style>
+  <Style Selector="Border.plcover1">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FF7B6A99" Offset="0" />
+        <GradientStop Color="#FF302A42" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="TextElement.Foreground" Value="#FFF1E8FF" />
+  </Style>
+  <Style Selector="Border.plcover2">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FF6B91A3" Offset="0" />
+        <GradientStop Color="#FF243C4C" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="TextElement.Foreground" Value="#FFE5F5FF" />
+  </Style>
+  <Style Selector="Border.plcover">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.plcover:pointerover arc|Button.cardplay">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.radioart">
+    <Setter Property="Width" Value="54" />
+    <Setter Property="Height" Value="54" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="TextElement.Foreground" Value="White" />
+  </Style>
+  <Style Selector="Border.radioart0">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FFC67E42" Offset="0" />
+        <GradientStop Color="#FF542D22" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="Border.radioart1">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FF80A98C" Offset="0" />
+        <GradientStop Color="#FF203D3B" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="Border.radioart2">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FFE0A44F" Offset="0" />
+        <GradientStop Color="#FF9D3F36" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="Border.radioart3">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FF8B7BC1" Offset="0" />
+        <GradientStop Color="#FF34305D" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+
+  <!-- 空态 / 错误态(.state-block):图标 + 标题 + 提示 + 可选按钮 -->
+  <Style Selector="StackPanel.stateblock">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="44,20" />
+    <Setter Property="TextBlock.TextAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.stateico">
+    <Setter Property="FontSize" Value="40" />
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="TextBlock.statetitle">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+  </Style>
+  <Style Selector="TextBlock.statehint">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+</Styles>
