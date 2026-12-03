@@ -111,6 +111,8 @@ static async Task<int> SnapAllAsync(string outDir)
         new SettingsStore(Path.Combine(dataRoot, "settings.cvideo.json")));
     await videoVm.OpenLibraryAsync(movies);
     SeedTv(videoVm.TV!, photoRoot);
+    // 种子落在开库之后:装载时的自动选中已错过,显式重载一次让 SelectedPlaylist 落首位(否则频道墙永空)。
+    videoVm.TvModule?.ReloadPlaylists();
 
     // 音乐库:生成几首 WAV,开库首扫自动入库。
     var musicRoot = Path.Combine(root, "music");
