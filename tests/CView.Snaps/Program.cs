@@ -508,6 +508,40 @@ static async Task<int> SnapAllAsync(string outDir)
     musicVm.NowPlaying!.IsExpanded = false;
     await SettleAsync();
 
+    // —— M101:今日新功能回归(音乐馆首页/播放条收藏键/设置页音源管理) ——
+    music.Category = "home";
+    await SettleAsync();
+    MusicCheck(music.ShowHome && music.HomeStats.Tracks == 4,
+        $"音乐馆统计卡(显示={music.ShowHome}, tracks={music.HomeStats.Tracks})");
+    var shuffleBtn = FindTabButton(musicWindow, "▶ 随机播放");
+    await Click(musicWindow, shuffleBtn, attempts: 1);
+    MusicCheck(musicVm.NowPlaying!.Queue.Count == 4,
+        $"整库随机播放入队(queue={musicVm.NowPlaying!.Queue.Count})");
+    clippedTotal += await SnapAsync(musicWindow, "cmusic-home-1360x860", outDir, 1360, 860, report);
+
+    // 播放条收藏键(M92):切两次落库又还原,字形随库读回。
+    var barFavBefore = musicVm.NowPlaying.IsCurrentFavorite;
+    musicVm.NowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
+    MusicCheck(musicVm.NowPlaying.IsCurrentFavorite != barFavBefore, "播放条收藏键切换生效");
+    musicVm.NowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
+    MusicCheck(musicVm.NowPlaying.IsCurrentFavorite == barFavBefore, "播放条收藏键还原");
+
+    // 设置页音源管理(M99):不可达地址拉取失败仍入库,删除回落。
+    await musicVm.NavigateToAsync("settings");
+    await SettleAsync();
+    music.ReloadSettingsSources();
+    var srcBefore = music.SettingsSources.Count;
+    var addErr = await music.AddSourceFromSettingsAsync("快照源", "http://127.0.0.1:9/snap.m3u", "m3u");
+    music.ReloadSettingsSources();
+    MusicCheck(addErr.Length == 0 && music.SettingsSources.Count == srcBefore + 1,
+        $"设置页添加音源(err={addErr}, count={music.SettingsSources.Count})");
+    var addedId = music.SettingsSources.Single(s => s.Source.Name == "快照源").Source.Id;
+    await music.RemoveSettingsSourceAsync(addedId);
+    MusicCheck(music.SettingsSources.Count == srcBefore, "设置页删除音源回落");
+    clippedTotal += await SnapAsync(musicWindow, "cmusic-settings-music-1360x860", outDir, 1360, 860, report);
+    await musicVm.NavigateToAsync("music");
+    await SettleAsync();
+
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——
     var galleryFailures = 0;
     musicWindow.Hide();
