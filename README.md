@@ -127,3 +127,5 @@ dotnet build src/CViewer.App -p:CVIEW_IOS=true -f net11.0-ios           # 打包
 
 - [x] M49 相纸·时间轴年卡拼图形态——2×2 满幅拼贴(UniformGrid 样张 UniformToFill)+标题浮层压角,卡片横向流式排布(WrapPanel;注意 Avalonia WrapPanel 无 Spacing 属性,间距由卡片 Margin 承担)
 - [x] M50 包场·海报手动挑选锁定——movies 表 poster_override/artwork_locked 升列;详情页「🖼 换海报/↩ 恢复默认」(FilePicker 本地图片复制进数据目录 posters/,锁定后 TMDB 匹配不再覆写海报/背景,解锁即回落);CinemaMovie.EffectivePoster 统一展示出口(override>TMDB);单测 +5(锁定守卫/往返/解锁回落/兜底),155 用例+Checks+Snaps+三宿主全绿
+
+- [x] M90–M98(2026-12-03 连轴)——原型定稿(design/:珊瑚品牌色/标题栏唯一搜索/AI 两入口/单键三态/浅色稿+三态+完整设置页,jsdom 47 断言)+产品缺陷修复包(标题栏搜索清筛选/收藏键防误触/重拉源入口/向导按产品收敛/浅色 accent 随品牌/硬编码中文 i18n/键生成链修复)+音乐馆首页(统计卡/整库随机播放/快速进入/精选/最近在听)+一级目的地导航+电台源芯片(移动端选源闭环)+播放条/播放页收藏键+播放页「问问 AI」(草稿预填)+AI 音乐工具 10→17 件(歌单三件套/在线连播/play_music 整列连播/队列三工具,工具面 78→85)+键盘控制(空格/媒体键)+曲库目录监听自动重扫+播放页音效(EQ)入口+Snaps tv-click 种子时序根修;单测 269 用例 11 工程全绿,Checks 全过,Snaps 全绿
