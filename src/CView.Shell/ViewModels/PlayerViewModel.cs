@@ -493,9 +493,16 @@ public partial class PlayerViewModel : ObservableObject
 
     private int _eqPreset = -1; // -1 = 关闭
 
+    /// <summary>音效预置变更(M104):宿主(播放中心)订阅持久化,换歌恢复。</summary>
+    public event EventHandler<int>? EqualizerChanged;
+
     /// <summary>循环音效预置:关闭 → 预置 0..N-1 → 关闭。</summary>
     [RelayCommand]
-    private void CycleEq()
+    private void CycleEq() => ApplyEqualizer(_eqPreset + 1 >= new LibVLCSharp.Shared.Equalizer().PresetCount
+        ? -1 : _eqPreset + 1);
+
+    /// <summary>应用音效预置(M104 抽出):越界钳回关闭;供换歌恢复与循环切换共用。</summary>
+    public void ApplyEqualizer(int preset)
     {
         if (_session is not VideoPlayerSession vlc)
         {
@@ -503,18 +510,20 @@ public partial class PlayerViewModel : ObservableObject
         }
 
         var probe = new LibVLCSharp.Shared.Equalizer();
-        var presetCount = probe.PresetCount;
-        _eqPreset = _eqPreset + 1 >= presetCount ? -1 : _eqPreset + 1;
+        _eqPreset = preset >= probe.PresetCount ? -1 : preset;
         if (_eqPreset < 0)
         {
             vlc.Player.UnsetEqualizer();
             EqLabel = Tr.R(Lang.Player.EqOff);
-            return;
+        }
+        else
+        {
+            var eq = new LibVLCSharp.Shared.Equalizer((uint)_eqPreset);
+            vlc.Player.SetEqualizer(eq);
+            EqLabel = Tr.F(Lang.Player.EqFormat, eq.PresetName((uint)_eqPreset));
         }
 
-        var eq = new LibVLCSharp.Shared.Equalizer((uint)_eqPreset);
-        vlc.Player.SetEqualizer(eq);
-        EqLabel = Tr.F(Lang.Player.EqFormat, eq.PresetName((uint)_eqPreset));
+        EqualizerChanged?.Invoke(this, _eqPreset);
     }
 
     // —— 下一集(M44):挂上后片尾出现「下一集」按钮,设置开着时播完自动连播 ——

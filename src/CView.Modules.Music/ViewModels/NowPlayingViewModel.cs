@@ -99,6 +99,7 @@ public partial class NowPlayingViewModel : ObservableObject
     private int _consecutiveFailures;
     private bool _advancing;
     private int _coverRequest;
+    private int _eqPreset = -1; // 音效预置(M104;随设置持久化,换歌恢复)
     private static readonly HttpClient CoverHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
 
     public NowPlayingViewModel(Func<VideoPlayerSession> playerFactory, SettingsStore settings,
@@ -823,8 +824,25 @@ public partial class NowPlayingViewModel : ObservableObject
         Session = player;
         EnsureTicker();
         HookDeskLyrics(player);
+        HookEqualizer(player); // 音效预置持久化(M104)
         UpdateDeskLyrics();
         player.RefreshFromPlayer();
+    }
+
+    /// <summary>音效预置持久化(M104):换歌恢复保存档;用户循环切换时写档。</summary>
+    private void HookEqualizer(PlayerViewModel player)
+    {
+        player.EqualizerChanged += OnEqualizerChanged;
+        if (player.ShowEq && _eqPreset >= 0)
+        {
+            player.ApplyEqualizer(_eqPreset); // 恢复上次档(libvlc 会话才有 EQ)
+        }
+    }
+
+    private void OnEqualizerChanged(object? sender, int preset)
+    {
+        _eqPreset = preset;
+        SaveSettings();
     }
 
     private void StopCurrent()
@@ -888,6 +906,7 @@ public partial class NowPlayingViewModel : ObservableObject
                 MusicPlayMode = ModeKey(Mode),
                 DeskLyricsEnabled = ShowDeskLyrics,
                 DeskLyricsFontSize = DeskLyricsFontSize,
+                EqualizerPreset = _eqPreset,
             });
         }
         catch (Exception)
