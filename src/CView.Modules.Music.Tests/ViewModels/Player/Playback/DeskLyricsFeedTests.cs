@@ -1,7 +1,7 @@
-using Avalonia.Threading;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Player.Playback;
 using CView.Shell.ViewModels;
+using Avalonia.Threading;
 using Xunit;
 
 namespace CView.Modules.Music.Tests.ViewModels.Player.Playback;
@@ -13,6 +13,9 @@ public sealed class DeskLyricsFeedTests
 
     private static PlayerViewModel NewPlayer(FakePlaybackSession session, string? lyrics) =>
         new(session, "歌", new Uri("http://test/song.mp3"), isLive: false) { ExternalLyricsText = lyrics };
+
+    /// <summary>用例体整体跑在界面线程上:歌词行是投递到调度器装载的,泵队列必须在调度器的归属线程上。</summary>
+    private static void OnUiThread(Action body) => TestUiThread.Run(body);
 
     /// <summary>把会话拨到指定位置并回填:歌词行是投递到界面线程装载的,装完再回填一次当前行才定得下来。</summary>
     private static void SeekTo(PlayerViewModel player, FakePlaybackSession session, long timeMs)
@@ -26,7 +29,7 @@ public sealed class DeskLyricsFeedTests
     }
 
     [Fact]
-    public void FollowsTheCurrentLyricLine()
+    public void FollowsTheCurrentLyricLine() => OnUiThread(() =>
     {
         var session = new FakePlaybackSession(lengthMs: 60_000);
         var player = NewPlayer(session, Lyrics);
@@ -37,10 +40,10 @@ public sealed class DeskLyricsFeedTests
 
         Assert.Equal("第二行", feed.Line);
         Assert.Equal("第三行", feed.NextLine);
-    }
+    });
 
     [Fact]
-    public void LastLine_HasNoNextLine()
+    public void LastLine_HasNoNextLine() => OnUiThread(() =>
     {
         var session = new FakePlaybackSession(lengthMs: 60_000);
         var player = NewPlayer(session, Lyrics);
@@ -51,10 +54,10 @@ public sealed class DeskLyricsFeedTests
 
         Assert.Equal("第三行", feed.Line);
         Assert.Equal(string.Empty, feed.NextLine);
-    }
+    });
 
     [Fact]
-    public void NoLyrics_KeepsBothLinesEmpty()
+    public void NoLyrics_KeepsBothLinesEmpty() => OnUiThread(() =>
     {
         var session = new FakePlaybackSession(lengthMs: 60_000);
         var player = NewPlayer(session, lyrics: null);
@@ -65,10 +68,10 @@ public sealed class DeskLyricsFeedTests
 
         Assert.Equal(string.Empty, feed.Line);
         Assert.Equal(string.Empty, feed.NextLine);
-    }
+    });
 
     [Fact]
-    public void Detach_ClearsBothLines()
+    public void Detach_ClearsBothLines() => OnUiThread(() =>
     {
         var session = new FakePlaybackSession(lengthMs: 60_000);
         var player = NewPlayer(session, Lyrics);
@@ -80,10 +83,10 @@ public sealed class DeskLyricsFeedTests
 
         Assert.Equal(string.Empty, feed.Line);
         Assert.Equal(string.Empty, feed.NextLine);
-    }
+    });
 
     [Fact]
-    public void Reattach_FollowsTheNewSession_AndStopsListeningToTheOldOne()
+    public void Reattach_FollowsTheNewSession_AndStopsListeningToTheOldOne() => OnUiThread(() =>
     {
         var first = new FakePlaybackSession(lengthMs: 60_000);
         var firstPlayer = NewPlayer(first, Lyrics);
@@ -101,10 +104,10 @@ public sealed class DeskLyricsFeedTests
         SeekTo(firstPlayer, first, 10_000); // 旧会话再推进,不该再影响桌面歌词
 
         Assert.Equal("新歌行二", feed.Line);
-    }
+    });
 
     [Fact]
-    public void AttachSameSessionAgain_IsHarmless()
+    public void AttachSameSessionAgain_IsHarmless() => OnUiThread(() =>
     {
         var session = new FakePlaybackSession(lengthMs: 60_000);
         var player = NewPlayer(session, Lyrics);
@@ -116,5 +119,5 @@ public sealed class DeskLyricsFeedTests
 
         Assert.Equal("第一行", feed.Line);
         Assert.Equal("第二行", feed.NextLine);
-    }
+    });
 }
