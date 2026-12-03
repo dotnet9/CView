@@ -102,7 +102,7 @@ public sealed class MusicViewModelTests : IDisposable
 
         _lib.Module.OpenSource(_lib.Database.GetSources().First(s => s.Name == "源B").Id);
         Assert.Equal(MusicPageState.Radio, _lib.Page.Category);
-        Assert.Equal("源B", _lib.Radio.SelectedSource?.Source.Name);
+        Assert.Equal("源B", _lib.Radio.Scope.SelectedSource?.Source.Name);
         Assert.Single(_lib.Radio.Stations);
     }
 

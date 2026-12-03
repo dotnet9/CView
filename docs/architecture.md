@@ -35,10 +35,10 @@
 模块内部再按 DDD 四层分目录,命名空间跟目录走,一类型一文件:
 
 ```
-Domain/          子域端口 + 值对象 + 领域事件 + 领域服务(ITrackLibrary / IPlaylistRepository / IStationDirectory / 在线搜歌 IOnlineSongSearch 与值对象 OnlineSong / 音源词汇 MusicSourceKinds 与失败契约 MusicSourceException / 播放顺序 PlaySequence / 播放设置 IPlaybackSettingsStore …,纯 C#)
+Domain/          子域端口 + 值对象 + 领域事件 + 领域服务(ITrackLibrary / IPlaylistRepository / IStationDirectory / 站点墙取数 StationWall / 在线搜歌 IOnlineSongSearch 与值对象 OnlineSong / 音源词汇 MusicSourceKinds 与失败契约 MusicSourceException / 播放顺序 PlaySequence / 播放设置 IPlaybackSettingsStore …,纯 C#)
 Application/     用例(收藏用例、搜歌用例 MusicSearch:本地命中 + 范围内各源并发检索,单源超时按失败计),只依赖 Domain
 Infrastructure/  端口的适配器(SQLite 持久化 / TagLib 重扫 / HTTP 探测 / 音源 Provider 与配置 MusicSourceConfig / 搜歌源检索 OnlineSongSearch),只依赖 Domain
-ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根;外壳只做编排,派生状态单成类(面包屑 / 播放页占位 = ShellContentState);播放中心只编排,会话宿主 / 打开条目 / 封面 / 桌面歌词 / 当前曲目收藏各自成类;搜歌页只管状态与编排,来源芯片 / 历史芯片 / 推荐歌手芯片 / 结果行装配 / AI 点歌数据面各自成类
+ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片 + 事件 + 契约 + 组合根;外壳只做编排,派生状态单成类(面包屑 / 播放页占位 = ShellContentState);播放中心只编排,会话宿主 / 打开条目 / 封面 / 桌面歌词 / 当前曲目收藏各自成类;搜歌页只管状态与编排,来源芯片 / 历史芯片 / 推荐歌手芯片 / 结果行装配 / AI 点歌数据面各自成类;电台页同理,浏览范围(选源 + 分组过滤,连同两行芯片)= RadioScope
 ```
 
 - 依赖只朝一个方向:ViewModels → Application → Domain;Infrastructure 实现领域的端口。库曲目 → 队列条目这类映射属于展示层(`MusicQueueItems`),领域值对象不返回展示层类型

@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.UiTests.Support;
@@ -26,25 +25,25 @@ public sealed class SearchPageUiTests : MusicUiTests
 
         Assert.Equal(
             [Tr.R(Lang.Sidebar.AllStations), Tr.R(Lang.Category.LocalLibrary), source.Name],
-            Row(ui, search.SelectSearchScopeCommand).Select(HeadlessUi.TextOf));
-        Assert.True(IsCurrent(Row(ui, search.SelectSearchScopeCommand, Tr.R(Lang.Sidebar.AllStations))));
+            HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand).Select(HeadlessUi.TextOf));
+        Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand, Tr.R(Lang.Sidebar.AllStations))));
 
-        await HeadlessUi.ClickAsync(ui.Window, Row(ui, search.SelectSearchScopeCommand, Tr.R(Lang.Category.LocalLibrary)));
+        await HeadlessUi.ClickAsync(ui.Window, HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand, Tr.R(Lang.Category.LocalLibrary)));
         await HeadlessUi.WaitUntilAsync(() => !search.ShowSearchLoading && search.SearchResults.Count == 0);
 
         Assert.Equal("local", search.Sources.Scope);
         Assert.True(search.ShowSearchEmpty); // 本地曲库里没有「周杰伦」
-        Assert.True(IsCurrent(Row(ui, search.SelectSearchScopeCommand, Tr.R(Lang.Category.LocalLibrary))));
-        Assert.False(IsCurrent(Row(ui, search.SelectSearchScopeCommand, Tr.R(Lang.Sidebar.AllStations))));
+        Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand, Tr.R(Lang.Category.LocalLibrary))));
+        Assert.False(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand, Tr.R(Lang.Sidebar.AllStations))));
 
-        await HeadlessUi.ClickAsync(ui.Window, Row(ui, search.SelectSearchScopeCommand, source.Name));
+        await HeadlessUi.ClickAsync(ui.Window, HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand, source.Name));
         await HeadlessUi.WaitUntilAsync(() => search.HasSearchResults);
 
         Assert.Equal(source.Id.ToString(), search.Sources.Scope);
         Assert.Equal(2, search.SearchResults.Count); // 假源回的两首
-        Assert.True(IsCurrent(Row(ui, search.SelectSearchScopeCommand, source.Name)));
+        Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand, source.Name)));
 
-        await HeadlessUi.ClickAsync(ui.Window, Row(ui, search.SelectSearchScopeCommand, Tr.R(Lang.Sidebar.AllStations)));
+        await HeadlessUi.ClickAsync(ui.Window, HeadlessUi.ChipRow(ui.Window, search.SelectSearchScopeCommand, Tr.R(Lang.Sidebar.AllStations)));
         await HeadlessUi.WaitUntilAsync(() => search.Sources.Scope is null && !search.ShowSearchLoading);
 
         Assert.Null(search.Sources.Scope);
@@ -66,9 +65,9 @@ public sealed class SearchPageUiTests : MusicUiTests
         Assert.Equal("没有这首歌", search.SearchQuery);
         Assert.Equal("没有这首歌", ui.SearchBox.Text);
         Assert.True(search.ShowSearchEmpty);
-        Assert.Equal("歌", Assert.Single(Row(ui, search.SearchHistoryChipCommand).Select(HeadlessUi.TextOf)));
+        Assert.Equal("歌", Assert.Single(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand).Select(HeadlessUi.TextOf)));
 
-        await HeadlessUi.ClickAsync(ui.Window, Row(ui, search.SearchHistoryChipCommand, "歌"));
+        await HeadlessUi.ClickAsync(ui.Window, HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand, "歌"));
         await HeadlessUi.WaitUntilAsync(() => search.SearchQuery == "歌" && !search.ShowSearchLoading);
 
         Assert.Equal(3, search.SearchResults.Count); // 点历史词 = 按该词重搜
@@ -78,7 +77,7 @@ public sealed class SearchPageUiTests : MusicUiTests
 
         Assert.False(search.History.HasItems);
         Assert.Empty(ui.Library.Service<ISearchHistory>().Recent());
-        Assert.Empty(Row(ui, search.SearchHistoryChipCommand)); // 历史行连同清空键一起收起
+        Assert.Empty(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand)); // 历史行连同清空键一起收起
         Assert.Empty(ClearHistoryButton(ui));
         Assert.Equal(3, search.SearchResults.Count); // 清历史不动当前结果
     });
@@ -94,28 +93,17 @@ public sealed class SearchPageUiTests : MusicUiTests
         var search = ui.Module.Search;
         Assert.Equal(
             RecommendArtistChips.Artists,
-            Row(ui, search.ApplyRecommendCommand).Select(HeadlessUi.TextOf).ToList());
-        Assert.True(IsCurrent(Row(ui, search.ApplyRecommendCommand, "周杰伦"))); // 开屏默认搜的歌手高亮
+            HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand).Select(HeadlessUi.TextOf).ToList());
+        Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "周杰伦"))); // 开屏默认搜的歌手高亮
 
-        await HeadlessUi.ClickAsync(ui.Window, Row(ui, search.ApplyRecommendCommand, "林俊杰"));
+        await HeadlessUi.ClickAsync(ui.Window, HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "林俊杰"));
         await HeadlessUi.WaitUntilAsync(() => search.SearchQuery == "林俊杰" && !search.ShowSearchLoading);
         await HeadlessUi.SettleAsync(30);
 
         Assert.Equal("林俊杰", ui.SearchBox.Text);
-        Assert.True(IsCurrent(Row(ui, search.ApplyRecommendCommand, "林俊杰")));
-        Assert.False(IsCurrent(Row(ui, search.ApplyRecommendCommand, "周杰伦")));
+        Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "林俊杰")));
+        Assert.False(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "周杰伦")));
     });
-
-    /// <summary>某一行芯片(按行自己的点击命令认:来源行 / 历史行 / 推荐行)。</summary>
-    private static List<ArcButton> Row(MusicUiWindow ui, ICommand rowCommand) =>
-        HeadlessUi.Visible<ArcButton>(ui.Window)
-            .Where(b => b.Classes.Contains("chip") && ReferenceEquals(b.Command, rowCommand))
-            .ToList();
-
-    private static ArcButton Row(MusicUiWindow ui, ICommand rowCommand, string text) =>
-        Row(ui, rowCommand).Single(b => HeadlessUi.TextOf(b) == text);
-
-    private static bool IsCurrent(ArcButton chip) => chip.Classes.Contains("chipcur");
 
     private static List<ArcButton> ClearHistoryButton(MusicUiWindow ui) =>
         HeadlessUi.Visible<ArcButton>(ui.Window)

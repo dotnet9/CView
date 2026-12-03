@@ -24,9 +24,9 @@ public sealed class MusicRadioViewModelTests : IDisposable
 
         Assert.True(_lib.Page.ShowRadio);
         Assert.Equal(3, _lib.Radio.Stations.Count); // 未选源:全部站点
-        Assert.Equal(["all", "1", "2"], _lib.Radio.SourceChips.Select(c => c.Key).ToList());
-        Assert.True(_lib.Radio.SourceChips.Single(c => c.Key == "all").IsCurrent);
-        Assert.False(_lib.Radio.HasGroupChips);
+        Assert.Equal(["all", "1", "2"], _lib.Radio.Scope.SourceChips.Chips.Select(c => c.Key).ToList());
+        Assert.True(_lib.Radio.Scope.SourceChips.Chips.Single(c => c.Key == "all").IsCurrent);
+        Assert.False(_lib.Radio.Scope.GroupChips.HasChips);
     }
 
     [Fact]
@@ -38,12 +38,12 @@ public sealed class MusicRadioViewModelTests : IDisposable
 
         _lib.Radio.SelectSourceRowCommand.Execute(rowA);
 
-        Assert.Equal("源A", _lib.Radio.SelectedSource?.Source.Name);
+        Assert.Equal("源A", _lib.Radio.Scope.SelectedSource?.Source.Name);
         Assert.Equal(2, _lib.Radio.Stations.Count); // 只剩源A的站点
         Assert.All(_lib.Radio.Stations, s => Assert.Equal("源A", s.SourceName));
         Assert.True(rowA.IsSelected);
         Assert.False(rowB.IsSelected);
-        Assert.Equal("源A", _lib.Radio.RadioTitle);
+        Assert.Equal("源A", _lib.Radio.Scope.Title);
     }
 
     [Fact]
@@ -54,15 +54,15 @@ public sealed class MusicRadioViewModelTests : IDisposable
 
         _lib.Radio.SelectSourceChipCommand.Execute(rowA.Source.Id.ToString());
 
-        Assert.Equal("源A", _lib.Radio.SelectedSource?.Source.Name);
-        Assert.True(_lib.Radio.SourceChips.Single(c => c.Name == "源A").IsCurrent);
-        Assert.False(_lib.Radio.SourceChips.Single(c => c.Key == "all").IsCurrent);
+        Assert.Equal("源A", _lib.Radio.Scope.SelectedSource?.Source.Name);
+        Assert.True(_lib.Radio.Scope.SourceChips.Chips.Single(c => c.Name == "源A").IsCurrent);
+        Assert.False(_lib.Radio.Scope.SourceChips.Chips.Single(c => c.Key == "all").IsCurrent);
 
         _lib.Radio.SelectSourceChipCommand.Execute("all");
         await Polling.WaitUntilAsync(() => _lib.Radio.Stations.Count == 3, 1000);
 
-        Assert.Null(_lib.Radio.SelectedSource);
-        Assert.True(_lib.Radio.SourceChips.Single(c => c.Key == "all").IsCurrent);
+        Assert.Null(_lib.Radio.Scope.SelectedSource);
+        Assert.True(_lib.Radio.Scope.SourceChips.Chips.Single(c => c.Key == "all").IsCurrent);
         Assert.Equal(3, _lib.Radio.Stations.Count);
     }
 
@@ -77,7 +77,7 @@ public sealed class MusicRadioViewModelTests : IDisposable
         _lib.Radio.SelectSourceRowCommand.Execute(row);
 
         Assert.Equal(MusicPageState.Search, _lib.Page.Category);
-        Assert.Null(_lib.Radio.SelectedSource);
+        Assert.Null(_lib.Radio.Scope.SelectedSource);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class MusicRadioViewModelTests : IDisposable
 
         _lib.SourceList.Remove(rowB.Source.Id);
 
-        Assert.Null(_lib.Radio.SelectedSource);
+        Assert.Null(_lib.Radio.Scope.SelectedSource);
         Assert.Equal(2, _lib.Radio.Stations.Count); // 回落全部(源A两条)
         Assert.Single(_lib.Database.GetSources());
     }
@@ -130,15 +130,5 @@ public sealed class MusicRadioViewModelTests : IDisposable
 
         _lib.Radio.StationFilter = string.Empty;
         Assert.Equal(3, _lib.Radio.Stations.Count);
-    }
-
-    [Fact]
-    public void NormalizeGroupKey_TakesFirstSegmentOfCompoundTags()
-    {
-        // iptv-org 组名是分号串:过滤与芯片都按首段归一化。
-        Assert.Equal("Entertainment", MusicRadioViewModel.NormalizeGroupKey("Entertainment;Music"));
-        Assert.Equal("Music", MusicRadioViewModel.NormalizeGroupKey("Music"));
-        Assert.Equal("未分组", MusicRadioViewModel.NormalizeGroupKey(null));
-        Assert.Equal("未分组", MusicRadioViewModel.NormalizeGroupKey(" ; ;"));
     }
 }

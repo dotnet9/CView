@@ -154,7 +154,7 @@ public static class MusicScenario
 
         Check(music.Category == MusicPageState.Library, $"点本地音乐复位视图(category={music.Category})");
         Check(music.Library.Tracks.Rows.Count > 0,
-            $"点本地音乐曲库在列(tracks={music.Library.Tracks.Rows.Count}, selected={music.Radio.SelectedSource?.Source.Name ?? "null"})");
+            $"点本地音乐曲库在列(tracks={music.Library.Tracks.Rows.Count}, selected={music.Radio.Scope.SelectedSource?.Source.Name ?? "null"})");
 
         // —— 关键页面快照:电台 / 专辑详情 / 播放页 / 音乐馆 / 设置页 ——
         music.Category = MusicPageState.Radio;

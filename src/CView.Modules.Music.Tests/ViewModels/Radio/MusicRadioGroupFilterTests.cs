@@ -30,11 +30,11 @@ public sealed class MusicRadioGroupFilterTests : IDisposable
     {
         _lib.Radio.OpenSourceGroup(_sourceId, "Music");
 
-        Assert.Equal("iptv-org", _lib.Radio.SelectedSource?.Source.Name);
-        Assert.Equal("Music", _lib.Radio.GroupFilter);
+        Assert.Equal("iptv-org", _lib.Radio.Scope.SelectedSource?.Source.Name);
+        Assert.Equal("Music", _lib.Radio.Scope.GroupFilter);
         Assert.Equal(2, _lib.Radio.Stations.Count);
         Assert.All(_lib.Radio.Stations, st => Assert.Equal("Music", st.Group));
-        Assert.Equal("iptv-org · Music", _lib.Radio.RadioTitle);
+        Assert.Equal("iptv-org · Music", _lib.Radio.Scope.Title);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class MusicRadioGroupFilterTests : IDisposable
 
         _lib.Radio.OpenSourceById(_sourceId); // 点源本身(不带组):组过滤清除
 
-        Assert.Null(_lib.Radio.GroupFilter);
+        Assert.Null(_lib.Radio.Scope.GroupFilter);
         Assert.Equal(3, _lib.Radio.Stations.Count);
     }
 
@@ -55,10 +55,10 @@ public sealed class MusicRadioGroupFilterTests : IDisposable
 
         await _lib.Radio.ClearSourceSelectionAsync();
 
-        Assert.Null(_lib.Radio.SelectedSource);
-        Assert.Null(_lib.Radio.GroupFilter);
+        Assert.Null(_lib.Radio.Scope.SelectedSource);
+        Assert.Null(_lib.Radio.Scope.GroupFilter);
         Assert.Equal(3, _lib.Radio.Stations.Count);
-        Assert.Equal("Localization.CView_Music.Sidebar.AllStations", _lib.Radio.RadioTitle);
+        Assert.Equal("Localization.CView_Music.Sidebar.AllStations", _lib.Radio.Scope.Title);
     }
 
     [Fact]
@@ -70,9 +70,9 @@ public sealed class MusicRadioGroupFilterTests : IDisposable
         _lib.Radio.OpenSourceGroup(_sourceId, "Religious");
 
         Assert.Equal(MusicPageState.Radio, _lib.Page.Category);
-        Assert.Equal("iptv-org", _lib.Radio.SelectedSource?.Source.Name);
+        Assert.Equal("iptv-org", _lib.Radio.Scope.SelectedSource?.Source.Name);
         Assert.Single(_lib.Radio.Stations);
-        Assert.Equal("Religious", _lib.Radio.GroupFilter);
+        Assert.Equal("Religious", _lib.Radio.Scope.GroupFilter);
     }
 
     [Fact]
@@ -80,35 +80,35 @@ public sealed class MusicRadioGroupFilterTests : IDisposable
     {
         _lib.Radio.OpenSourceById(_sourceId);
 
-        Assert.True(_lib.Radio.HasGroupChips);
-        var chips = _lib.Radio.GroupChips.Select(c => c.Key).ToList();
+        Assert.True(_lib.Radio.Scope.GroupChips.HasChips);
+        var chips = _lib.Radio.Scope.GroupChips.Chips.Select(c => c.Key).ToList();
         Assert.Equal("all", chips[0]);
         Assert.Contains("Music", chips);
         Assert.Contains("Religious", chips);
 
         await _lib.Radio.ApplyGroupFilterCommand.ExecuteAsync("Religious");
-        Assert.Equal("Religious", _lib.Radio.GroupFilter);
+        Assert.Equal("Religious", _lib.Radio.Scope.GroupFilter);
         Assert.Single(_lib.Radio.Stations);
-        Assert.True(_lib.Radio.GroupChips.Single(c => c.Key == "Religious").IsCurrent);
-        Assert.Contains("Religious", _lib.Radio.RadioTitle);
+        Assert.True(_lib.Radio.Scope.GroupChips.Chips.Single(c => c.Key == "Religious").IsCurrent);
+        Assert.Contains("Religious", _lib.Radio.Scope.Title);
 
         await _lib.Radio.ApplyGroupFilterCommand.ExecuteAsync("all");
-        Assert.Null(_lib.Radio.GroupFilter);
+        Assert.Null(_lib.Radio.Scope.GroupFilter);
         Assert.Equal(3, _lib.Radio.Stations.Count);
-        Assert.True(_lib.Radio.GroupChips.Single(c => c.Key == "all").IsCurrent);
+        Assert.True(_lib.Radio.Scope.GroupChips.Chips.Single(c => c.Key == "all").IsCurrent);
     }
 
     [Fact]
     public void GroupChips_HiddenForAllStations_AndForSearchKindSources()
     {
-        Assert.False(_lib.Radio.HasGroupChips);
-        Assert.Empty(_lib.Radio.GroupChips);
+        Assert.False(_lib.Radio.Scope.GroupChips.HasChips);
+        Assert.Empty(_lib.Radio.Scope.GroupChips.Chips);
 
         var gd = _lib.Database.AddSource("GD", "http://gd.example/api.php", "gdmusic");
         _lib.Page.Category = MusicPageState.Library;
         _lib.Module.OpenSource(gd.Id);
 
         Assert.Equal(MusicPageState.Search, _lib.Page.Category);
-        Assert.False(_lib.Radio.HasGroupChips);
+        Assert.False(_lib.Radio.Scope.GroupChips.HasChips);
     }
 }

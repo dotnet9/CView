@@ -23,14 +23,14 @@
       </Grid>
 
       <!-- 来源芯片 + 分组芯片 -->
-      <ItemsControl Margin="0,16,0,4" ItemsSource="{Binding SourceChips}" ItemTemplate="{DynamicResource ChipTemplate}">
+      <ItemsControl Margin="0,16,0,4" ItemsSource="{Binding Scope.SourceChips.Chips}" ItemTemplate="{DynamicResource ChipTemplate}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <WrapPanel Orientation="Horizontal" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
       </ItemsControl>
-      <ItemsControl IsVisible="{Binding HasGroupChips}" Margin="0,6,0,0" ItemsSource="{Binding GroupChips}"
+      <ItemsControl IsVisible="{Binding Scope.GroupChips.HasChips}" Margin="0,6,0,0" ItemsSource="{Binding Scope.GroupChips.Chips}"
                     ItemTemplate="{DynamicResource ChipTemplate}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -52,7 +52,7 @@
       <Grid Classes="sectionhead" ColumnDefinitions="*,Auto">
         <TextBlock Classes="sectiontitle" Text="{codewf:I18n Localization.CView_Music.Radio.MySources}" />
         <TextBlock Grid.Column="1" Classes="muted" FontSize="10" VerticalAlignment="Bottom"
-                   Text="{Binding RadioTitle}" />
+                   Text="{Binding Scope.Title}" />
       </Grid>
       <ItemsControl ItemsSource="{Binding Sources.StationRows}" ItemTemplate="{DynamicResource SourceRowTemplate}" />
     </StackPanel>

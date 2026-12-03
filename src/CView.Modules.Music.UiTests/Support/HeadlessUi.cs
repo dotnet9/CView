@@ -1,9 +1,11 @@
+using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia;
+using ArcButton = TKCode.Arc.Button;
 
 namespace CView.Modules.Music.UiTests.Support;
 
@@ -90,4 +92,17 @@ public static class HeadlessUi
         Control content => content.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text,
         _ => null,
     };
+
+    /// <summary>某一行芯片(按行自己的点击命令认:来源行 / 历史行 / 推荐行),按版面顺序。</summary>
+    public static List<ArcButton> ChipRow(TopLevel window, ICommand rowCommand) =>
+        window.GetVisualDescendants().OfType<ArcButton>()
+            .Where(b => b.IsEffectivelyVisible && b.Classes.Contains("chip") && ReferenceEquals(b.Command, rowCommand))
+            .ToList();
+
+    /// <summary>某一行芯片里文字为 <paramref name="text" /> 的那一枚。</summary>
+    public static ArcButton ChipRow(TopLevel window, ICommand rowCommand, string text) =>
+        ChipRow(window, rowCommand).Single(b => TextOf(b) == text);
+
+    /// <summary>芯片是否处于当前选中态(模板按 IsCurrent 挂 chipcur 类)。</summary>
+    public static bool IsCurrentChip(ArcButton chip) => chip.Classes.Contains("chipcur");
 }
