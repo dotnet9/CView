@@ -36,6 +36,29 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     public bool IsFavorite => Track.Favorite;
     public string FavoriteGlyph => IsFavorite ? "♥" : "♡";
 
+    /// <summary>上次播放相对时间(最近播放页副行;未播过为空,M103)。</summary>
+    public string LastPlayedText => FormatLastPlayed(Track.LastPlayedAt);
+
+    /// <summary>unix 秒 → 今天/昨天/N 天前 相对描述(双语经资源;测试态返回键名前缀,纯逻辑可测)。</summary>
+    public static string FormatLastPlayed(long unixSeconds, DateTime? now = null)
+    {
+        if (unixSeconds <= 0)
+        {
+            return string.Empty;
+        }
+
+        var played = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
+        var today = (now ?? DateTime.Now).Date;
+        var days = (today - played.Date).Days;
+        var clock = played.ToString("HH:mm");
+        return days switch
+        {
+            0 => Tr.F(Lang.Summary.LastToday, clock),
+            1 => Tr.F(Lang.Summary.LastYesterday, clock),
+            _ => Tr.F(Lang.Summary.LastDays, days, clock),
+        };
+    }
+
     /// <summary>内嵌封面缓存路径(QQ 音乐式行内缩略图;缺失回落 ♪ 占位)。</summary>
     public string? CoverPath => string.IsNullOrWhiteSpace(Track.CoverPath) ? null : Track.CoverPath;
 
@@ -1183,6 +1206,7 @@ public partial class MusicViewModel : ObservableObject
         CategoryChips.Clear();
         foreach (var (key, name) in new[]
         {
+            (CategoryHome, Tr.R(Lang.Home.Title)),
             (CategoryAll, Tr.R(Lang.Category.All)),
             (CategoryAlbums, Tr.R(Lang.Category.Albums)),
             (CategoryArtists, Tr.R(Lang.Category.Artists)),

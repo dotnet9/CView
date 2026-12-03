@@ -134,6 +134,10 @@
             <TextBlock Text="{Binding Artist}" FontSize="11" Opacity="0.7"
                        TextTrimming="CharacterEllipsis"
                        Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+            <!-- 最近播放页副行:上次播放相对时间(仅该组;其余页隐藏,M103) -->
+            <TextBlock Text="{Binding LastPlayedText}" FontSize="10" Opacity="0.5"
+                       IsVisible="{Binding $parent[ItemsControl].((vm:MusicViewModel)DataContext).ShowRecent}"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           </StackPanel>
           <TextBlock Grid.Column="2" Text="{Binding Album}" VerticalAlignment="Center" FontSize="12" Opacity="0.7"
                      TextTrimming="CharacterEllipsis"

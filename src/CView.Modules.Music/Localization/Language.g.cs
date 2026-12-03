@@ -139,6 +139,9 @@ public static class Language
     {
         public const string AlbumTracksMinutes = "Localization.CView_Music.Summary.AlbumTracksMinutes";
         public const string ArtistAlbumsTracks = "Localization.CView_Music.Summary.ArtistAlbumsTracks";
+        public const string LastDays = "Localization.CView_Music.Summary.LastDays";
+        public const string LastToday = "Localization.CView_Music.Summary.LastToday";
+        public const string LastYesterday = "Localization.CView_Music.Summary.LastYesterday";
         public const string PlaylistTracks = "Localization.CView_Music.Summary.PlaylistTracks";
     }
     public static class View

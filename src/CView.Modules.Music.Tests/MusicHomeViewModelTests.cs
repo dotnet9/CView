@@ -137,6 +137,29 @@ public sealed class MusicHomeViewModelTests : IDisposable
     }
 
     [Fact]
+    public void FormatLastPlayed_RelativeBuckets()
+    {
+        var now = new DateTime(2026, 12, 3, 20, 0, 0);
+        var offset = TimeZoneInfo.Local.GetUtcOffset(now.Date);
+        static long Unix(DateTime local, TimeSpan offset) =>
+            new DateTimeOffset(local, offset).ToUnixTimeSeconds();
+
+        // 方法归属行 VM(MusicTrackRowViewModel):副行由行渲染。
+        var sameDay = MusicTrackRowViewModel.FormatLastPlayed(Unix(now.Date.AddHours(14).AddMinutes(5), offset), now);
+        Assert.StartsWith("Localization.CView_Music.Summary.LastToday", sameDay); // 测试态返回键名前缀
+
+        var yesterday = MusicTrackRowViewModel.FormatLastPlayed(
+            Unix(now.Date.AddDays(-1).AddHours(23).AddMinutes(58), offset), now);
+        Assert.StartsWith("Localization.CView_Music.Summary.LastYesterday", yesterday);
+
+        var older = MusicTrackRowViewModel.FormatLastPlayed(
+            Unix(now.Date.AddDays(-3).AddHours(9), offset), now);
+        Assert.StartsWith("Localization.CView_Music.Summary.LastDays", older);
+
+        Assert.Equal(string.Empty, MusicTrackRowViewModel.FormatLastPlayed(0));
+    }
+
+    [Fact]
     public void FirstSearchKind_FindsSearchKindSource_OrEmpty()
     {
         Assert.Null(_vm.FirstSearchKindSourceId()); // 只有站点源
