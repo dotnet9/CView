@@ -69,7 +69,8 @@
         "PlaylistTracks": "{0} tracks",
         "LastToday": "Today {0}",
         "LastYesterday": "Yesterday {0}",
-        "LastDays": "{0}d ago {1}"
+        "LastDays": "{0}d ago {1}",
+        "RecentSummaryFormat": "{0} plays in 7 days · {1} tracks"
       },
       "Status": {
         "Initial": "Pick a music folder and scan to import; tags and durations are read from the files, audio is untouched.",

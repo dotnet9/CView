@@ -166,3 +166,54 @@ public sealed class PlaylistMoveTests : IDisposable
         Assert.Equal(["b.mp3", "a.mp3"], _db.GetPlaylistTracks(playlist.Id).Select(t => t.FilePath).ToList());
     }
 }
+
+/// <summary>播放历史明细(M105):BumpPlay 同步记明细,近 N 天计数口径。</summary>
+public sealed class PlayHistoryTests : IDisposable
+{
+    private readonly string _path;
+    private readonly MusicDatabase _db;
+
+    public PlayHistoryTests()
+    {
+        _path = Path.Combine(Path.GetTempPath(), $"cview-history-{Guid.NewGuid():N}.db");
+        _db = new MusicDatabase(_path);
+        _db.UpsertTracks(
+        [
+            new("a.mp3", "歌A", "歌手", "专辑", "歌手", "", null, null, 180_000, 1, 0),
+            new("b.mp3", "歌B", "歌手", "专辑", "歌手", "", null, null, 200_000, 1, 0),
+        ]);
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try
+        {
+            File.Delete(_path);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
+    public void BumpPlay_WritesHistoryDetail_AndCounts()
+    {
+        _db.BumpPlay("a.mp3");
+        _db.BumpPlay("a.mp3");
+        _db.BumpPlay("b.mp3");
+
+        Assert.Equal(3, _db.CountPlayHistory(7)); // 三次播放都记明细
+
+        var detail = _db.GetPlayHistory(7);
+        Assert.Equal(3, detail.Count);
+        Assert.Equal("b.mp3", detail[0].FilePath); // 最新在前
+    }
+
+    [Fact]
+    public void EmptyHistory_CountsZero()
+    {
+        Assert.Equal(0, _db.CountPlayHistory(7));
+        Assert.Empty(_db.GetPlayHistory(7));
+    }
+}

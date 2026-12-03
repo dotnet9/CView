@@ -69,7 +69,8 @@
         "PlaylistTracks": "{0} 首",
         "LastToday": "今天 {0}",
         "LastYesterday": "昨天 {0}",
-        "LastDays": "{0} 天前 {1}"
+        "LastDays": "{0} 天前 {1}",
+        "RecentSummaryFormat": "近 7 天播放 {0} 次 · 去重 {1} 首"
       },
       "Status": {
         "Initial": "选择音乐文件夹后扫描入库;标签与时长随文件读取,不改音频。",

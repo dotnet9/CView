@@ -300,6 +300,18 @@ public partial class MusicViewModel : ObservableObject
     /// <summary>最近播放/最常听空态(没播过就没有记录,引导回「全部」点一首,M96)。</summary>
     public bool ShowRecentEmpty => (ShowRecent || ShowMostPlayed) && Tracks.Count == 0;
 
+    /// <summary>最近播放页头摘要:近 7 天播放次数与去重曲目数(M105 数据面首用)。</summary>
+    public string RecentSummary
+    {
+        get
+        {
+            var plays = _db.CountPlayHistory(7);
+            return plays == 0
+                ? string.Empty
+                : Tr.F(Lang.Summary.RecentSummaryFormat, plays, Tracks.Count);
+        }
+    }
+
     /// <summary>整库随机播放(音乐馆主键):全部曲目洗牌入队从头起播。</summary>
     [RelayCommand]
     private void ShuffleAll()
@@ -1455,6 +1467,7 @@ public partial class MusicViewModel : ObservableObject
                 break;
             case CategoryRecent:
                 FillTracks(_db.GetRecentlyPlayed(), Tr.R(Lang.Category.RecentlyPlayed));
+                OnPropertyChanged(nameof(RecentSummary)); // 页头摘要随装载刷新(M105)
                 break;
             default:
                 FillTracks(search.Length == 0

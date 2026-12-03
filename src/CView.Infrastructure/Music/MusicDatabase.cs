@@ -132,6 +132,12 @@ public sealed class MusicDatabase
                     key   TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS play_history (
+                    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                    file_path TEXT NOT NULL,
+                    played_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_play_history_time ON play_history (played_at);
                 """;
             command.ExecuteNonQuery();
 
@@ -494,16 +500,74 @@ public sealed class MusicDatabase
     }
 
     /// <summary>收藏/取消收藏一批曲目;返回(操作后收藏态,变更数)。</summary>
-    /// <summary>播放统计:次数 +1、最近播放落库(M47)。</summary>
+    /// <summary>播放统计:次数 +1、最近播放落库(M47);M105 起同步记播放历史明细。</summary>
     public void BumpPlay(string filePath)
     {
         using var connection = Open();
-        using var command = connection.CreateCommand();
-        command.CommandText =
-            "UPDATE tracks SET play_count = play_count + 1, last_played = $now WHERE file_path = $fp";
-        command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        command.Parameters.AddWithValue("$fp", filePath);
-        command.ExecuteNonQuery();
+        using var transaction = connection.BeginTransaction();
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText =
+                "UPDATE tracks SET play_count = play_count + 1, last_played = $now WHERE file_path = $fp";
+            command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            command.Parameters.AddWithValue("$fp", filePath);
+            command.ExecuteNonQuery();
+        }
+
+        using (var history = connection.CreateCommand())
+        {
+            history.Transaction = transaction;
+            history.CommandText =
+                "INSERT INTO play_history (file_path, played_at) VALUES ($fp, $now)";
+            history.Parameters.AddWithValue("$fp", filePath);
+            history.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            history.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    /// <summary>近 N 天播放次数(M105 数据面;days<=0 只算今天)。</summary>
+    public long CountPlayHistory(int days)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            var since = days <= 0
+                ? (long)new DateTimeOffset(DateTime.Today, TimeZoneInfo.Local.GetUtcOffset(DateTime.Today)).ToUnixTimeSeconds()
+                : DateTimeOffset.UtcNow.ToUnixTimeSeconds() - days * 86_400;
+            command.CommandText = "SELECT COUNT(*) FROM play_history WHERE played_at >= $since";
+            command.Parameters.AddWithValue("$since", since);
+            var raw = command.ExecuteScalar();
+            return raw is long value ? value : 0;
+        }
+    }
+
+    /// <summary>播放历史明细(M105 数据面;最近播放页/年度回顾类功能的取数层)。</summary>
+    public IReadOnlyList<(string FilePath, long PlayedAt)> GetPlayHistory(int days, int limit = 500)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            var since = days <= 0
+                ? (long)new DateTimeOffset(DateTime.Today, TimeZoneInfo.Local.GetUtcOffset(DateTime.Today)).ToUnixTimeSeconds()
+                : DateTimeOffset.UtcNow.ToUnixTimeSeconds() - days * 86_400;
+            command.CommandText =
+                "SELECT file_path, played_at FROM play_history WHERE played_at >= $since ORDER BY played_at DESC LIMIT $limit";
+            command.Parameters.AddWithValue("$since", since);
+            command.Parameters.AddWithValue("$limit", limit);
+            var result = new List<(string, long)>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                result.Add((reader.GetString(0), reader.GetInt64(1)));
+            }
+
+            return result;
+        }
     }
 
     /// <summary>最常听(次数降序,再按最近播放);零次的琴不进榜。</summary>

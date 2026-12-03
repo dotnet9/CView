@@ -143,6 +143,7 @@ public static class Language
         public const string LastToday = "Localization.CView_Music.Summary.LastToday";
         public const string LastYesterday = "Localization.CView_Music.Summary.LastYesterday";
         public const string PlaylistTracks = "Localization.CView_Music.Summary.PlaylistTracks";
+        public const string RecentSummaryFormat = "Localization.CView_Music.Summary.RecentSummaryFormat";
     }
     public static class View
     {
