@@ -381,8 +381,9 @@ public partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowOnlineWelcome));
     }
 
-    /// <summary>点播在线歌:搜索结果整列入队(该行起播);地址解析与连播由播放中心负责。</summary>
-    private Task PlayOnline(OnlineSongRow row)
+    /// <summary>点播在线歌:搜索结果整列入队(该行起播);地址解析与连播由播放中心负责。
+    /// 公开给视图层:整行点击即播(QQ 音乐式)与小 ▶ 按钮同路。</summary>
+    public Task PlayOnline(OnlineSongRow row)
     {
         var index = OnlineSongs.IndexOf(row);
         if (index < 0 || index >= _onlineItems.Count)

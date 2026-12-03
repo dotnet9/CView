@@ -96,11 +96,11 @@
 
   <UserControl.Resources>
     <views:LucideKindConverter x:Key="LucideKind" />
-    <!-- 曲库行共享模板:全部/收藏/歌单详情三视图共用;封面缩略图 + 标题/歌手双行 + 悬停播放(QQ 音乐式) -->
+    <!-- 曲库行共享模板:全部/收藏/歌单详情三视图共用;封面缩略图 + 标题/歌手双行 + 整行点击即播(QQ 音乐式) -->
     <DataTemplate x:Key="TrackRowTemplate" x:DataType="vm:MusicTrackRowViewModel">
       <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
               Padding="14,7" CornerRadius="10" Margin="10,1" Background="Transparent"
-              PointerPressed="OnTrackRowPointerPressed">
+              Cursor="Hand" PointerReleased="OnTrackRowReleased">
         <Grid ColumnDefinitions="44,3*,2*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
           <!-- 封面缩略图:悬停浮现播放键 -->
           <Border Grid.Column="0" Width="42" Height="42" CornerRadius="6" ClipToBounds="True"
@@ -490,14 +490,19 @@
               </ItemsControl>
             </StackPanel>
           </ScrollViewer>
-            <!-- 在线结果区:骨架屏换内容(IsBusy=推荐装载/手动搜索期,Arc Skeleton 脉冲占位→交叉淡入) -->
-            <arc:Skeleton Grid.Row="2" IsLoading="{Binding IsBusy}" Lines="6" IsAvatarVisible="True" Margin="0,6">
-              <Panel>
+            <!-- 在线结果区:骨架占位(IsBusy 时显示,IsHitTestVisible=False——
+                 带 Content 的 Skeleton 退出占位层会残留在内容上方且参与命中测试,
+                 把整个结果区的点击全吞掉,UI 实测复现;改为占位/内容双 Panel 直切) -->
+            <Grid Grid.Row="2" Margin="0,6">
+              <arc:Skeleton Lines="6" IsAvatarVisible="True"
+                            IsVisible="{Binding IsBusy}" IsHitTestVisible="False" />
+              <Panel IsVisible="{Binding !IsBusy}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                  <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,6">
+                  <ItemsControl ItemsSource="{Binding OnlineSongs}" Margin="0,0">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:MusicViewModel+OnlineSongRow">
-                        <Border Classes="trackrow" Padding="12,5" CornerRadius="8" Margin="8,1" Background="Transparent">
+                        <Border Classes="trackrow" Padding="12,5" CornerRadius="8" Margin="8,1" Background="Transparent"
+                                Cursor="Hand" PointerReleased="OnOnlineRowReleased">
                           <Grid ColumnDefinitions="34,44,3*,170,Auto,Auto" ColumnSpacing="10">
                             <TextBlock Grid.Column="0" Text="{Binding Number}" Opacity="0.45" FontSize="12"
                                        VerticalAlignment="Center" TextAlignment="Center"
@@ -545,7 +550,7 @@
                            FontSize="{arc:ArcDesignTokenResource TypeLG}"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
               </Panel>
-            </arc:Skeleton>
+            </Grid>
           </Grid>
 
         <!-- 电台站点墙(站点源:M3U/RadioBrowser) -->
@@ -553,7 +558,8 @@
           <ItemsControl ItemsSource="{Binding Stations}" Margin="0,6">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MusicStationRowViewModel">
-                <Border Classes="trackrow" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent">
+                <Border Classes="trackrow" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent"
+                        Cursor="Hand" PointerReleased="OnStationRowReleased">
                   <Grid ColumnDefinitions="44,3*,2*,Auto,Auto" ColumnSpacing="8">
                     <Border Grid.Column="0" Width="40" Height="40" CornerRadius="6"
                             Background="{DynamicResource CViewHairline}">

@@ -382,6 +382,22 @@ public sealed class MusicViewModelSourceTests : IDisposable
         Assert.True(_vm.HasRecommendChips);
     }
 
+    [Fact]
+    public async Task OnlineRow_Click_EnqueuesWholeResultListFromClickedRow()
+    {
+        // 整行点击即播(QQ 音乐式):点任意行 → 整个搜索结果入队且从该行起播。
+        using var stub = new GdStub();
+        var source = _db.AddSource("GD", $"http://127.0.0.1:{stub.Port}/", "gdmusic");
+        _vm.Category = MusicViewModel.CategoryRadio;
+        _vm.OpenSourceById(source.Id);
+        await WaitUntilAsync(() => _vm.OnlineSongs.Count == 2);
+
+        await _vm.PlayOnline(_vm.OnlineSongs[1]); // 点第二行
+
+        Assert.Equal(2, _nowPlaying.Queue.Count);           // 整列入队
+        Assert.Equal("七里香", _nowPlaying.CurrentItem!.Title); // 从所点行起播
+    }
+
     // —— 侧栏源直达(M60/M61) ——
     [Fact]
     public void OpenSourceById_FromAllView_LandsRadioAndSelects()

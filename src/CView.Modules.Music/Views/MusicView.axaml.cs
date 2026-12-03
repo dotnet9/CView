@@ -24,13 +24,50 @@ public partial class MusicView : UserControl
         // 芯片走 SelectCategoryCommand;此处理未用(保留以兼容后续右键扩展)。
     }
 
-    /// <summary>曲库行双击即播(QQ 音乐行为;行内 ▶ 悬停键保留单击路径)。</summary>
-    private void OnTrackRowPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    /// <summary>整行点击即播(QQ 音乐式):点行体任意处立即起播,不必精准点行尾小按钮。
+    /// 行内 ▶/⋯/♡ 等按钮自己吃掉 PointerReleased(e.Handled),不会冒泡到行处理器。</summary>
+    private void OnTrackRowReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
     {
-        if (e.ClickCount == 2 && sender is Border { DataContext: MusicTrackRowViewModel row })
+        if (!e.Handled && sender is Border { DataContext: MusicTrackRowViewModel row } && !RecentReplay(row))
         {
             row.PlayCommand.Execute(null);
         }
+    }
+
+    /// <summary>在线结果行整行点击即播。</summary>
+    private void OnOnlineRowReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
+    {
+        if (!e.Handled && sender is Border { DataContext: MusicViewModel.OnlineSongRow row }
+            && Vm is { } vm && !RecentReplay(row))
+        {
+            _ = vm.PlayOnline(row);
+        }
+    }
+
+    /// <summary>电台站点行整行点击即播。</summary>
+    private void OnStationRowReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
+    {
+        if (!e.Handled && sender is Border { DataContext: MusicStationRowViewModel row } && !RecentReplay(row))
+        {
+            row.PlayCommand.Execute(null);
+        }
+    }
+
+    private object? _lastPlayedRow;
+    private DateTime _lastPlayedAt;
+
+    /// <summary>连击防抖:同一行 400ms 内的第二次释放(双击的第二下)不再触发起播。</summary>
+    private bool RecentReplay(object row)
+    {
+        var now = DateTime.UtcNow;
+        if (ReferenceEquals(_lastPlayedRow, row) && (now - _lastPlayedAt).TotalMilliseconds < 400)
+        {
+            return true;
+        }
+
+        _lastPlayedRow = row;
+        _lastPlayedAt = now;
+        return false;
     }
 
     private void OnAlbumClicked(object? sender, RoutedEventArgs e)
