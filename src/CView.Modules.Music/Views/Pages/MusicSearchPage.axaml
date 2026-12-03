@@ -14,7 +14,7 @@
       <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Search.Title}" />
       <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Search.Intro}" TextWrapping="Wrap" />
 
-      <ItemsControl Margin="0,16,0,0" ItemsSource="{Binding SearchChips}" ItemTemplate="{DynamicResource ChipTemplate}">
+      <ItemsControl Margin="0,16,0,0" ItemsSource="{Binding Sources.Chips}" ItemTemplate="{DynamicResource ChipTemplate}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <WrapPanel Orientation="Horizontal" />
@@ -23,13 +23,13 @@
       </ItemsControl>
 
       <!-- 搜索历史:有才出;点词即搜,右侧清空 -->
-      <StackPanel IsVisible="{Binding HasSearchHistory}" Margin="0,14,0,0" Spacing="10">
+      <StackPanel IsVisible="{Binding History.HasItems}" Margin="0,14,0,0" Spacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center" Text="{codewf:I18n Localization.CView_Music.View.SearchHistory}" />
           <arc:Button Grid.Column="1" Classes="linkbtn" Content="{codewf:I18n Localization.CView_Music.View.ClearHistory}"
                       Command="{Binding ClearSearchHistoryCommand}" />
         </Grid>
-        <ItemsControl ItemsSource="{Binding SearchHistoryChips}">
+        <ItemsControl ItemsSource="{Binding History.Items}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel Orientation="Horizontal" />
@@ -45,9 +45,9 @@
       </StackPanel>
 
       <!-- 推荐歌手 -->
-      <StackPanel IsVisible="{Binding HasRecommendChips}" Margin="0,14,0,0" Spacing="10">
+      <StackPanel IsVisible="{Binding Recommend.HasChips}" Margin="0,14,0,0" Spacing="10">
         <TextBlock Classes="muted" FontSize="11" Text="{codewf:I18n Localization.CView_Music.Search.Recommend}" />
-        <ItemsControl ItemsSource="{Binding RecommendChips}" ItemTemplate="{DynamicResource ChipTemplate}">
+        <ItemsControl ItemsSource="{Binding Recommend.Chips}" ItemTemplate="{DynamicResource ChipTemplate}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel Orientation="Horizontal" />

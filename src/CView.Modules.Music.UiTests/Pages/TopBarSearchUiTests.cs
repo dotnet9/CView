@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.UiTests.Support;
 using CView.Modules.Music.ViewModels.Pages;
@@ -17,9 +16,7 @@ public sealed class TopBarSearchUiTests : MusicUiTests
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Search);
 
-        await HeadlessUi.TypeIntoAsync(ui.Window, SearchBox(ui), "歌");
-        await HeadlessUi.PressEnterAsync(ui.Window);
-        await HeadlessUi.WaitUntilAsync(() => ui.Module.Search.HasSearchResults);
+        await ui.SearchAsync("歌");
 
         Assert.Equal("歌", ui.Module.Search.SearchQuery);
         Assert.Equal(3, ui.Module.Search.SearchResults.Count); // 本地三首命中
@@ -32,7 +29,7 @@ public sealed class TopBarSearchUiTests : MusicUiTests
     {
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Search);
-        var box = SearchBox(ui);
+        var box = ui.SearchBox;
         await HeadlessUi.TypeIntoAsync(ui.Window, box, "歌");
         await HeadlessUi.PressEnterAsync(ui.Window);
         await HeadlessUi.WaitUntilAsync(() => ui.Module.Search.HasSearchResults);
@@ -45,7 +42,4 @@ public sealed class TopBarSearchUiTests : MusicUiTests
         Assert.Equal("歌", ui.Module.Search.SearchQuery); // 已执行的搜索词不变
         Assert.Equal("歌", Assert.Single(ui.Library.Service<ISearchHistory>().Recent())); // 没有为「歌B」再搜一次
     });
-
-    private static TextBox SearchBox(MusicUiWindow ui) =>
-        HeadlessUi.Visible<TextBox>(ui.Window).Single(b => b.PlaceholderText == Tr.R(Lang.View.SearchPlaceholder));
 }

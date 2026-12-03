@@ -21,8 +21,8 @@ public sealed class MusicSearchViewModelTests : IDisposable
         _lib.Page.Category = MusicPageState.Search;
 
         Assert.True(_lib.Page.ShowSearch);
-        Assert.Equal(["all", "local"], _lib.Search.SearchChips.Select(c => c.Key).ToList());
-        Assert.Equal(10, _lib.Search.RecommendChips.Count);
+        Assert.Equal(["all", "local"], _lib.Search.Sources.Chips.Select(c => c.Key).ToList());
+        Assert.Equal(10, _lib.Search.Recommend.Chips.Count);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class MusicSearchViewModelTests : IDisposable
         await Polling.WaitUntilAsync(() => !_lib.Search.ShowSearchLoading, 3000);
         Assert.False(_lib.Search.ShowSearchError);
         Assert.False(_lib.Search.HasSearchResults);
-        Assert.Empty(_lib.Search.SearchHistoryChips);
+        Assert.Empty(_lib.Search.History.Items);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class MusicSearchViewModelTests : IDisposable
         await _lib.Search.RunSearchAsync("周杰伦");
 
         Assert.Empty(_lib.Search.SearchResults); // 本地曲库范围:无在线源,本地也没命中
-        Assert.True(_lib.Search.SearchChips.Single(c => c.Key == "local").IsCurrent);
+        Assert.True(_lib.Search.Sources.Chips.Single(c => c.Key == "local").IsCurrent);
     }
 
     [Fact]
@@ -125,8 +125,8 @@ public sealed class MusicSearchViewModelTests : IDisposable
         await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
 
         Assert.Equal(2, _lib.Search.SearchResults.Count);
-        Assert.True(_lib.Search.HasRecommendChips);
-        Assert.True(_lib.Search.SearchChips.Single(c => c.Key == source.Id.ToString()).IsCurrent);
+        Assert.True(_lib.Search.Recommend.HasChips);
+        Assert.True(_lib.Search.Sources.Chips.Single(c => c.Key == source.Id.ToString()).IsCurrent);
     }
 
     [Fact]
@@ -151,11 +151,11 @@ public sealed class MusicSearchViewModelTests : IDisposable
     {
         _lib.Page.Category = MusicPageState.Search;
         await _lib.Search.RunSearchAsync("歌");
-        Assert.True(_lib.Search.HasSearchHistory);
+        Assert.True(_lib.Search.History.HasItems);
 
         _lib.Search.ClearSearchHistoryCommand.Execute(null);
 
-        Assert.False(_lib.Search.HasSearchHistory);
+        Assert.False(_lib.Search.History.HasItems);
         Assert.Empty(_lib.Service<ISearchHistory>().Recent());
     }
 
@@ -166,5 +166,48 @@ public sealed class MusicSearchViewModelTests : IDisposable
 
         Assert.NotEqual(string.Empty, message);
         Assert.Empty(_lib.NowPlaying.Queue);
+    }
+
+    [Fact]
+    public async Task RunSearch_PartialSourceFailure_ShowsResultsWithFailureNote()
+    {
+        using var stub = new GdStub();
+        _lib.Database.AddSource("挂掉的", "http://127.0.0.1:9/api.php", "gdmusic");
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2); // 开屏默认搜首位推荐歌手
+
+        Assert.False(_lib.Search.ShowSearchError); // 有源应答就不落错误态
+        Assert.Equal(2, _lib.Search.SearchResults.Count);
+        Assert.StartsWith("Localization.CView_Music.Search.PartialFailureFormat", _lib.Search.SearchFailureNote);
+    }
+
+    [Fact]
+    public async Task RecommendChip_HighlightsItsArtistAfterTheSearch()
+    {
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+
+        _lib.Search.Recommend.Chips.Single(c => c.Key == "林俊杰").Command!.Execute("林俊杰");
+        await Polling.WaitUntilAsync(() => _lib.Search.Recommend.Chips.Any(c => c.IsCurrent));
+
+        Assert.Equal("林俊杰", _lib.Search.SearchQuery);
+        Assert.Equal("林俊杰", Assert.Single(_lib.Search.Recommend.Chips, c => c.IsCurrent).Key);
+    }
+
+    [Fact]
+    public async Task ManualKeywordSearch_ClearsRecommendHighlight()
+    {
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+        Assert.Contains(_lib.Search.Recommend.Chips, c => c.IsCurrent); // 开屏默认搜的歌手高亮
+
+        await _lib.Search.RunSearchAsync("歌");
+
+        Assert.DoesNotContain(_lib.Search.Recommend.Chips, c => c.IsCurrent);
     }
 }

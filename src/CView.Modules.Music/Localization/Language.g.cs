@@ -83,6 +83,7 @@ public static class Language
         public const string DeskLyricsCloseTip = "Localization.CView_Music.Player.DeskLyricsCloseTip";
         public const string DeskLyricsLockTip = "Localization.CView_Music.Player.DeskLyricsLockTip";
         public const string DeskLyricsUnlockTip = "Localization.CView_Music.Player.DeskLyricsUnlockTip";
+        public const string EqTip = "Localization.CView_Music.Player.EqTip";
         public const string ExpandPlayer = "Localization.CView_Music.Player.ExpandPlayer";
         public const string FavOffFormat = "Localization.CView_Music.Player.FavOffFormat";
         public const string FavOnFormat = "Localization.CView_Music.Player.FavOnFormat";
@@ -128,6 +129,7 @@ public static class Language
         public const string InvalidJson = "Localization.CView_Music.Provider.InvalidJson";
         public const string NoPlayableUrl = "Localization.CView_Music.Provider.NoPlayableUrl";
         public const string ResolveNotSupportedFormat = "Localization.CView_Music.Provider.ResolveNotSupportedFormat";
+        public const string SearchNotSupportedFormat = "Localization.CView_Music.Provider.SearchNotSupportedFormat";
     }
     public static class Radio
     {

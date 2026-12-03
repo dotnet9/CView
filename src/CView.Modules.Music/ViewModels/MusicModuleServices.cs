@@ -1,6 +1,7 @@
 using CView.Infrastructure.Music;
 using CView.Modules.Music.Application.Favorites;
 using CView.Modules.Music.Application.Library;
+using CView.Modules.Music.Application.Search;
 using CView.Modules.Music.Domain.Favorites;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.Domain.Playlists;
@@ -9,6 +10,7 @@ using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.Infrastructure.Networking;
 using CView.Modules.Music.Infrastructure.Persistence;
 using CView.Modules.Music.Infrastructure.Scanning;
+using CView.Modules.Music.Infrastructure.Sources;
 using CView.Modules.Music.ViewModels.Actions;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Pages;
@@ -56,9 +58,11 @@ public static class MusicModuleServices
         services.TryAddSingleton<ISearchHistory, SearchHistory>();
         services.TryAddSingleton<IMusicSourceStatusProbe, MusicSourceStatusProbe>();
         services.TryAddSingleton<IMusicLibraryRescanner, MusicLibraryRescanner>();
+        services.TryAddSingleton<IOnlineSongSearch, OnlineSongSearch>();
 
         // 应用层。
         services.TryAddSingleton<IMusicFavorites, MusicFavorites>();
+        services.TryAddSingleton<IMusicSearch, MusicSearch>();
 
         // 展示层:页面(同一实例既按自身类型解析,也登记为装载策略 IMusicPage)。
         services.AddMusicPage<MusicHomeViewModel>();

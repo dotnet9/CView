@@ -1,16 +1,15 @@
 using System.Collections.ObjectModel;
-using CView.Infrastructure.Caching;
 using CView.Infrastructure.Messaging;
-using CView.Infrastructure.Music;
+using CView.Modules.Music.Application.Search;
 using CView.Modules.Music.Domain.Library;
-using CView.Modules.Music.Domain.Radio;
 using CView.Modules.Music.Domain.Search;
-using CView.Modules.Music.Infrastructure.Sources;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
+using CView.Modules.Music.ViewModels.Pages.Search;
+using CView.Modules.Music.ViewModels.Pages.Search.Ai;
 using CView.Modules.Music.ViewModels.Player;
-using CView.Modules.Music.ViewModels.Rows.Cards;
 using CView.Modules.Music.ViewModels.Rows;
+using CView.Modules.Music.ViewModels.Rows.Cards;
 using CodeWF.Toolkit.EventBus;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,36 +21,29 @@ namespace CView.Modules.Music.ViewModels.Pages;
 /// <summary>
 /// 在线搜歌页(原型 searchView):顶栏搜索框是唯一入口——输入即过滤当前结果,回车落本页真搜;
 /// 本地曲库与各搜歌源的结果同列,来源芯片切范围,搜索历史与推荐歌手给入口;骨架/空态/错误态三态。
+/// 检索本身在应用层(<see cref="IMusicSearch" />),这里只管页面状态与编排:
 /// 播放、插播、同步搜索框都发总线事件;本地结果行的专辑/歌手/歌单动作经 <see cref="IMusicLibraryActions" /> 回到库。
 /// </summary>
 public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage, IDisposable
 {
-    /// <summary>单源在线检索的等待上限(「全部来源」时不让一个挂掉的源拖住整页;超时的源按失败计)。</summary>
-    private static readonly TimeSpan OnlineSearchCap = TimeSpan.FromSeconds(8);
-
-    // 推荐歌手:预设歌手 × 搜索(GD api 仅 search/url/pic/lyric 四端点,实测 types=toplist 不支持)。
-    private static readonly string[] RecommendArtists =
-        ["周杰伦", "林俊杰", "邓紫棋", "陈奕迅", "五月天", "Taylor Swift", "薛之谦", "张惠妹", "Coldplay", "李荣浩"];
-
-    private readonly ITrackLibrary _library;
     private readonly MusicLibraryRoot _root;
-    private readonly IStationDirectory _directory;
-    private readonly ISearchHistory _history;
     private readonly IMusicLibraryActions _actions;
+    private readonly IMusicSearch _search;
     private readonly IEventBus _eventBus;
     private readonly EventBusSubscriptions _subscriptions;
+    private readonly KeywordPlay _keywordPlay;
 
-    public MusicSearchViewModel(ITrackLibrary library, MusicLibraryRoot root, IMusicLibraryActions actions,
-        IStationDirectory directory, ISearchHistory history, IEventBus eventBus)
+    public MusicSearchViewModel(MusicLibraryRoot root, IMusicLibraryActions actions, ISearchHistory history,
+        IMusicSearch search, IEventBus eventBus)
     {
-        _library = library;
         _root = root;
         _actions = actions;
-        _directory = directory;
-        _history = history;
+        _search = search;
         _eventBus = eventBus;
+        _keywordPlay = new KeywordPlay(search, eventBus);
         _subscriptions = new EventBusSubscriptions(eventBus);
         _subscriptions.Add<NowPlayingChangedEvent>(e => Highlight(e.Item));
+        History = new SearchHistoryList(history);
     }
 
     public bool Matches(string category) => category == MusicPageState.Search;
@@ -65,20 +57,14 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     /// <summary>统一搜索结果行(本地曲库在前,其后按源顺序接在线结果;来源列区分)。</summary>
     public ObservableCollection<SearchResultRowViewModel> SearchResults { get; } = [];
 
-    /// <summary>来源芯片(全部来源 / 本地曲库 / 各搜歌源)。</summary>
-    public ObservableCollection<CategoryChipViewModel> SearchChips { get; } = [];
+    /// <summary>来源芯片与当前范围(全部来源 / 本地曲库 / 各搜歌源)。</summary>
+    public SearchScopeChips Sources { get; } = new();
 
     /// <summary>搜索历史芯片(库内 app_kv;有命中的搜索记一条)。</summary>
-    public ObservableCollection<string> SearchHistoryChips { get; } = [];
+    public SearchHistoryList History { get; }
 
     /// <summary>推荐歌手芯片(进页默认搜首位歌手开屏;点击换歌手)。</summary>
-    public ObservableCollection<CategoryChipViewModel> RecommendChips { get; } = [];
-
-    public bool HasRecommendChips => RecommendChips.Count > 0;
-    public bool HasSearchHistory => SearchHistoryChips.Count > 0;
-
-    /// <summary>当前来源范围(null = 全部来源;local = 仅本地曲库;其余 = 搜歌源 id)。</summary>
-    private string? _scope;
+    public RecommendArtistChips Recommend { get; } = new();
 
     /// <summary>搜索纪元:每次发起搜索自增;落后纪元的结果直接丢弃(新搜索取代在飞请求,防乱序覆盖)。</summary>
     private int _searchEpoch;
@@ -86,7 +72,6 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     private bool _isSearching;
     private string _liveFilter = string.Empty;
     private string _searchError = string.Empty;
-    private string? _selectedRecommendKey;
     private int _failedSourceCount;
 
     /// <summary>本次实际执行的搜索词(空 = 还没搜过;页面只剩历史/推荐芯片)。</summary>
@@ -142,32 +127,26 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     /// <summary>进搜歌页装载:来源芯片/历史芯片/推荐芯片装一次;没有任何结果时默认搜首位推荐歌手开屏。</summary>
     public void Activate()
     {
-        RebuildSearchChips();
-        RefreshSearchHistory();
-        if (RecommendChips.Count == 0)
-        {
-            foreach (var artist in RecommendArtists)
-            {
-                RecommendChips.Add(new CategoryChipViewModel(artist, artist) { Command = ApplyRecommendCommand });
-            }
-
-            OnPropertyChanged(nameof(HasRecommendChips));
-        }
+        RebuildSourceChips();
+        History.Refresh();
+        Recommend.Build(ApplyRecommendCommand);
 
         if (SearchResults.Count == 0 && SearchQuery.Length == 0 && !_isSearching)
         {
-            _ = RunRecommendAsync(RecommendArtists[0]);
+            _ = RunRecommendAsync(RecommendArtistChips.DefaultArtist);
         }
     }
 
     /// <summary>语言切换:来源芯片的「全部来源/本地曲库」重译。</summary>
-    public void RefreshLocalized() => RebuildSearchChips();
+    public void RefreshLocalized() => RebuildSourceChips();
+
+    private void RebuildSourceChips() => Sources.Rebuild(_search.SearchSources(), SelectSearchScopeCommand);
 
     // —— 搜索 ——
 
     /// <summary>
-    /// 执行统一搜索:本地库即时命中 + 范围内的搜歌源并发检索(单源 8 秒封顶,失败源计入说明行);
-    /// 全部在线源失败落错误态(可重试)。空词等于清空搜索(回历史/推荐开屏态)。
+    /// 执行统一搜索(应用层:本地库即时命中 + 范围内各源并发检索,失败源带原因返回);
+    /// 全部在线源失败落错误态(可重试),部分失败记入说明行。空词等于清空搜索(回历史/推荐开屏态)。
     /// </summary>
     public async Task RunSearchAsync(string query)
     {
@@ -184,53 +163,28 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         _failedSourceCount = 0;
         _isSearching = true;
         _liveFilter = string.Empty;
-        _selectedRecommendKey = null;
-        SyncRecommendChipSelection();
+        Recommend.Select(null);
         NotifySearchState();
 
-        IReadOnlyList<MusicTrack> localHits = _scope is null or "local"
-            ? await Task.Run(() => _library.Search(keyword, 50))
-            : [];
-
-        var pending = SearchSourcesInScope()
-            .Select(source => (Source: source, Task: SearchSourceAsync(source, keyword)))
-            .ToList();
-        foreach (var entry in pending)
-        {
-            // 超时后不再等待的任务若以异常收尾,在此观察掉,免得冒成 UnobservedTaskException。
-            _ = entry.Task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-        }
-
-        if (pending.Count > 0)
-        {
-            await Task.WhenAny(Task.WhenAll(pending.Select(p => p.Task)), Task.Delay(OnlineSearchCap));
-        }
-
+        var outcome = await _search.SearchAsync(keyword, Sources.Scope);
         if (epoch != _searchEpoch)
         {
             return; // 期间又发起了新搜索:本次结果作废。
         }
 
-        var gathered = pending.Select(p => p.Task.IsCompletedSuccessfully
-            ? p.Task.Result
-            : (p.Source, (IReadOnlyList<OnlineSong>?)null, p.Task.IsFaulted
-                ? p.Task.Exception?.GetBaseException().Message ?? Tr.R(Lang.Search.Timeout)
-                : Tr.R(Lang.Search.Timeout))).ToList();
         _isSearching = false;
-        FillSearchResults(localHits, gathered);
-        var responded = gathered.Count(g => g.Item2 is not null);
-        _failedSourceCount = gathered.Count - responded;
-        if (pending.Count > 0 && responded == 0)
+        FillSearchResults(outcome);
+        _failedSourceCount = outcome.FailedSources;
+        if (outcome.AllSourcesFailed)
         {
-            _searchError = Tr.F(Lang.Search.FailedFormat, gathered[0].Item3);
-            Post(Tr.F(Lang.Status.OnlineSearchFailedFormat, gathered[0].Item3));
+            _searchError = Tr.F(Lang.Search.FailedFormat, outcome.FirstError);
+            Post(Tr.F(Lang.Status.OnlineSearchFailedFormat, outcome.FirstError));
         }
         else
         {
-            if (SearchResults.Count > 0 || responded > 0)
+            if (SearchResults.Count > 0 || outcome.RespondedSources > 0)
             {
-                _history.Add(keyword); // QQ 音乐式搜索历史:有命中(或在线源有应答)记一条。
-                RefreshSearchHistory();
+                History.Record(keyword); // QQ 音乐式搜索历史:有命中(或在线源有应答)记一条。
             }
 
             Post(Tr.F(Lang.Status.SearchDoneFormat, SearchResults.Count), notify: false);
@@ -272,77 +226,13 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         OnPropertyChanged(nameof(ShowSearchEmpty));
     }
 
-    /// <summary>来源范围内的搜歌源(全部来源 = 所有搜歌源;本地曲库 = 无;其余 = 该 id 的搜歌源)。</summary>
-    private List<MusicSource> SearchSourcesInScope() => _scope switch
-    {
-        "local" => [],
-        null => _directory.Sources().Where(s => MusicSourceKinds.IsSearchKind(s.Kind)).ToList(),
-        var scopeId => _directory.Sources()
-            .Where(s => MusicSourceKinds.IsSearchKind(s.Kind) && s.Id.ToString() == scopeId)
-            .ToList(),
-    };
-
-    /// <summary>单源检索(进程内缓存命中秒回;异常转成结果元组,调用方按源计数)。</summary>
-    private static async Task<(MusicSource Source, IReadOnlyList<OnlineSong>? Songs, string Error)> SearchSourceAsync(
-        MusicSource source, string keyword)
-    {
-        try
-        {
-            var provider = MusicSourceProviders.Resolve(source.Kind);
-            if (provider is null || !provider.SupportsSearch)
-            {
-                return (source, null, Tr.F(Lang.Player.UnknownSourceKindFormat, source.Kind));
-            }
-
-            var config = MusicSourceConfig.FromSource(source);
-            var cacheKey = MusicCacheKeys.Search(config.Kind, config.Url, keyword);
-            if (MemoryStore.Shared.Get<IReadOnlyList<OnlineSong>>(cacheKey) is { } cached)
-            {
-                return (source, cached, string.Empty);
-            }
-
-            var songs = await provider.SearchAsync(config, keyword, CancellationToken.None);
-            MemoryStore.Shared.Set(cacheKey, songs);
-            return (source, songs, string.Empty);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
-            or MusicSourceException or TaskCanceledException)
-        {
-            return (source, null, ex.Message);
-        }
-    }
-
-    /// <summary>结果落列表:本地行在前(带时长),其后按源顺序接在线行(带源配置供封面/起播解析)。</summary>
-    private void FillSearchResults(IReadOnlyList<MusicTrack> local,
-        IReadOnlyList<(MusicSource Source, IReadOnlyList<OnlineSong>? Songs, string Error)> online)
+    /// <summary>结果落列表(本地行在前,其后按源顺序接在线行)。</summary>
+    private void FillSearchResults(SongSearchResult outcome)
     {
         SearchResults.Clear();
-        var index = 0;
-        foreach (var track in local)
+        foreach (var row in SearchResultRows.Build(outcome, _root, PlayFrom, QueueNext))
         {
-            SearchResults.Add(new SearchResultRowViewModel(_root.ItemOf(track),
-                index++, Tr.R(Lang.Category.LocalLibrary), PlayFrom, durationMs: track.DurationMs,
-                queueNext: QueueNext)
-            {
-                Track = track,
-            });
-        }
-
-        foreach (var (source, songs, _) in online)
-        {
-            if (songs is null)
-            {
-                continue;
-            }
-
-            var config = MusicSourceConfig.FromSource(source);
-            foreach (var song in songs)
-            {
-                var item = new NowPlayingItem(song.Name, song.Artist, song.Album,
-                    Kind: NowPlayingKinds.Online, OnlineRef: song, OnlineSource: config);
-                SearchResults.Add(new SearchResultRowViewModel(item, index++, source.Name,
-                    PlayFrom, online: (config, song), queueNext: QueueNext));
-            }
+            SearchResults.Add(row);
         }
 
         ApplySearchFilter(_liveFilter);
@@ -353,8 +243,7 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     /// <summary>来源芯片点击:换范围后用当前搜索词重搜(结果有进程内缓存,换芯片秒回)。</summary>
     public async Task SelectSearchScopeAsync(string? key)
     {
-        _scope = key is null or "all" ? null : key;
-        SyncSearchChipSelection();
+        Sources.Select(key);
         if (SearchQuery.Length > 0)
         {
             await RunSearchAsync(SearchQuery);
@@ -388,8 +277,7 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     [RelayCommand]
     private void ClearSearchHistory()
     {
-        _history.Clear();
-        RefreshSearchHistory();
+        History.Clear();
         Post(Tr.R(Lang.Status.HistoryCleared));
     }
 
@@ -400,63 +288,14 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
 
     private async Task RunRecommendAsync(string artist, bool syncSearchBox = false)
     {
-        _selectedRecommendKey = artist;
-        SyncRecommendChipSelection();
+        Recommend.Select(artist);
         if (syncSearchBox)
         {
             RequestSearchText(artist);
         }
 
         await RunSearchAsync(artist);
-        _selectedRecommendKey = artist; // RunSearchAsync 清了芯片选中;推荐词落回高亮
-        SyncRecommendChipSelection();
-    }
-
-    private void RebuildSearchChips()
-    {
-        SearchChips.Clear();
-        SearchChips.Add(new CategoryChipViewModel("all", Tr.R(Lang.Sidebar.AllStations)) { Command = SelectSearchScopeCommand });
-        SearchChips.Add(new CategoryChipViewModel("local", Tr.R(Lang.Category.LocalLibrary)) { Command = SelectSearchScopeCommand });
-        foreach (var source in _directory.Sources().Where(s => MusicSourceKinds.IsSearchKind(s.Kind)))
-        {
-            SearchChips.Add(new CategoryChipViewModel(source.Id.ToString(), source.Name) { Command = SelectSearchScopeCommand });
-        }
-
-        // 范围里的源被删了就回落全部来源。
-        if (_scope is { } scope && scope != "local" && SearchChips.All(c => c.Key != scope))
-        {
-            _scope = null;
-        }
-
-        SyncSearchChipSelection();
-    }
-
-    private void SyncSearchChipSelection()
-    {
-        var current = _scope ?? "all";
-        foreach (var chip in SearchChips)
-        {
-            chip.IsCurrent = chip.Key == current;
-        }
-    }
-
-    private void SyncRecommendChipSelection()
-    {
-        foreach (var chip in RecommendChips)
-        {
-            chip.IsCurrent = chip.Key == _selectedRecommendKey;
-        }
-    }
-
-    private void RefreshSearchHistory()
-    {
-        SearchHistoryChips.Clear();
-        foreach (var keyword in _history.Recent())
-        {
-            SearchHistoryChips.Add(keyword);
-        }
-
-        OnPropertyChanged(nameof(HasSearchHistory));
+        Recommend.Select(artist); // RunSearchAsync 清了芯片选中;推荐词落回高亮
     }
 
     // —— 行动作 ——
@@ -542,56 +381,8 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         }
     }
 
-    /// <summary>
-    /// AI play_online_music 工具:按关键词在线搜歌并整列连播。优先当前来源范围内的搜歌源,回落首个搜歌源。
-    /// 返回给助手看的结果说明。
-    /// </summary>
-    public async Task<string> PlayKeywordAsync(string keyword)
-    {
-        var trimmed = keyword.Trim();
-        if (trimmed.Length == 0)
-        {
-            return "先给一个歌名或歌手关键词。";
-        }
-
-        var source = _scope is { } scope && long.TryParse(scope, out var scopeId)
-            ? _directory.Sources().FirstOrDefault(s => s.Id == scopeId && MusicSourceKinds.IsSearchKind(s.Kind))
-            : null;
-        source ??= _directory.Sources().FirstOrDefault(s => MusicSourceKinds.IsSearchKind(s.Kind));
-        if (source is null)
-        {
-            return "没有已配置的搜歌音源:先在设置的「在线音源」里添加 GD 音乐台或自建 API 源。";
-        }
-
-        var config = MusicSourceConfig.FromSource(source);
-        var provider = MusicSourceProviders.Resolve(source.Kind);
-        if (provider is null || !provider.SupportsSearch)
-        {
-            return $"源「{source.Name}」不支持在线搜歌。";
-        }
-
-        IReadOnlyList<OnlineSong> songs;
-        try
-        {
-            songs = await provider.SearchAsync(config, trimmed, CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
-            or MusicSourceException or TaskCanceledException)
-        {
-            return $"在线搜歌失败:{ex.Message}";
-        }
-
-        if (songs.Count == 0)
-        {
-            return $"没搜到与「{trimmed}」相关的歌曲。";
-        }
-
-        var items = songs.Select(s => new NowPlayingItem(s.Name, s.Artist, s.Album,
-            NowPlayingKinds.Online, OnlineRef: s, OnlineSource: config)).ToList();
-        _eventBus.Publish(new MusicPlayRequestedEvent(items, 0,
-            Tr.F(Lang.Status.PlayingFormat, items[0].Title, items[0].Artist)));
-        return $"已播放「{items[0].Title}」,搜索结果 {items.Count} 首全部入队连播(源:{source.Name})。";
-    }
+    /// <summary>AI play_online_music 工具:按关键词在线搜歌并整列连播(优先当前来源范围);转发给 <see cref="KeywordPlay" />。</summary>
+    public Task<string> PlayKeywordAsync(string keyword) => _keywordPlay.PlayAsync(keyword, Sources.Scope);
 
     private void Post(string text, bool notify = true) =>
         _eventBus.Publish(new MusicStatusEvent(text, notify));

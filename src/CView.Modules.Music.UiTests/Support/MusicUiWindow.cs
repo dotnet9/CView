@@ -4,6 +4,8 @@ using Avalonia.Threading;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.ViewModels.Pages;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.UiTests.Support;
 
@@ -46,6 +48,21 @@ public sealed class MusicUiWindow : IDisposable
     {
         Page.Category = category;
         await HeadlessUi.SettleAsync();
+    }
+
+    /// <summary>内容顶栏的搜索框(主区唯一的搜索输入)。</summary>
+    public TextBox SearchBox =>
+        HeadlessUi.Visible<TextBox>(Window).Single(b => b.PlaceholderText == Tr.R(Lang.View.SearchPlaceholder));
+
+    /// <summary>在顶栏搜索框输入关键词并回车,等这一次搜索收尾(搜索词已落、装载态已退);框里已有文字时全选后输入新词。</summary>
+    public async Task SearchAsync(string keyword)
+    {
+        var box = SearchBox;
+        box.SelectAll();
+        await HeadlessUi.TypeIntoAsync(Window, box, keyword);
+        await HeadlessUi.PressEnterAsync(Window);
+        await HeadlessUi.WaitUntilAsync(() =>
+            Module.Search.SearchQuery == keyword && !Module.Search.ShowSearchLoading);
     }
 
     public void Dispose()

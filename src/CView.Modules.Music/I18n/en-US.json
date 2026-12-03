@@ -199,7 +199,8 @@
         "NoPlayableUrl": "This source returned no playable URL",
         "InvalidJson": "Source response is not valid JSON",
         "FetchFailedFormat": "Source returned {0}: {1}",
-        "ResolveNotSupportedFormat": "Source {0} does not support resolving play URLs"
+        "ResolveNotSupportedFormat": "Source {0} does not support resolving play URLs",
+        "SearchNotSupportedFormat": "Source {0} does not support online song search"
       },
       "Home": {
         "Title": "Home",
