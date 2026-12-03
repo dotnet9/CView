@@ -181,6 +181,7 @@ public static class Language
     public static class Sidebar
     {
         public const string AddLocalMusic = "Localization.CView_Music.Sidebar.AddLocalMusic";
+        public const string AiAssistant = "Localization.CView_Music.Sidebar.AiAssistant";
         public const string AllStations = "Localization.CView_Music.Sidebar.AllStations";
         public const string FavoriteStations = "Localization.CView_Music.Sidebar.FavoriteStations";
         public const string KindGdMusic = "Localization.CView_Music.Sidebar.KindGdMusic";
@@ -189,6 +190,7 @@ public static class Language
         public const string KindRadioBrowser = "Localization.CView_Music.Sidebar.KindRadioBrowser";
         public const string LibrarySection = "Localization.CView_Music.Sidebar.LibrarySection";
         public const string LocalMusic = "Localization.CView_Music.Sidebar.LocalMusic";
+        public const string MusicSection = "Localization.CView_Music.Sidebar.MusicSection";
         public const string OnlineSearch = "Localization.CView_Music.Sidebar.OnlineSearch";
         public const string SourceConnected = "Localization.CView_Music.Sidebar.SourceConnected";
         public const string SourceFailed = "Localization.CView_Music.Sidebar.SourceFailed";
@@ -293,6 +295,7 @@ public static class Language
         public const string SourcePanelTitle = "Localization.CView_Music.View.SourcePanelTitle";
         public const string SourceSelectTip = "Localization.CView_Music.View.SourceSelectTip";
         public const string SourceUrlPlaceholder = "Localization.CView_Music.View.SourceUrlPlaceholder";
+        public const string ThemeToggle = "Localization.CView_Music.View.ThemeToggle";
         public const string ViewAlbum = "Localization.CView_Music.View.ViewAlbum";
         public const string ViewArtist = "Localization.CView_Music.View.ViewArtist";
     }

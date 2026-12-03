@@ -1,15 +1,15 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CView.Modules.Music.ViewModels.Shell;
-using CView.Modules.Music.ViewModels;
-using CView.Shell.ViewModels;
 using TKCode.Arc;
 
 namespace CMusic.App;
 
-/// <summary>CMusic 主窗口:壳层宿主(ArcWindow 自绘标题栏)。</summary>
+/// <summary>
+/// CMusic 主窗口:壳层宿主。标题栏(ArcWindow 自绘)= 品牌 + 月亮(深浅外观)+ 齿轮(设置)+ 窗口键,
+/// 见 MainWindow.axaml;这里只管窗口几何记忆与全局键盘。
+/// </summary>
 public partial class MainWindow : ArcWindow
 {
     public MainWindow()
@@ -107,37 +107,6 @@ public partial class MainWindow : ArcWindow
                 _ = nowPlaying.PreviousAsync();
                 e.Handled = true;
                 break;
-        }
-    }
-
-    /// <summary>标题栏搜索:回车走功能搜索;Shift+Enter / 右侧按钮发给 AI 助手浮窗。</summary>
-    private void OnSearchKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
-    {
-        if (DataContext is not ShellViewModel vm)
-        {
-            return;
-        }
-
-        if (e.Key == Avalonia.Input.Key.Enter)
-        {
-            e.Handled = true;
-            if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift))
-            {
-                _ = vm.AskAiCommand.ExecuteAsync(null);
-            }
-            else
-            {
-                _ = vm.SubmitTitleSearchCommand.ExecuteAsync(null);
-            }
-        }
-    }
-
-    /// <summary>「问 AI」按钮:展开浮窗并把标题栏输入直接发给助手。</summary>
-    private void OnAskAiClicked(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is ShellViewModel vm)
-        {
-            _ = vm.AskAiCommand.ExecuteAsync(null);
         }
     }
 }

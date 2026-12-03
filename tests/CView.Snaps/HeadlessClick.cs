@@ -42,6 +42,7 @@ public static class HeadlessClick
     public static string? TextOf(ContentControl button) => button.Content switch
     {
         string content => content,
+        TextBlock block => block.Text, // 内容本身就是文本块(如 Hero 主键)
         Control content => content.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text,
         _ => null,
     };

@@ -111,6 +111,21 @@ public static class CMusicThemePreset
 
     public static ArcThemePreset Create(string accentHex = AccentHex) => ArcThemePreset.Create("cmusic", b =>
     {
+        // —— 自绘标题栏(原型 .window-titlebar,深浅同值):48 高、左内边距 16、品牌块间距 9、应用小图标 22、品牌名 13px;
+        //    窗口键 46 宽、图标 15、键间无间距、右侧工具区与窗口键之间不画分隔线。 ——
+        b.Token("TitleBar", "Height", "48")
+            .Token("TitleBar", "Padding", "16,0,12,0")
+            .Token("TitleBar", "ItemSpacing", "9")
+            .Token("TitleBar", "ButtonSpacing", "0")
+            .Token("TitleBar", "CaptionButtonSize", "46")
+            .Token("TitleBar", "CaptionGlyphSize", "15")
+            .Token("TitleBar", "IconSize", "22")
+            .Token("TitleBar", "TitleFontSize", "13")
+            .Token("TitleBar", "DividerHeight", "0")
+            .Token("WindowCaptionButtons", "ButtonSize", "46")
+            .Token("WindowCaptionButtons", "ButtonSpacing", "0")
+            .Token("WindowCaptionButtons", "GlyphSize", "15");
+
         // —— 深色(默认外观):原型 :root 精确值 ——
         b.ForDark(x => x
             .Token("Background", Background)

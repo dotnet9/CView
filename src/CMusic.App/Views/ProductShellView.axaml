@@ -3,6 +3,7 @@
                xmlns:vm="using:CView.Modules.Music.ViewModels.Shell"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                xmlns:shell="using:CView.Shell.Views"
+             xmlns:nav="using:CView.Modules.Music.Views.Shell"
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:views="using:CMusic.App.Views"
                xmlns:module="using:CView.Modules.Music.Views"
@@ -12,11 +13,11 @@
                x:Class="CMusic.App.Views.ProductShellView"
                x:DataType="vm:MusicAppViewModel">
 
-  <!-- 卡带壳 = 数据驱动侧栏(移动端换底部 Tab)+ 本产品模块面板(常驻,按导航切可见)+ 播放页覆盖层 + 常驻播放条。 -->
+  <!-- 卡带壳(原型 .app)= 侧栏 208(移动端换底部 Tab)+ 主区(模块面板常驻,按导航切可见)+ 播放页覆盖层 + 常驻播放条。 -->
   <Grid RowDefinitions="*,Auto,Auto">
-    <Grid Grid.Row="0" ColumnDefinitions="248,*">
+    <Grid Grid.Row="0" ColumnDefinitions="208,*">
 
-      <shell:ShellSidebarView Grid.Column="0" IsVisible="{Binding !IsMobileShell}" />
+      <nav:MusicSidebarView Grid.Column="0" IsVisible="{Binding !IsMobileShell}" />
 
       <Panel Grid.Column="1">
         <!-- 播放页覆盖内容区(不盖侧栏);展开态由播放中心驱动。
@@ -65,21 +66,21 @@
       </Grid>
     </Border>
 
-    <!-- AI 入口收敛到标题栏「问 AI」按钮:右下角悬浮按钮删除(QQ 音乐简约形态,用户反馈) -->
-    <!-- AI 浮窗:右下角展开的助手对话卡片 -->
-    <Border Grid.Column="1" Width="430" Height="640" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-            Margin="0,0,16,16" CornerRadius="14" BorderThickness="1"
-            Background="{DynamicResource CViewSidebarFill}"
-            BorderBrush="{DynamicResource CViewHairline}"
+    <!-- AI 浮窗(原型 .ai-panel):右下角展开的助手对话卡片,390×510、overlay 底、18 圆角;入口在侧栏底部 -->
+    <Border Grid.Column="1" Width="390" Height="510" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="0,0,22,10" CornerRadius="18" BorderThickness="1" ClipToBounds="True"
+            Background="{DynamicResource CViewOverlayFill}"
+            BorderBrush="{DynamicResource CViewOverlayStroke}"
+            BoxShadow="0 24 80 0 #99000000"
             IsVisible="{Binding IsAiDockOpen}" ZIndex="90">
-      <Grid RowDefinitions="Auto,*,Auto" Margin="10,8,10,10">
+      <Grid RowDefinitions="Auto,*,Auto" Margin="12,8,12,10">
         <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,6">
           <arc:Button DockPanel.Dock="Right" Content="✕" Variant="Ghost"
                   Command="{Binding CloseAiDockCommand}" ToolTip.Tip="{codewf:I18n Localization.CView_Shell.AiDock.Close}" />
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <lucide:LucideIcon Kind="Sparkles" Size="16" VerticalAlignment="Center"
-                               Foreground="{DynamicResource CViewModeTv}" />
-            <TextBlock Text="{codewf:I18n Localization.CView_Shell.AiDock.Title}" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource CViewModeResource}" />
+            <TextBlock Text="{codewf:I18n Localization.CView_Shell.AiDock.Title}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                        Foreground="{arc:ArcDesignTokenResource Foreground}" />
           </StackPanel>
         </DockPanel>

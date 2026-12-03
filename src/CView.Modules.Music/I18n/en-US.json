@@ -21,6 +21,7 @@
         "Repull": "Repull"
       },
       "View": {
+        "ThemeToggle": "Switch light / dark theme",
         "SearchPlaceholder": "Search songs, artists, albums… Enter searches online",
         "FavoriteToggle": "♥ Toggle Favorites",
         "PlayAll": "Play all",
@@ -178,6 +179,8 @@
         "AllStations": "All Sources",
         "FavoriteStations": "Favorite stations",
         "OnlineSearch": "Online search",
+        "MusicSection": "Music",
+        "AiAssistant": "AI Music Assistant",
         "LibrarySection": "My music",
         "KindRadioBrowser": "Radio Browser",
         "KindGdMusic": "GD Music",
@@ -209,7 +212,7 @@
         "HeroTitle": "Let the music you love",
         "HeroTitleAccent": "happen naturally.",
         "HeroTagline": "Local library, online music and radio in one place. Find your next favorite song, or start with the AI assistant.",
-        "SearchMusic": "⌕ Search music",
+        "SearchMusic": "Search music",
         "PickCaption": "Something different for tonight",
         "QuickTitle": "Quick access",
         "ExploreMore": "Explore more ↗",

@@ -83,6 +83,7 @@ public static class HeadlessUi
     public static string? TextOf(ContentControl button) => button.Content switch
     {
         string text => text,
+        TextBlock block => block.Text, // 内容本身就是文本块(如 Hero 主键)
         Control content => content.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text,
         _ => null,
     };

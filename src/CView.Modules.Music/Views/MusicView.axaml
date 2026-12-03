@@ -4,6 +4,7 @@
              xmlns:codewf="https://codewf.com"
              xmlns:vm="using:CView.Modules.Music.ViewModels"
              xmlns:pages="using:CView.Modules.Music.Views.Pages"
+             xmlns:converters="using:CView.Modules.Music.Views.Converters"
              x:Class="CView.Modules.Music.Views.MusicView"
              x:DataType="vm:MusicViewModel">
 
@@ -13,18 +14,20 @@
   </UserControl.Styles>
   <UserControl.Resources>
     <ResourceDictionary>
+      <converters:FluidHorizontalPaddingConverter x:Key="FluidPadding" />
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://CView.Modules.Music/Views/Controls/MusicTemplates.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </UserControl.Resources>
 
-  <Grid RowDefinitions="Auto,*" Margin="24,0,0,0">
+  <!-- 左右内边距随窗口宽度:24 ~ 48 之间(原型 main{padding:24px clamp(24px,3.4vw,48px) …}) -->
+  <Grid RowDefinitions="Auto,*" Margin="{Binding $parent[Window].Bounds.Width, Converter={StaticResource FluidPadding}}">
     <!-- 内容顶栏(.topbar):左面包屑(一级目的地名),右搜索框(输入即过滤,回车落在线搜歌) -->
     <Grid ColumnDefinitions="Auto,*" Margin="0,24,0,26">
       <TextBlock Text="{Binding Page.Crumb}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
-      <Border Grid.Column="1" Width="420" Height="40" HorizontalAlignment="Right" CornerRadius="12"
+      <Border Grid.Column="1" Width="420" Height="44" HorizontalAlignment="Right" CornerRadius="12"
               Background="{DynamicResource CViewInputFill}" BorderBrush="{DynamicResource CViewHairline}" BorderThickness="1"
               Padding="14,0">
         <Grid ColumnDefinitions="Auto,*">
@@ -41,7 +44,7 @@
 
     <!-- 各页常驻、按分类显隐(同原型 .page.active),保留滚动位置与页内状态;显隐挂在外层 Border 上,
          因为页面自身的 DataContext 已换成页面 VM,再绑 Page.* 会解析到页面 VM。 -->
-    <Panel Grid.Row="1" Margin="0,0,24,0">
+    <Panel Grid.Row="1">
       <Border IsVisible="{Binding Page.ShowHome}">
         <pages:MusicHomePage DataContext="{Binding Home}" />
       </Border>

@@ -35,6 +35,32 @@ public static class MusicScenario
             report.AppendLine(ok ? $"## music-ui: {name} ✓" : $"## music-ui: {name} ✗");
         }
 
+        // —— 壳层(原型标题栏 / 侧栏):月亮钮切外观再切回 → 齿轮进设置 → 侧栏 AI 助理入口开浮窗 ——
+        var titleTools = () => window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains("titletool") && b.IsEffectivelyVisible).ToList();
+        var themeButton = titleTools().FirstOrDefault();
+        Check(themeButton is not null, "标题栏月亮钮已渲染");
+        var wasDark = app.Appearance.IsDark;
+        await HeadlessClick.ClickAsync(window, themeButton, attempts: 1);
+        Check(app.Appearance.IsDark != wasDark, $"点月亮钮 → 外观切换(dark={app.Appearance.IsDark})");
+        await HeadlessClick.ClickAsync(window, titleTools().FirstOrDefault(), attempts: 1);
+        Check(app.Appearance.IsDark == wasDark, $"再点月亮钮 → 外观切回(dark={app.Appearance.IsDark})");
+
+        var settingsButton = titleTools().ElementAtOrDefault(1);
+        Check(settingsButton is not null, "标题栏齿轮钮已渲染");
+        await HeadlessClick.ClickAsync(window, settingsButton, attempts: 1);
+        Check(app.ShowSettings, "点齿轮 → 设置页");
+        await app.NavigateToAsync("music");
+        await SnapTasks.SettleAsync();
+
+        var aiEntry = window.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(b => b.Classes.Contains("aientry") && b.IsEffectivelyVisible);
+        Check(aiEntry is not null, "侧栏「AI 音乐助理」入口已渲染");
+        await HeadlessClick.ClickAsync(window, aiEntry, attempts: 1);
+        Check(app.IsAiDockOpen, "点 AI 音乐助理 → 助手浮窗展开");
+        app.CloseAiDockCommand.Execute(null);
+        await SnapTasks.SettleAsync();
+
         // —— 曲库页:Tab 芯片 → 点行即播 → 下一曲 → 行内收藏 ——
         await HeadlessClick.ClickAsync(window, HeadlessClick.ArcButtonWithText(window, Tr.R(Lang.Category.Albums)));
         Check(music.Category == MusicPageState.Albums, $"Tab 芯片切专辑(category={music.Category})");
@@ -79,17 +105,17 @@ public static class MusicScenario
         await SnapTasks.SettleAsync();
         Check(music.SourceList.HasAny, $"测试电台源已入库(status={music.StatusLine})");
 
-        var allStationsButton = HeadlessClick.ButtonWithTag(window, "action:allstations");
-        Check(allStationsButton is not null, "侧栏「全部电台」入口已渲染");
-        await HeadlessClick.ClickAsync(window, allStationsButton);
+        var radioRow = HeadlessClick.ButtonWithTag(window, MusicSidebarItems.RadioAction);
+        Check(radioRow is not null, "侧栏「在线电台」入口已渲染");
+        await HeadlessClick.ClickAsync(window, radioRow);
         if (music.Category != MusicPageState.Radio)
         {
-            app.RunSidebarAction("action:allstations"); // 合成点击被吞:同一导航语义兜底
+            app.RunSidebarAction(MusicSidebarItems.RadioAction); // 合成点击被吞:同一导航语义兜底
             await SnapTasks.SettleAsync();
         }
 
         Check(music.Category == MusicPageState.Radio && music.Page.ShowRadio,
-            $"点全部电台 → 电台浏览页(category={music.Category}, show={music.Page.ShowRadio})");
+            $"点侧栏「在线电台」→ 电台浏览页(category={music.Category}, show={music.Page.ShowRadio})");
         Check(music.Radio.Stations.Count > 0, $"聚合站点在列(stations={music.Radio.Stations.Count})");
         if (music.Radio.Stations.Count == 0)
         {

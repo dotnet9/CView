@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:codewf="https://codewf.com"
+             xmlns:shell="using:CView.Shell.Views"
+             xmlns:shellvm="using:CView.Shell.ViewModels"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:vm="using:CView.Modules.Music.ViewModels.Shell"
+             x:Class="CView.Modules.Music.Views.Shell.MusicSidebarView"
+             x:DataType="vm:MusicAppViewModel">
+
+  <!--
+    卡带侧栏(原型 .sidebar):分区标题 + 导航行;底部「AI 音乐助理」入口 + 状态行。
+    行的结构来自 NavItems(MusicSidebarItems),点击路由与通用侧栏同一套(ShellNavigation)。
+  -->
+  <UserControl.Resources>
+    <shell:LucideKindConverter x:Key="LucideKind" />
+    <!-- 导航行:块级按钮,内容左对齐(行内是 18 宽的图标槽 + 文字) -->
+    <ControlTheme x:Key="NavRow" TargetType="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="11,10" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewNavText}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="RowRoot" CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Background}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}"
+                              FontWeight="{TemplateBinding FontWeight}"
+                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <!-- 分区标题(.nav-label):10px、字距 1.5、navlabel 色 -->
+    <Style Selector="TextBlock.navlabel">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="LetterSpacing" Value="1.5" />
+      <Setter Property="Margin" Value="10,18,0,0" />
+      <Setter Property="Padding" Value="0,0,0,12" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewNavLabel}" />
+    </Style>
+    <!-- 导航行(.nav button):悬停 hover 底 + 文字提亮;当前行 accent-soft 底 + 品牌色 + 半粗 -->
+    <Style Selector="Button.navrow">
+      <Setter Property="Theme" Value="{StaticResource NavRow}" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Button.navrow:pointerover /template/ Border#RowRoot">
+      <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
+    </Style>
+    <Style Selector="Button.navrow:pointerover">
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+    </Style>
+    <Style Selector="Button.navcur /template/ Border#RowRoot">
+      <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+    </Style>
+    <Style Selector="Button.navcur">
+      <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <!-- 次级行(原型没有的库管理入口):缩进到图标列之后、11px、次级色 -->
+    <Style Selector="Button.navsub">
+      <Setter Property="Padding" Value="39,8,11,8" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Button.navsub TextBlock">
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Style>
+    <!-- 「AI 音乐助理」(.compact-ai button):chipbg 底、9 圆角;悬停 accent-soft 底 + 品牌色 -->
+    <Style Selector="Button.aientry">
+      <Setter Property="Theme" Value="{StaticResource NavRow}" />
+      <Setter Property="Background" Value="{DynamicResource CViewChipFill}" />
+      <Setter Property="Padding" Value="11,10" />
+    </Style>
+    <Style Selector="Button.aientry:pointerover /template/ Border#RowRoot">
+      <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+    </Style>
+    <Style Selector="Button.aientry:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Padding="14,6,14,18"
+          Background="{DynamicResource CViewSidebarFill}"
+          BorderThickness="0,0,1,0" BorderBrush="{DynamicResource CViewHairline}">
+    <Grid RowDefinitions="*,Auto">
+      <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+        <ItemsControl ItemsSource="{Binding NavItems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="shellvm:ShellNavItem">
+              <StackPanel>
+                <TextBlock Classes="navlabel" Text="{Binding Label}" IsVisible="{Binding IsSection}" />
+                <Button Classes="navrow" Classes.navsub="{Binding IsSub}" Classes.navcur="{Binding IsSelected}"
+                        Tag="{Binding Module}" IsVisible="{Binding !IsSection}" Click="OnNavClicked">
+                  <StackPanel Orientation="Horizontal" Spacing="13">
+                    <!-- 图标槽 18 宽(原型 .ico):图标居中,文字统一从同一列起 -->
+                    <Border Width="18" VerticalAlignment="Center">
+                      <lucide:LucideIcon Kind="{Binding Icon, Converter={StaticResource LucideKind}}" Size="16"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <!-- 底部(.side-bottom):AI 助理入口 + 状态行 -->
+      <StackPanel Grid.Row="1" Spacing="10" Margin="0,22,0,0">
+        <Button Classes="aientry" Command="{Binding OpenAiDockCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <lucide:LucideIcon Kind="Sparkles" Size="15" VerticalAlignment="Center"
+                               Foreground="{DynamicResource CViewModeResource}" />
+            <TextBlock Text="{codewf:I18n Localization.CView_Music.Sidebar.AiAssistant}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <TextBlock Text="{Binding StatusLine}" FontSize="10" Opacity="0.8" Margin="12,0" MaxHeight="38"
+                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

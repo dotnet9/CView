@@ -165,6 +165,30 @@ public sealed class AppearancePreferenceTests : IDisposable
         Assert.Equal(0.35, saved.Volume);
     }
 
+    [Fact]
+    public void Toggle_SwitchesToTheOtherAppearance_AndNotifiesIsDark()
+    {
+        var preference = Create();
+        preference.Initialize(); // 深色
+        var isDarkChanges = 0;
+        preference.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppearancePreference.IsDark))
+            {
+                isDarkChanges++;
+            }
+        };
+        _applied.Clear();
+
+        Assert.True(preference.ToggleCommand.CanExecute(null));
+        preference.ToggleCommand.Execute(null);
+
+        Assert.Equal(ShellAppearance.Light, preference.Value);
+        Assert.Equal(new[] { ArcAppearance.Light }, _applied);
+        Assert.Equal("light", _settings.Load().Appearance);
+        Assert.Equal(1, isDarkChanges); // 标题栏据此换月亮 / 太阳图标
+    }
+
     /// <summary>建偏好对象(套用动作记进列表);saved 非空时先在设置文件里存一笔外观,连带音量 0.35。</summary>
     private AppearancePreference Create(string? saved = null, string? defaultAppearance = ShellAppearance.Dark)
     {

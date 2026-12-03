@@ -1,37 +1,81 @@
 <ArcWindow xmlns="https://github.com/avaloniaui"
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
           xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+          xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
           xmlns:codewf="https://codewf.com"
-          xmlns:vm="using:CView.Shell.ViewModels"
+          xmlns:vm="using:CView.Modules.Music.ViewModels.Shell"
           xmlns:views="using:CMusic.App.Views"
           x:Class="CMusic.App.MainWindow"
-          x:DataType="vm:ShellViewModel"
+          x:DataType="vm:MusicAppViewModel"
           Title="{Binding Title}"
           Icon="/Assets/logo.ico"
           Width="1280" Height="820"
           WindowStartupLocation="CenterScreen">
 
-  <!-- ArcWindow 自绘标题栏:PerMonitorV2 清单 + NativeControlHost(电视页)依赖此宿主。
-       QQ 音乐式顶栏:居中搜索(本地曲库)+右侧问 AI,内容区不再放重复搜索框。 -->
+  <!--
+    标题栏(原型 .window-titlebar):左品牌(应用小图标 + CMusic);右月亮(切深浅外观)+ 齿轮(设置)+ 窗口键。
+    搜索框只在内容顶栏一个——原型的标题栏里没有搜索。尺寸走主题预设的 TitleBar 令牌(48 高 / 窗口键 46 宽)。
+  -->
   <ArcWindow.TitleBar>
-    <arc:TitleBar Title="{Binding Title}">
+    <arc:TitleBar Title="{Binding Product.Brand}">
       <arc:TitleBar.Icon>
-        <Image Source="/Assets/logo.png" />
+        <!-- 应用小图标(.window-appicon):品牌色圆角方块 + ♫ -->
+        <Border Width="22" Height="22" CornerRadius="6" Background="{arc:ArcDesignTokenResource Accent}">
+          <TextBlock Text="♫" FontSize="15" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+        </Border>
       </arc:TitleBar.Icon>
-      <arc:TitleBar.CenterContent>
-        <arc:Input Width="380" Height="30"
-                   PlaceholderText="{codewf:I18n Localization.CView_Shell.Search.Placeholder}"
-                   Text="{Binding TitleSearch}"
-                   KeyDown="OnSearchKeyDown" />
-      </arc:TitleBar.CenterContent>
       <arc:TitleBar.RightContent>
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
-          <arc:Button Content="{codewf:I18n Localization.CView_Shell.Search.AskAi}" Height="28" Click="OnAskAiClicked"
-                  ToolTip.Tip="{codewf:I18n Localization.CView_Shell.Search.AskAiTip}" />
+        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,10,0">
+          <!-- 月亮 / 太阳(.settings-trigger):深色下是月亮(点了变浅),浅色下是太阳 -->
+          <Button Classes="titletool" Command="{Binding Appearance.ToggleCommand}"
+                  ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.ThemeToggle}">
+            <Panel>
+              <lucide:LucideIcon Kind="Moon" Size="17" IsVisible="{Binding Appearance.IsDark}" />
+              <lucide:LucideIcon Kind="Sun" Size="17" IsVisible="{Binding !Appearance.IsDark}" />
+            </Panel>
+          </Button>
+          <Button Classes="titletool" Command="{Binding SelectTabCommand}" CommandParameter="settings"
+                  ToolTip.Tip="{codewf:I18n Localization.CView_Shell.Nav.Settings}">
+            <lucide:LucideIcon Kind="Settings" Size="17" />
+          </Button>
         </StackPanel>
       </arc:TitleBar.RightContent>
     </arc:TitleBar>
   </ArcWindow.TitleBar>
   <views:ProductShellView />
 
+  <Window.Resources>
+    <!-- 标题栏工具键:32×32、8 圆角、内容居中 -->
+    <ControlTheme x:Key="TitleTool" TargetType="Button">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewNavText}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="ToolRoot" CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Background}">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Foreground="{TemplateBinding Foreground}"
+                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Window.Resources>
+
+  <Window.Styles>
+    <!-- 悬停:hover 底 + 文字提亮(.settings-trigger:hover) -->
+    <Style Selector="Button.titletool">
+      <Setter Property="Theme" Value="{StaticResource TitleTool}" />
+    </Style>
+    <Style Selector="Button.titletool:pointerover /template/ Border#ToolRoot">
+      <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
+    </Style>
+    <Style Selector="Button.titletool:pointerover">
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+    </Style>
+  </Window.Styles>
 </ArcWindow>

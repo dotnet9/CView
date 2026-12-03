@@ -21,6 +21,7 @@
         "Repull": "重拉"
       },
       "View": {
+        "ThemeToggle": "切换深浅主题",
         "SearchPlaceholder": "搜索歌曲、歌手、专辑…回车落在线搜歌",
         "FavoriteToggle": "♥ 收藏切换",
         "PlayAll": "播放全部",
@@ -178,6 +179,8 @@
         "AllStations": "全部来源",
         "FavoriteStations": "收藏电台",
         "OnlineSearch": "在线搜歌",
+        "MusicSection": "音乐",
+        "AiAssistant": "AI 音乐助理",
         "LibrarySection": "我的音乐",
         "KindRadioBrowser": "Radio Browser",
         "KindGdMusic": "GD Music",
@@ -209,7 +212,7 @@
         "HeroTitle": "让喜欢的音乐，",
         "HeroTitleAccent": "自然发生。",
         "HeroTagline": "本地收藏、在线音乐与电台汇聚一处。找到下一首喜欢的歌，也可以从 AI 助理开始。",
-        "SearchMusic": "⌕ 搜索音乐",
+        "SearchMusic": "搜索音乐",
         "PickCaption": "今晚，听点不一样的",
         "QuickTitle": "快速进入",
         "ExploreMore": "探索更多 ↗",

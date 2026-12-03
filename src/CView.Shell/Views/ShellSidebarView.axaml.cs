@@ -6,7 +6,6 @@ using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using CView.Shell.ViewModels;
 using TKCode.Arc.Icons.Lucide;
 using Lang = CView.Shell.Localization.Language;
@@ -29,52 +28,18 @@ public partial class ShellSidebarView : UserControl
         ContextRequested += OnSidebarContextRequested;
     }
 
-    /// <summary>侧边导航:Tag 携带模块键;welcome/rescan 是库操作子项,单独路由。</summary>
+    /// <summary>侧边导航:Tag 携带模块键;路由规则在 <see cref="ShellNavigation" />(产品自绘侧栏共用)。</summary>
     private async void OnNavClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string key })
+        if (sender is Button { Tag: string key })
         {
-            return;
-        }
-
-        if (key.StartsWith("action:", StringComparison.Ordinal))
-        {
-            Vm.RunSidebarAction(key["action:".Length..]);
-            return;
-        }
-
-        switch (key)
-        {
-            case "welcome":
-                Vm.OpenWelcomeCommand.Execute(null);
-                break;
-            case "rescan":
-                await Vm.RescanAsync();
-                break;
-            case "addlibrary":
-                // 产品自定义「添加本地音乐」:选目录即开库(换库同路)。
-                await ChooseLibraryAsync();
-                break;
-            case "addsource":
-                // 产品自定义「添加在线源」:Prompt 输入源地址 → 产品钩子建源拉取(默认 m3u)。
-                var url = await CView.Shell.Views.PromptWindow.ShowAsync(
-                    Tr.R(Lang.Sidebar.AddOnlineSource), string.Empty, this,
-                    okText: Tr.R(Lang.Sidebar.AddOnlineSource), cancelText: Tr.R(Lang.Sidebar.Cancel));
-                if (url is not null)
-                {
-                    Vm.RunSidebarAction($"addsource:{url}");
-                }
-
-                break;
-            default:
-                await Vm.NavigateToAsync(key);
-                break;
+            await ShellNavigation.ActivateAsync(Vm, this, key);
         }
     }
 
     private async void OnChooseLibraryClicked(object? sender, RoutedEventArgs e)
     {
-        await ChooseLibraryAsync();
+        await ShellNavigation.ChooseLibraryAsync(Vm, this);
     }
 
     /// <summary>在线源项右键:确认后删除该源(含已拉取站点;侧栏即时重建)。</summary>
@@ -122,27 +87,6 @@ public partial class ShellSidebarView : UserControl
         public event EventHandler? CanExecuteChanged { add { } remove { } }
         public bool CanExecute(object? parameter) => true;
         public void Execute(object? parameter) => execute();
-    }
-
-    /// <summary>选目录并开库(顶部卡按钮与产品「添加本地音乐」共用)。</summary>
-    private async Task ChooseLibraryAsync()
-    {
-        // UserControl 不带 StorageProvider,从宿主 TopLevel 取(移动端也是同一入口)。
-        if (TopLevel.GetTopLevel(this) is not { } topLevel)
-        {
-            return;
-        }
-
-        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = Tr.R(Lang.Picker.PhotoFolder),
-            AllowMultiple = false,
-        });
-
-        if (folders.Count > 0)
-        {
-            await Vm.OpenLibraryAsync(folders[0].Path.LocalPath);
-        }
     }
 
     /// <summary>左下角设置按钮:等价于导航到设置页。</summary>

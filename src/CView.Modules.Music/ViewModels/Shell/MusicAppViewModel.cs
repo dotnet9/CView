@@ -4,20 +4,16 @@ using CView.Infrastructure.Music;
 using CView.Infrastructure.Platform;
 using CView.Modules.Music.Domain.Events;
 using CView.Modules.Music.Domain.Favorites;
-using CView.Modules.Music.Infrastructure.Sources;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Radio;
-using CView.Modules.Music.ViewModels;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
 using CodeWF.Toolkit.EventBus;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using MusicLang = CView.Modules.Music.Localization.Language;
-using ShellLang = CView.Shell.Localization.Language;
-using ShellTr = CView.Shell.Localization.Tr;
 using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.ViewModels.Shell;
@@ -30,6 +26,7 @@ namespace CView.Modules.Music.ViewModels.Shell;
 public partial class MusicAppViewModel : ShellViewModel
 {
     private readonly EventBusSubscriptions _subscriptions;
+    private readonly LibraryAutoRescan _autoRescan;
     private ServiceProvider? _musicServices;
 
     public MusicAppViewModel(
@@ -41,10 +38,20 @@ public partial class MusicAppViewModel : ShellViewModel
         : base(product, sessionFactory, playerFactory, settings)
     {
         _subscriptions = new EventBusSubscriptions(eventBus);
-        // 模块发到总线上的界面事件:源清单变了重建侧栏;动作反馈转给宿主视图弹 toast。
-        _subscriptions.Add<MusicSourcesChangedEvent>(e => RebuildNavItems());
-        _subscriptions.Add<StationFavoriteChangedEvent>(e => RebuildNavItems()); // 侧栏「收藏电台」分区随收藏增删
+        // 模块发到总线上的界面事件:动作反馈转给宿主视图弹 toast。
         _subscriptions.Add<MusicToastEvent>(e => ToastRequested?.Invoke(this, e.Text));
+        _subscriptions.Add<StationFavoriteChangedEvent>(e => RebuildNavItems()); // 侧栏「收藏电台」分区随收藏增删
+        // 曲库目录有变化就静默重扫;曲目数变了补一句来源说明(重扫自带完成状态行)。
+        _autoRescan = new LibraryAutoRescan(
+            () => MusicModule?.Library is { IsBusy: false },
+            async () =>
+            {
+                var library = MusicModule!.Library;
+                var before = library.Tracks.Rows.Count;
+                await library.RescanAsync(); // 扫完发重载事件,门面重载当前页。
+                return library.Tracks.Rows.Count != before;
+            },
+            () => StatusLine = $"[自动同步] {StatusLine}");
     }
 
     /// <summary>音乐模块(开库后创建)。</summary>
@@ -71,68 +78,13 @@ public partial class MusicAppViewModel : ShellViewModel
             CView.Infrastructure.Intelligence.AiToolModule.Music,
         };
 
-    /// <summary>
-    /// CMusic 侧栏 = 音乐源导航:本地音乐 + 在线源(库源表动态生成,点源直达其资源)
-    /// + 库操作 + 更多(AI/设置)。
-    /// </summary>
-    protected override List<ShellNavItem> BuildNavItems()
-    {
-        var items = new List<ShellNavItem>
-        {
-            new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeTv"),
-            new("action:cat:home", Tr.R(MusicLang.Home.Title), "Home"),
-            new("action:opensearch", Tr.R(MusicLang.Sidebar.OnlineSearch), "Globe"),
-            new("action:cat:recent", Tr.R(MusicLang.Category.RecentlyPlayed), "History"),
-            new("action:cat:favorites", Tr.R(MusicLang.Category.Favorites), "Heart"),
-            new("", Tr.R(MusicLang.Sidebar.LibrarySection), "", isSection: true, accent: "CViewModeTv"),
-            new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "LibraryBig"),
-            new("addlibrary", Tr.R(MusicLang.Sidebar.AddLocalMusic), "FolderPlus", isSub: true),
-            new("action:cat:playlists", Tr.R(MusicLang.Category.Playlists), "ListMusic"),
-            new("action:cat:radio", Tr.R(MusicLang.Category.Radio), "Radio"),
-        };
-
-        if (_session is { } session)
-        {
-            // 侧栏在线源区 = 扁平源列表(全部电台 + 各源 + 添加入口);
-            // 分组过滤在电台页的分组芯片行(选中源后出现),侧栏不挂分组子项防滚动地狱。
-            var sources = session.Music.GetSources();
-            if (sources.Count > 0)
-            {
-                items.Add(new("", Tr.R(MusicLang.Sidebar.SourcesSection), "", isSection: true, accent: "CViewModeTv"));
-                items.Add(new("action:allstations", Tr.R(MusicLang.Sidebar.AllStations), "Radio", isSub: true));
-                foreach (var source in sources)
-                {
-                    items.Add(new ShellNavItem($"action:source:{source.Id}", source.Name,
-                        SourceIcon(source.Kind), isSub: true));
-                }
-
-                items.Add(new("action:addsource", ShellTr.R(ShellLang.Sidebar.AddOnlineSource), "Plus", isSub: true));
-            }
-
-            // 收藏电台:动态分区,点击即播(产品核心是在线音乐,收藏是日常收听入口)。
-            var favorites = session.Music.GetFavoriteStations();
-            if (favorites.Count > 0)
-            {
-                items.Add(new("", Tr.R(MusicLang.Sidebar.FavoriteStations), "", isSection: true, accent: "CViewModeTv"));
-                foreach (var station in favorites)
-                {
-                    items.Add(new ShellNavItem($"action:playstation:{station.Id}", station.Name,
-                        "Star", isSub: true));
-                }
-            }
-        }
-
-        items.AddRange(base.BuildNavItems());
-        return items;
-    }
-
-    /// <summary>在线源图标:电台类 Radio,搜歌类 Globe。</summary>
-    private static string SourceIcon(string kind) =>
-        kind is "gdmusic" or "musicapi" ? "Globe" : "Radio";
+    /// <summary>侧栏结构在 <see cref="MusicSidebarItems" />(原型 .sidebar:音乐 / 我的音乐 / 收藏电台)。</summary>
+    protected override List<ShellNavItem> BuildNavItems() =>
+        MusicSidebarItems.Build(_session?.Music.GetFavoriteStations() ?? []);
 
     /// <summary>
-    /// 侧栏动作:cat:{key} 落对应页面;opensearch 进在线搜歌;
-    /// source:{id} 进该源资源;allstations 回全部来源;
+    /// 侧栏与助手工具共用的动作:cat:{key} 落对应页面;opensearch 进在线搜歌;
+    /// source:{id} 进该源资源;allstations 回全部来源;playstation:{id} 即播收藏电台;
     /// removesource:{id} 删源;addsource:{url} 建在线源(默认 m3u,名取 host)。
     /// </summary>
     public override void RunSidebarAction(string action)
@@ -298,77 +250,6 @@ public partial class MusicAppViewModel : ShellViewModel
     /// <summary>播放页「问问 AI」转发器(M96):宿主(ProductShellView)挂接,模块重建随 NowPlaying 更新。</summary>
     public Action<string>? AskAiRequested { get; set; }
 
-    // —— 曲库目录监听自动重扫(M97,相册同款 FileSystemWatcherAdapter 管线) ——
-
-    private CView.Infrastructure.Platform.FileSystemWatcherAdapter? _watcher;
-    private int _autoRescanning;
-
-    /// <summary>监听曲库根目录:增删改文件静止 1.5 秒后自动重扫(监听不可用则退回手动重扫)。</summary>
-    private void StartWatching(string musicRoot)
-    {
-        StopWatching();
-        try
-        {
-            var watcher = new CView.Infrastructure.Platform.FileSystemWatcherAdapter();
-            watcher.Changed += OnMusicFolderChanged;
-            watcher.Watch(musicRoot, recursive: true);
-            _watcher = watcher;
-        }
-        catch (Exception ex) when (ex is IOException or ArgumentException
-            or System.ComponentModel.Win32Exception)
-        {
-            // 监听是锦上添花:路径不可监听(网络盘等)就退回手动重扫,不打扰。
-            _watcher = null;
-            System.Diagnostics.Trace.WriteLine($"[CMusic] 曲库监听不可用:{ex.Message}");
-        }
-    }
-
-    private void StopWatching()
-    {
-        if (_watcher is not { } watcher)
-        {
-            return;
-        }
-
-        watcher.Changed -= OnMusicFolderChanged;
-        watcher.Dispose();
-        _watcher = null;
-    }
-
-    private void OnMusicFolderChanged(object? sender, string path) => _ = AutoRescanAsync();
-
-    /// <summary>监听触发的静默重扫:忙中跳过(手动操作结束时自然再触发),闲时才动。</summary>
-    private async Task AutoRescanAsync()
-    {
-        if (_session is null
-            || Interlocked.Exchange(ref _autoRescanning, 1) == 1
-            || MusicModule?.Library is not { IsBusy: false } library)
-        {
-            return;
-        }
-
-        try
-        {
-            await Task.Delay(300);
-            if (_session is null || MusicModule?.Library is not { IsBusy: false } ready)
-            {
-                return;
-            }
-
-            var before = ready.Tracks.Rows.Count;
-            await ready.RescanAsync(); // 扫完发重载事件,门面重载当前页。
-            if (ready.Tracks.Rows.Count != before)
-            {
-                // 重扫自带完成状态行;计数有变化才多补一句来源说明。
-                StatusLine = $"[自动同步] {StatusLine}";
-            }
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _autoRescanning, 0);
-        }
-    }
-
     /// <summary>侧栏「本地曲库」:进音乐模块并复位默认歌曲 Tab(否则在其他页面点它无反应)。</summary>
     protected override Task OnNavigateModuleAsync(string module)
     {
@@ -412,58 +293,17 @@ public partial class MusicAppViewModel : ShellViewModel
 
         if (_session is { } session && !string.IsNullOrWhiteSpace(session.PhotoRoot))
         {
-            StartWatching(session.PhotoRoot);
+            _autoRescan.Start(session.PhotoRoot);
         }
     }
 
-    /// <summary>内置电台源:出厂清单逐条确保在场(同 kind+url 已在即跳过;网络失败留给下次开库重试)。</summary>
+    /// <summary>内置电台源逐条确保在场;播种失败不阻塞开库,缺的源下次开库重试。</summary>
     private async Task SeedBuiltinRadioAsync(MusicSourceListViewModel sources)
     {
         try
         {
-            // Product.DataRoot 空 = Snaps/测试态:不播种,路径相对 cwd 会写脏工作目录。
-            if (string.IsNullOrWhiteSpace(Product.DataRoot))
-            {
-                return;
-            }
-
-            var bundled = Path.Combine(AppContext.BaseDirectory, "Resources", "Sources", "music-radio.json");
-            var seedDir = Path.Combine(Product.DataRoot, "Sources");
-            Directory.CreateDirectory(seedDir);
-            var path = Path.Combine(seedDir, "music-radio.json");
-            // 内置清单是出厂资产:随包覆盖 seedDir,清单升级随包触达存量安装
-            // (用户自改清单无 UI 支持,手改源走界面添加)。
-            if (File.Exists(bundled))
-            {
-                File.Copy(bundled, path, overwrite: true);
-            }
-
-            if (!File.Exists(path))
-            {
-                return;
-            }
-
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
-            if (!doc.RootElement.TryGetProperty("sources", out var entries))
-            {
-                return;
-            }
-
             // 语言感知清单:radio-browser 等条目按界面语言取 nameByLang/urlByLang(中文界面播中文台)。
-            // 逐条确保(同 kind+url 已在即跳过):清单升级随包触达存量安装,用户同址自加源天然幂等。
-            var lang = IsChineseLanguage ? "zh" : "en";
-            // 播种前源自愈:同 kind+url 重复源合并保留最早(历史版本无查重入库的存量清理)。
-            sources.PruneDuplicates();
-            foreach (var source in entries.EnumerateArray())
-            {
-                if (BuiltinSeedManifest.ToConfig(source, lang) is not { } config
-                    || sources.HasSource(config.Kind, config.Url))
-                {
-                    continue;
-                }
-
-                await sources.AddConfiguredAsync(config);
-            }
+            await BuiltinRadioSeeder.SeedAsync(sources, Product.DataRoot, IsChineseLanguage ? "zh" : "en");
         }
         catch (Exception)
         {

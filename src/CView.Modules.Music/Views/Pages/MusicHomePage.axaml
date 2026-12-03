@@ -30,10 +30,8 @@
                      Text="{codewf:I18n Localization.CView_Music.Home.HeroTagline}" />
           <StackPanel Orientation="Horizontal" Spacing="10">
             <arc:Button Classes="primarybtn" Command="{Binding ShuffleAllCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <lucide:LucideIcon Kind="Shuffle" Size="14" VerticalAlignment="Center" />
-                <TextBlock Text="{codewf:I18n Localization.CView_Music.Home.ShuffleAll}" VerticalAlignment="Center" />
-              </StackPanel>
+              <!-- 原型就是「▶ 随机播放」字形 + 文字,不再另画图标 -->
+              <TextBlock Text="{codewf:I18n Localization.CView_Music.Home.ShuffleAll}" VerticalAlignment="Center" />
             </arc:Button>
             <arc:Button Classes="secondarybtn" Command="{Binding SearchMusicCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">

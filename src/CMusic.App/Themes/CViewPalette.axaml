@@ -52,6 +52,10 @@
       <SolidColorBrush x:Key="CViewRowSelectedFill" Color="#22E85570" />
       <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#8D4A58" />
       <SolidColorBrush x:Key="CViewHairline" Color="#292D35" />
+      <!-- 侧栏导航文字 / 分区标题 / 工具图标(变量 nav、navlabel、tool) -->
+      <SolidColorBrush x:Key="CViewNavText" Color="#AAB0BA" />
+      <SolidColorBrush x:Key="CViewNavLabel" Color="#707783" />
+      <SolidColorBrush x:Key="CViewToolText" Color="#9DA4AE" />
       <SolidColorBrush x:Key="CViewTrackLine" Color="#252930" />
       <SolidColorBrush x:Key="CViewNumFill" Color="#777F8C" />
 
@@ -74,6 +78,8 @@
 
       <!-- 芯片 / 输入框 / 建议 / 气泡(变量 chipbg、input、sugg、bubble;芯片描边 = 变量 line) -->
       <SolidColorBrush x:Key="CViewChipFill" Color="#08FFFFFF" />
+      <SolidColorBrush x:Key="CViewChipFill2" Color="#0BFFFFFF" />
+      <SolidColorBrush x:Key="CViewOverlayStroke" Color="#41483B" />
       <SolidColorBrush x:Key="CViewChipStroke" Color="#292D35" />
       <SolidColorBrush x:Key="CViewInputFill" Color="#1B1E24" />
       <SolidColorBrush x:Key="CViewSuggestFill" Color="#22272D" />
@@ -145,6 +151,9 @@
       <SolidColorBrush x:Key="CViewRowSelectedFill" Color="#14C92846" />
       <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#8D4A58" />
       <SolidColorBrush x:Key="CViewHairline" Color="#DCDFE6" />
+      <SolidColorBrush x:Key="CViewNavText" Color="#5C6370" />
+      <SolidColorBrush x:Key="CViewNavLabel" Color="#8A93A3" />
+      <SolidColorBrush x:Key="CViewToolText" Color="#5C6370" />
       <SolidColorBrush x:Key="CViewTrackLine" Color="#E7E9EE" />
       <SolidColorBrush x:Key="CViewNumFill" Color="#8A93A3" />
 
@@ -164,6 +173,8 @@
       <SolidColorBrush x:Key="CViewCoverGlyph" Color="#6A7280" />
 
       <SolidColorBrush x:Key="CViewChipFill" Color="#0A000000" />
+      <SolidColorBrush x:Key="CViewChipFill2" Color="#F2F5FA" />
+      <SolidColorBrush x:Key="CViewOverlayStroke" Color="#DCDFE6" />
       <SolidColorBrush x:Key="CViewChipStroke" Color="#DCDFE6" />
       <SolidColorBrush x:Key="CViewInputFill" Color="#FFFFFF" />
       <SolidColorBrush x:Key="CViewSuggestFill" Color="#F5F6FA" />
