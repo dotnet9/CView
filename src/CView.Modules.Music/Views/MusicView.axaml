@@ -740,7 +740,7 @@
           <ItemsControl ItemsSource="{Binding Stations}" Margin="0,6">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MusicStationRowViewModel">
-                <Border Classes="trackrow" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent"
+                <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}" Padding="12,6" CornerRadius="8" Margin="8,1" Background="Transparent"
                         Cursor="Hand" PointerReleased="OnStationRowReleased">
                   <Grid ColumnDefinitions="44,3*,2*,Auto,Auto" ColumnSpacing="8">
                     <Border Grid.Column="0" Width="40" Height="40" CornerRadius="6"
@@ -749,7 +749,7 @@
                                          Foreground="{DynamicResource CViewModeTv}" />
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                      <TextBlock Classes="ttitle" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis"
                                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
                       <TextBlock Text="{Binding Group}" FontSize="11" Opacity="0.7"

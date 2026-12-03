@@ -519,6 +519,12 @@ static async Task<int> SnapAllAsync(string outDir)
         $"整库随机播放入队(queue={musicVm.NowPlaying!.Queue.Count})");
     clippedTotal += await SnapAsync(musicWindow, "cmusic-home-1360x860", outDir, 1360, 860, report);
 
+    // 最近播放摘要(M105):随机播放后必有近 7 天记录。
+    music.Category = "recent";
+    await SettleAsync();
+    MusicCheck(music.RecentSummary.Contains("近 7 天播放"),
+        $"最近播放摘要(summary={music.RecentSummary})");
+
     // 播放条收藏键(M92):切两次落库又还原,字形随库读回。
     var barFavBefore = musicVm.NowPlaying.IsCurrentFavorite;
     musicVm.NowPlaying.ToggleCurrentFavoriteCommand.Execute(null);

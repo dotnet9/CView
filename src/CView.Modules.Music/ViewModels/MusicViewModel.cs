@@ -170,6 +170,10 @@ public sealed partial class MusicStationRowViewModel : ObservableObject
     public bool IsFavorite => Station.Favorite;
     public string FavoriteGlyph => IsFavorite ? "♥" : "♡";
 
+    /// <summary>当前正在播放的电台行(M106;RefreshCurrentHighlight 按 URL 对账)。</summary>
+    [ObservableProperty]
+    public partial bool IsCurrent { get; set; }
+
     [RelayCommand]
     private void Play() => _play(this);
 
@@ -1716,7 +1720,7 @@ public partial class MusicViewModel : ObservableObject
     private static string? NullIfEmpty(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    /// <summary>连播换歌/手动切歌时联动曲库行高亮(按播放中心当前条目;首页最近在听行同参)。</summary>
+    /// <summary>连播换歌/手动切歌时联动曲库行高亮(按播放中心当前条目;首页/电台行同参,M106)。</summary>
     private void RefreshCurrentHighlight()
     {
         var current = _nowPlaying.CurrentItem;
@@ -1730,6 +1734,12 @@ public partial class MusicViewModel : ObservableObject
         {
             row.IsCurrent = current is { Kind: NowPlayingKinds.Local }
                 && row.Track.FilePath == current.PlayTarget;
+        }
+
+        foreach (var row in Stations)
+        {
+            row.IsCurrent = current is { Kind: NowPlayingKinds.Station }
+                && row.Station.Url == current.PlayTarget;
         }
     }
 
