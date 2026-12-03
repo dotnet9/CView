@@ -147,7 +147,8 @@
         "FavOffFormat": "已取消收藏「{0}」",
         "FavUnavailable": "在线歌曲暂不支持收藏",
         "AskAi": "✳ 问问 AI",
-        "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)"
+        "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)",
+        "QueueRestoredHint": "已恢复上次播放队列,点歌曲或播放键继续"
       },
       "Sidebar": {
         "LocalMusic": "本地音乐",

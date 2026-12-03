@@ -147,7 +147,8 @@
         "FavOffFormat": "Removed \"{0}\" from favorites",
         "FavUnavailable": "Online tracks can't be favorited yet",
         "AskAi": "Ask AI",
-        "AskAiTip": "Ask AI with the current track (editable draft)"
+        "AskAiTip": "Ask AI with the current track (editable draft)",
+        "QueueRestoredHint": "Queue restored — click a track or press play to continue"
       },
       "Sidebar": {
         "LocalMusic": "Local Music",

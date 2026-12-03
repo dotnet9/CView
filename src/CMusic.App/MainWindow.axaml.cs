@@ -65,10 +65,11 @@ public partial class MainWindow : ArcWindow
                 WindowWidth = Width,
                 WindowHeight = Height,
             });
+            vm.NowPlaying?.SaveQueueSnapshot(); // 队列快照(M110):重开恢复播放列表
         }
         catch (Exception)
         {
-            // 几何记忆是锦上添花。
+            // 几何/快照是锦上添花。
         }
     }
 

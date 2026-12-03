@@ -39,7 +39,8 @@ public sealed record AppSettings(
     double WindowY = 0,
     double WindowWidth = 0,
     double WindowHeight = 0,
-    int EqualizerPreset = -1)
+    int EqualizerPreset = -1,
+    string QueueSnapshot = "")
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];

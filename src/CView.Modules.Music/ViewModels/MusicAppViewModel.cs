@@ -422,6 +422,8 @@ public partial class MusicAppViewModel : ShellViewModel
                 await SeedBuiltinRadioAsync(music);
             }
 
+            NowPlaying?.RestoreQueueSnapshot(); // 退出队列恢复(M110;装回不自动播)
+
             if (_session is { } session && !string.IsNullOrWhiteSpace(session.PhotoRoot))
             {
                 StartWatching(session.PhotoRoot);

@@ -215,6 +215,65 @@ public partial class NowPlayingViewModel : ObservableObject
         AskAiRequested?.Invoke(this, prompt);
     }
 
+    // —— 队列快照(M110):退出保存,重开装回不自动播 ——
+
+    private static readonly System.Text.Json.JsonSerializerOptions SnapshotOptions = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>存队列快照(关窗时调用;当前曲目位置一并记)。</summary>
+    public void SaveQueueSnapshot()
+    {
+        try
+        {
+            var snapshot = new { index = CurrentIndex, items = Queue.Select(r => r.Item).ToList() };
+            var raw = System.Text.Json.JsonSerializer.Serialize(snapshot, SnapshotOptions);
+            _settings.Save(_settings.Load() with { QueueSnapshot = raw });
+        }
+        catch (Exception)
+        {
+            // 快照失败不影响退出(下次无恢复)。
+        }
+    }
+
+    /// <summary>恢复队列快照(开库调用;装队列不自动播,点队列条目/播放键即续)。失败返回 false 不扰启动。</summary>
+    public bool RestoreQueueSnapshot()
+    {
+        try
+        {
+            var raw = _settings.Load().QueueSnapshot;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            using var document = System.Text.Json.JsonDocument.Parse(raw);
+            var index = document.RootElement.GetProperty("index").GetInt32();
+            var items = System.Text.Json.JsonSerializer.Deserialize<List<NowPlayingItem>>(
+                document.RootElement.GetProperty("items").GetRawText(), SnapshotOptions);
+            if (items is null || items.Count == 0)
+            {
+                return false;
+            }
+
+            Queue.Clear();
+            foreach (var item in items)
+            {
+                Queue.Add(new QueueRowViewModel(item, RemoveRow));
+            }
+
+            CurrentIndex = Math.Clamp(index, 0, Queue.Count - 1);
+            ShuffleAnchorCurrent();
+            Hint = Tr.R(Lang.Player.QueueRestoredHint);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>队列概览文本(AI queue_info 工具数据面;当前条目带 ◀ 标记,M95)。</summary>
     public string QueueInfo()
     {

@@ -57,6 +57,7 @@ public static class Language
         public const string QualityStandard = "Localization.CView_Music.Player.QualityStandard";
         public const string QualityTip = "Localization.CView_Music.Player.QualityTip";
         public const string QueueEmpty = "Localization.CView_Music.Player.QueueEmpty";
+        public const string QueueRestoredHint = "Localization.CView_Music.Player.QueueRestoredHint";
         public const string QueueTitle = "Localization.CView_Music.Player.QueueTitle";
         public const string RemoveFromQueue = "Localization.CView_Music.Player.RemoveFromQueue";
         public const string UnknownSourceKindFormat = "Localization.CView_Music.Player.UnknownSourceKindFormat";
