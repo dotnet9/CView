@@ -59,7 +59,9 @@ CView.Modules.Music.UiTests     界面自动化:无头 Avalonia 渲染真实 Mus
 
 | 接缝 | 载体 |
 |---|---|
-| 产品身份 | `brand/<id>/product.json`(中文名/slogan/主题色/模块集/MCP 端口/向导标签),`ShellProductFileLoader` 加载,用户数据目录可覆盖 |
+| 产品身份 | `brand/<id>/product.json`(中文名/slogan/主题色/默认外观/模块集/MCP 端口/向导标签),`ShellProductFileLoader` 加载,用户数据目录可覆盖 |
+| 主题 | `ShellProgram.ConfigureApp(builder, accentHex, productId, preset, appearance)`:共享层缺省拾光预设与浅色,产品宿主传自家预设与默认外观(卡带 `CMusicThemePreset` = 原型 `design/CMusic.html` 的 CSS 变量,深浅各一套);`CMusic.App.Tests` 的原型契约测试逐项比对令牌与品牌画刷,原型改了这里没跟即红 |
+| 外观偏好 | `AppSettings.Appearance`(light / dark,空 = 产品默认外观);`AppearancePreference` 启动套到 Arc 主题、切换即落盘、主题在别处被改(设置页切换钮)也回写——下次启动还是用户选的那套 |
 | 设置文件 | `settings.<id>.json`(旧 settings.json 首启回落迁移) |
 | MCP 端口/审计 | 17900/17910/17920,审计文件随产品拆分 |
 | AI 工具面 | `AiToolSpec.Module` 登记 + 宿主 `ProductToolModules()` 声明边界,助手候选与 MCP ListTools 按此过滤 |

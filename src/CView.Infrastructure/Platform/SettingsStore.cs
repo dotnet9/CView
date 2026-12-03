@@ -4,7 +4,8 @@ namespace CView.Infrastructure.Platform;
 
 /// <summary>
 /// 应用级持久化设置:最近图库、TMDB 刮削密钥、启用的模块与缩略图档位、AI 助手接口;
-/// AiRolePrompt = 角色提示词(≤800 字,空 = 默认);AiPlanMode = 多步任务先出计划卡。
+/// AiRolePrompt = 角色提示词(≤800 字,空 = 默认);AiPlanMode = 多步任务先出计划卡;
+/// Appearance = 深浅外观(light / dark,空 = 产品默认)。
 /// 新增字段全部可缺省,旧 JSON 直接兼容。
 /// </summary>
 public sealed record AppSettings(
@@ -41,7 +42,8 @@ public sealed record AppSettings(
     double WindowHeight = 0,
     int EqualizerPreset = -1,
     string QueueSnapshot = "",
-    bool DeskLyricsLocked = false)
+    bool DeskLyricsLocked = false,
+    string? Appearance = null)
 {
     /// <summary>模块全开(未配置时)。</summary>
     public static readonly string[] AllModules = ["gallery", "tv", "cinema", "resources", "netcinema", "ai", "music"];

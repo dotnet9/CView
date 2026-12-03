@@ -171,13 +171,17 @@ static async Task<int> SnapAllAsync(string outDir)
         }
 
         videoWindow.Hide();
-        musicWindow.Show();
-        await Task.Delay(800);
-        foreach (var module in new[] { "music", "ai", "settings" })
+        // 卡带窗口按产品主题出图(珊瑚种子 + 原型令牌预设 + 默认深色);出这块作用域整体还原拾光主题。
+        using (new ProductThemeScope())
         {
-            await musicVm.NavigateToAsync(module);
-            await SnapTasks.SettleAsync();
-            clippedTotal += await SnapTasks.SnapAsync(musicWindow, $"cmusic-{module}-{width}x{height}", outDir, width, height, report);
+            musicWindow.Show();
+            await Task.Delay(800);
+            foreach (var module in new[] { "music", "ai", "settings" })
+            {
+                await musicVm.NavigateToAsync(module);
+                await SnapTasks.SettleAsync();
+                clippedTotal += await SnapTasks.SnapAsync(musicWindow, $"cmusic-{module}-{width}x{height}", outDir, width, height, report);
+            }
         }
     }
 
@@ -214,11 +218,15 @@ static async Task<int> SnapAllAsync(string outDir)
     }
 
     videoWindow.Hide();
-    musicWindow.Show();
-    await Task.Delay(800);
-    await musicVm.NavigateToAsync("music");
-    await SnapTasks.SettleAsync();
-    clippedTotal += await SnapTasks.SnapAsync(musicWindow, "music-dark-1360x860", outDir, 1360, 860, report);
+    // 卡带默认就是深色(上面的 cmusic-* 快照),这里补它的浅色态。
+    using (new ProductThemeScope(TKCode.Arc.ArcAppearance.Light))
+    {
+        musicWindow.Show();
+        await Task.Delay(800);
+        await musicVm.NavigateToAsync("music");
+        await SnapTasks.SettleAsync();
+        clippedTotal += await SnapTasks.SnapAsync(musicWindow, "cmusic-music-light-1360x860", outDir, 1360, 860, report);
+    }
 
     TKCode.Arc.ArcThemeManager.Current.Apply(t => t.Appearance(TKCode.Arc.ArcAppearance.Light));
     await SnapTasks.SettleAsync();
@@ -282,14 +290,18 @@ static async Task<int> SnapAllAsync(string outDir)
 
     // —— 交互自动化:音乐(真实点击芯片/播放/下一首,VM 状态断言)——场景本体在 MusicScenario ——
     videoWindow.Hide();
-    musicWindow.Show();
-    await Task.Delay(800);
-    await musicVm.NavigateToAsync("music");
-    await SnapTasks.SettleAsync();
+    int musicFailures;
+    using (new ProductThemeScope())
+    {
+        musicWindow.Show();
+        await Task.Delay(800);
+        await musicVm.NavigateToAsync("music");
+        await SnapTasks.SettleAsync();
 
-    var musicScenario = new SnapContext(musicWindow, report, outDir);
-    var musicFailures = await MusicScenario.RunAsync(musicScenario, musicVm, musicRoot);
-    clippedTotal += musicScenario.Clipped;
+        var musicScenario = new SnapContext(musicWindow, report, outDir);
+        musicFailures = await MusicScenario.RunAsync(musicScenario, musicVm, musicRoot);
+        clippedTotal += musicScenario.Clipped;
+    }
 
     // —— 交互自动化:图库(搜索筛选/回收站往返,走真实命令管线) ——
     var galleryFailures = 0;

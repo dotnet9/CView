@@ -8,6 +8,7 @@ using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
 using CView.Shell.Product;
+using CView.Shell.Theming;
 
 namespace CView.Shell.ViewModels;
 
@@ -44,6 +45,9 @@ public sealed record ShellProduct(
 
     /// <summary>产品主题种子色(晨青/绛紫/珊瑚),Arc WithTheme 的 accent。</summary>
     public string AccentHex { get; init; } = "#FFC46B";
+
+    /// <summary>产品默认外观(ShellAppearance.Light / Dark):用户没选过深浅时用它(卡带 = 原型默认的深色)。</summary>
+    public string DefaultAppearance { get; init; } = ShellAppearance.Light;
 
     /// <summary>AI 欢迎页案例卡(按产品定制;缺省用 AiViewModel 内置的通用集)。</summary>
     public IReadOnlyList<ShellWelcomeCase> WelcomeCases { get; init; } =
@@ -160,6 +164,7 @@ public partial class ShellViewModel : ObservableObject
             ProductToolModules());
         var mcpHost = new CView.Infrastructure.Mcp.CViewMcpServerHost(() => Mcp.CommittedConfig, mcpDispatcher);
         Mcp = new McpViewModel(settings, mcpHost, mcpGate);
+        Appearance = new AppearancePreference(settings, product.DefaultAppearance);
         CurrentModule = product.DefaultModule;
         Title = string.IsNullOrWhiteSpace(product.ChineseName) ? product.Brand : product.ChineseName;
         RebuildNavItems();
@@ -190,6 +195,9 @@ public partial class ShellViewModel : ObservableObject
 
     /// <summary>应用级设置存取(影院读 TMDB Key)。</summary>
     public SettingsStore Settings => _settings;
+
+    /// <summary>深浅外观偏好:启动套用、切换落盘;标题栏月亮钮与设置页「主题」行都以它为准。</summary>
+    public AppearancePreference Appearance { get; }
 
     /// <summary>当前库会话;没开库为 null。</summary>
     public ILibrarySession? Session => _session;
@@ -465,23 +473,7 @@ public partial class ShellViewModel : ObservableObject
         }
 
         _enabledModules = modules;
-        var profile = ThumbProfileIndex switch
-        {
-            0 => "space",
-            2 => "big",
-            _ => "balanced",
-        };
-        _settings.Save(new AppSettings(LibraryPath, TmdbApiKeyForSettings(), modules, profile,
-            AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode) with
-        {
-            LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
-            LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
-            McpEnabled = Mcp.CommittedConfig.Enabled,
-            McpPort = Mcp.CommittedConfig.Port,
-            McpToken = Mcp.CommittedConfig.Token,
-            McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
-            Language = LanguagePreference,
-        });
+        _settings.Save(WithShellSettings(LibraryPath, modules, ThumbProfileKey));
         if (CurrentModule is "tv" or "cinema" && !IsModuleEnabled(CurrentModule))
         {
             CurrentModule = "gallery";
@@ -491,6 +483,45 @@ public partial class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowTV));
             OnPropertyChanged(nameof(ShowCinema));
         }
+    }
+
+    /// <summary>缩略图档位在设置文件里的键(空间优先 / 均衡 / 画质优先)。</summary>
+    private string ThumbProfileKey => ThumbProfileIndex switch
+    {
+        0 => "space",
+        2 => "big",
+        _ => "balanced",
+    };
+
+    /// <summary>
+    /// 已落盘的设置 + 壳层当前拥有的字段(库路径/模块开关/档位/接口/角色提示词/MCP/语言)。
+    /// 必须基于已落盘记录改:整体重建 AppSettings 会把外观、音量、桌面歌词、窗口位置这些别处维护的偏好
+    /// 悄悄清回默认值——开一次库、保存一次通用设置就丢一次。
+    /// </summary>
+    private AppSettings WithShellSettings(string? libraryPath, IReadOnlyList<string> modules, string thumbProfile)
+    {
+        var role = AiRolePrompt.Trim();
+        return _settings.Load() with
+        {
+            LastLibraryPath = libraryPath,
+            TmdbApiKey = TmdbApiKeyForSettings(),
+            EnabledModules = modules,
+            ThumbProfile = thumbProfile,
+            AiBaseUrl = AiBaseUrl.Trim(),
+            AiApiKey = AiApiKey.Trim(),
+            AiModel = AiModel.Trim(),
+            AiAutoApprove = false,
+            AiApprovalMode = AiApprovalMode,
+            AiToolMode = AiToolMode,
+            AiRolePrompt = role.Length == 0 ? null : role[..Math.Min(800, role.Length)],
+            LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
+            LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
+            McpEnabled = Mcp.CommittedConfig.Enabled,
+            McpPort = Mcp.CommittedConfig.Port,
+            McpToken = Mcp.CommittedConfig.Token,
+            McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
+            Language = LanguagePreference,
+        };
     }
 
     /// <summary>设置里的 TMDB Key 读回;产品外壳重写为读影院模块的即时值。</summary>
@@ -526,6 +557,8 @@ public partial class ShellViewModel : ObservableObject
         Localization.LangBootstrap.SetCulture(LanguagePreference);
         RebuildNavItems();
         PushAiRuntimeBoundary();
+        // 外观:读上次选的深浅套到主题(没选过 = 产品默认)。
+        Appearance.Initialize();
     }
 
     /// <summary>界面语言偏好(zh-CN / en-US);设置页语言选择器读写。</summary>
@@ -671,20 +704,7 @@ public partial class ShellViewModel : ObservableObject
         {
             SwitchLibrary(photoRoot);
             await OnLibraryOpenedAsync();
-            _settings.Save(new AppSettings(photoRoot, TmdbApiKeyForSettings(), _enabledModules.ToList(),
-                ThumbProfileIndex switch { 0 => "space", 2 => "big", _ => "balanced" },
-                AiBaseUrl.Trim(), AiApiKey.Trim(), AiModel.Trim(), false, AiApprovalMode, AiToolMode) with
-            {
-                AiRolePrompt = string.IsNullOrWhiteSpace(AiRolePrompt)
-                    ? null
-                    : AiRolePrompt.Trim()[..Math.Min(800, AiRolePrompt.Trim().Length)],
-                LocalLlmEnabled = LocalLlm.Runtime.IsEnabled,
-                LocalLlmModel = LocalLlm.Runtime.SelectedOptionId,
-                McpEnabled = Mcp.CommittedConfig.Enabled,
-                McpPort = Mcp.CommittedConfig.Port,
-                McpToken = Mcp.CommittedConfig.Token,
-                McpRequireConfirmation = Mcp.CommittedConfig.RequireConfirmation,
-            });
+            _settings.Save(WithShellSettings(photoRoot, _enabledModules.ToList(), ThumbProfileKey));
             LoadAppSettings();
             NotifyLibraryOpened();
         }

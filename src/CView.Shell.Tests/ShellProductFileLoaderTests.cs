@@ -41,6 +41,7 @@ public sealed class ShellProductFileLoaderTests : IDisposable
               "alwaysModules": ["gallery"],
               "optionalModules": ["ai"],
               "accentHex": "#17A88F",
+              "defaultAppearance": "dark",
               "defaultMcpPort": 17900,
               "recommendedModelId": "cview-qwen3vl:4b",
               "wizardLabels": [{ "key": "tv", "label": "电视" }]
@@ -57,7 +58,17 @@ public sealed class ShellProductFileLoaderTests : IDisposable
         Assert.Equal(product.ChineseName, roundTrip.ChineseName);
         Assert.Equal(product.DefaultMcpPort, roundTrip.DefaultMcpPort);
         Assert.Equal(product.AccentHex, roundTrip.AccentHex);
+        Assert.Equal("dark", product.DefaultAppearance);
+        Assert.Equal("dark", roundTrip.DefaultAppearance);
         Assert.Equal(product.WizardLabels.Count, roundTrip.WizardLabels.Count);
+    }
+
+    [Fact]
+    public void FromJson_WithoutDefaultAppearance_DefaultsToLight()
+    {
+        var product = ShellProductFileLoader.FromJson("""{ "id": "cviewer", "accentHex": "#17A88F" }""");
+
+        Assert.Equal("light", product.DefaultAppearance);
     }
 
     [Fact]

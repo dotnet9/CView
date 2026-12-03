@@ -13,7 +13,13 @@ namespace CView.Shell;
 /// </summary>
 public static class ShellProgram
 {
-    public static AppBuilder ConfigureApp(AppBuilder builder, string? accentHex = null, string? productId = null)
+    /// <param name="builder">宿主的 AppBuilder。</param>
+    /// <param name="accentHex">产品主题种子色;缺省拾光琥珀。</param>
+    /// <param name="productId">产品 Id(Android 语言资源根用)。</param>
+    /// <param name="preset">产品主题预设(令牌覆盖);缺省拾光 CView 预设。</param>
+    /// <param name="appearance">启动外观(用户存的偏好随后由外观偏好套用);缺省浅色。</param>
+    public static AppBuilder ConfigureApp(AppBuilder builder, string? accentHex = null, string? productId = null,
+        ArcThemePreset? preset = null, ArcAppearance appearance = ArcAppearance.Light)
     {
         // Android:语言 JSON 在 APK assets,先落盘产品数据目录再引导(JsonLangPlugin 只认文件夹);
         // BaseDirectory 只读不能当资源根。桌面直用 BaseDirectory\I18n。
@@ -53,9 +59,9 @@ public static class ShellProgram
                 .UseArcVideoNative()
 #endif
                 // 不发布具体外观,懒加载的控制主题不会落盘,控件就会"裸奔"。
-                // CView(拾光)视觉复刻:amber 种子 + CView 预设(深浅双主题令牌覆盖)。
-                .WithTheme(t => t.Appearance(ArcAppearance.Light)
+                // 缺省 = 拾光视觉复刻(琥珀种子 + CView 预设 + 浅色);产品宿主可换自家预设与默认外观(卡带 = 原型的深色)。
+                .WithTheme(t => t.Appearance(appearance)
                     .Accent(Color.Parse(accentHex ?? CViewThemePreset.AccentHex))
-                    .Preset(CViewThemePreset.Create(accentHex ?? CViewThemePreset.AccentHex))));
+                    .Preset(preset ?? CViewThemePreset.Create(accentHex ?? CViewThemePreset.AccentHex))));
     }
 }

@@ -10,8 +10,8 @@ using TKCode.Arc.Fonts;
 namespace CView.Snaps;
 
 /// <summary>
-/// Snaps 专用 Application:手动加载 CView 品牌字典(不依赖任何产品 App 工程),
-/// 避免"三个 Avalonia App 工程互相引用导致跨程序集预编译 XAML 解析失败"的结构性问题。
+/// Snaps 专用 Application:手动加载拾光的品牌字典作应用级缺省(卡带窗口在窗口级挂自家那份,见 SnapsWindow),
+/// 不在应用级合并产品画刷——同名键几份撞在一起,只有一份能赢。
 /// </summary>
 public class SnapsApp : Avalonia.Application
 {
@@ -71,5 +71,8 @@ public static class SnapsProducts
     {
         WizardLabels = [],
         RecommendedModelId = "cview-qwen2.5:1.5b",
+        // 与 brand/cmusic/product.json 一致:珊瑚种子 + 原型默认的深色。
+        AccentHex = "#E85570",
+        DefaultAppearance = "dark",
     };
 }

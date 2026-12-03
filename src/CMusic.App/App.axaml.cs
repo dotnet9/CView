@@ -55,11 +55,10 @@ public partial class App : Avalonia.Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = AppHost.Services.GetRequiredService<MusicAppViewModel>(),
-            };
-            var mainVm = (MusicAppViewModel)desktop.MainWindow.DataContext;
+            var mainVm = AppHost.Services.GetRequiredService<MusicAppViewModel>();
+            // 外观赶在首帧之前套上(上次选的深浅):壳视图 Loaded 里那次因幂等不会重复套。
+            mainVm.Appearance.Initialize();
+            desktop.MainWindow = new MainWindow { DataContext = mainVm };
             // MCP 服务随应用启动恢复(开关开着就监听);本地模型开关开着也顺手把服务拉起来。
             _ = mainVm.Mcp.InitializeAsync();
             _ = mainVm.LocalLlm.RefreshAsync();

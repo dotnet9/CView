@@ -30,8 +30,10 @@ public static class SnapsWindow
         };
 
         // 卡带:直接用真产品壳(ProductShellView,含底部播放条/播放页覆盖层),与用户视角一致。
+        // 品牌画刷挂卡带自家那份(应用级是拾光的);Arc 主题(珊瑚色 + 原型令牌)由出图处的 ProductThemeScope 套。
         if (productName == "cmusic")
         {
+            window.Resources.MergedDictionaries.Add(new SnapsMusicPalette());
             window.Content = new global::CMusic.App.Views.ProductShellView { DataContext = vm };
             return window;
         }

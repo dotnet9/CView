@@ -15,6 +15,7 @@
   ],
   "optionalModules": [],
   "accentHex": "#E85570",
+  "defaultAppearance": "dark",
   "defaultMcpPort": 17920,
   "recommendedModelId": "cview-qwen2.5:1.5b",
   "wizardLabels": [],

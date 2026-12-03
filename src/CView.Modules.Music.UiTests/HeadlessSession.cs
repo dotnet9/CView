@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using CMusic.App.Themes;
 using CView.Modules.Music.UiTests.Support;
 using CView.Shell;
+using CView.Shell.Theming;
+using TKCode.Arc;
 
 namespace CView.Modules.Music.UiTests;
 
@@ -50,9 +53,12 @@ public static class HeadlessSession
         {
             try
             {
+                // 主题与产品宿主同一套:原型令牌预设 + 珊瑚种子 + 默认深色(断言像素/颜色时才有可比性)。
                 ShellProgram.ConfigureApp(AppBuilder.Configure<MusicUiApp>()
                         .UseSkia()
-                        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }))
+                        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }),
+                        CMusicThemePreset.AccentHex, "cmusic",
+                        CMusicThemePreset.Create(), ArcAppearance.Dark)
                     .SetupWithoutStarting();
                 Ready.SetResult();
                 Dispatcher.UIThread.MainLoop(Stop.Token);

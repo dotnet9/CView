@@ -72,9 +72,9 @@
       <SolidColorBrush x:Key="CViewCoverFill" Color="#2D343C" />
       <SolidColorBrush x:Key="CViewCoverGlyph" Color="#AEB7C3" />
 
-      <!-- 芯片 / 输入框 / 建议 / 气泡(变量 chipbg、input、sugg、bubble) -->
+      <!-- 芯片 / 输入框 / 建议 / 气泡(变量 chipbg、input、sugg、bubble;芯片描边 = 变量 line) -->
       <SolidColorBrush x:Key="CViewChipFill" Color="#08FFFFFF" />
-      <SolidColorBrush x:Key="CViewChipStroke" Color="#353B43" />
+      <SolidColorBrush x:Key="CViewChipStroke" Color="#292D35" />
       <SolidColorBrush x:Key="CViewInputFill" Color="#1B1E24" />
       <SolidColorBrush x:Key="CViewSuggestFill" Color="#22272D" />
       <SolidColorBrush x:Key="CViewGlassFill" Color="#252A30" />
@@ -120,9 +120,10 @@
       <SolidColorBrush x:Key="CViewModeCinema" Color="#C92846" />
       <SolidColorBrush x:Key="CViewModeResource" Color="#C92846" />
       <SolidColorBrush x:Key="CViewModeTv" Color="#C92846" />
+      <!-- 芯片当前态描边 #8d4a58 与输入聚焦描边 #a04858:原型写死的字面量,浅色主题没有覆盖,深浅同值 -->
       <SolidColorBrush x:Key="CViewAccentSoft" Color="#14C92846" />
-      <SolidColorBrush x:Key="CViewAccentStroke" Color="#E3B4BE" />
-      <SolidColorBrush x:Key="CViewFocusStroke" Color="#C92846" />
+      <SolidColorBrush x:Key="CViewAccentStroke" Color="#8D4A58" />
+      <SolidColorBrush x:Key="CViewFocusStroke" Color="#A04858" />
 
       <SolidColorBrush x:Key="CViewSidebarFill" Color="#FFFFFF" />
       <SolidColorBrush x:Key="CViewTitleBarFill" Color="#EEF0F5" />
@@ -142,7 +143,7 @@
 
       <SolidColorBrush x:Key="CViewRowHover" Color="#0A000000" />
       <SolidColorBrush x:Key="CViewRowSelectedFill" Color="#14C92846" />
-      <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#E3B4BE" />
+      <SolidColorBrush x:Key="CViewRowSelectedStroke" Color="#8D4A58" />
       <SolidColorBrush x:Key="CViewHairline" Color="#DCDFE6" />
       <SolidColorBrush x:Key="CViewTrackLine" Color="#E7E9EE" />
       <SolidColorBrush x:Key="CViewNumFill" Color="#8A93A3" />

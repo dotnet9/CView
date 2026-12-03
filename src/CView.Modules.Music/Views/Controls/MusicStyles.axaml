@@ -109,6 +109,8 @@
   </Style>
   <Style Selector="arc|Button.secondarybtn">
     <Setter Property="Background" Value="{DynamicResource CViewChipFill}" />
+    <!-- 原型 .secondary 的文字色取变量 text:不设的话沿用 Arc 缺省变体的前景,深色下字与底同暗 -->
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="11" />

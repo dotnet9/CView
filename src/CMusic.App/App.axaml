@@ -2,9 +2,9 @@
                xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="CMusic.App.App"
-             RequestedThemeVariant="Light">
+             RequestedThemeVariant="Dark">
 
-  <!-- Arc 主题由 ShellProgram.ConfigureApp 注册;这里只挂 CView 品牌色/画刷字典。 -->
+  <!-- Arc 主题由 ShellProgram.ConfigureApp 注册(CMusicThemePreset:原型令牌,默认深色);这里只挂品牌画刷字典。 -->
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
