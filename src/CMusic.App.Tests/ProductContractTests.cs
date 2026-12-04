@@ -45,6 +45,19 @@ public sealed class ProductContractTests
         Assert.Contains($"<string>{chineseName}</string>", plist);
     }
 
+    [Fact]
+    public void TitleBar_ExposesOnlySettingsAction()
+    {
+        var root = FindRepoRoot();
+        var titleBar = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "MainWindow.axaml"));
+
+        Assert.Contains("Kind=\"Settings\"", titleBar);
+        Assert.Contains("CommandParameter=\"settings\"", titleBar);
+        Assert.DoesNotContain("Kind=\"Moon\"", titleBar);
+        Assert.DoesNotContain("Kind=\"Sun\"", titleBar);
+        Assert.DoesNotContain("Appearance.ToggleCommand", titleBar);
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
