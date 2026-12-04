@@ -73,7 +73,7 @@ public sealed class PrototypeThemeContractTests
     [Fact]
     public void DefaultAppearance_FollowsPrototypeBody()
     {
-        // 原型 <body> 不带 light 类 = 默认深色(标题栏月亮按钮才切浅色),设置页「主题」行初始文案也是「深色」。
+        // 原型 <body> 不带 light 类 = 默认深色;主题只在设置页「外观」中切换,初始文案也是「深色」。
         var body = Regex.Match(PrototypeStyleSheet.Markup, "<body[^>]*>").Value;
 
         Assert.True(body.Length > 0, "原型里找不到 <body>");
