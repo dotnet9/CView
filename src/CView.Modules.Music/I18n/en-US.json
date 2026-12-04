@@ -84,7 +84,12 @@
         "AiKeySet": "API key set",
         "AiKeyNotNeeded": "no API key needed",
         "AiConfigSaved": "AI connection settings saved",
-        "AiConfigSave": "Save"
+        "AiConfigSave": "Save",
+        "ProbeButton": "Test connection",
+        "ProbeNeedUrl": "Fill in the base URL first",
+        "ProbeOk": "Connection ok: the service responded",
+        "ProbeBadStatus": "Service responded with HTTP {0}",
+        "ProbeFailed": "Connection failed: {0}"
       },
       "View": {
         "ThemeToggle": "Switch light / dark theme",

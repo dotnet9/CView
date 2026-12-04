@@ -47,6 +47,7 @@ public sealed class AiCard : ObservableObject, IDisposable
         ToggleConfigCommand = new RelayCommand(ToggleConfig);
         CancelConfigCommand = new RelayCommand(CancelConfig);
         SaveConfigCommand = new RelayCommand(SaveConfig);
+        TestConnectionCommand = new AsyncRelayCommand(TestConnectionAsync);
         shell.PropertyChanged += OnShellChanged;
     }
 
@@ -104,6 +105,9 @@ public sealed class AiCard : ObservableObject, IDisposable
 
     /// <summary>保存:草稿写回外壳并落盘,收起表单。</summary>
     public ICommand SaveConfigCommand { get; }
+
+    /// <summary>检测连接(原型本机模型配置的那颗键):按表单草稿的地址真发探测,结果进 toast。</summary>
+    public ICommand TestConnectionCommand { get; }
 
     /// <summary>进设置页(或设置页开着时界面语言切了):重读键面与小字。</summary>
     public void Refresh()
@@ -164,7 +168,14 @@ public sealed class AiCard : ObservableObject, IDisposable
         IsConfigOpen = false;
     }
 
-    private void SaveConfig()
+        /// <summary>「检测连接」:探测表单草稿的地址(真发 /models),成败都进 toast。</summary>
+    private async Task TestConnectionAsync()
+    {
+        var (_, detail) = await Config.TestConnectionAsync();
+        Toast(detail);
+    }
+
+private void SaveConfig()
     {
         Config.Save(_shell);
         Config.Clear();

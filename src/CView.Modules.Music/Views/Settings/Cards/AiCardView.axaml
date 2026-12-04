@@ -55,6 +55,8 @@
                          Text="{Binding RolePrompt}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
+              <arc:Button Classes="rowghost" Content="{codewf:I18n Localization.CView_Music.Settings.ProbeButton}"
+                          Command="{Binding TestConnectionCommand}" />
               <arc:Button Classes="setbtn" Content="{codewf:I18n Localization.CView_Music.Settings.AiConfigSave}"
                           Command="{Binding SaveConfigCommand}" />
               <arc:Button Classes="rowghost" Content="{codewf:I18n Localization.CView_Music.View.Cancel}"

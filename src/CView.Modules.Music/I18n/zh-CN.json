@@ -84,7 +84,12 @@
         "AiKeySet": "已填 API Key",
         "AiKeyNotNeeded": "无需 API Key",
         "AiConfigSaved": "AI 接口配置已保存",
-        "AiConfigSave": "保存"
+        "AiConfigSave": "保存",
+        "ProbeButton": "检测连接",
+        "ProbeNeedUrl": "请先填写接口地址",
+        "ProbeOk": "连接成功：服务已应答",
+        "ProbeBadStatus": "服务应答异常（HTTP {0}）",
+        "ProbeFailed": "连接失败：{0}"
       },
       "View": {
         "ThemeToggle": "切换深浅主题",

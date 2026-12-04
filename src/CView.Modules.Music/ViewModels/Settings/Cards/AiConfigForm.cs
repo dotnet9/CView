@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CView.Shell.Localization;
+using Lang = CView.Modules.Music.Localization.Language;
 using CView.Shell.ViewModels;
 
 namespace CView.Modules.Music.ViewModels.Settings.Cards;
@@ -69,5 +71,68 @@ public sealed class AiConfigForm : ObservableObject
         ApiKey = string.Empty;
         Model = string.Empty;
         RolePrompt = string.Empty;
+    }
+
+    private readonly Func<string, string?, Task<(int? Status, Exception? Error)>>? _probe;
+
+    /// <param name="probe">连接探测(默认真发 HTTP GET {地址}/models;测试注入假探针)。</param>
+    public AiConfigForm(Func<string, string?, Task<(int? Status, Exception? Error)>>? probe = null)
+    {
+        _probe = probe;
+    }
+
+    /// <summary>
+    /// 「检测连接」(原型本机模型配置的那颗键):按表单草稿里的地址真发一次 GET {地址}/models,
+    /// 3.5 秒超时;地址为空、HTTP 异常、非 2xx 都如实回报,不虚报成功。
+    /// </summary>
+    public async Task<(bool Ok, string Detail)> TestConnectionAsync()
+    {
+        var url = BaseUrl.Trim().TrimEnd('/');
+        if (url.Length == 0)
+        {
+            return (false, Tr.R(Lang.Settings.ProbeNeedUrl));
+        }
+
+        int? status;
+        Exception? error;
+        try
+        {
+            (status, error) = _probe is { } probe
+                ? await probe(url, ApiKey.Trim())
+                : await ProbeAsync(url, ApiKey.Trim());
+        }
+        catch (Exception ex)
+        {
+            status = null;
+            error = ex; // 探针异常也按失败回报,不让点键炸页面
+        }
+
+        if (error is not null)
+        {
+            return (false, Tr.F(Lang.Settings.ProbeFailed, error.Message));
+        }
+
+        return status is >= 200 and < 300
+            ? (true, Tr.R(Lang.Settings.ProbeOk))
+            : (false, Tr.F(Lang.Settings.ProbeBadStatus, status?.ToString() ?? "?"));
+    }
+
+    private static async Task<(int? Status, Exception? Error)> ProbeAsync(string url, string apiKey)
+    {
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3.5) };
+            if (apiKey.Length > 0)
+            {
+                http.DefaultRequestHeaders.Authorization = new("Bearer", apiKey);
+            }
+
+            using var response = await http.GetAsync(url + "/models");
+            return ((int?)response.StatusCode, null);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex);
+        }
     }
 }

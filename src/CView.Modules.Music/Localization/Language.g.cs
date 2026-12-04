@@ -264,6 +264,11 @@ public static class Language
         public const string PlayMode = "Localization.CView_Music.Settings.PlayMode";
         public const string PlayModeHint = "Localization.CView_Music.Settings.PlayModeHint";
         public const string PlaybackSection = "Localization.CView_Music.Settings.PlaybackSection";
+        public const string ProbeBadStatus = "Localization.CView_Music.Settings.ProbeBadStatus";
+        public const string ProbeButton = "Localization.CView_Music.Settings.ProbeButton";
+        public const string ProbeFailed = "Localization.CView_Music.Settings.ProbeFailed";
+        public const string ProbeNeedUrl = "Localization.CView_Music.Settings.ProbeNeedUrl";
+        public const string ProbeOk = "Localization.CView_Music.Settings.ProbeOk";
         public const string RefreshAllSourcesHint = "Localization.CView_Music.Settings.RefreshAllSourcesHint";
         public const string RefreshAllSourcesRow = "Localization.CView_Music.Settings.RefreshAllSourcesRow";
         public const string RemoveSource = "Localization.CView_Music.Settings.RemoveSource";
