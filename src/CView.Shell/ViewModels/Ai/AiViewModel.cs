@@ -7,7 +7,9 @@ using CView.Infrastructure.Data;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.TV;
 using CView.Shell.ViewModels.Ai.Cards;
+using CView.Shell.ViewModels.Ai.Input;
 using CView.Shell.ViewModels.Ai.Presenting;
+using CView.Shell.ViewModels.Ai.Prompting;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Shell.Localization.Language;
@@ -22,12 +24,6 @@ namespace CView.Shell.ViewModels.Ai;
 /// </summary>
 public partial class AiViewModel : ObservableObject
 {
-    /// <summary>基础工具规则(角色提示词之后拼接)。</summary>
-    private const string ToolRulesPrompt =
-        "回答用中文,简洁。工具返回的 JSON 是唯一事实来源:只报告工具实际返回的结果,绝不虚构执行结果;" +
-        "写操作的工具调用会按审批档先经过用户批准。路径用返回值里的 file/id 字段。" +
-        "信息不足时用 ask_user 带选项追问,不要瞎猜。";
-
     private readonly AiTools _tools;
     private readonly SettingsStore _settings;
     private readonly IReadOnlySet<AiToolModule>? _modules;
@@ -43,25 +39,12 @@ public partial class AiViewModel : ObservableObject
     private AiChatItemViewModel? _pendingAskCard;
     private AiToolCall? _pendingAskCall;
 
-    /// <summary>输入历史(最多 50 条,↑↓ 翻查)。</summary>
-    private readonly List<string> _inputHistory = [];
-    private int _historyIndex = -1;
-    private string _draftBeforeBrowsing = string.Empty;
+    /// <summary>输入历史(↑↓ 翻查;翻到哪一句由它定,写进输入框在这里)。</summary>
+    private readonly AiInputHistory _inputHistory = new();
 
     /// <summary>生成循环的取消源(停止生成)。</summary>
     private CancellationTokenSource? _loopCts;
 
-    /// <summary>模块中文名(欢迎语与提示词拼装)。</summary>
-    private static readonly IReadOnlyDictionary<AiToolModule, string> ModuleNames =
-        new Dictionary<AiToolModule, string>
-        {
-            [AiToolModule.Gallery] = "图库",
-            [AiToolModule.Cinema] = "影院",
-            [AiToolModule.Resource] = "网络资源",
-            [AiToolModule.Tv] = "电视",
-            [AiToolModule.NetCinema] = "网络影院",
-            [AiToolModule.Music] = "音乐",
-        };
     private readonly LlmClient _client;
     private readonly AiToolPresenters _presenters;
     private readonly Func<string> _welcomeText;
@@ -167,14 +150,7 @@ public partial class AiViewModel : ObservableObject
             return;
         }
 
-        _historyIndex = -1;
-        _draftBeforeBrowsing = string.Empty;
-        _inputHistory.Add(text);
-        if (_inputHistory.Count > 50)
-        {
-            _inputHistory.RemoveAt(0);
-        }
-
+        _inputHistory.Record(text);
         Input = string.Empty;
         Suggestions.Clear();
         OnPropertyChanged(nameof(HasSuggestions));
@@ -192,37 +168,10 @@ public partial class AiViewModel : ObservableObject
     /// <summary>输入历史翻查:↑ 逐条向更早,↓ 回向更新;首次 ↑ 暂存当前草稿,手动改字退出翻查。</summary>
     public void BrowseInputHistory(int direction)
     {
-        if (_inputHistory.Count == 0)
+        if (_inputHistory.Browse(direction, Input) is { } text)
         {
-            return;
+            Input = text;
         }
-
-        if (_historyIndex < 0)
-        {
-            if (direction >= 0)
-            {
-                return;
-            }
-
-            _draftBeforeBrowsing = Input;
-            _historyIndex = _inputHistory.Count - 1;
-        }
-        else
-        {
-            _historyIndex += direction;
-            if (_historyIndex < 0)
-            {
-                _historyIndex = 0;
-            }
-            else if (_historyIndex >= _inputHistory.Count)
-            {
-                _historyIndex = -1;
-                Input = _draftBeforeBrowsing;
-                return;
-            }
-        }
-
-        Input = _inputHistory[_historyIndex];
     }
 
     private readonly IReadOnlyList<WelcomeCaseViewModel>? _welcomeCases;
@@ -377,26 +326,8 @@ public partial class AiViewModel : ObservableObject
         return both;
     }
 
-    /// <summary>系统提示词组装:角色提示词(设置,≤800)在前,身份+能力边界+工具规则在后。</summary>
-    /// <summary>当前系统提示词(检查与诊断可读)。</summary>
-    public string CurrentSystemPrompt()
-    {
-        var app = _settings.Load();
-        var role = app.AiRolePrompt?.Trim();
-        var modules = EffectiveModules();
-        // 模块交集可能为空(全部关掉):名称序列空时两段文案都留空,不进聚合。
-        var names = modules is null || modules.Count == 0
-            ? string.Empty
-            : string.Join('/', modules.Select(m => ModuleNames.GetValueOrDefault(m, m.ToString())));
-        var coverage = names.Length == 0 ? string.Empty : "你是" + names + "模块的助手。";
-        var boundary = names.Length == 0
-            ? string.Empty
-            : $"工具只覆盖已开启模块:{names};未开启模块的工具调用会被拒绝,不要尝试。";
-        return (string.IsNullOrEmpty(role) ? string.Empty : role + "\n")
-            + coverage
-            + (boundary.Length == 0 ? string.Empty : boundary)
-            + ToolRulesPrompt;
-    }
+    /// <summary>当前系统提示词(检查与诊断可读):角色提示词在前,身份 + 能力边界 + 工具规则在后。</summary>
+    public string CurrentSystemPrompt() => AiPromptBuilder.Build(_settings, EffectiveModules());
 
     /// <summary>Shell 推送运行时模块开关交集(设置页开关变化即生效)。</summary>
     public void ApplyRuntimeModules(IReadOnlySet<AiToolModule>? runtime)
@@ -515,7 +446,7 @@ public partial class AiViewModel : ObservableObject
                             JsonSerializer.Serialize(new
                             {
                                 ok = false,
-                                error = $"该模块已在设置里放下,工具不可用;到设置页重新开启「{ModuleNames.GetValueOrDefault(gated.Module, gated.Module.ToString())}」后重试。",
+                                error = $"该模块已在设置里放下,工具不可用;到设置页重新开启「{AiPromptBuilder.ModuleName(gated.Module)}」后重试。",
                             })));
                         Messages.Add(new AiChatItemViewModel("toolresult",
                             Tr.R(Lang.Ai.GatedResult)) { ToolName = call.Name });
@@ -851,42 +782,13 @@ public partial class AiViewModel : ObservableObject
     [RelayCommand]
     private async Task PickActionAsync(string? choice) => await SendTextAsync(choice ?? string.Empty);
 
-    /// <summary>从回复正文抽候选选项(A./B./… 或 选项A:/选项B: 或 A) B))。</summary>
+    /// <summary>从回复正文抽候选选项(A./B./… 或 选项A:/选项B: 或 A) B)),刷成 chips。</summary>
     private void ExtractActionChoices(string reply)
     {
         ActionChoices.Clear();
-        OnPropertyChanged(nameof(HasActionChoices));
-        OnPropertyChanged(nameof(NoActionChoices));
-        if (reply.Length == 0 || reply.Length > 4000)
+        foreach (var choice in AiActionChoices.Extract(reply))
         {
-            return;
-        }
-
-        var seen = new HashSet<string>();
-        foreach (var line in reply.Split('\n'))
-        {
-            var trimmed = line.Trim();
-            string? choice = null;
-            if (trimmed.Length > 2 && trimmed[1] is '.' or '、' or ')' or '）'
-                && char.IsAsciiLetter(trimmed[0]))
-            {
-                choice = trimmed[2..].TrimStart(':', '：', ' ', '-');
-            }
-            else if (trimmed.StartsWith("选项", StringComparison.Ordinal) && trimmed.Length > 3)
-            {
-                choice = trimmed[3..].TrimStart('A', 'B', 'C', 'D', ':', '：', ' ', '.');
-            }
-
-            if (string.IsNullOrWhiteSpace(choice) || choice.Length < 2 || choice.Length > 60 || !seen.Add(choice))
-            {
-                continue;
-            }
-
-            ActionChoices.Add(choice.TrimEnd('。', '.'));
-            if (ActionChoices.Count >= 4)
-            {
-                break;
-            }
+            ActionChoices.Add(choice);
         }
 
         OnPropertyChanged(nameof(HasActionChoices));

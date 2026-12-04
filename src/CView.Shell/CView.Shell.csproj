@@ -40,6 +40,8 @@
   <ItemGroup>
     <!-- 界面快照工具:无头渲染壳层窗口(命名控件生成字段是 internal) -->
     <InternalsVisibleTo Include="CView.Snaps" />
+    <!-- 单测:助手的内部件(输入历史 / 行动候选 / 提示词拼装)直接测 -->
+    <InternalsVisibleTo Include="CView.Shell.Tests" />
   </ItemGroup>
 
   <ItemGroup>

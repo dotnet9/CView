@@ -69,6 +69,8 @@ AI 服务预设目录在共享层 `CView.Infrastructure/Intelligence/Presets/`(`
 专辑 / 歌手 / 歌单 / 电台站点一行一条不带动作。`AiTurnTrace` 攒一轮的轨迹与结果卡,交给这一轮的最终回复(中间的工具行收进轨迹;批准后才执行的调用同样记在轨迹里,不因为循环续跑而丢)。
 行上的动作是一次**用户点出来的**工具调用请求(`AiResultAction`:工具名 + 参数),走与模型发起的调用同一道审批闸门:该问就出审批卡,免审直接做;
 它不是模型的回合——结果不回喂模型、不续跑循环。卡带的 `play_music` 为此认 `file`(精确一首)与 `queue`(同一次返回里的整列,从 file 起播)。
+`AiViewModel` 只留编排(对话循环、审批、ask_user 暂停);三块不带界面状态的逻辑各自成类、可直接单测:`Ai/Input/AiInputHistory`(输入历史翻查:翻到哪一句由它定)、
+`Ai/Input/AiActionChoices`(从回复正文抽行动候选)、`Ai/Prompting/AiPromptBuilder`(系统提示词拼装:角色提示词 → 身份 → 能力边界 → 工具规则)。
 浮窗的回复气泡贴着内容宽度(原型 `.bubble` 的 max-width 语义):Arc Markdown 量出来永远是可用宽度,靠 `Views/Ai/HugMarkdown` 在 `DocumentReady` 之后把宽度收到正文的自然宽度
 (不要用 `LayoutUpdated` 触发:它只在点击 / 滚动引发排版时才轮到,回调里改布局会让随后的点击落在过期坐标上)。
 界面自动化在 `CView.Modules.Music.UiTests/Ai/`:`ScriptedLlmHandler`(TestSupport 里应答脚本化的假 LLM)把对话时序钉死,在真实的 `ProductShellView` 上点建议键 / 回车发送 / 批准 / 拒绝 / 问一句的选项键。
