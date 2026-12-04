@@ -26,8 +26,8 @@
         <TextBlock Classes="statehint" Text="{codewf:I18n Localization.CView_Music.Home.EmptyHint}" TextWrapping="Wrap" />
       </StackPanel>
 
-      <Grid IsVisible="{Binding !IsEmpty}" ColumnDefinitions="1.2*,0.8*" ColumnSpacing="26" Margin="0,0,0,28">
-        <StackPanel VerticalAlignment="Center" Margin="0,22,0,24">
+      <Grid IsVisible="{Binding !IsEmpty}" x:Name="HeroGrid" ColumnDefinitions="1.2*,0.8*" ColumnSpacing="26" Margin="0,0,0,28">
+        <StackPanel x:Name="HeroCopy" VerticalAlignment="Center" Margin="0,22,0,24">
           <TextBlock Classes="eyebrow" Text="YOUR PERSONAL MUSIC SPACE" />
           <!-- 大标题(原型 .hero h1):clamp(34px, 4vw, 54px) 随窗口宽流式取值;行高 1.08 跟着字号走 -->
           <TextBlock x:Name="HeroTitle" MaxWidth="580" Margin="0,12,0,14" TextWrapping="Wrap"

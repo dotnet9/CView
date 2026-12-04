@@ -15,7 +15,7 @@
       <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Radio.Intro}" TextWrapping="Wrap" />
 
       <!-- 过滤条(.radio-toolbar):逐字过滤站名/分组 -->
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" MaxWidth="650" HorizontalAlignment="Left" Margin="0,25,0,0">
+      <Grid x:Name="FilterBar" ColumnDefinitions="*,Auto" RowDefinitions="Auto" ColumnSpacing="10" MaxWidth="650" HorizontalAlignment="Left" Margin="0,25,0,0">
         <arc:Input controls:InputSkin.Apply="True" Text="{Binding StationFilter, Mode=TwoWay}"
                    PlaceholderText="{codewf:I18n Localization.CView_Music.Radio.SearchPlaceholder}" />
         <arc:Button Grid.Column="1" Classes="primarybtn" Content="{codewf:I18n Localization.CView_Music.Radio.Search}"
