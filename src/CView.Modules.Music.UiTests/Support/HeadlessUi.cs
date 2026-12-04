@@ -59,7 +59,7 @@ public static class HeadlessUi
         await SettleAsync();
     }
 
-    /// <summary>在目标上按下右键并抬起(行右键菜单)。</summary>
+    /// <summary>在目标上按下右键并抬起(行右键菜单:Arc 的 ContextMenu 附件在指针处开)。</summary>
     public static async Task RightClickAsync(TopLevel window, Visual target)
     {
         Dispatcher.UIThread.RunJobs();

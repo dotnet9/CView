@@ -113,7 +113,7 @@ public static class MusicScenario
         var favoriteBefore = favoriteRow?.IsFavorite ?? false;
         favoriteRow?.ToggleFavoriteCommand.Execute(null);
         await SnapTasks.SettleAsync();
-        Check(favoriteRow is { IsFavorite: var favoriteNow } && favoriteNow != favoriteBefore, "行内 ♡ 收藏切换生效");
+        Check(favoriteRow is { IsFavorite: var favoriteNow } && favoriteNow != favoriteBefore, "行菜单里的收藏项切换生效(⋯ → 收藏)");
 
         // —— 侧栏音乐源导航:本地 m3u 测试源(零网络)→ 全部电台 → 收藏电台点击即播 → 回本地曲库 ——
         var m3uPath = Path.Combine(musicRoot, "local-test.m3u");

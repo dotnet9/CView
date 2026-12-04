@@ -345,6 +345,7 @@ public static class Language
         public const string DeletePlaylist = "Localization.CView_Music.View.DeletePlaylist";
         public const string EmptyHint = "Localization.CView_Music.View.EmptyHint";
         public const string ExportPlaylist = "Localization.CView_Music.View.ExportPlaylist";
+        public const string Favorite = "Localization.CView_Music.View.Favorite";
         public const string FavoriteToggle = "Localization.CView_Music.View.FavoriteToggle";
         public const string ImportM3U = "Localization.CView_Music.View.ImportM3U";
         public const string MoreActions = "Localization.CView_Music.View.MoreActions";
@@ -373,6 +374,7 @@ public static class Language
         public const string SourceSelectTip = "Localization.CView_Music.View.SourceSelectTip";
         public const string SourceUrlPlaceholder = "Localization.CView_Music.View.SourceUrlPlaceholder";
         public const string ThemeToggle = "Localization.CView_Music.View.ThemeToggle";
+        public const string Unfavorite = "Localization.CView_Music.View.Unfavorite";
         public const string ViewAlbum = "Localization.CView_Music.View.ViewAlbum";
         public const string ViewArtist = "Localization.CView_Music.View.ViewArtist";
     }

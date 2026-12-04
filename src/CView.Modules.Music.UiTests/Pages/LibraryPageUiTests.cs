@@ -1,9 +1,14 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using CView.Modules.Music.UiTests.Support;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Rows;
 using CView.Modules.Music.ViewModels.Rows.Cards;
 using CView.Modules.Music.Views.Controls;
+using MenuEntry = TKCode.Arc.MenuEntry;
+using MenuEntryLabel = TKCode.Arc.MenuEntryLabel;
+using MenuEntrySeparator = TKCode.Arc.MenuEntrySeparator;
+using MenuSurface = TKCode.Arc.MenuSurface;
 using Xunit;
 using ArcButton = TKCode.Arc.Button;
 using Lang = CView.Modules.Music.Localization.Language;
@@ -11,7 +16,7 @@ using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.UiTests.Pages;
 
-/// <summary>本地曲库页的真实交互:点 Tab 芯片换页、点行起播、点行内 ♡ 收藏、点专辑卡进详情再返回。</summary>
+/// <summary>本地曲库页的真实交互:点 Tab 芯片换页、点行起播、经 ⋯ 菜单收藏、点专辑卡进详情再返回。</summary>
 public sealed class LibraryPageUiTests : MusicUiTests
 {
     [Fact]
@@ -50,19 +55,23 @@ public sealed class LibraryPageUiTests : MusicUiTests
     });
 
     [Fact]
-    public Task RowHeart_Click_TogglesFavorite() => Ui(async () =>
+    public Task RowMenu_FavoriteItem_TogglesFavorite() => Ui(async () =>
     {
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Library);
         var row = Assert.IsType<MusicTrackRowViewModel>(HeadlessUi.Visible<MusicTrackRow>(ui.Window).First().DataContext);
-        var heart = HeartOf(ui, row);
-        Assert.Equal("♡", heart.Content);
+        Assert.False(row.IsFavorite);
+        Assert.DoesNotContain(HeadlessUi.Visible<ArcButton>(ui.Window), b => ReferenceEquals(b.Command, row.ToggleFavoriteCommand)); // 行内没有 ♡:收藏在菜单里
 
-        await HeadlessUi.ClickAsync(ui.Window, heart);
+        await ChooseFromRowMenuAsync(ui, row, Tr.R(Lang.View.Favorite));
 
         Assert.True(row.IsFavorite);
         Assert.True(ui.Library.Database.FindTrack("a.mp3")!.Favorite);
-        Assert.Equal("♥", heart.Content);
+
+        await ChooseFromRowMenuAsync(ui, row, Tr.R(Lang.View.Unfavorite)); // 同一项,按当前状态改了文案
+
+        Assert.False(row.IsFavorite);
+        Assert.False(ui.Library.Database.FindTrack("a.mp3")!.Favorite);
     });
 
     [Fact]
@@ -89,6 +98,42 @@ public sealed class LibraryPageUiTests : MusicUiTests
     internal static ArcButton ButtonWithText(MusicUiWindow ui, string text) =>
         HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => HeadlessUi.TextOf(b) == text);
 
-    internal static ArcButton HeartOf(MusicUiWindow ui, MusicTrackRowViewModel row) =>
-        HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => ReferenceEquals(b.Command, row.ToggleFavoriteCommand));
+    internal static MusicTrackRow RowControl(MusicUiWindow ui, MusicTrackRowViewModel row) =>
+        HeadlessUi.Visible<MusicTrackRow>(ui.Window).Single(c => ReferenceEquals(c.DataContext, row));
+
+    /// <summary>行尾的 ⋯ 键。</summary>
+    internal static ArcButton RowMenuKey(MusicUiWindow ui, MusicTrackRowViewModel row) =>
+        HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => ReferenceEquals(b.DataContext, row) && HeadlessUi.TextOf(b) == "⋯");
+
+    /// <summary>点行尾的 ⋯ 打开菜单(先滚进视口:合成点击点不到视口外的键)。</summary>
+    internal static async Task<MenuSurface> OpenRowMenuAsync(MusicUiWindow ui, MusicTrackRowViewModel row)
+    {
+        var control = RowControl(ui, row);
+
+        await HeadlessUi.ClickIntoViewAsync(ui.Window, RowMenuKey(ui, row));
+
+        return control.Menu.IsOpen
+            ? control.Menu
+            : throw new InvalidOperationException("行菜单没有打开");
+    }
+
+    /// <summary>经「⋯」菜单对一行执行一项操作(收藏 / 取消收藏 / 下一首播放 …)。</summary>
+    internal static async Task ChooseFromRowMenuAsync(MusicUiWindow ui, MusicTrackRowViewModel row, string header)
+    {
+        var menu = await OpenRowMenuAsync(ui, row);
+        var entry = menu.GetVisualDescendants().OfType<MenuEntry>().Single(e => e.Header?.ToString() == header);
+        await HeadlessUi.ClickAsync(ui.Window, entry);
+    }
+
+    /// <summary>开着的菜单自上而下长什么样:动作与小标题是文字,分隔线是 ─。</summary>
+    internal static List<string> MenuRows(MenuSurface menu) =>
+        menu.GetVisualDescendants()
+            .Where(v => v is MenuEntry or MenuEntryLabel or MenuEntrySeparator)
+            .Select(v => v switch
+            {
+                MenuEntry entry => entry.Header?.ToString() ?? string.Empty,
+                MenuEntryLabel label => label.Text ?? string.Empty,
+                _ => "─",
+            })
+            .ToList();
 }

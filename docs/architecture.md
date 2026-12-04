@@ -51,6 +51,12 @@ AI 服务预设目录在共享层 `CView.Infrastructure/Intelligence/Presets/`(`
 卡带设置页的网格是自写的 `Views/Settings/Controls/SettingsGrid`(原型 CSS Grid:每行按该行最高的卡取高、卡在格里撑满、不可见的卡不占格);
 不要换回 `UniformGrid`——它的格子尺寸取全部子项的最大值,一张高卡会把每一行都撑到一样高。
 
+卡带的菜单一律走 Arc 菜单——应用只挂 Arc 主题,Avalonia 原生 `ContextMenu` / `MenuItem` 没有控件模板,开了也画不出来:
+挂在目标上用附加属性 `arc:ContextMenu.Menu` + `arc:MenuSurface`(右键、菜单键都在指针处开;行控件 `MusicTrackRow` 即此);
+菜单内容是行 VM 的菜单模型(`ViewModels/Rows/Menu/`:`TrackMenuEntry` = 动作 / 分隔线 / 分组小标题,每次打开现装),
+视图用 `TrackMenuRowsConverter` 把它投影成 Arc 菜单行(Arc 菜单面对现成的 `MenuEntry` 原样使用,数据项只会变成没有命令的行头);
+要「先问一句」的动作(如 ＋ 新歌单)不绑命令,由行控件在 `ItemClicked` 里先弹输入框。别再 `new Avalonia.Controls.ContextMenu()`。
+
 - 依赖只朝一个方向:ViewModels → Application → Domain;Infrastructure 实现领域的端口。库曲目 → 队列条目这类映射属于展示层(`MusicQueueItems`),领域值对象不返回展示层类型
 - 页面之间、页面与宿主之间只经进程内事件总线(CodeWF.Toolkit.EventBus)协作;订阅一律经 `EventBusSubscriptions` 登记、Dispose 解除
 - 对象图由组合根 `MusicModuleServices` 建(Microsoft.Extensions.DependencyInjection,`ValidateOnBuild`),宿主注入 `IEventBus`,换库整棵销毁

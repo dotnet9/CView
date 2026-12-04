@@ -19,22 +19,27 @@
     <controls:MusicTrackRow />
   </DataTemplate>
 
-  <!-- 搜歌结果行:序号 | 封面 | 标题/副行 | 来源 | 时长 | 下一首播放 | ▶ -->
+  <!-- 搜歌结果行(原型 .track):序号 | 封面 | 标题/副行(1fr) | 来源(.65fr) | 时长 | 下一首播放 | ▶(⋯ 菜单待接,与曲目行同一个控件);
+       播放中的行与曲库行同一套高亮(标题落品牌色、缩略图铺淡底 ♫ 徽标) -->
   <DataTemplate x:Key="SearchRowTemplate" x:DataType="rows:SearchResultRowViewModel">
-    <Border Classes="trackrow">
-      <Grid ColumnDefinitions="32,34,*,Auto,44,26,26" ColumnSpacing="10">
+    <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}">
+      <Grid ColumnDefinitions="32,34,*,.65*,44,26,26" ColumnSpacing="10">
         <TextBlock Classes="num" Text="{Binding Number}" />
         <Border Grid.Column="1" Classes="thumb">
           <Panel>
             <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
                    IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Text="♪" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
                        Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+            <Border Classes="nowbadge" IsVisible="{Binding IsCurrent}">
+              <TextBlock Classes="nowglyph" Text="♫" />
+            </Border>
           </Panel>
         </Border>
         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
           <TextBlock Classes="tracktitle" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
-                     TextTrimming="CharacterEllipsis" Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                     TextTrimming="CharacterEllipsis" />
           <TextBlock Text="{Binding Subline}" FontSize="10" TextTrimming="CharacterEllipsis"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </StackPanel>

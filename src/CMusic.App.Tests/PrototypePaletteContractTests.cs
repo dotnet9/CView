@@ -46,6 +46,7 @@ public sealed class PrototypePaletteContractTests
         ("CViewPlayerBarLine", "--player-line"),
         ("CViewBarTrack", "--bar-track"),
         ("CViewAccentSoft", "--accent-soft"),
+        ("CViewAccentBadgeSoft", "#e8557033"), // .track .thumb .eq 播放中徽标的底(深浅同值)
         ("CViewAccentStroke", "#8d4a58"), // .chip.active 的描边
         ("CViewRowSelectedStroke", "#8d4a58"),
         ("CViewFocusStroke", "#a04858"), // .search input:focus 的描边

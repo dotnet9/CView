@@ -124,7 +124,9 @@
         "RecentEmptyHint": "还没听过歌:先去「全部」点一首,最近播放就有记录了。",
         "MoveUp": "↑ 上移",
         "MoveDown": "↓ 下移",
-        "ImportM3U": "⬆ 导入 M3U"
+        "ImportM3U": "⬆ 导入 M3U",
+        "Favorite": "收藏",
+        "Unfavorite": "取消收藏"
       },
       "Category": {
         "All": "全部",

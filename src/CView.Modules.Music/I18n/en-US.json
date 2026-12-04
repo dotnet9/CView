@@ -124,7 +124,9 @@
         "RecentEmptyHint": "Nothing played yet: play a track under \"All\" and it will show up here.",
         "MoveUp": "Move up",
         "MoveDown": "Move down",
-        "ImportM3U": "Import M3U"
+        "ImportM3U": "Import M3U",
+        "Favorite": "Favorite",
+        "Unfavorite": "Unfavorite"
       },
       "Category": {
         "All": "All",

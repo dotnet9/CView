@@ -4,15 +4,22 @@
              xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
              xmlns:codewf="https://codewf.com"
              xmlns:rows="using:CView.Modules.Music.ViewModels.Rows"
+             xmlns:menus="using:CView.Modules.Music.Views.Controls.Menu"
              xmlns:opts="using:CView.Modules.Music.Views.Controls"
              x:Class="CView.Modules.Music.Views.Controls.MusicTrackRow"
              x:DataType="rows:MusicTrackRowViewModel">
 
-  <!-- 曲目行(原型 .track):num(32) | thumb(34) | 标题/副行 | 专辑 | 时长(44) | ⋯ | ♡。
-       点行即播;⋯ 键或右键弹菜单(交互在 code-behind,动作全走行 VM 的命令)。 -->
-  <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
+  <!-- 曲目行(原型 .track):num(32) | thumb(34) | 标题/副行(1fr) | 来源(.65fr) | 时长(44) | ⋯ | ▶。
+       点行即播;右键在指针处弹菜单、⋯ 键在键下方弹同一张(下一首播放 / 收藏 / 查看专辑 / 查看歌手 / 添加到歌单)。
+       菜单有哪些项由行 VM 决定(ItemsSource),这里只负责摆成 Arc 菜单行;动作全走行 VM 的命令。 -->
+  <Border x:Name="RowRoot" Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
           PointerReleased="OnRowReleased">
-    <Grid ColumnDefinitions="32,34,*,Auto,44,26,26" ColumnSpacing="10">
+    <!-- 菜单有哪些项由行 VM 决定(MenuItems 经 TrackMenuRowsConverter 投影成 Arc 菜单行),动作全走行 VM 的命令 -->
+    <arc:ContextMenu.Menu>
+      <arc:MenuSurface x:Name="RowMenu" ItemsSource="{Binding MenuItems, Converter={x:Static menus:TrackMenuRowsConverter.Instance}}"
+                       ItemClicked="OnMenuItemClicked" />
+    </arc:ContextMenu.Menu>
+    <Grid ColumnDefinitions="32,34,*,.65*,44,26,26" ColumnSpacing="10">
       <TextBlock Classes="num" Text="{Binding Number}" />
 
       <Border Grid.Column="1" Classes="thumb">
@@ -22,7 +29,7 @@
           <TextBlock Text="♪" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
                      IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <!-- 播放中:品牌色 ♫ 徽标盖在封面上 -->
+          <!-- 播放中(原型 .thumb .eq):品牌色淡底铺满缩略图,中间一个品牌色 ♫ -->
           <Border Classes="nowbadge" IsVisible="{Binding IsCurrent}">
             <TextBlock Classes="nowglyph" Text="♫" />
           </Border>
@@ -31,7 +38,7 @@
 
       <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
         <TextBlock Classes="tracktitle" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
-                   TextTrimming="CharacterEllipsis" Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                   TextTrimming="CharacterEllipsis" />
         <TextBlock Text="{Binding Subline}" FontSize="10" TextTrimming="CharacterEllipsis"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         <!-- 最近播放页副行:上次播放的相对时间(由所在列表打开) -->
@@ -40,17 +47,17 @@
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
 
-      <TextBlock Grid.Column="3" Text="{Binding AlbumText}" FontSize="11" VerticalAlignment="Center"
+      <TextBlock Grid.Column="3" Text="{Binding SourceText}" FontSize="11" VerticalAlignment="Center"
                  TextTrimming="CharacterEllipsis" Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       <TextBlock Grid.Column="4" Text="{Binding Duration}" FontSize="11" VerticalAlignment="Center"
                  Foreground="{DynamicResource CViewNumFill}" />
 
       <arc:Button Grid.Column="5" Classes="rowtool" Content="⋯" IsVisible="{Binding HasActions}"
                   Click="OnMenuClicked" ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.MoreActions}" />
-      <arc:Button Grid.Column="6" Classes="rowtool" Content="{Binding FavoriteGlyph}"
-                  Foreground="{DynamicResource CViewModeResource}"
-                  Command="{Binding ToggleFavoriteCommand}"
-                  ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.FavoriteToggle}" />
+      <arc:Button Grid.Column="6" Classes="rowtool" Command="{Binding PlayCommand}"
+                  ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
+        <lucide:LucideIcon Kind="Play" Size="13" />
+      </arc:Button>
     </Grid>
   </Border>
 </UserControl>

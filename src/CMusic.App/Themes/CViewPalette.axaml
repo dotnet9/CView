@@ -26,6 +26,7 @@
       <SolidColorBrush x:Key="CViewModeTv" Color="#E85570" />
       <!-- 品牌色淡底 / 品牌色描边(变量 accent-soft,兼作芯片当前态描边与输入聚焦) -->
       <SolidColorBrush x:Key="CViewAccentSoft" Color="#22E85570" />
+      <SolidColorBrush x:Key="CViewAccentBadgeSoft" Color="#33E85570" />
       <SolidColorBrush x:Key="CViewAccentStroke" Color="#8D4A58" />
       <SolidColorBrush x:Key="CViewFocusStroke" Color="#A04858" />
 
@@ -132,6 +133,7 @@
       <SolidColorBrush x:Key="CViewModeTv" Color="#C92846" />
       <!-- 芯片当前态描边 #8d4a58 与输入聚焦描边 #a04858:原型写死的字面量,浅色主题没有覆盖,深浅同值 -->
       <SolidColorBrush x:Key="CViewAccentSoft" Color="#14C92846" />
+      <SolidColorBrush x:Key="CViewAccentBadgeSoft" Color="#33E85570" />
       <SolidColorBrush x:Key="CViewAccentStroke" Color="#8D4A58" />
       <SolidColorBrush x:Key="CViewFocusStroke" Color="#A04858" />
 

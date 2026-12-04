@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using CView.Infrastructure.Music;
-using CView.Modules.Music.Domain.Favorites;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
@@ -27,13 +25,13 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
     private readonly IEventBus _eventBus;
 
     public MusicHomeViewModel(ITrackLibrary library, MusicLibraryRoot root, MusicLibraryStats stats,
-        IMusicFavorites favorites, IMusicCardActions cards, IEventBus eventBus)
+        IMusicCardActions cards, IEventBus eventBus, Func<MusicTrackListViewModel> trackLists)
     {
         _library = library;
         _root = root;
         Stats = stats;
         Cards = cards;
-        Recent = new MusicTrackListViewModel(root, eventBus, favorites);
+        Recent = trackLists(); // 与别的页同一份装法:行带 ⋯ 菜单(下一首播放 / 查看专辑 / 查看歌手 / 添加到歌单 / 收藏)
         _eventBus = eventBus;
     }
 
@@ -46,7 +44,7 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
     /// <summary>精选专辑卡点击进详情。</summary>
     public IMusicCardActions Cards { get; }
 
-    /// <summary>「最近在听」的曲目列表(最多 6 首;首页的行不带库动作菜单)。</summary>
+    /// <summary>「最近在听」的曲目列表(最多 6 首;行的菜单动作与曲库页的行相同)。</summary>
     public MusicTrackListViewModel Recent { get; }
 
     /// <summary>快速进入四卡(每次装载按当前语言重建)。</summary>

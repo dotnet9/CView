@@ -1,6 +1,7 @@
 using CView.Infrastructure.Music;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Rows.Cards;
+using CView.Modules.Music.ViewModels.Rows.Menu;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Modules.Music.Localization.Language;
@@ -9,9 +10,9 @@ using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Music.ViewModels.Rows;
 
 /// <summary>
-/// 曲目行(首页最近在听/本地曲库/收藏/最近播放/各详情页共用)。
+/// 曲目行(首页最近在听/本地曲库/收藏/最近播放/各详情页共用;原型 .track)。
 /// 行自己不认识数据库与播放中心:播放与收藏经构造注入的回调交给拥有它的列表,
-/// 「⋯」菜单动作经 <see cref="IMusicTrackRowActions" />(首页的行不传,菜单里就没有库动作)。
+/// 「⋯」菜单动作经 <see cref="IMusicTrackRowActions" />(不传则这一行没有菜单键)。
 /// </summary>
 public sealed partial class MusicTrackRowViewModel : ObservableObject
 {
@@ -37,8 +38,11 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
 
     public string Artist => Track.Artist;
 
-    /// <summary>专辑列文本(占位专辑留空)。</summary>
+    /// <summary>专辑名(占位专辑留空;副行用——原型行里没有专辑列)。</summary>
     public string AlbumText => Track.Album == UnknownAlbum ? string.Empty : Track.Album;
+
+    /// <summary>来源列(原型第 4 列显的是来源):本地曲目恒为「本地曲库」,与搜歌结果里的本地行同一个词。</summary>
+    public string SourceText => Tr.R(Lang.Category.LocalLibrary);
 
     /// <summary>副行「歌手 · 专辑」(原型 .track-sub;专辑缺失只显歌手)。</summary>
     public string Subline => AlbumText.Length > 0 ? $"{Artist} · {AlbumText}" : Artist;
@@ -47,7 +51,14 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
 
     public bool IsFavorite => Track.Favorite;
 
+    /// <summary>收藏字形(列表与详情页的动作键用;行内不再有 ♡,收藏在「⋯」菜单里)。</summary>
     public string FavoriteGlyph => IsFavorite ? "♥" : "♡";
+
+    /// <summary>这一行能不能收藏(拥有它的列表给了收藏回调)——「⋯」菜单里才出收藏那一项。</summary>
+    public bool CanToggleFavorite => _toggleFavorite is not null;
+
+    /// <summary>「⋯」菜单里收藏那一项的文案(已收藏 → 取消收藏)。</summary>
+    private string FavoriteMenuLabel => Tr.R(IsFavorite ? Lang.View.Unfavorite : Lang.View.Favorite);
 
     /// <summary>上次播放相对时间(最近播放页副行;未播过为空,M103)。</summary>
     public string LastPlayedText => FormatLastPlayed(Track.LastPlayedAt);
@@ -63,11 +74,11 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     [ObservableProperty]
     public partial int Index { get; set; } = -1;
 
-    /// <summary>正在播放的行(标题落品牌色,封面压 ♫ 徽标)。</summary>
+    /// <summary>正在播放的行(标题落品牌色,缩略图铺一层品牌色淡底的 ♫ 徽标)。</summary>
     [ObservableProperty]
     public partial bool IsCurrent { get; set; }
 
-    /// <summary>这一行带不带「⋯」菜单动作(首页的行不带)。</summary>
+    /// <summary>这一行带不带「⋯」菜单键。</summary>
     public bool HasActions => _actions is not null;
 
     /// <summary>当前在歌单详情里:菜单多出「移出歌单 / 上移 / 下移」。</summary>
@@ -76,10 +87,49 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     /// <summary>「添加到歌单」子菜单的可选歌单。</summary>
     public IReadOnlyList<PlaylistCardViewModel> PlaylistChoices => _actions?.Playlists ?? [];
 
+    /// <summary>
+    /// 「⋯」菜单的内容,与原型 .ctxmenu 的条目一一对应(每次打开现装,收藏态变了文案就是新的):
+    /// [收藏 / 取消收藏] ─ 下一首播放 · 查看专辑 · 查看歌手 ─ [歌单详情里:上移 · 下移 · 移出歌单] ─ 添加到歌单:各歌单 · ＋ 新歌单(先问名字)。
+    /// </summary>
+    public IReadOnlyList<TrackMenuEntry> MenuItems
+    {
+        get
+        {
+            List<TrackMenuEntry> items = [];
+            if (CanToggleFavorite)
+            {
+                items.Add(new TrackMenuAction(FavoriteMenuLabel, ToggleFavoriteCommand));
+                items.Add(TrackMenuSeparator.Instance);
+            }
+
+            items.Add(new TrackMenuAction(Tr.R(Lang.View.PlayNext), QueueNextCommand));
+            items.Add(new TrackMenuAction(Tr.R(Lang.View.ViewAlbum), ViewAlbumCommand));
+            items.Add(new TrackMenuAction(Tr.R(Lang.View.ViewArtist), ViewArtistCommand));
+            if (CanEditPlaylist)
+            {
+                items.Add(TrackMenuSeparator.Instance);
+                items.Add(new TrackMenuAction(Tr.R(Lang.View.MoveUp), MoveUpCommand));
+                items.Add(new TrackMenuAction(Tr.R(Lang.View.MoveDown), MoveDownCommand));
+                items.Add(new TrackMenuAction(Tr.R(Lang.View.RemoveFromPlaylistRow), RemoveFromPlaylistCommand));
+            }
+
+            items.Add(TrackMenuSeparator.Instance);
+            items.Add(new TrackMenuHeading(Tr.R(Lang.View.AddToPlaylist)));
+            foreach (var playlist in PlaylistChoices)
+            {
+                items.Add(new TrackMenuAction(playlist.Name, AddToPlaylistCommand, playlist));
+            }
+
+            items.Add(new TrackMenuAction(Tr.R(Lang.View.NewPlaylistItem), CreatePlaylistAndAddCommand,
+                Prompt: new TrackMenuPrompt(Tr.R(Lang.View.NewPlaylistPlaceholder), Tr.R(Lang.View.CreatePlaylist))));
+            return items;
+        }
+    }
+
     [RelayCommand]
     private void Play() => _play(this);
 
-    /// <summary>行内收藏切换(QQ 音乐式;拥有它的列表负责落库并回写展示态)。</summary>
+    /// <summary>收藏切换(「⋯」菜单里的那一项;拥有它的列表负责落库并回写展示态)。</summary>
     [RelayCommand]
     private void ToggleFavorite()
     {
@@ -114,11 +164,12 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     private Task CreatePlaylistAndAdd(string? name) =>
         string.IsNullOrWhiteSpace(name) ? Task.CompletedTask : _actions?.CreatePlaylistAndAddAsync(this, name.Trim()) ?? Task.CompletedTask;
 
-    /// <summary>曲目对象被替换(收藏态回写)后刷新派生展示。</summary>
+    /// <summary>曲目对象被替换(收藏态回写)后刷新派生展示(菜单整体重装:收藏那一项的文案跟着变)。</summary>
     public void RefreshFavorite()
     {
         OnPropertyChanged(nameof(IsFavorite));
         OnPropertyChanged(nameof(FavoriteGlyph));
+        OnPropertyChanged(nameof(MenuItems));
     }
 
     /// <summary>unix 秒 → 今天/昨天/N 天前 相对描述(双语经资源;测试态返回键名前缀,纯逻辑可测)。</summary>

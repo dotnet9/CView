@@ -92,7 +92,7 @@
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
   </Style>
 
-  <!-- 曲目行(.track):序号 | 封面 | 标题/副行 | 专辑 | 时长 | ⋯ | ▶ -->
+  <!-- 曲目行(.track):序号 | 封面 | 标题/副行 | 来源 | 时长 | ⋯ | ▶ -->
   <Style Selector="Border.tracklist">
     <Setter Property="BorderBrush" Value="{DynamicResource CViewTrackLine}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
@@ -109,6 +109,10 @@
   <Style Selector="Border.trackrow:pointerover">
     <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
   </Style>
+  <!-- 标题的缺省前景只能走样式:行内直设的前景会压过下面那条「播放中」选择器,标题就落不了品牌色 -->
+  <Style Selector="TextBlock.tracktitle">
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+  </Style>
   <Style Selector="Border.trackcurrent TextBlock.tracktitle">
     <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
   </Style>
@@ -119,14 +123,12 @@
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Background" Value="{DynamicResource CViewCoverFill}" />
   </Style>
-  <!-- 播放中:封面压品牌色 ♫ 徽标(.thumb .eq) -->
+  <!-- 播放中(原型 .thumb .eq):品牌色淡底铺满缩略图,中间一个品牌色 ♫(圆角随缩略图裁切) -->
   <Style Selector="Border.nowbadge">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="24" />
-    <Setter Property="CornerRadius" Value="999" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource CViewAccentBadgeSoft}" />
   </Style>
 
   <!-- 按钮:主键(.primary)/ 次键(.secondary)/ 文字链接 -->

@@ -1,7 +1,9 @@
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.ViewModels.Rows.Menu;
 using Xunit;
+using Lang = CView.Modules.Music.Localization.Language;
 
 namespace CView.Modules.Music.Tests.ViewModels.Pages;
 
@@ -42,6 +44,17 @@ public sealed class MusicHomeViewModelTests : IDisposable
         [
             MusicPageState.Recent, MusicPageState.Favorites, MusicPageState.Library, MusicPageState.Radio,
         ], _lib.Home.QuickLinks.Select(q => q.Target).ToList());
+    }
+
+    [Fact]
+    public void RecentRows_CarryTheSameMenuAsLibraryRows()
+    {
+        var rows = _lib.Home.Recent.Rows.ToList();
+
+        Assert.NotEmpty(rows);
+        Assert.All(rows, row => Assert.True(row.HasActions)); // 首页的行也有 ⋯ 菜单(原型 rowmenu)
+        Assert.All(rows, row => Assert.True(row.CanToggleFavorite));
+        Assert.All(rows, row => Assert.Equal(Lang.View.Favorite, Assert.IsType<TrackMenuAction>(row.MenuItems[0]).Header));
     }
 
     [Fact]
