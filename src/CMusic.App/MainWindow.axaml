@@ -13,7 +13,7 @@
           WindowStartupLocation="CenterScreen">
 
   <!--
-    标题栏(原型 .window-titlebar):左品牌(应用小图标 + CMusic);右月亮(切深浅外观)+ 齿轮(设置)+ 窗口键。
+    标题栏(原型 .window-titlebar):左品牌(应用小图标 + CMusic);右侧只保留设置入口与系统窗口键。主题/语言等低频配置统一进入设置页。
     搜索框只在内容顶栏一个——原型的标题栏里没有搜索。尺寸走主题预设的 TitleBar 令牌(48 高 / 窗口键 46 宽)。
   -->
   <ArcWindow.TitleBar>
@@ -27,14 +27,6 @@
       </arc:TitleBar.Icon>
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,10,0">
-          <!-- 月亮 / 太阳(.settings-trigger):深色下是月亮(点了变浅),浅色下是太阳 -->
-          <Button Classes="titletool" Command="{Binding Appearance.ToggleCommand}"
-                  ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.ThemeToggle}">
-            <Panel>
-              <lucide:LucideIcon Kind="Moon" Size="17" IsVisible="{Binding Appearance.IsDark}" />
-              <lucide:LucideIcon Kind="Sun" Size="17" IsVisible="{Binding !Appearance.IsDark}" />
-            </Panel>
-          </Button>
           <Button Classes="titletool" Command="{Binding SelectTabCommand}" CommandParameter="settings"
                   ToolTip.Tip="{codewf:I18n Localization.CView_Shell.Nav.Settings}">
             <lucide:LucideIcon Kind="Settings" Size="17" />
@@ -67,7 +59,7 @@
   </Window.Resources>
 
   <Window.Styles>
-    <!-- 悬停:hover 底 + 文字提亮(.settings-trigger:hover) -->
+    <!-- 悬停:hover 底 + 文字提亮 -->
     <Style Selector="Button.titletool">
       <Setter Property="Theme" Value="{StaticResource TitleTool}" />
     </Style>
