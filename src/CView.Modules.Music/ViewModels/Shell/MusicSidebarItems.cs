@@ -2,15 +2,13 @@ using CView.Infrastructure.Music;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Shell.ViewModels;
 using MusicLang = CView.Modules.Music.Localization.Language;
-using ShellLang = CView.Shell.Localization.Language;
-using ShellTr = CView.Shell.Localization.Tr;
 using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.ViewModels.Shell;
 
 /// <summary>
 /// 卡带侧栏的结构(原型 .sidebar):「音乐」「我的音乐」两个固定区,有收藏才出现的「收藏电台」区。
-/// 原型没有的两项库管理入口(添加本地音乐 / 添加在线源)作为次级行挂在「我的音乐」末尾;
+/// 侧栏只保留真实页面目的地;曲库扫描、切换文件夹与添加在线源统一收在设置页,避免重复入口。
 /// 各音源的直达行不进侧栏——选源在电台页(来源芯片 + 我的电台源)。
 /// 这里只决定有哪些行、什么顺序;点了做什么在外壳 VM 的 RunSidebarAction。
 /// </summary>
@@ -33,9 +31,6 @@ public static class MusicSidebarItems
 
     /// <summary>在线电台。</summary>
     public const string RadioAction = "action:cat:radio";
-
-    /// <summary>「添加在线源」行(库操作子项,视图弹地址输入框)。</summary>
-    public const string AddSourceRow = "addsource";
 
     /// <summary>收藏电台行的键(点击即播)。</summary>
     public static string PlayStationAction(long stationId) => $"action:playstation:{stationId}";
@@ -85,8 +80,6 @@ public static class MusicSidebarItems
             new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "LibraryBig"),
             new(PlaylistsAction, Tr.R(MusicLang.Category.Playlists), "ListMusic"),
             new(RadioAction, Tr.R(MusicLang.Category.Radio), "Radio"),
-            new("addlibrary", Tr.R(MusicLang.Sidebar.AddLocalMusic), "FolderPlus", isSub: true),
-            new(AddSourceRow, ShellTr.R(ShellLang.Sidebar.AddOnlineSource), "Plus", isSub: true),
         };
 
         // 收藏电台:动态分区,点击即播(收藏是日常听电台的入口)。
