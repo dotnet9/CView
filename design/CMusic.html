@@ -108,6 +108,12 @@ main{width:100%;min-width:0;padding:24px clamp(24px,3.4vw,48px) 112px;}
 .settings-row small{display:block;color:var(--muted);font-size:10px;margin-top:2px;}
 .settings-row button,.settings-action,.source-action{background:var(--chipbg2);border:1px solid var(--sugg-line);border-radius:8px;color:var(--text);padding:7px 10px;font-size:11px;white-space:nowrap;}
 .settings-row button:hover,.settings-action:hover,.source-action:hover{border-color:#a04858;color:var(--accent-text);}
+.ai-config-form{grid-column:1/-1;margin:2px 0 12px;padding:13px 14px;gap:7px;}
+.ai-config-form .config-caption{font-size:11px;font-weight:700;color:var(--text);margin-bottom:3px;}
+.ai-config-form label{font-size:10px;color:var(--muted);margin-top:2px;}
+.ai-config-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--text);outline:none;}
+.ai-config-form input:focus,.ai-config-form textarea:focus,.ai-config-form select:focus{border-color:#a04858;}
+.local-model-note{font-size:10px;color:var(--muted);line-height:1.6;padding:7px 9px;background:var(--chipbg);border-radius:7px;}
 
 /* Empty / loading / error states */
 .state-block{display:grid;place-items:center;gap:8px;padding:44px 20px;text-align:center;color:var(--muted)}
@@ -277,18 +283,29 @@ body.light .track-time,body.light .lyric-muted,body.light .playback-hint,body.li
         <div class="settings-row"><div>歌词字号<small>小 / 中 / 大</small></div><button id="deskLyricsSize">中</button></div>
       </div>
       <div class="settings-card"><h3>AI 助理</h3>
-        <div class="settings-row"><div>服务预设<small>DeepSeek · Kimi · GLM · Ollama（本地）</small></div><button id="aiPreset">GLM</button></div>
+        <div class="settings-row"><div>默认模型来源<small>选择助手默认调用的模型服务</small></div><button id="aiDefaultSource">第三方服务</button></div>
+        <div class="settings-row"><div>第三方模型<small>DeepSeek、Kimi、GLM 或兼容 OpenAI 的服务</small></div><button id="thirdPartyConfigToggle">配置…</button></div>
+        <div class="inline-form ai-config-form" id="thirdPartyConfig" hidden>
+          <div class="config-caption">第三方模型服务</div>
+          <label>服务商</label><select id="thirdPartyProvider"><option>DeepSeek</option><option>Kimi</option><option>智谱 GLM</option><option>OpenAI 兼容接口</option></select>
+          <label>API 地址</label><input id="thirdPartyBaseUrl" placeholder="https://api.example.com/v1">
+          <label>API Key</label><input id="thirdPartyApiKey" type="password" placeholder="输入 API Key">
+          <label>模型名称</label><input id="thirdPartyModel" placeholder="例如 deepseek-chat">
+          <label>角色提示词（可选）</label><textarea id="thirdPartyRolePrompt" rows="3" placeholder="定义 AI 音乐助理的角色与行为"></textarea>
+          <div class="form-actions"><button class="primary" id="saveThirdPartyConfig">保存配置</button><button class="secondary" id="cancelThirdPartyConfig">取消</button></div>
+        </div>
+        <div class="settings-row"><div>本机大模型<small>连接本机运行的 Ollama、LM Studio 等服务</small></div><button id="localModelConfigToggle">配置…</button></div>
+        <div class="inline-form ai-config-form" id="localModelConfig" hidden>
+          <div class="config-caption">本机模型服务</div>
+          <label>运行方式</label><select id="localModelRuntime"><option>Ollama</option><option>LM Studio</option><option>OpenAI 兼容本地服务</option></select>
+          <label>服务地址</label><input id="localModelBaseUrl" value="http://localhost:11434" placeholder="http://localhost:11434">
+          <label>模型名称</label><input id="localModelName" placeholder="例如 qwen2.5:7b">
+          <div class="local-model-note">本机服务不需要填写第三方 API Key。请先在本机启动模型服务，再检测连接。</div>
+          <div class="form-actions"><button class="secondary" id="testLocalModel">检测连接</button><button class="primary" id="saveLocalModel">保存配置</button><button class="secondary" id="cancelLocalModel">取消</button></div>
+        </div>
         <div class="settings-row"><div>审批档<small>每次询问 / 高危询问 / 自动</small></div><button id="aiApproval">高危询问</button></div>
         <div class="settings-row"><div>工具档<small>精简 / 标准 / 深全</small></div><button id="aiTools">标准</button></div>
         <div class="settings-row"><div>打开助手<small>音乐工具面：搜索 / 曲库 / 收藏 / 播放</small></div><button id="settingsAi">打开</button></div>
-        <div class="settings-row"><div>接口配置<small>地址、API Key、模型与角色提示词</small></div><button id="aiConfigToggle">配置…</button></div>
-        <div class="inline-form" id="aiConfigForm" hidden>
-          <input id="aiBaseUrl" placeholder="API Base URL">
-          <input id="aiApiKey" type="password" placeholder="API Key">
-          <input id="aiModel" placeholder="模型名称">
-          <textarea id="aiRolePrompt" rows="3" placeholder="角色提示词（可选）"></textarea>
-          <div class="form-actions"><button class="primary" id="saveAiConfig">保存</button><button class="secondary" id="cancelAiConfig">取消</button></div>
-        </div>
       </div>
       <div class="settings-card"><h3>关于</h3>
         <div class="settings-row"><div>CMusic · 卡带<small>本地优先的音乐库 · 版本信息以正式构建为准</small></div><span class="subtle">关于</span></div>
@@ -563,8 +580,16 @@ $("#saveSource").onclick=()=>{
 };
 $("#repullSource").onclick=()=>{status("正在重拉 junguler 社区电台…");setTimeout(()=>{status("重拉完成：该源新增 0 个站点（示例仍失败,可稍后再试）");toast("重拉完成：新增 0 个站点")},1200)};
 $("#refreshSources").onclick=()=>{status("正在重拉全部源…");setTimeout(()=>{status("重拉完成：新增 6 个站点");toast("重拉完成：新增 6 个站点")},1400)};
-const aiPresets=["DeepSeek","Kimi","GLM","Ollama"];let aiPresetIdx=2;
-$("#aiPreset").onclick=()=>{aiPresetIdx=(aiPresetIdx+1)%aiPresets.length;$("#aiPreset").textContent=aiPresets[aiPresetIdx];toast("AI 预设："+aiPresets[aiPresetIdx])};
+let aiDefaultSource="第三方服务";
+$("#aiDefaultSource").onclick=()=>{aiDefaultSource=aiDefaultSource==="第三方服务"?"本机模型":"第三方服务";$("#aiDefaultSource").textContent=aiDefaultSource;toast("默认模型来源："+aiDefaultSource)};
+const toggleAiConfig=(id)=>{const panel=$("#"+id);panel.hidden=!panel.hidden};
+$("#thirdPartyConfigToggle").onclick=()=>toggleAiConfig("thirdPartyConfig");
+$("#localModelConfigToggle").onclick=()=>toggleAiConfig("localModelConfig");
+$("#cancelThirdPartyConfig").onclick=()=>$("#thirdPartyConfig").hidden=true;
+$("#cancelLocalModel").onclick=()=>$("#localModelConfig").hidden=true;
+$("#saveThirdPartyConfig").onclick=()=>{if(!$("#thirdPartyBaseUrl").value.trim()||!$("#thirdPartyApiKey").value.trim()||!$("#thirdPartyModel").value.trim()){toast("请填写 API 地址、API Key 和模型名称");return}$("#thirdPartyConfig").hidden=true;toast("第三方模型配置已保存（原型模拟）")};
+$("#testLocalModel").onclick=()=>{const url=$("#localModelBaseUrl").value.trim();if(!url){toast("请填写本机服务地址");return}toast("正在检测本机模型服务…");setTimeout(()=>toast("连接检测为原型演示，正式版将验证服务状态"),900)};
+$("#saveLocalModel").onclick=()=>{if(!$("#localModelBaseUrl").value.trim()||!$("#localModelName").value.trim()){toast("请填写本机服务地址和模型名称");return}$("#localModelConfig").hidden=true;toast("本机模型配置已保存（原型模拟）")};
 const aiApprovals=["每次询问","高危询问","自动"];let aiApprovalIdx=1;
 $("#aiApproval").onclick=()=>{aiApprovalIdx=(aiApprovalIdx+1)%aiApprovals.length;$("#aiApproval").textContent=aiApprovals[aiApprovalIdx];toast("审批档："+aiApprovals[aiApprovalIdx])};
 const aiTools=["精简","标准","深全"];let aiToolsIdx=1;
@@ -574,9 +599,6 @@ $("#playModeSetting").onclick=()=>setPlayMode((playMode+1)%3);
 $("#deskLyricsLock").onclick=()=>{deskLyricsLocked=!deskLyricsLocked;syncDeskLyricsUI();toast(deskLyricsLocked?"桌面歌词已锁定":"桌面歌词已解锁")};
 $("#deskLyricsSize").onclick=()=>{deskLyricsSizeIndex=(deskLyricsSizeIndex+1)%3;syncDeskLyricsUI();toast("歌词字号："+["小","中","大"][deskLyricsSizeIndex])};
 $("#settingsAi").onclick=()=>openAi();
- $("#aiConfigToggle").onclick=()=>{$("#aiConfigForm").hidden=!$("#aiConfigForm").hidden};
-$("#cancelAiConfig").onclick=()=>{$("#aiConfigForm").hidden=true};
-$("#saveAiConfig").onclick=()=>{if(!$("#aiBaseUrl").value.trim()||!$("#aiModel").value.trim()){toast("请填写接口地址和模型名称");return}$("#aiConfigForm").hidden=true;toast("AI 接口配置已保存（原型模拟）")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&activeView==="settings")showView(settingsReturn)});
 
 renderCollections();
