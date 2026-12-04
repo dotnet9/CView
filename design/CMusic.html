@@ -209,8 +209,8 @@ body.light .track-time,body.light .lyric-muted,body.light .playback-hint,body.li
   <section class="view" id="searchView">
     <div class="search-head"><div><div class="eyebrow">MUSIC DISCOVERY</div><h1>找到你想听的。</h1><p style="color:var(--muted);margin:0">一个入口搜索音乐，来源清晰，播放操作一致。搜索框在标题栏：输入即过滤，回车落到本页。</p></div></div>
     <div class="source-chips" id="sourceChips" style="margin-top:16px"><button class="chip active">全部来源</button><button class="chip">本地曲库</button><button class="chip">GD Music</button><button class="chip">Music API</button></div>
-    <div class="results-note" style="margin-top:14px">搜索历史</div>
-    <div class="source-chips"><button class="chip qchip">Tycho</button><button class="chip qchip">Sunset Lover</button><button class="chip qchip">低苦艾</button></div>
+    <div class="collection-toolbar" style="margin:14px 0 8px"><span class="results-note">搜索历史</span><button class="secondary" id="clearSearchHistory">清空</button></div>
+    <div class="source-chips" id="searchHistoryChips"><button class="chip qchip">Tycho</button><button class="chip qchip">Sunset Lover</button><button class="chip qchip">低苦艾</button></div><div class="subtle" id="searchHistoryEmpty" hidden>暂无搜索记录</div>
     <div class="results-note">推荐歌手</div>
     <div class="source-chips"><button class="chip qchip">周杰伦</button><button class="chip qchip">Taylor Swift</button><button class="chip qchip">陈奕迅</button><button class="chip qchip">Coldplay</button></div>
     <div class="results-note">示例搜索结果 · 在线源以来源标签区分 · 搜索词含「失败」可预览错误态</div>
@@ -526,6 +526,11 @@ $("#aiInput").addEventListener("keydown",e=>{if(e.key==="Enter")send(e.target.va
 // 深浅主题(标题栏月亮按钮与设置页同步,localStorage 记忆)
 function applyTheme(light){document.body.classList.toggle("light",light);const at=$("#appearanceTheme");if(at)at.textContent=light?"浅色":"深色";try{localStorage.setItem("cmusic-proto-theme",light?"light":"dark")}catch(e){}}
 // 设置页(标题栏齿轮进入,返回回原页面)
+$("#toggleHistoryDetails").onclick=()=>{$("#historyDetails").hidden=!$("#historyDetails").hidden;$("#toggleHistoryDetails").textContent=$("#historyDetails").hidden?"播放明细":"收起明细"};
+$("#libraryRescan").onclick=()=>{status("正在扫描本地曲库…");toast("已发起曲库扫描（原型演示）");setTimeout(()=>{status("扫描完成：示例数据已更新");toast("扫描完成（原型演示）")},900)};
+$("#importM3uButton").onclick=()=>$("#m3uImportInput").click();
+$("#m3uImportInput").onchange=e=>{const file=e.target.files?.[0];if(file)toast("已选择 "+file.name+"（原型演示，不解析文件）")};
+$("#clearSearchHistory").onclick=()=>{$("#searchHistoryChips").innerHTML="";$("#searchHistoryEmpty").hidden=false;toast("搜索历史已清空（原型演示）")};
 $("#settingsButton").onclick=()=>{settingsReturn=activeView==="settings"?settingsReturn:activeView;showView("settings")};
 $("#settingsBack").onclick=()=>showView(settingsReturn);
 $("#appearanceTheme").onclick=()=>applyTheme(!document.body.classList.contains("light"));
