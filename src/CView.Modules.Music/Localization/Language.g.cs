@@ -88,6 +88,9 @@ public static class Language
         public const string FavOffFormat = "Localization.CView_Music.Player.FavOffFormat";
         public const string FavOnFormat = "Localization.CView_Music.Player.FavOnFormat";
         public const string FavUnavailable = "Localization.CView_Music.Player.FavUnavailable";
+        public const string KindLocal = "Localization.CView_Music.Player.KindLocal";
+        public const string KindOnline = "Localization.CView_Music.Player.KindOnline";
+        public const string KindStation = "Localization.CView_Music.Player.KindStation";
         public const string LyricsTab = "Localization.CView_Music.Player.LyricsTab";
         public const string ModeLoop = "Localization.CView_Music.Player.ModeLoop";
         public const string ModeOneLoop = "Localization.CView_Music.Player.ModeOneLoop";

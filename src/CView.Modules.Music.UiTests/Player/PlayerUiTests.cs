@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using CView.Modules.Music.Domain.Favorites;
 using CView.Modules.Music.TestSupport;
 using CView.Shell.ViewModels;
@@ -107,6 +108,38 @@ public sealed class PlayerUiTests : MusicUiTests
         Assert.Equal("01", player.Queue[0].Number);
         Assert.Equal("02", player.Queue[1].Number);
         Assert.Empty(HeadlessUi.Visible<Button>(ui.Window).Where(b => ReferenceEquals(b.DataContext, victim)));
+    });
+
+    [Fact]
+    public Task QueueRows_FollowThePrototype_KindGlyphRightAfterTheNumber_AndNowPlayingOnTheCurrentRow() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await PlayAsync(ui);
+        var player = ui.Library.NowPlaying;
+        player.OpenQueueCommand.Execute(null);
+        await HeadlessUi.SettleAsync();
+        var rows = HeadlessUi.Visible<Button>(ui.Window).Where(b => b.Classes.Contains("qrow")).ToList();
+
+        Assert.Equal(player.Queue.Count, rows.Count);
+        foreach (var row in rows)
+        {
+            var texts = row.GetVisualDescendants().OfType<TextBlock>().ToList();
+            Assert.Equal("♪", texts[1].Text); // 类型徽标(本地 ♪)紧跟序号
+            Assert.Equal(Tr.R(Lang.Player.KindLocal), ToolTip.GetTip(texts[1])); // 悬停见说明
+            Assert.True(texts[1].TranslatePoint(default, row)!.Value.X < texts[2].TranslatePoint(default, row)!.Value.X); // 排在歌名之前
+        }
+
+        var current = rows.Single(b => ReferenceEquals(b.DataContext, player.Queue.Single(r => r.IsCurrent)));
+        var label = current.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == Tr.R(Lang.Player.NowPlayingLabel));
+        Assert.Equal(Color.FromArgb(0xFF, 0xE8, 0x55, 0x70), Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground).Color); // 品牌色小字
+        Assert.DoesNotContain(current.GetVisualDescendants().OfType<ArcButton>().Where(b => b.IsEffectivelyVisible), b => b.Classes.Contains("qx")); // 正在播的条目不可移除
+
+        foreach (var other in rows.Where(b => !ReferenceEquals(b, current)))
+        {
+            Assert.DoesNotContain(other.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible), t => t.Text == Tr.R(Lang.Player.NowPlayingLabel));
+            var remove = Assert.Single(other.GetVisualDescendants().OfType<ArcButton>().Where(b => b.Classes.Contains("qx")));
+            Assert.Equal(0, remove.Opacity); // 移除键悬停才显(原型 .qx 的 opacity:0)
+        }
     });
 
     [Fact]

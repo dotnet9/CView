@@ -39,6 +39,20 @@ public sealed class MusicDetailViewModelTests : IDisposable
     }
 
     [Fact]
+    public void EnteringADetail_AnnouncesWhichActionsApply_SoTheActionRowFollowsTheKind()
+    {
+        var raised = new List<string?>();
+        _lib.Detail.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        _lib.Page.Category = MusicPageState.Albums;
+
+        _lib.Library.Cards.OpenAlbumCommand.Execute(_lib.Library.Albums[0]);
+
+        Assert.True(_lib.Detail.ShowFavorite);
+        Assert.Contains(nameof(_lib.Detail.ShowFavorite), raised); // 键面可见性是算出来的:换详情类型必须通知
+        Assert.Contains(nameof(_lib.Detail.IsPlaylist), raised);
+    }
+
+    [Fact]
     public void OpenArtist_FillsTracksByArtist_WithoutFavoriteAction()
     {
         _lib.Page.Category = MusicPageState.Artists;

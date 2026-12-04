@@ -2,7 +2,6 @@
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                xmlns:vm="using:CView.Modules.Music.ViewModels.Player"
                xmlns:shellvm="using:CView.Shell.ViewModels"
-               xmlns:views="using:CView.Shell.Views"
                xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:codewf="https://codewf.com"
@@ -13,7 +12,6 @@
 
   <UserControl.Resources>
     <ResourceDictionary>
-      <views:LucideKindConverter x:Key="LucideKind" />
       <converters:RatioConverter x:Key="Ratio" />
       <converters:ClampSizeConverter x:Key="ClampSize" />
       <!-- 唱盘海报卡底(原型 .now-playing-art 的 radial-gradient(circle at 50% 40%, …);最远角 ≈ 0.78 边长) -->
@@ -114,11 +112,18 @@
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
     </Style>
-    <Style Selector="lucide|LucideIcon.qk">
-      <Setter Property="Size" Value="12" />
+    <Style Selector="TextBlock.qk">
+      <Setter Property="FontSize" Value="11" />
       <Setter Property="Width" Value="16" />
+      <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Style>
+    <!-- 正在播放的行尾标签(原型 queue-item 里当前曲的那句小字) -->
+    <Style Selector="TextBlock.qnow">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
     </Style>
     <Style Selector="arc|Button.qx">
       <Setter Property="Opacity" Value="0" />
@@ -285,15 +290,16 @@
                 <DataTemplate x:DataType="vm:QueueRowViewModel">
                   <Border Classes="qrowsep">
                     <Button Classes="qrow" Tag="{Binding}" Click="OnQueueRowClicked">
-                      <Grid ColumnDefinitions="20,*,16,Auto" ColumnSpacing="10">
+                      <Grid ColumnDefinitions="20,16,*,Auto" ColumnSpacing="10">
                         <TextBlock Classes="qnum" Text="{Binding Number}" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Spacing="1">
+                        <!-- 类型徽标(原型 .qk):本地 ♪ / 在线 ☁ / 电台 ◉,紧跟序号;悬停见说明 -->
+                        <TextBlock Grid.Column="1" Classes="qk" Text="{Binding KindGlyph}" ToolTip.Tip="{Binding KindLabel}" />
+                        <StackPanel Grid.Column="2" Spacing="1">
                           <TextBlock Classes="qtitle" Text="{Binding Title}" />
                           <TextBlock Classes="qartist" Text="{Binding Artist}" />
                         </StackPanel>
-                        <!-- 类型徽标:电台 / 在线 / 本地 -->
-                        <lucide:LucideIcon Grid.Column="2" Classes="qk"
-                                           Kind="{Binding KindIcon, Converter={StaticResource LucideKind}}" />
+                        <!-- 正在播的条目不可移除:行尾显「正在播放」(品牌色小字);其余行悬停出移除键 -->
+                        <TextBlock Grid.Column="3" Classes="qnow" Text="{Binding CurrentLabel}" IsVisible="{Binding IsCurrent}" />
                         <arc:Button Grid.Column="3" Classes="qx" Content="✕" IsVisible="{Binding !IsCurrent}"
                                     Command="{Binding RemoveCommand}"
                                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.RemoveFromQueue}" />

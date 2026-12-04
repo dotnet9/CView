@@ -95,7 +95,7 @@
         "AddSource": "添加并拉取",
         "RefreshSources": "重拉全部源",
         "EmptyHint": "这个文件夹里没有音频;换个有音乐的文件夹(左侧「切换库文件夹」),或先去「电台」听在线站点。",
-        "ExportPlaylist": "⬇ 导出歌单",
+        "ExportPlaylist": "导出 M3U",
         "OnlineSearchPlaceholder": "搜在线曲库(歌名/歌手)",
         "SearchOnline": "搜歌",
         "SearchHistory": "搜索历史",
@@ -120,7 +120,7 @@
         "SourcePanelTitle": "电台源",
         "SourcePanelHint": "点源名查看对应资源;站点源点站点即播,搜歌源输入关键词在线搜歌。",
         "AllStations": "全部电台",
-        "RenamePlaylist": "✎ 重命名歌单",
+        "RenamePlaylist": "重命名歌单",
         "RecentEmptyHint": "还没听过歌:先去「全部」点一首,最近播放就有记录了。",
         "MoveUp": "↑ 上移",
         "MoveDown": "↓ 下移",
@@ -237,6 +237,9 @@
         "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)",
         "QueueRestoredHint": "已恢复上次播放队列,点歌曲或播放键继续",
         "NowPlayingLabel": "正在播放",
+        "KindLocal": "本地",
+        "KindOnline": "在线",
+        "KindStation": "电台",
         "LyricsTab": "歌词",
         "QueueShort": "队列",
         "PlayerCenter": "播放中心",
@@ -356,7 +359,7 @@
       },
       "Detail": {
         "Back": "返回",
-        "Favorite": "♡ 收藏"
+        "Favorite": "收藏"
       },
       "Ai": {
         "PanelTitle": "✳ AI 音乐助理",

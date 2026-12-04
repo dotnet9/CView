@@ -95,7 +95,7 @@
         "AddSource": "Add & Pull",
         "RefreshSources": "Re-pull All Sources",
         "EmptyHint": "No audio files in this folder; pick a music folder (Switch library on the left), or visit Radio for online stations.",
-        "ExportPlaylist": "⬇ Export M3U",
+        "ExportPlaylist": "Export M3U",
         "OnlineSearchPlaceholder": "Search online catalog (title/artist)",
         "SearchOnline": "Search",
         "SearchHistory": "Search history",
@@ -237,6 +237,9 @@
         "AskAiTip": "Ask AI with the current track (editable draft)",
         "QueueRestoredHint": "Queue restored — click a track or press play to continue",
         "NowPlayingLabel": "Now Playing",
+        "KindLocal": "Local",
+        "KindOnline": "Online",
+        "KindStation": "Radio",
         "LyricsTab": "Lyrics",
         "QueueShort": "Queue",
         "PlayerCenter": "Player",
@@ -356,7 +359,7 @@
       },
       "Detail": {
         "Back": "Back",
-        "Favorite": "♡ Favorite"
+        "Favorite": "Favorite"
       },
       "Ai": {
         "PanelTitle": "✳ AI Music Assistant",

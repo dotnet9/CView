@@ -65,7 +65,7 @@ public sealed partial class MusicDetailViewModel : ObservableObject, IMusicPage,
     /// <summary>当前是歌单详情(动作行多出「导出 M3U」「删除歌单」)。</summary>
     public bool IsPlaylist => _page.ShowPlaylistDetail;
 
-    /// <summary>动作行是否显示「♡ 收藏」(原型:专辑与歌单显示,歌手不显示)。</summary>
+    /// <summary>动作行是否显示「收藏」(原型:专辑与歌单显示,歌手不显示)。</summary>
     public bool ShowFavorite => _page.ShowDetailFavorite;
 
     /// <summary>当前歌单名(歌单详情态;重命名/删除确认用)。</summary>
@@ -164,10 +164,23 @@ public sealed partial class MusicDetailViewModel : ObservableObject, IMusicPage,
         {
             LoadArtist();
         }
+
+        RefreshActions();
     }
 
-    /// <summary>离开详情:清头图卡。</summary>
-    public void ClearHeader() => SetHeader(null);
+    /// <summary>离开详情:清头图卡,动作行回到只有「播放全部」。</summary>
+    public void ClearHeader()
+    {
+        SetHeader(null);
+        RefreshActions();
+    }
+
+    /// <summary>动作行哪些键可见(IsPlaylist / ShowFavorite)跟着详情类型走:换类型后要通知视图,否则键面停在页面刚建时的样子。</summary>
+    private void RefreshActions()
+    {
+        OnPropertyChanged(nameof(IsPlaylist));
+        OnPropertyChanged(nameof(ShowFavorite));
+    }
 
     private void LoadPlaylist()
     {
