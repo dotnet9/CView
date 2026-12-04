@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-if (-not $IsWindows) { throw "CMusic win-x64 packages must be built on Windows." }
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw "CMusic win-x64 packages must be built on Windows." }
 
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 if ([string]::IsNullOrWhiteSpace($Version)) {
