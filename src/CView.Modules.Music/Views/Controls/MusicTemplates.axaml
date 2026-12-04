@@ -170,21 +170,21 @@
     </Button>
   </DataTemplate>
 
-  <!-- 源行:状态点 + 名字/说明(撑满)+ 连接状态或「重拉」(靠右) -->
+  <!-- 源行:状态点 + 名字/说明(撑满)+ 「已连接」(在线才有)或「重拉」(失败才有,靠右) -->
   <DataTemplate x:Key="SourceRowTemplate" x:DataType="radio:MusicSourceRowViewModel">
     <Button Classes="sourcerow" Classes.sourcesel="{Binding IsSelected}" Margin="0,6"
             Command="{ReflectionBinding $parent[ItemsControl].DataContext.SelectSourceRowCommand}"
             CommandParameter="{Binding}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-        <Ellipse Classes="sourcedot" />
+        <Ellipse Classes="sourcedot" Classes.off="{Binding !IsOnline}" />
         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Bold"
                      Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <TextBlock Text="{Binding Description}" FontSize="10"
+          <TextBlock Text="{Binding Description}" FontSize="10" TextTrimming="CharacterEllipsis"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
         </StackPanel>
         <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="10" VerticalAlignment="Center"
-                   IsVisible="{Binding ShowStatus}" Foreground="{DynamicResource CViewModeResource}" />
+                   IsVisible="{Binding IsOnline}" Foreground="{DynamicResource CViewModeResource}" />
         <arc:Button Grid.Column="3" Classes="secondarybtn" Padding="10,7" FontSize="11"
                     Content="{codewf:I18n Localization.CView_Music.Settings.Repull}"
                     Command="{Binding RepullCommand}" IsVisible="{Binding ShowRepull}" />

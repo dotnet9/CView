@@ -15,6 +15,8 @@ namespace CView.Modules.Music.ViewModels.Radio;
 /// <summary>
 /// 音乐源清单(电台页「我的电台源」与设置页「在线音源」共用):源的增删、站点清单拉取、
 /// 可达性探测与在线状态。只管源本身,不认识站点墙与页面——变化发总线的源变化事件。
+/// 源的地址合法性是领域规则(<see cref="MusicSourceAddress" />);设置页「添加音源」的表单状态不在这一层
+/// (那是 <c>SourceAddForm</c>,它校验完交这里的 <see cref="AddConfiguredAsync" />)。
 /// </summary>
 public sealed partial class MusicSourceListViewModel : ObservableObject
 {
@@ -234,25 +236,25 @@ public sealed partial class MusicSourceListViewModel : ObservableObject
     [ObservableProperty]
     public partial string NewSourceUrl { get; set; } = string.Empty;
 
-    /// <summary>按 <see cref="NewSourceUrl" /> 加源(名称空取 host;kind 空为 M3U 电台清单)并拉取。</summary>
+    /// <summary>按 <see cref="NewSourceUrl" /> 加源(名称空取主机名;kind 空为 M3U 电台清单,本地 file 清单也认)并拉取。</summary>
     public async Task AddSourceAsync(string? kindOverride = null)
     {
-        var url = NewSourceUrl.Trim();
-        if (url.Length == 0)
+        if (MusicSourceAddress.IsBlank(NewSourceUrl))
         {
             Post(Tr.R(Lang.Status.SourceUrlRequired));
             return;
         }
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed)
-            || parsed.Scheme is not ("http" or "https" or "file"))
+        if (!MusicSourceAddress.TryParse(NewSourceUrl, allowLocalFile: true, out var address))
         {
             Post(Tr.R(Lang.Status.SourceUrlInvalid));
             return;
         }
 
-        var name = string.IsNullOrWhiteSpace(NewSourceName) ? parsed.Host : NewSourceName.Trim();
-        await AddConfiguredAsync(new MusicSourceConfig(name, kindOverride ?? MusicSourceKinds.M3u, url));
+        await AddConfiguredAsync(new MusicSourceConfig(
+            string.IsNullOrWhiteSpace(NewSourceName) ? address.DefaultName : NewSourceName.Trim(),
+            kindOverride ?? MusicSourceKinds.M3u,
+            address.Text));
         NewSourceName = string.Empty;
         NewSourceUrl = string.Empty;
     }
@@ -265,51 +267,8 @@ public sealed partial class MusicSourceListViewModel : ObservableObject
         await AddSourceAsync(MusicSourceKinds.M3u);
     }
 
-    // —— 设置页「添加音源」表单(原型一行一按钮「添加…」,点开才见表单) ——
-
-    [ObservableProperty]
-    public partial bool ShowAddSourceForm { get; set; }
-
-    [ObservableProperty]
-    public partial string SettingsSourceName { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string SettingsSourceUrl { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string SettingsSourceKind { get; set; } = MusicSourceKinds.M3u;
-
-    /// <summary>设置页添加音源(名称可空取 host;kind 由芯片选择)。返回错误文案,空串即成功。</summary>
-    public async Task<string> AddFromSettingsAsync(string name, string url, string kind)
-    {
-        var trimmedUrl = url.Trim();
-        if (trimmedUrl.Length == 0)
-        {
-            return Reject(Tr.R(Lang.Status.SourceUrlRequired));
-        }
-
-        if (!Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var parsed)
-            || parsed.Scheme is not ("http" or "https"))
-        {
-            return Reject(Tr.R(Lang.Status.SourceUrlInvalid));
-        }
-
-        await AddConfiguredAsync(new MusicSourceConfig(
-            string.IsNullOrWhiteSpace(name) ? parsed.Host : name.Trim(),
-            string.IsNullOrWhiteSpace(kind) ? MusicSourceKinds.M3u : kind,
-            trimmedUrl));
-        return string.Empty;
-    }
-
     /// <summary>源增删或站点清单变化:宿主据此重建侧栏导航,门面据此重载当前页。</summary>
     private void NotifyChanged() => _eventBus.Publish(new MusicSourcesChangedEvent());
-
-    /// <summary>表单校验不过:文案回给调用方,同时落状态行让用户看见。</summary>
-    private string Reject(string error)
-    {
-        Post(error);
-        return error;
-    }
 
     private void Post(string text, bool notify = true) =>
         _eventBus.Publish(new MusicStatusEvent(text, notify));

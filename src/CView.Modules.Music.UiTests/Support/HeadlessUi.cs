@@ -40,6 +40,14 @@ public static class HeadlessUi
     public static Task ClickAsync(TopLevel window, Visual target) =>
         ClickAtAsync(window, target, new Point(target.Bounds.Width / 2, target.Bounds.Height / 2));
 
+    /// <summary>先把目标滚进视口再点(长页面里折叠在视口外的键:合成点击点不到视口外)。</summary>
+    public static async Task ClickIntoViewAsync(TopLevel window, Control target)
+    {
+        target.BringIntoView();
+        await SettleAsync();
+        await ClickAsync(window, target);
+    }
+
     /// <summary>在目标上相对左上角的指定位置按下并抬起左键(细进度条按落点取值)。</summary>
     public static async Task ClickAtAsync(TopLevel window, Visual target, Point relative)
     {

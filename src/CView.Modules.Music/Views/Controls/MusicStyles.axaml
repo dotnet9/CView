@@ -342,6 +342,10 @@
     <Setter Property="Fill" Value="{DynamicResource CViewModeResource}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- 没连上的源(未知 / 探测中 / 失败):状态点压成弱色(原型里失败那一行的 source-dot 内联改成了 muted 色) -->
+  <Style Selector="Ellipse.sourcedot.off">
+    <Setter Property="Fill" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
 
   <!-- 封面渐变档(歌单三色 / 电台四色,数值同原型) -->
   <Style Selector="Border.plcover0">

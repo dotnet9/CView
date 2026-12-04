@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:codewf="https://codewf.com"
+             xmlns:controls="using:CView.Modules.Music.Views.Settings.Controls"
+             xmlns:vm="using:CView.Modules.Music.ViewModels.Settings.Cards"
+             xmlns:radio="using:CView.Modules.Music.ViewModels.Radio"
+             x:Class="CView.Modules.Music.Views.Settings.Cards.SourcesCardView"
+             x:DataType="vm:SourcesCard">
+
+  <!-- 设置页「在线音源」卡(原型 .settings-card):一行行源行(.source-row)+ 添加音源 + 重拉全部源 -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- 类型芯片用模块里那份共用的芯片模板 -->
+        <ResourceInclude Source="avares://CView.Modules.Music/Views/Controls/MusicTemplates.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <controls:SettingsCard Title="{codewf:I18n Localization.CView_Music.Settings.SourcesSection}">
+    <StackPanel>
+
+      <!-- 原型 .source-row:状态点 + 名字 / 说明 + 右侧「已连接」(在线)或「重拉」(失败);「删除」是产品比原型多的一手,弱化放最右 -->
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="radio:MusicSourceRowViewModel">
+            <Border Classes="sourcebox">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                <Ellipse Classes="sourcedot" Classes.off="{Binding !IsOnline}" />
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                             Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                  <TextBlock Text="{Binding Description}" FontSize="10" TextTrimming="CharacterEllipsis"
+                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="sourcestatus" Text="{Binding StatusText}" VerticalAlignment="Center"
+                           IsVisible="{Binding IsOnline}" />
+                <arc:Button Grid.Column="2" Classes="setbtn" VerticalAlignment="Center"
+                            Content="{codewf:I18n Localization.CView_Music.Settings.Repull}"
+                            Command="{Binding RepullCommand}" IsVisible="{Binding ShowRepull}" />
+                <arc:Button Grid.Column="3" Classes="rowghost" VerticalAlignment="Center"
+                            Content="{codewf:I18n Localization.CView_Music.Settings.RemoveSource}" Click="OnRemoveSource" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- 添加音源:一行一按钮「添加…」;点开才在行下展开表单 -->
+      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.AddSourceRow}"
+                           Hint="{codewf:I18n Localization.CView_Music.Settings.AddSourceHint}">
+        <controls:SettingRow.Action>
+          <arc:Button Classes="setbtn" Content="{codewf:I18n Localization.CView_Music.Settings.AddSourceButton}"
+                      Command="{Binding AddCommand}" />
+        </controls:SettingRow.Action>
+
+        <!-- 展开的表单:输入区绑表单(SourceAddForm);「添加 / 取消」绑卡——提交成了要由卡收起表单 -->
+        <Border Classes="sourceform" IsVisible="{Binding IsAdding}">
+          <StackPanel Spacing="8">
+            <StackPanel DataContext="{Binding Form}" Spacing="8">
+              <Grid ColumnDefinitions="*,2*" ColumnSpacing="6">
+                <arc:Input Grid.Column="0" Size="Small"
+                           PlaceholderText="{codewf:I18n Localization.CView_Music.View.SourceNamePlaceholder}"
+                           Text="{Binding Name}" />
+                <arc:Input Grid.Column="1" Size="Small"
+                           PlaceholderText="{codewf:I18n Localization.CView_Music.Settings.SourceAddressPlaceholder}"
+                           Text="{Binding Url}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding KindChips}" ItemTemplate="{DynamicResource ChipTemplate}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <TextBlock Classes="formhint" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+              <TextBlock Classes="formnote" Text="{codewf:I18n Localization.CView_Music.Settings.SourceExamples}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <arc:Button Classes="setbtn" Content="{codewf:I18n Localization.CView_Music.Settings.AddSourceConfirm}"
+                          Command="{Binding SubmitCommand}" />
+              <arc:Button Classes="rowghost" Content="{codewf:I18n Localization.CView_Music.View.Cancel}"
+                          Command="{Binding CancelCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </controls:SettingRow>
+
+      <!-- 重拉全部源:逐个源补拉站点清单 -->
+      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.RefreshAllSourcesRow}"
+                           Hint="{codewf:I18n Localization.CView_Music.Settings.RefreshAllSourcesHint}"
+                           ButtonText="{codewf:I18n Localization.CView_Music.Settings.Repull}"
+                           ButtonCommand="{Binding RefreshAllCommand}" />
+    </StackPanel>
+  </controls:SettingsCard>
+</UserControl>

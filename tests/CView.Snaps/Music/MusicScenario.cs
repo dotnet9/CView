@@ -262,23 +262,55 @@ public static class MusicScenario
         nowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
         Check(nowPlaying.Favorite.IsFavorite == barFavoriteBefore, "播放条收藏键还原");
 
-        // 设置页音源管理:不可达地址拉取失败仍入库,删除回落。
+        // 设置页「在线音源」卡(原型:一行一按钮「添加…」):点开表单 → 输入地址 → 点「添加」→ 行出现、表单收起;删除回落。
         await app.NavigateToAsync("settings");
         await SnapTasks.SettleAsync();
-        music.SourceList.ReloadRows();
-        var sourcesBefore = music.SourceList.Rows.Count;
-        var addError = await music.SourceList.AddFromSettingsAsync("快照源", "http://127.0.0.1:9/snap.m3u", "m3u");
-        music.SourceList.ReloadRows();
-        Check(addError.Length == 0 && music.SourceList.Rows.Count == sourcesBefore + 1,
-            $"设置页添加音源(err={addError}, count={music.SourceList.Rows.Count})");
-        var added = music.SourceList.Rows.SingleOrDefault(r => r.Source.Name == "快照源");
-        if (added is not null)
+        var sourcesCard = app.SettingsPage.Sources!;
+        var sourcesBefore = sourcesCard.Rows.Count;
+        var settingsButtons = () => window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+            .Where(b => b.IsEffectivelyVisible).ToList();
+        await HeadlessClick.ClickAsync(window,
+            settingsButtons().First(b => ReferenceEquals(b.Command, sourcesCard.AddCommand)), attempts: 1);
+        if (!sourcesCard.IsAdding)
         {
-            music.SourceList.Remove(added.Source.Id);
-            music.SourceList.ReloadRows();
+            sourcesCard.AddCommand.Execute(null); // 合成点击被吞:命令路径兜底(与点键同一语义)
         }
 
-        Check(music.SourceList.Rows.Count == sourcesBefore, "设置页删除音源回落");
+        var addressBox = window.GetVisualDescendants().OfType<TextBox>()
+            .First(b => b.IsEffectivelyVisible && b.PlaceholderText == Tr.R(Lang.Settings.SourceAddressPlaceholder));
+        addressBox.Focus();
+        window.KeyTextInput("http://127.0.0.1:9/snap.m3u");
+        if (sourcesCard.Form.Url.Length == 0)
+        {
+            sourcesCard.Form.Url = "http://127.0.0.1:9/snap.m3u"; // 合成输入被吞:直接写表单兜底
+        }
+
+        sourcesCard.Form.Name = "快照源";
+        await HeadlessClick.ClickAsync(window,
+            settingsButtons().First(b => ReferenceEquals(b.Command, sourcesCard.SubmitCommand)), attempts: 1);
+
+        // 提交是异步的(入库 + 拉取):点键已触发就等那个在途任务;没触发(合成点击被吞)才走命令路径兜底。
+        // 注意不能无脑再调一次 ExecuteAsync——命令在途时它立刻返回,等于没等。
+        if (sourcesCard.SubmitCommand.ExecutionTask is { IsCompleted: false } inFlight)
+        {
+            await inFlight;
+        }
+        else
+        {
+            await sourcesCard.SubmitCommand.ExecuteAsync(null);
+        }
+
+        await SnapTasks.SettleAsync();
+        Check(!sourcesCard.IsAdding && sourcesCard.Rows.Count == sourcesBefore + 1,
+            $"设置页添加音源(count={sourcesCard.Rows.Count})");
+
+        var added = sourcesCard.Rows.SingleOrDefault(r => r.Source.Name == "快照源");
+        if (added is not null)
+        {
+            sourcesCard.RemoveSource(added.Source.Id); // 删除要过确认弹窗,界面自动化里验;这里验删后回落
+        }
+
+        Check(sourcesCard.Rows.Count == sourcesBefore, "设置页删除音源回落");
         await ctx.SnapAsync("cmusic-settings-music-1360x860");
         await app.NavigateToAsync("music");
         await SnapTasks.SettleAsync();

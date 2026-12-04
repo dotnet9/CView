@@ -42,7 +42,18 @@
         "SizeMedium": "Medium",
         "SizeLarge": "Large",
         "AboutSection": "About",
-        "AboutSummaryFormat": "Local-first music library · No account · No uploads · Version {0}"
+        "AboutSummaryFormat": "Local-first music library · No account · No uploads · Version {0}",
+        "SourcesSection": "Online Sources",
+        "AddSourceRow": "Add a source",
+        "AddSourceHint": "Paste an M3U or Radio Browser address",
+        "AddSourceButton": "Add…",
+        "RefreshAllSourcesRow": "Re-pull all sources",
+        "RefreshAllSourcesHint": "Fetch station lists again after a network failure",
+        "SourceAddressPlaceholder": "http(s):// list or search address",
+        "SourceKindLabel": "Type",
+        "AddSourceConfirm": "Add",
+        "RemoveSource": "Remove",
+        "SourceExamples": "Examples: Radio Browser search https://de1.radio-browser.info/api/json/stations/search?language=chinese&limit=100; GD https://music-api.gdstudio.xyz/api.php; M3U list https://example.com/radio.m3u"
       },
       "View": {
         "ThemeToggle": "Switch light / dark theme",
@@ -217,7 +228,13 @@
         "KindM3u": "M3U Radio",
         "SourceStationsFormat": "{0} stations",
         "SourceConnected": "Connected",
-        "SourceFailed": "Failed"
+        "SourceCategorySearch": "Search source",
+        "SourceCategoryRadio": "Radio source",
+        "SourceNoteGdMusic": "Online library search and playback",
+        "SourceNoteMusicApi": "Self-hosted aggregator",
+        "SourceNoteRadioBrowser": "Worldwide public radio search",
+        "SourceNoteM3u": "M3U",
+        "SourceFailedLastPull": "Last pull failed"
       },
       "Provider": {
         "NoPlayableUrl": "This source returned no playable URL",

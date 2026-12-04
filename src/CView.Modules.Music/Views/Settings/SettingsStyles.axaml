@@ -86,4 +86,51 @@
   <Style Selector="arc|Button.setbtn:pointerover TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
   </Style>
+
+  <!-- 原型 .source-row(在线音源卡的源行):line 描边 + 12 圆角 + 内边距 11px 12px,上下各留 6;行内间距 12 -->
+  <Style Selector="Border.sourcebox">
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="12,11" />
+    <Setter Property="Margin" Value="0,6" />
+  </Style>
+
+  <!-- 原型 .source-status:10px、品牌色 -->
+  <Style Selector="TextBlock.sourcestatus">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+
+  <!-- 不抢眼的次要键(源行右侧的「删除」、表单的「取消」):无边框、压暗,悬停才亮 -->
+  <Style Selector="arc|Button.rowghost">
+    <Setter Property="Variant" Value="Ghost" />
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+  <Style Selector="arc|Button.rowghost:pointerover">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- 「添加…」展开的表单:弱底 + 细线 + 10 圆角,贴在那一行下面 -->
+  <Style Selector="Border.sourceform">
+    <Setter Property="Background" Value="{DynamicResource CViewChipFill2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="10" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBlock.formhint">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
+  </Style>
+  <Style Selector="TextBlock.formnote">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
 </Styles>

@@ -147,20 +147,58 @@ public sealed class SettingsPageUiTests : MusicUiTests
 
         var appearance = Card(app.Window, Tr.R(Lang.Settings.AppearanceSection));
         var library = Card(app.Window, Tr.R(Lang.Settings.LibrarySection));
+        var sources = Card(app.Window, Tr.R(Lang.Settings.SourcesSection));
         var playback = Card(app.Window, Tr.R(Lang.Settings.PlaybackSection));
 
-        // 宽窗(原型 > 1050px):外观 | 音乐库 同一行,播放卡落到下一行第一列
+        // 宽窗(原型 > 1050px):外观 | 音乐库 同一行;在线音源 | 播放 落在下一行(原型卡序)
         Assert.Equal(TopLeft(appearance, app.Window).Y, TopLeft(library, app.Window).Y, 1);
         Assert.True(TopLeft(library, app.Window).X > TopLeft(appearance, app.Window).X);
-        Assert.Equal(TopLeft(appearance, app.Window).X, TopLeft(playback, app.Window).X, 1);
-        Assert.True(TopLeft(playback, app.Window).Y > TopLeft(appearance, app.Window).Y);
+        Assert.Equal(TopLeft(appearance, app.Window).X, TopLeft(sources, app.Window).X, 1);
+        Assert.Equal(TopLeft(sources, app.Window).Y, TopLeft(playback, app.Window).Y, 1);
+        Assert.True(TopLeft(sources, app.Window).Y > TopLeft(appearance, app.Window).Y);
+        Assert.Equal(TopLeft(library, app.Window).X, TopLeft(playback, app.Window).X, 1);
+
+        // 每一行只按该行最高的卡取高(原型 CSS Grid):小卡贴着内容,不被别行的高卡撑开;同一行的卡等高
+        Assert.True(appearance.Bounds.Height < 200, $"外观卡应贴着内容,实际高 {appearance.Bounds.Height}");
+        Assert.Equal(appearance.Bounds.Height, library.Bounds.Height, 1);
+        Assert.Equal(sources.Bounds.Height, playback.Bounds.Height, 1);
+        Assert.True(TopLeft(sources, app.Window).Y < TopLeft(appearance, app.Window).Y + appearance.Bounds.Height + 20);
 
         app.Window.Width = 1000; // 窄窗(原型 ≤ 1050px):落成单列
         await HeadlessUi.SettleAsync();
 
         Assert.Equal(TopLeft(appearance, app.Window).X, TopLeft(library, app.Window).X, 1);
         Assert.True(TopLeft(library, app.Window).Y > TopLeft(appearance, app.Window).Y);
-        Assert.True(TopLeft(playback, app.Window).Y > TopLeft(library, app.Window).Y);
+        Assert.True(TopLeft(sources, app.Window).Y > TopLeft(library, app.Window).Y);
+        Assert.True(TopLeft(playback, app.Window).Y > TopLeft(sources, app.Window).Y);
+    });
+
+    [Fact]
+    public Task EveryRowIsOnlyAsTallAsItsTallestCard() => Ui(async () =>
+    {
+        using var app = new MusicTestApp();
+        await app.OpenAsync();
+        await app.OpenSettingsAsync();
+        var cards = HeadlessUi.Visible<SettingsCard>(app.Window).ToList();
+
+        // 两列八张卡(外观 | 音乐库 / 在线音源 | 播放 / AI 助理 | 关于 / 本地语言模型 | MCP):四行各自的高度 = 该行最高的一张
+        Assert.Equal(8, cards.Count);
+        for (var row = 0; row < cards.Count; row += 2)
+        {
+            Assert.Equal(TopLeft(cards[row], app.Window).Y, TopLeft(cards[row + 1], app.Window).Y, 1);
+            Assert.Equal(cards[row].Bounds.Height, cards[row + 1].Bounds.Height, 1);
+            if (row >= 2)
+            {
+                Assert.True(TopLeft(cards[row], app.Window).Y >= BottomOf(cards[row - 2], app.Window) + 13); // 行间距 14
+            }
+
+        }
+
+        Assert.True(cards[0].Bounds.Height < cards[4].Bounds.Height); // AI 助理卡那一行明显比外观那一行高
+        Assert.True(cards[2].Bounds.Height < cards[4].Bounds.Height);
+
+        static double BottomOf(Control card, TopLevel window) =>
+            new Point(0, card.Bounds.Height).Transform(card.TransformToVisual(window) ?? Matrix.Identity).Y;
     });
 
     [Fact]

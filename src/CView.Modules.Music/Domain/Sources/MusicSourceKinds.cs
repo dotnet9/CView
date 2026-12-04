@@ -8,6 +8,9 @@ public static class MusicSourceKinds
     public const string GdMusic = "gdmusic";
     public const string MusicApi = "musicapi";
 
+    /// <summary>全部类型,按给人挑的顺序(添加音源的类型芯片按它排)。</summary>
+    public static readonly string[] All = [M3u, RadioBrowser, GdMusic, MusicApi];
+
     /// <summary>支持在线搜歌的源(歌曲级检索+播放地址解析)。</summary>
     public static readonly string[] SearchKinds = [GdMusic, MusicApi];
 

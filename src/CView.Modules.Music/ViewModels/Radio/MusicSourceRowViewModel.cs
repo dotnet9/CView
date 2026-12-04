@@ -30,14 +30,8 @@ public sealed partial class MusicSourceRowViewModel : ObservableObject
     /// <summary>是否搜歌源(GD/自建 API):电台页不列,搜歌页经来源芯片可达。</summary>
     public bool IsSearchKind => MusicSourceKinds.IsSearchKind(Source.Kind);
 
-    /// <summary>源类型说明(原型 .source-row small 的类型段;电台 M3U / 电台检索 / GD 搜歌 / 自建 API 搜歌)。</summary>
-    public string KindLabel => Source.Kind switch
-    {
-        MusicSourceKinds.RadioBrowser => Tr.R(Lang.Sidebar.KindRadioBrowser),
-        MusicSourceKinds.GdMusic => Tr.R(Lang.Sidebar.KindGdMusic),
-        MusicSourceKinds.MusicApi => Tr.R(Lang.Sidebar.KindMusicApi),
-        _ => Tr.R(Lang.Sidebar.KindM3u),
-    };
+    /// <summary>源类型名(电台 M3U / Radio Browser / GD Music / Music API);文案取自 <see cref="MusicSourceKindText" />。</summary>
+    public string KindLabel => MusicSourceKindText.Label(Source.Kind);
 
     private int _stationCount;
 
@@ -54,14 +48,36 @@ public sealed partial class MusicSourceRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>源说明行:「类型 · N 个站点」或「类型」(搜歌源)。</summary>
-    public string Description => IsSearchKind
-        ? KindLabel
-        : Tr.F(Lang.Sidebar.SourceStationsFormat, KindLabel, StationCount);
+    /// <summary>
+    /// 源说明行(原型 .source-row small):「大类 · 类型说明」,拉到过站点的电台源再接「 · N 个站点」,
+    /// 上次拉取失败的改接「 · 上次拉取失败」。
+    /// </summary>
+    public string Description
+    {
+        get
+        {
+            var parts = new List<string>
+            {
+                MusicSourceKindText.Category(Source.Kind),
+                MusicSourceKindText.Note(Source.Kind),
+            };
+            if (!IsSearchKind && Status != MusicSourceStatus.Failed)
+            {
+                parts.Add(Tr.F(Lang.Sidebar.SourceStationsFormat, StationCount));
+            }
+
+            if (Status == MusicSourceStatus.Failed)
+            {
+                parts.Add(Tr.R(Lang.Sidebar.SourceFailedLastPull));
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
 
     private MusicSourceStatus _status;
 
-    /// <summary>在线状态(原型「已连接 / 上次拉取失败 + 重拉」;探测与拉取结果共用)。</summary>
+    /// <summary>在线状态(原型「已连接」/ 失败出「重拉」键;探测与拉取结果共用)。</summary>
     public MusicSourceStatus Status
     {
         get => _status;
@@ -71,27 +87,19 @@ public sealed partial class MusicSourceRowViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(StatusText));
                 OnPropertyChanged(nameof(ShowRepull));
-                OnPropertyChanged(nameof(ShowStatus));
+                OnPropertyChanged(nameof(Description));
                 OnPropertyChanged(nameof(IsOnline));
             }
         }
     }
 
-    /// <summary>状态文案(未知/探测中不显文字,只显灰点)。</summary>
-    public string StatusText => Status switch
-    {
-        MusicSourceStatus.Online => Tr.R(Lang.Sidebar.SourceConnected),
-        MusicSourceStatus.Failed => Tr.R(Lang.Sidebar.SourceFailed),
-        _ => string.Empty,
-    };
-
-    /// <summary>状态文字可见(已连接/失败才有)。</summary>
-    public bool ShowStatus => StatusText.Length > 0;
+    /// <summary>状态文案:已连接才有字(原型 .source-status);失败态不显字、出「重拉」键,原因写在说明行。</summary>
+    public string StatusText => IsOnline ? Tr.R(Lang.Sidebar.SourceConnected) : string.Empty;
 
     /// <summary>失败源出「重拉」键(原型 .source-action)。</summary>
     public bool ShowRepull => Status == MusicSourceStatus.Failed;
 
-    /// <summary>已知可达的状态点才点亮,其余压灰。</summary>
+    /// <summary>已知可达:状态点点亮、右侧出「已连接」;其余(未知 / 探测中 / 失败)压灰不出字。</summary>
     public bool IsOnline => Status == MusicSourceStatus.Online;
 
     private long _currentSelectedId;

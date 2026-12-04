@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CView.Modules.Music.Tests.ViewModels.Radio;
 
-/// <summary>音乐源清单:加源校验、拉取失败态、删源、设置页加源、源行类型说明;变更经总线通知门面与宿主。</summary>
+/// <summary>音乐源清单:加源校验、拉取失败态、删源、源行说明与状态;变更经总线通知门面与宿主。设置页的添加表单另见 SourceAddFormTests。</summary>
 public sealed class MusicSourceListViewModelTests : IDisposable
 {
     private readonly MusicTestLibrary _lib = new();
@@ -104,21 +104,6 @@ public sealed class MusicSourceListViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task AddFromSettings_ValidationAndRoundTrip()
-    {
-        Assert.NotEqual(string.Empty, await _lib.SourceList.AddFromSettingsAsync("坏地址", "not-a-url", "m3u"));
-        Assert.Empty(_lib.Database.GetSources());
-
-        var error = await _lib.SourceList.AddFromSettingsAsync("快照源", "http://127.0.0.1:9/snap.m3u", "m3u");
-
-        Assert.Equal(string.Empty, error);
-        var added = Assert.Single(_lib.Database.GetSources());
-        Assert.Equal("快照源", added.Name);
-        _lib.SourceList.Remove(added.Id);
-        Assert.Empty(_lib.Database.GetSources());
-    }
-
-    [Fact]
     public void ReloadRows_SplitsStationAndSearchRows_WithStationCounts()
     {
         _lib.SeedTwoStationSources();
@@ -130,7 +115,7 @@ public sealed class MusicSourceListViewModelTests : IDisposable
         Assert.Equal(2, _lib.SourceList.StationRows.Count);
         Assert.Equal(2, _lib.SourceList.StationRows.Single(r => r.Source.Name == "源A").StationCount);
         Assert.True(_lib.SourceList.Rows.Single(r => r.Source.Name == "GD").IsSearchKind);
-        Assert.StartsWith("Localization.CView_Music.Sidebar.SourceStationsFormat",
+        Assert.Contains("Localization.CView_Music.Sidebar.SourceStationsFormat",
             _lib.SourceList.StationRows.Single(r => r.Source.Name == "源A").Description);
     }
 
@@ -145,5 +130,58 @@ public sealed class MusicSourceListViewModelTests : IDisposable
         var row = new MusicSourceRowViewModel(new MusicSource(1, "源", "http://x", 0, kind));
 
         Assert.Equal("Localization.CView_Music.Sidebar." + key, row.KindLabel);
+    }
+
+    [Theory]
+    [InlineData("radio-browser", "SourceCategoryRadio", "SourceNoteRadioBrowser", true)]
+    [InlineData("m3u", "SourceCategoryRadio", "SourceNoteM3u", true)]
+    [InlineData("gdmusic", "SourceCategorySearch", "SourceNoteGdMusic", false)]
+    [InlineData("musicapi", "SourceCategorySearch", "SourceNoteMusicApi", false)]
+    public void SourceRow_Description_IsCategoryAndNote_StationCountOnlyForRadioSources(
+        string kind, string categoryKey, string noteKey, bool radioSource)
+    {
+        var row = new MusicSourceRowViewModel(new MusicSource(1, "源", "http://x", 0, kind), stationCount: 7);
+
+        var parts = row.Description.Split(" · ");
+
+        Assert.Equal("Localization.CView_Music.Sidebar." + categoryKey, parts[0]);
+        Assert.Equal("Localization.CView_Music.Sidebar." + noteKey, parts[1]);
+        // 站点数跟在类型后面:格式串只占站点数一个位(存量 bug 曾把类型名也塞进去,数字显示不出来);
+        // 数字本身在界面自动化里验(那里 i18n 已初始化),这里没注册语言插件,格式串回退成键名
+        Assert.Equal(radioSource, parts.Length == 3);
+        if (radioSource)
+        {
+            Assert.StartsWith("Localization.CView_Music.Sidebar.SourceStationsFormat", parts[2]);
+        }
+    }
+
+    [Fact]
+    public void SourceRow_Status_OnlineShowsConnected_FailedShowsRepullAndTheReason()
+    {
+        var row = new MusicSourceRowViewModel(new MusicSource(1, "源", "http://x", 0, "m3u"), stationCount: 2);
+
+        Assert.False(row.IsOnline); // 没探测过:灰点、不出字、不出键
+        Assert.False(row.ShowRepull);
+        Assert.Equal(string.Empty, row.StatusText);
+        Assert.DoesNotContain("SourceFailedLastPull", row.Description);
+
+        var raised = new List<string?>();
+        row.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        row.Status = MusicSourceStatus.Failed;
+
+        Assert.False(row.IsOnline);
+        Assert.True(row.ShowRepull);
+        Assert.Equal(string.Empty, row.StatusText); // 失败不出状态字,原因写在说明行
+        Assert.EndsWith("Localization.CView_Music.Sidebar.SourceFailedLastPull", row.Description);
+        Assert.DoesNotContain(row.Description.Split(" · "), part => part.Contains("SourceStationsFormat")); // 失败行不带站点数(原型)
+        Assert.Contains(nameof(row.Description), raised);
+        Assert.Contains(nameof(row.ShowRepull), raised);
+
+        row.Status = MusicSourceStatus.Online;
+
+        Assert.True(row.IsOnline);
+        Assert.False(row.ShowRepull);
+        Assert.Equal("Localization.CView_Music.Sidebar.SourceConnected", row.StatusText);
+        Assert.DoesNotContain("SourceFailedLastPull", row.Description);
     }
 }

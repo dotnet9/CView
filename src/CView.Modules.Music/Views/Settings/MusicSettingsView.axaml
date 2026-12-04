@@ -6,7 +6,6 @@
              xmlns:cards="using:CView.Modules.Music.Views.Settings.Cards"
              xmlns:controls="using:CView.Modules.Music.Views.Settings.Controls"
              xmlns:shellviews="using:CView.Shell.Views.Settings"
-             xmlns:radio="using:CView.Modules.Music.ViewModels.Radio"
              xmlns:converters="using:CView.Modules.Music.Views.Converters"
              x:Class="CView.Modules.Music.Views.Settings.MusicSettingsView"
              x:DataType="vm:MusicSettingsViewModel">
@@ -42,13 +41,16 @@
         </arc:Button>
       </Grid>
 
-      <!-- .settings-grid:两列、行列间距 14;窗口宽不超过 1050 时落单列 -->
-      <UniformGrid Columns="{Binding $parent[Window].Bounds.Width, Converter={StaticResource SettingsColumns}}"
-                   ColumnSpacing="14" RowSpacing="14" Margin="0,6,0,30">
+      <!-- .settings-grid:两列、行列间距 14,每行按该行最高的卡取高;窗口宽不超过 1050 时落单列 -->
+      <controls:SettingsGrid Columns="{Binding $parent[Window].Bounds.Width, Converter={StaticResource SettingsColumns}}"
+                             Margin="0,6,0,30">
         <cards:AppearanceCardView DataContext="{Binding Appearance}" />
         <!-- 随库的卡开了库才有:显隐挂在外层 Border 上(卡片自己的 DataContext 已换成卡片 VM) -->
         <Border IsVisible="{Binding HasLibrary}">
           <cards:LibraryCardView DataContext="{Binding Library}" />
+        </Border>
+        <Border IsVisible="{Binding HasLibrary}">
+          <cards:SourcesCardView DataContext="{Binding Sources}" />
         </Border>
         <Border IsVisible="{Binding HasLibrary}">
           <cards:PlaybackCardView DataContext="{Binding Playback}" />
@@ -65,54 +67,9 @@
         <controls:SettingsCard Title="{codewf:I18n Localization.CView_Shell.Settings.McpTitle}">
           <shellviews:McpSection shellviews:SettingsChrome.ShowChrome="False" DataContext="{Binding Shell}" />
         </controls:SettingsCard>
-      </UniformGrid>
+      </controls:SettingsGrid>
 
-      <!-- 在线音源(待下一轮换成原型设置行;先原样保留功能) -->
-      <Border Padding="16" CornerRadius="18" Background="{DynamicResource CViewPanelFill}" BorderThickness="1"
-              BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
-        <StackPanel Spacing="8">
-          <TextBlock Text="在线音源" FontSize="15" FontWeight="SemiBold"
-                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
-          <TextBlock Text="电台源拉站点清单;搜歌源(GD/自建API)供在线搜歌与连播。添加后站点即拉取,搜歌源立即生效。"
-                     Opacity="0.6" FontSize="11" TextWrapping="Wrap"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <ItemsControl ItemsSource="{Binding Shell.MusicModule.SourceList.Rows}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="radio:MusicSourceRowViewModel">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,2">
-                  <TextBlock Grid.Column="0" Text="{Binding KindLabel}" VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                               Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                    <TextBlock Text="{Binding Source.Url}" FontSize="10.5" Opacity="0.6" TextTrimming="CharacterEllipsis"
-                               Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                  </StackPanel>
-                  <TextBlock Grid.Column="2" Text="{Binding Description}" FontSize="10" Opacity="0.6" VerticalAlignment="Center"
-                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-                  <arc:Button Grid.Column="3" Content="删除" Variant="Ghost" Size="Small" Click="OnRemoveSourceClicked" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="6" Margin="0,6,0,0">
-            <arc:Input Grid.Column="0" Width="140" Size="Small" PlaceholderText="源名(可空)"
-                       Text="{Binding Shell.MusicModule.SourceList.SettingsSourceName}" />
-            <arc:Input Grid.Column="1" Size="Small" PlaceholderText="http(s):// 地址(M3U 清单 / 检索端点 / API)"
-                       Text="{Binding Shell.MusicModule.SourceList.SettingsSourceUrl}" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-              <arc:Button x:Name="KindM3u" Content="M3U" Variant="Primary" Size="Small" Click="OnSourceKindClicked" Tag="m3u" />
-              <arc:Button x:Name="KindRadioBrowser" Content="电台检索" Variant="Ghost" Size="Small" Click="OnSourceKindClicked" Tag="radio-browser" />
-              <arc:Button x:Name="KindGd" Content="GD" Variant="Ghost" Size="Small" Click="OnSourceKindClicked" Tag="gdmusic" />
-              <arc:Button x:Name="KindMusicApi" Content="自建API" Variant="Ghost" Size="Small" Click="OnSourceKindClicked" Tag="musicapi" />
-              <arc:Button Content="添加" Variant="Secondary" Size="Small" Click="OnAddSourceClicked" />
-            </StackPanel>
-          </Grid>
-          <TextBlock Text="电台检索示例:https://de1.radio-browser.info/api/json/stations/search?language=chinese&amp;limit=100;GD 示例:https://music-api.gdstudio.xyz/api.php"
-                     Opacity="0.5" FontSize="10" TextWrapping="Wrap"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-        </StackPanel>
-      </Border>
-
+      <!-- 保存 AI 助理 / 本地语言模型 / MCP 的设置(共享层那条保存;AI 卡下一轮换成原型版式) -->
       <arc:Button Classes="secondarybtn" Margin="0,16,0,0" HorizontalAlignment="Left" Click="OnSaveClicked"
                   Content="{codewf:I18n Localization.CView_Shell.Settings.Save}" />
     </StackPanel>

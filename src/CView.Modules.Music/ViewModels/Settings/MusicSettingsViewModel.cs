@@ -12,14 +12,12 @@ namespace CView.Modules.Music.ViewModels.Settings;
 /// <summary>
 /// 设置页(原型 #settingsView):只做编排——页面由一张张设置卡组成,各卡自己管一摊;
 /// 这里决定有哪些卡、「← 返回」回哪、进页时让各卡重读状态。
-/// 外壳级的卡(外观 / 关于)随外壳建一次;随库的卡(音乐库 / 播放)开库时挂上,换库整批换新。
+/// 外壳级的卡(外观 / 关于)随外壳建一次;随库的卡(音乐库 / 在线音源 / 播放)开库时挂上,换库整批换新。
 /// </summary>
 public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly MusicAppViewModel _shell;
     private readonly SettingsReturn _return = new();
-    private LibraryCard? _library;
-    private PlaybackCard? _playback;
 
     public MusicSettingsViewModel(MusicAppViewModel shell)
     {
@@ -44,30 +42,13 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
     public ICommand BackCommand { get; }
 
     /// <summary>「音乐库」卡(开库后才有)。</summary>
-    public LibraryCard? Library
-    {
-        get => _library;
-        private set
-        {
-            if (SetProperty(ref _library, value))
-            {
-                OnPropertyChanged(nameof(HasLibrary));
-            }
-        }
-    }
+    public LibraryCard? Library { get; private set; }
+
+    /// <summary>「在线音源」卡(开库后才有:音源存在库里)。</summary>
+    public SourcesCard? Sources { get; private set; }
 
     /// <summary>「播放」卡(开库后才有)。</summary>
-    public PlaybackCard? Playback
-    {
-        get => _playback;
-        private set
-        {
-            if (SetProperty(ref _playback, value))
-            {
-                OnPropertyChanged(nameof(HasLibrary));
-            }
-        }
-    }
+    public PlaybackCard? Playback { get; private set; }
 
     /// <summary>开了库(随库的卡才在)。</summary>
     public bool HasLibrary => Library is not null;
@@ -75,10 +56,14 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
     /// <summary>开库 / 换库:挂上随库重建的卡,上一棵的卡销毁(解除它们对旧对象的订阅)。</summary>
     public void AttachLibrary(MusicViewModel module, string musicFolder, NowPlayingViewModel nowPlaying)
     {
-        Library?.Dispose();
-        Playback?.Dispose();
+        DisposeLibraryCards();
         Library = new LibraryCard(module.Library.Stats, musicFolder, module.Library);
+        Sources = new SourcesCard(module.SourceList);
         Playback = new PlaybackCard(nowPlaying);
+        OnPropertyChanged(nameof(Library));
+        OnPropertyChanged(nameof(Sources));
+        OnPropertyChanged(nameof(Playback));
+        OnPropertyChanged(nameof(HasLibrary));
     }
 
     /// <summary>进设置页(或设置页开着时界面语言切了):各卡重读状态。</summary>
@@ -86,6 +71,7 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
     {
         Appearance.Refresh();
         Library?.Refresh();
+        Sources?.Refresh();
         Playback?.Refresh();
     }
 
@@ -123,7 +109,13 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
         _shell.PropertyChanged -= OnShellChanged;
         _shell.LanguageChanged -= OnLanguageChanged;
         Appearance.Dispose();
+        DisposeLibraryCards();
+    }
+
+    private void DisposeLibraryCards()
+    {
         Library?.Dispose();
+        Sources?.Dispose();
         Playback?.Dispose();
     }
 }

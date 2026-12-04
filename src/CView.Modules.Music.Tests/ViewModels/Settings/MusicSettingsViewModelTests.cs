@@ -24,6 +24,7 @@ public sealed class MusicSettingsViewModelTests : IDisposable
 
         Assert.False(page.HasLibrary);
         Assert.Null(page.Library);
+        Assert.Null(page.Sources);
         Assert.Null(page.Playback);
         Assert.NotNull(page.Appearance);
         Assert.Equal("CMusic · 卡带", page.About.ProductLine);
@@ -42,6 +43,7 @@ public sealed class MusicSettingsViewModelTests : IDisposable
         Assert.Contains(library.Library.Stats.TracksText, page.Library?.ScanSummary);
         Assert.Contains(library.Library.Stats.SizeText, page.Library?.ScanSummary);
         Assert.Equal(MusicPlayMode.Loop, page.Playback?.PlayMode.Value);
+        Assert.Same(library.SourceList.Rows, page.Sources?.Rows); // 在线音源卡挂的是这一棵库的源清单
     }
 
     [Fact]
@@ -85,12 +87,15 @@ public sealed class MusicSettingsViewModelTests : IDisposable
         Attach(page, first);
         var firstLibrary = page.Library;
         var firstPlayback = page.Playback;
+        var firstSources = page.Sources;
 
         var second = NewLibrary();
         Attach(page, second);
 
         Assert.NotSame(firstLibrary, page.Library);
         Assert.NotSame(firstPlayback, page.Playback);
+        Assert.NotSame(firstSources, page.Sources);
+        Assert.Same(second.SourceList.Rows, page.Sources?.Rows); // 换库后看的是新库的源
         Assert.Contains(second.MusicFolder, page.Library?.ScanSummary);
     }
 
