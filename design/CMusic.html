@@ -348,7 +348,8 @@ function renderCollections(){
  $("#recentTracks").innerHTML=trackRows(demoTracks.slice(0,4));
  $("#favoriteTracks").innerHTML=trackRows(demoTracks.filter(t=>favorites.has(t.title)));
  $("#favoriteCountLabel").textContent="已收藏 "+favorites.size+" 首歌曲";
- $("#libraryTracks").innerHTML=trackRows(demoTracks);\n renderLibraryTab("songs");
+ $("#libraryTracks").innerHTML=trackRows(demoTracks);
+ renderLibraryTab("songs");
  $("#favoritesEmpty").hidden=favorites.size>0;
  $("#favoriteTracks").style.display=favorites.size?"":"none";
  $("#playFavorites").style.display=favorites.size?"":"none";
