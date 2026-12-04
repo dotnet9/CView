@@ -24,21 +24,21 @@ public sealed class HomePageLayoutUiTests : MusicUiTests
         await ui.GoToAsync(MusicPageState.Home);
         var title = HeadlessUi.Visible<TextBlock>(ui.Window).Single(t => t.Name == "HeroTitle");
 
-        Assert.Equal(ClampSizeConverter.Clamp(1360, 32, 0.034, 48), title.FontSize, 2); // 46.24
+        Assert.Equal(ClampSizeConverter.Clamp(1360, 34, 0.04, 54), title.FontSize, 2); // clamp(34px, 4vw, 54px) → 54.4 封到 54
         Assert.Equal(title.FontSize * 1.08, title.LineHeight, 2);
         Assert.Equal(580, title.MaxWidth);
         Assert.Equal(-1.8, title.LetterSpacing);
         Assert.Equal(510, Tagline(ui).MaxWidth); // 原型 .hero-copy p 的 max-width
 
-        ui.Window.Width = 900; // 窄窗:落到下限
+        ui.Window.Width = 800; // 窄窗:落到下限 34(4vw 在 ≤850px 都低于下限)
         await HeadlessUi.SettleAsync();
-        Assert.Equal(32, title.FontSize, 2);
-        Assert.Equal(32 * 1.08, title.LineHeight, 2);
+        Assert.Equal(34, title.FontSize, 2);
+        Assert.Equal(34 * 1.08, title.LineHeight, 2);
 
         ui.Window.Width = 2400; // 宽窗:封顶
         await HeadlessUi.SettleAsync();
-        Assert.Equal(48, title.FontSize, 2);
-        Assert.Equal(48 * 1.08, title.LineHeight, 2);
+        Assert.Equal(54, title.FontSize, 2);
+        Assert.Equal(54 * 1.08, title.LineHeight, 2);
     });
 
     [Fact]
