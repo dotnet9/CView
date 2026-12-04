@@ -67,9 +67,11 @@ public partial class AiViewModel : ObservableObject
     private readonly Func<string> _welcomeText;
     private readonly List<AiMessage> _history;
 
-    /// <summary>挂起的待审批工具调用批(批准后整批执行)。</summary>
-    private List<AiToolCall>? _pendingCalls;
-    private AiChatItemViewModel? _pendingCard;
+    /// <summary>挂起的待审批批(模型的写操作,或用户从结果卡的动作键上点出来的);对话流里对应一张审批卡。</summary>
+    private AiPendingApproval? _pending;
+
+    /// <summary>这一轮攒下的轨迹与结果卡:工具每回一次结果就记一笔,交给这一轮的最终回复。</summary>
+    private readonly AiTurnTrace _turn;
 
     /// <summary>开场白那一条(切语言时重写正文;用户一发问它就只是普通的历史项)。</summary>
     private readonly AiChatItemViewModel _welcomeCard;
@@ -87,6 +89,9 @@ public partial class AiViewModel : ObservableObject
         _presenters = options?.Presenters is { Count: > 0 } presenters
             ? new AiToolPresenters(presenters)
             : AiToolPresenters.None;
+        _turn = new AiTurnTrace(options?.ResultPresenters is { Count: > 0 } resultPresenters
+            ? new AiResultPresenters(resultPresenters)
+            : AiResultPresenters.None);
         _welcomeText = options?.WelcomeText ?? (() => Tr.F(Lang.Ai.Welcome, tools.Specs.Count));
         _history = [AiMessage.System(CurrentSystemPrompt())];
         _welcomeCard = new AiChatItemViewModel("assistant", _welcomeText());
@@ -152,7 +157,7 @@ public partial class AiViewModel : ObservableObject
             return;
         }
 
-        if (IsBusy || _pendingCalls is not null)
+        if (IsBusy || _pending is not null)
         {
             StatusLine = IsBusy ? Tr.R(Lang.Ai.BusyCanStop) : Tr.R(Lang.Ai.WaitingApproval);
             return;
@@ -172,6 +177,7 @@ public partial class AiViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowWelcome));
         Messages.Add(AiChatItemViewModel.User(text));
         _history.Add(AiMessage.User(text));
+        _turn.Reset(); // 新一轮:上一轮没交出去的轨迹与结果卡作废
         await RunLoopAsync();
     }
 
@@ -249,7 +255,7 @@ public partial class AiViewModel : ObservableObject
     [RelayCommand]
     private void EditLastUser()
     {
-        if (IsBusy || _pendingCalls is not null)
+        if (IsBusy || _pending is not null)
         {
             return;
         }
@@ -313,7 +319,7 @@ public partial class AiViewModel : ObservableObject
     [RelayCommand]
     private async Task RegenerateAsync()
     {
-        if (IsBusy || _pendingCalls is not null)
+        if (IsBusy || _pending is not null)
         {
             return;
         }
@@ -345,6 +351,7 @@ public partial class AiViewModel : ObservableObject
 
         Suggestions.Clear();
         OnPropertyChanged(nameof(HasSuggestions));
+        _turn.Reset(); // 重来一遍:上一遍的轨迹与结果卡不跟着走
         await RunLoopAsync();
     }
 
@@ -432,8 +439,6 @@ public partial class AiViewModel : ObservableObject
             var specs = CandidateSpecs(toolMode, effective).ToList();
             var toolDefs = specs.Select(s => s.Def).ToList();
             var turnStart = Messages.Count;
-            var toolLines = new List<string>();
-            var steps = 0;
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             for (var round = 0; round < maxRounds; round++)
             {
@@ -458,8 +463,9 @@ public partial class AiViewModel : ObservableObject
                 {
                     CollapseTurn(turnStart);
                     var reply = string.IsNullOrWhiteSpace(result.Content) ? Tr.R(Lang.Ai.NoModelContent) : result.Content;
+                    var turn = _turn.HandOver(RunResultActionCommand);
                     var finalCard = AiChatItemViewModel.Assistant(
-                        reply, toolLines, steps, stopwatch.Elapsed.TotalSeconds);
+                        reply, turn.Lines, turn.Steps, stopwatch.Elapsed.TotalSeconds, turn.Cards);
                     // 流式活卡原地替换成最终卡(否则活卡残留,一次回答上屏两次)。
                     if (liveCard is not null && Messages.IndexOf(liveCard) is >= 0 and var liveIdx)
                     {
@@ -494,7 +500,7 @@ public partial class AiViewModel : ObservableObject
                     // ask_user:暂停循环,等用户点选项或自由输入再回执续跑。
                     if (call.Name == AskUserTool)
                     {
-                        await PauseForAskAsync(call, toolLines);
+                        await PauseForAskAsync(call);
                         return;
                     }
 
@@ -509,7 +515,7 @@ public partial class AiViewModel : ObservableObject
                             })));
                         Messages.Add(new AiChatItemViewModel("toolresult",
                             Tr.R(Lang.Ai.GatedResult)) { ToolName = call.Name });
-                        toolLines.Add(Tr.F(Lang.Ai.GatedTrace, call.Name));
+                        _turn.Note(Tr.F(Lang.Ai.GatedTrace, call.Name));
                         continue;
                     }
 
@@ -520,17 +526,15 @@ public partial class AiViewModel : ObservableObject
                     }
                     else
                     {
-                        await ExecuteAndRecordAsync(call, toolLines);
-                        steps++;
+                        await ExecuteAndRecordAsync(call);
                     }
                 }
 
                 if (pending.Count > 0)
                 {
-                    // 有写操作等批准:挂起,循环交由批准/拒绝按钮续跑。
-                    _pendingCalls = pending.Select(p => p.Call).ToList();
-                    _pendingCard = AiApprovalCard.Create(pending, approvalMode, _presenters);
-                    Messages.Add(_pendingCard);
+                    // 有写操作等批准:挂起,循环交由批准 / 拒绝按钮续跑。
+                    _pending = AiPendingApproval.For(pending, approvalMode, _presenters);
+                    Messages.Add(_pending.Card);
                     StatusLine = Tr.R(Lang.Ai.WaitingApprovalShort);
                     return;
                 }
@@ -586,7 +590,7 @@ public partial class AiViewModel : ObservableObject
     }
 
     /// <summary>ask_user 暂停:问题卡 + 选项 chips;TCS 等用户点选或自由输入。</summary>
-    private Task PauseForAskAsync(AiToolCall call, List<string> toolLines)
+    private Task PauseForAskAsync(AiToolCall call)
     {
         string question = call.Name;
         var options = new List<string>();
@@ -622,7 +626,7 @@ public partial class AiViewModel : ObservableObject
         }
 
         Messages.Add(_pendingAskCard);
-        toolLines.Add($"ask_user:{(question.Length > 30 ? question[..30] + "…" : question)}");
+        _turn.Note($"ask_user:{Clip(question, 30)}");
         StatusLine = Tr.R(Lang.Ai.AwaitingAnswer);
         return _pendingAsk.Task;
     }
@@ -665,20 +669,26 @@ public partial class AiViewModel : ObservableObject
     [RelayCommand]
     private async Task ApproveAsync()
     {
-        if (_pendingCalls is null)
+        if (_pending is not { } pending)
         {
             return;
         }
 
-        var calls = _pendingCalls;
-        _pendingCalls = null;
-        _pendingCard?.Resolve(Tr.R(Lang.Ai.ApprovedState));
+        _pending = null;
+        pending.Resolve(Tr.R(Lang.Ai.ApprovedState));
         IsBusy = true;
         try
         {
-            foreach (var call in calls)
+            if (pending.FromResultCard)
             {
-                await ExecuteAndRecordAsync(call, new List<string>());
+                // 用户从结果卡上点出来的:执行完就完,这不是模型的回合(不回喂、不续跑)。
+                await ExecuteUserActionAsync(pending.Calls[0]);
+                return;
+            }
+
+            foreach (var call in pending.Calls)
+            {
+                await ExecuteAndRecordAsync(call);
             }
 
             await RunLoopAsync();
@@ -692,18 +702,22 @@ public partial class AiViewModel : ObservableObject
     [RelayCommand]
     private async Task RejectAsync()
     {
-        if (_pendingCalls is null)
+        if (_pending is not { } pending)
         {
             return;
         }
 
-        var calls = _pendingCalls;
-        _pendingCalls = null;
-        _pendingCard?.Resolve(Tr.R(Lang.Ai.RejectedState));
+        _pending = null;
+        pending.Resolve(Tr.R(Lang.Ai.RejectedState));
+        if (pending.FromResultCard)
+        {
+            return; // 没有模型的回合要续:卡上留一句「已拒绝」即可
+        }
+
         IsBusy = true;
         try
         {
-            foreach (var call in calls)
+            foreach (var call in pending.Calls)
             {
                 var message = AiMessage.ToolResult(call.Id,
                     JsonSerializer.Serialize(new { ok = false, error = "用户拒绝了该操作" }));
@@ -719,20 +733,90 @@ public partial class AiViewModel : ObservableObject
         }
     }
 
-    /// <summary>执行工具并把结果回喂历史与对话流(执行轨迹可见);摘要行收进轨迹列表。</summary>
-    private async Task ExecuteAndRecordAsync(AiToolCall call, List<string> toolLines)
+    /// <summary>
+    /// 结果卡上的动作键(如「播放」):一次用户点出来的工具调用请求,走与模型发起的调用同一道审批闸门——
+    /// 该问就出审批卡(原型 requestPlay),免审直接做。执行结果不回喂模型(这不是模型的回合)。
+    /// </summary>
+    [RelayCommand]
+    private async Task RunResultActionAsync(AiResultAction? action)
+    {
+        if (action is null || IsBusy)
+        {
+            return;
+        }
+
+        if (_pending is not null)
+        {
+            StatusLine = Tr.R(Lang.Ai.WaitingApproval); // 已有一张卡在等拍板:先把它定了
+            return;
+        }
+
+        var spec = _tools.Specs.FirstOrDefault(s => s.Def.Name == action.ToolName);
+        if (spec is null)
+        {
+            AddError(Tr.F(Lang.Ai.UnknownTool, action.ToolName));
+            return;
+        }
+
+        var app = _settings.Load();
+        var approvalMode = AiPolicy.NormalizeApprovalMode(app.AiApprovalMode, app.AiAutoApprove);
+        var call = new AiToolCall("ui_" + Guid.NewGuid().ToString("N"), action.ToolName, action.ArgumentsJson);
+        if (AiPolicy.ShouldAsk(spec.Kind, spec.Risk, approvalMode))
+        {
+            _pending = AiPendingApproval.For([(call, spec.Risk)], approvalMode, _presenters,
+                fromResultCard: true, note: action.Note);
+            Messages.Add(_pending.Card);
+            StatusLine = Tr.R(Lang.Ai.WaitingApprovalShort);
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await ExecuteUserActionAsync(call);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>执行用户点出来的工具调用:不回喂模型、不进轨迹;失败摆到对话流里(成功与否播放条 / 界面自己会说话)。</summary>
+    private async Task ExecuteUserActionAsync(AiToolCall call)
+    {
+        try
+        {
+            var (ok, text) = AiToolOutcome.Parse(await _tools.DispatchAsync(call.Name, call.ArgumentsJson));
+            if (!ok)
+            {
+                AddError(text);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException
+            or HttpRequestException or TaskCanceledException or System.Net.Sockets.SocketException
+            or System.IO.IOException or JsonException)
+        {
+            AddError(Tr.F(Lang.Ai.CallFailed, ex.Message));
+        }
+    }
+
+    /// <summary>执行工具并把结果回喂历史与对话流(执行轨迹可见);这一轮的轨迹与结果卡各记一笔。</summary>
+    private async Task ExecuteAndRecordAsync(AiToolCall call)
     {
         var json = await _tools.DispatchAsync(call.Name, call.ArgumentsJson);
         _history.Add(AiMessage.ToolResult(call.Id, json));
-        var summary = SummarizeResult(json);
-        Messages.Add(new AiChatItemViewModel("toolresult", summary)
+        var (_, text) = AiToolOutcome.Parse(json);
+        Messages.Add(new AiChatItemViewModel("toolresult", text)
         {
             ToolName = call.Name,
             CallNote = _presenters.DescribeCall(call.Name, call.ArgumentsJson),
         });
-        var flat = summary.Replace("\n", " ").Trim();
-        toolLines.Add($"{call.Name}:{(flat.Length > 46 ? flat[..46] + "…" : flat)}");
+        // 失败回执也原样进轨迹与模型上下文(模型据此自纠);结果卡只认成功的返回。
+        _turn.Record($"{call.Name}:{Clip(text.Replace("\n", " ").Trim(), 46)}");
+        _turn.Collect(call.Name, json);
     }
+
+    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
 
     /// <summary>把本轮的中间工具卡片从对话流移除(收进回复项的轨迹折叠卡)。</summary>
     private void CollapseTurn(int turnStart)
@@ -810,32 +894,6 @@ public partial class AiViewModel : ObservableObject
         Suggestions.Add(Tr.R(Lang.Ai.SuggestPlayFirst));
         Suggestions.Add(Tr.R(Lang.Ai.SuggestWatchLater));
         OnPropertyChanged(nameof(HasSuggestions));
-    }
-
-    /// <summary>工具结果摘要:解析 ok/payload 关键字段,坏 JSON 原样截断。</summary>
-    private static string SummarizeResult(string json)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (!root.TryGetProperty("ok", out var okElement) || !okElement.GetBoolean())
-            {
-                return root.TryGetProperty("error", out var error) ? error.GetString() ?? Tr.R(Lang.Ai.ExecFailed) : Tr.R(Lang.Ai.ExecFailed);
-            }
-
-            return root.TryGetProperty("payload", out var payload)
-                ? JsonSerializer.Serialize(payload, new JsonSerializerOptions
-                {
-                    WriteIndented = false,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                })
-                : json;
-        }
-        catch (JsonException)
-        {
-            return json.Length > 200 ? json[..200] + "…" : json;
-        }
     }
 
     private void AddAssistant(string text) =>

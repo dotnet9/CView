@@ -58,6 +58,15 @@ AI 服务预设目录在共享层 `CView.Infrastructure/Intelligence/Presets/`(`
 - `IAiToolPresenter`(`Ai/Presenting/`):模块用自己的话解释一次工具调用(「播放《…》」「搜索「…」」),审批卡与工具行显示的是这句话而不是裸参数 JSON;
   卡带的实现是 `CView.Modules.Music/ViewModels/Ai/Presenting/MusicAiToolPresenter`。
 审批卡的「批准 / 拒绝」按钮是否出现看 `IsAwaitingApproval`(卡片未结案),不是看卡片上写没写「待批准」——写状态文案与结案是两件事。
+挂起的审批批是 `Ai/Cards/AiPendingApproval`(调用 + 对话流里那张卡 + 「是不是用户从结果卡上点出来的」),`AiViewModel` 只持有一个这样的对象。
+
+结果卡(原型 `.ai-result`):只读工具的返回不只喂给模型,也讲成回复气泡里的结构化行。第二个接缝 `IAiResultPresenter`(`Ai/Presenting/`)把返回 JSON 讲成一张卡
+(`Ai/Cards/AiResultCard`:若干行,每行标题 / 小字 / 图标位 / 可选动作);卡带的实现 `MusicAiResultPresenter`:搜到的 / 收藏的曲目一行一首带「播放」键、曲库统计一行概览,
+专辑 / 歌手 / 歌单 / 电台站点一行一条不带动作。`AiTurnTrace` 攒一轮的轨迹与结果卡,交给这一轮的最终回复(中间的工具行收进轨迹;批准后才执行的调用同样记在轨迹里,不因为循环续跑而丢)。
+行上的动作是一次**用户点出来的**工具调用请求(`AiResultAction`:工具名 + 参数),走与模型发起的调用同一道审批闸门:该问就出审批卡,免审直接做;
+它不是模型的回合——结果不回喂模型、不续跑循环。卡带的 `play_music` 为此认 `file`(精确一首)与 `queue`(同一次返回里的整列,从 file 起播)。
+浮窗的回复气泡贴着内容宽度(原型 `.bubble` 的 max-width 语义):Arc Markdown 量出来永远是可用宽度,靠 `Views/Ai/HugMarkdown` 在 `DocumentReady` 之后把宽度收到正文的自然宽度
+(不要用 `LayoutUpdated` 触发:它只在点击 / 滚动引发排版时才轮到,回调里改布局会让随后的点击落在过期坐标上)。
 界面自动化在 `CView.Modules.Music.UiTests/Ai/`:`ScriptedLlmHandler`(TestSupport 里应答脚本化的假 LLM)把对话时序钉死,在真实的 `ProductShellView` 上点建议键 / 回车发送 / 批准 / 拒绝 / 问一句的选项键。
 
 菜单一律走 Arc 菜单——三个产品都只挂 Arc 主题,Avalonia 原生 `ContextMenu` / `MenuItem` 没有控件模板,开了也画不出来:

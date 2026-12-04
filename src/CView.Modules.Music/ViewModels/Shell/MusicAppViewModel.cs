@@ -287,6 +287,14 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
                 StatusLine = $"AI 连播:{hits[0].Title} · 共 {items.Count} 首";
                 return $"本地命中 {hits.Count} 首,从「{hits[0].Title}」起播整列连播";
             },
+            playExactQueue: async (files, startFile) =>
+            {
+                // 结果卡上的「播放」:同卡曲目整列入队,从点的那一首起播(与搜歌页点行播放同一套语义)。
+                var tracks = files.Select(session.Music.FindTrack).OfType<MusicTrack>().ToList();
+                var index = Math.Max(0, tracks.FindIndex(t => t.FilePath == startFile));
+                await NowPlaying!.PlayQueueAsync(MusicQueueItems.FromTracks(musicRoot, tracks), index);
+                StatusLine = $"AI 播放:{tracks[index].Title}";
+            },
             searchAndPlayOnline: query => MusicModule is { } module
                 ? module.Search.PlayKeywordAsync(query)
                 : Task.FromResult("音乐模块未就绪。"),
@@ -294,11 +302,12 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
             queueNext: () => PlayerQueueTools.SkipNextAsync(NowPlaying),
             queuePrevious: () => PlayerQueueTools.SkipPreviousAsync(NowPlaying));
         _aiTools = aiTools;
-        // 助手的卡带化:音乐工具的调用说明(审批卡上的「播放《…」)+ 原型开场白。
+        // 助手的卡带化:音乐工具的调用说明(审批卡上的「播放《…」)、只读工具的返回讲成结果卡 + 原型开场白。
         AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases(), new AiAssistantOptions
         {
             Client = _aiClient,
             Presenters = [new MusicAiToolPresenter()],
+            ResultPresenters = [new MusicAiResultPresenter()],
             WelcomeText = () => Tr.R(MusicLang.Ai.Welcome),
         });
         OnPropertyChanged(nameof(MusicModule));

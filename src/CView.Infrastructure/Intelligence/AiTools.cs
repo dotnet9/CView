@@ -22,6 +22,7 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
     Action<string, string>? playFile = null,
     Music.MusicDatabase? music = null,
     Func<string, Task<string?>>? playLocalQueue = null,
+    Func<IReadOnlyList<string>, string, Task>? playExactQueue = null,
     Func<string, Task<string>>? searchAndPlayOnline = null,
     Func<string>? queueInfo = null,
     Func<Task<string>>? queueNext = null,
@@ -1477,10 +1478,17 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
             return Err("音乐模块未就绪。");
         }
 
+        // 给了 file(结果卡上的「播放」键)就是精确一首:不走关键词整列连播。
+        var file = Str(args, "file");
+        if (file.Length > 0)
+        {
+            return await PlayExactAsync(args, file);
+        }
+
         var query = Str(args, "query");
         if (query.Length == 0)
         {
-            return Err("query 不能为空。");
+            return Err("query 与 file 至少给一个。");
         }
 
         // M93:接线了本地连播管线时,整列命中入队从最优先命中起播(QQ 音乐式连播)。
@@ -1509,6 +1517,49 @@ public sealed class AiTools(MetadataStore store, string photoRoot,
 
         playFile?.Invoke(hit.Title, hit.FilePath);
         return Ok(new { played = hit.Title, artist = hit.Artist, file = hit.FilePath });
+    }
+
+    /// <summary>
+    /// 精确播放(M134):file 是要起播的那一首(search_music / list_favorite_tracks 返回的路径);
+    /// queue 是整列(同一次返回里的 file,按给定顺序),整列入队、从 file 起播——没给 queue、或 queue 里没有 file,file 排在最前。
+    /// </summary>
+    private async Task<string> PlayExactAsync(JsonElement args, string file)
+    {
+        var start = music!.FindTrack(file);
+        if (start is null)
+        {
+            return Err($"曲库里没有路径为「{file}」的曲目。");
+        }
+
+        var queue = new List<string>();
+        if (args.TryGetProperty("queue", out var listed) && listed.ValueKind == JsonValueKind.Array)
+        {
+            // 同列的曲目按给定顺序整列入队;不在曲库里的路径、重复的路径跳过。
+            foreach (var entry in listed.EnumerateArray())
+            {
+                var path = entry.ValueKind == JsonValueKind.String ? entry.GetString() ?? string.Empty : string.Empty;
+                if (path.Length > 0 && queue.IndexOf(path) < 0 && music.FindTrack(path) is not null)
+                {
+                    queue.Add(path);
+                }
+            }
+        }
+
+        if (queue.IndexOf(file) < 0)
+        {
+            queue.Insert(0, file);
+        }
+
+        if (playExactQueue is null)
+        {
+            playFile?.Invoke(start.Title, start.FilePath); // 外壳没接整列管线:退到只播这一首
+        }
+        else
+        {
+            await playExactQueue(queue, file);
+        }
+
+        return Ok(new { played = start.Title, artist = start.Artist, file = start.FilePath, queued = queue.Count });
     }
 
     /// <summary>歌单列表(AI 工具,M93):名称与曲目数。</summary>

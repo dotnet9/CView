@@ -68,6 +68,7 @@ public static class Language
         public const string TraceHeader = "Localization.CView_Shell.Ai.TraceHeader";
         public const string TryHint = "Localization.CView_Shell.Ai.TryHint";
         public const string TryTitle = "Localization.CView_Shell.Ai.TryTitle";
+        public const string UnknownTool = "Localization.CView_Shell.Ai.UnknownTool";
         public const string WaitingApproval = "Localization.CView_Shell.Ai.WaitingApproval";
         public const string WaitingApprovalShort = "Localization.CView_Shell.Ai.WaitingApprovalShort";
         public const string Welcome = "Localization.CView_Shell.Ai.Welcome";

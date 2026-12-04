@@ -61,6 +61,13 @@ public sealed class PrototypePaletteContractTests
         ("CViewAccentContrast", "#2b0c13"), // accent 底上的字:发送键 / 结果卡的播放键(--accent-contrast,浅色没有覆盖)
         ("CViewAiResultFill", "dark:#2b2026|light:#fdf1f4"), // .ai-result
         ("CViewAiResultStroke", "dark:#46323a|light:#ecd2da"),
+        ("CViewAiResultArtText", "#f7e3ea"), // .result-art 的字形(浅色没有覆盖,深浅同值)
+    ];
+
+    // 渐变画刷:键 → 各渐变点的取值来源(原型写死的字面量,深浅同值)。
+    private static readonly (string Brush, string[] Stops)[] GradientBrushes =
+    [
+        ("CViewAiResultArt", ["#8b5b68", "#2e2529"]), // .result-art 的 135° 渐变
     ];
 
     [Theory]
@@ -78,11 +85,30 @@ public sealed class PrototypePaletteContractTests
         }
     }
 
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    public void GradientBrushes_MatchPrototype(string theme)
+    {
+        var palette = ThemeDictionary(theme).Elements(Avalonia + "LinearGradientBrush")
+            .ToDictionary(
+                brush => (string)brush.Attribute(Xml + "Key")!,
+                brush => brush.Elements(Avalonia + "GradientStop")
+                    .Select(stop => (string)stop.Attribute("Color")!).ToArray());
+
+        foreach (var (brush, stops) in GradientBrushes)
+        {
+            Assert.True(palette.TryGetValue(brush, out var actual), $"调色板 {theme} 里没有渐变画刷 {brush}");
+            Assert.Equal(stops.Select(PrototypeStyleSheet.Argb).Select(s => s.ToUpperInvariant()),
+                actual.Select(c => c.ToUpperInvariant()));
+        }
+    }
+
     [Fact]
     public void DarkAndLight_DeclareTheSameKeys()
     {
-        var dark = PaletteOf("Dark").Keys.OrderBy(k => k).ToList();
-        var light = PaletteOf("Light").Keys.OrderBy(k => k).ToList();
+        var dark = BrushKeys("Dark");
+        var light = BrushKeys("Light");
 
         Assert.Equal(dark, light); // 切主题时不能有画刷一边有一边没有
     }
@@ -96,15 +122,24 @@ public sealed class PrototypePaletteContractTests
         return PrototypeStyleSheet.Argb(picked.StartsWith("--") ? variables[picked] : picked);
     }
 
+    private static readonly XNamespace Xml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
+
+    /// <summary>调色板某套主题的字典。</summary>
+    private static XElement ThemeDictionary(string theme) =>
+        XDocument.Load(Path.Combine(ProductContractTests.FindRepoRoot(), PalettePath)).Descendants(Avalonia + "ResourceDictionary")
+            .Single(d => (string?)d.Attribute(Xml + "Key") == theme);
+
     /// <summary>调色板某套主题里的 SolidColorBrush(键 → 色值文本)。</summary>
-    private static Dictionary<string, string> PaletteOf(string theme)
-    {
-        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
-        XNamespace a = "https://github.com/avaloniaui";
-        var document = XDocument.Load(Path.Combine(ProductContractTests.FindRepoRoot(), PalettePath));
-        var dictionary = document.Descendants(a + "ResourceDictionary")
-            .Single(d => (string?)d.Attribute(x + "Key") == theme);
-        return dictionary.Elements(a + "SolidColorBrush")
-            .ToDictionary(b => (string)b.Attribute(x + "Key")!, b => (string)b.Attribute("Color")!);
-    }
+    private static Dictionary<string, string> PaletteOf(string theme) =>
+        ThemeDictionary(theme).Elements(Avalonia + "SolidColorBrush")
+            .ToDictionary(b => (string)b.Attribute(Xml + "Key")!, b => (string)b.Attribute("Color")!);
+
+    /// <summary>调色板某套主题里全部画刷(纯色 / 线性渐变 / 径向渐变)的键,已排序。</summary>
+    private static List<string> BrushKeys(string theme) =>
+        ThemeDictionary(theme).Elements()
+            .Where(e => e.Name.LocalName.EndsWith("Brush", StringComparison.Ordinal))
+            .Select(e => (string)e.Attribute(Xml + "Key")!)
+            .OrderBy(k => k)
+            .ToList();
 }

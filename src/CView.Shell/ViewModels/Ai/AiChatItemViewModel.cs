@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CView.Shell.ViewModels.Ai.Cards;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
@@ -49,6 +50,11 @@ public partial class AiChatItemViewModel : ObservableObject
 
     /// <summary>回复项:执行轨迹行(每次工具调用一条短摘要),随折叠卡展示。</summary>
     public IReadOnlyList<string> ToolLines { get; init; } = [];
+
+    /// <summary>回复项:结果卡(模块把这一轮只读工具的返回讲成的结构化行),画在回复气泡里。</summary>
+    public IReadOnlyList<AiResultCardViewModel> ResultCards { get; private set; } = [];
+
+    public bool HasResultCards => ResultCards.Count > 0;
 
     /// <summary>回复项:工具调用步数。</summary>
     public int Steps { get; init; }
@@ -147,13 +153,15 @@ public partial class AiChatItemViewModel : ObservableObject
     /// <summary>流式活卡:正文随增量变化。</summary>
     public static AiChatItemViewModel Streaming() => new("assistant", string.Empty);
 
-    /// <summary>助手回复项:正文 + 执行轨迹 + 耗时步数(效果界面对齐上游)。</summary>
+    /// <summary>助手回复项:正文 + 执行轨迹 + 耗时步数 + 结果卡(轨迹收起、卡留在气泡里)。</summary>
     public static AiChatItemViewModel Assistant(string text,
-        IReadOnlyList<string>? toolLines = null, int steps = 0, double seconds = 0) => new("assistant", text)
+        IReadOnlyList<string>? toolLines = null, int steps = 0, double seconds = 0,
+        IReadOnlyList<AiResultCardViewModel>? resultCards = null) => new("assistant", text)
     {
         ToolLines = toolLines ?? [],
         Steps = steps,
         Seconds = seconds,
+        ResultCards = resultCards ?? [],
     };
 
     /// <summary>鼠标悬停:复制/编辑按钮只在悬停时显示。</summary>

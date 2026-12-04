@@ -170,4 +170,104 @@ public sealed class AiToolsMusicToolsTests : IDisposable
         Assert.Contains("queue", result);
         Assert.Contains("连播", result);
     }
+
+    private AiTools ExactPlayTools(Action<IReadOnlyList<string>, string> onPlay) =>
+        new(new MetadataStore(new GalleryDatabase(Path.Combine(_dir, "gallery-exact-" + Guid.NewGuid().ToString("N")))), _dir,
+            music: _db,
+            playExactQueue: (files, start) =>
+            {
+                onPlay(files, start);
+                return Task.CompletedTask;
+            });
+
+    [Fact]
+    public async Task PlayMusic_WithFile_PlaysTheWholeColumn_StartingThere()
+    {
+        SeedTracks();
+        List<string>? queue = null;
+        string? start = null;
+        var tools = ExactPlayTools((files, file) => { queue = [.. files]; start = file; });
+
+        var result = await tools.DispatchAsync("play_music",
+            Args("""{"file":"b.mp3","queue":["a.mp3","b.mp3","c.mp3"]}""").ToString());
+
+        Assert.DoesNotContain("\"error\"", result);
+        Assert.Equal(["a.mp3", "b.mp3", "c.mp3"], queue); // 整列按给定顺序入队,不是把点的那首挪到最前
+        Assert.Equal("b.mp3", start);
+        Assert.Contains("\"played\":\"歌B\"", result);
+        Assert.Contains("\"queued\":3", result);
+    }
+
+    [Fact]
+    public async Task PlayMusic_WithFileOnly_QueuesJustThatTrack()
+    {
+        SeedTracks();
+        List<string>? queue = null;
+        string? start = null;
+        var tools = ExactPlayTools((files, file) => { queue = [.. files]; start = file; });
+
+        var result = await tools.DispatchAsync("play_music", Args("""{"file":"c.mp3"}""").ToString());
+
+        Assert.DoesNotContain("\"error\"", result);
+        Assert.Equal(["c.mp3"], queue);
+        Assert.Equal("c.mp3", start);
+        Assert.Contains("\"played\":\"歌C\"", result);
+    }
+
+    [Fact]
+    public async Task PlayMusic_QueueSkipsUnknownAndDuplicatePaths_AndPutsTheFileFirstWhenItIsNotListed()
+    {
+        SeedTracks();
+        List<string>? queue = null;
+        string? start = null;
+        var tools = ExactPlayTools((files, file) => { queue = [.. files]; start = file; });
+
+        var result = await tools.DispatchAsync("play_music",
+            Args("""{"file":"b.mp3","queue":["c.mp3","zzz.mp3","c.mp3"]}""").ToString());
+
+        Assert.DoesNotContain("\"error\"", result);
+        Assert.Equal(["b.mp3", "c.mp3"], queue);
+        Assert.Equal("b.mp3", start);
+    }
+
+    [Fact]
+    public async Task PlayMusic_WithUnknownFile_SaysSo_AndPlaysNothing()
+    {
+        SeedTracks();
+        var plays = 0;
+        var tools = new AiTools(new MetadataStore(new GalleryDatabase(Path.Combine(_dir, "gallery-unknown"))), _dir,
+            music: _db,
+            playFile: (_, _) => plays++,
+            playExactQueue: (_, _) => { plays++; return Task.CompletedTask; });
+
+        var result = await tools.DispatchAsync("play_music", Args("""{"file":"nope.mp3"}""").ToString());
+
+        Assert.Contains("\"error\"", result);
+        Assert.Contains("nope.mp3", result);
+        Assert.Equal(0, plays);
+    }
+
+    [Fact]
+    public async Task PlayMusic_WithoutQueueDelegate_FallsBackToPlayingJustThatFile()
+    {
+        SeedTracks();
+        (string Title, string Path)? played = null;
+        var tools = new AiTools(new MetadataStore(new GalleryDatabase(Path.Combine(_dir, "gallery-single"))), _dir,
+            music: _db,
+            playFile: (title, path) => played = (title, path));
+
+        var result = await tools.DispatchAsync("play_music", Args("""{"file":"a.mp3"}""").ToString());
+
+        Assert.DoesNotContain("\"error\"", result);
+        Assert.Equal(("歌A", "a.mp3"), played);
+    }
+
+    [Fact]
+    public async Task PlayMusic_WithNeitherQueryNorFile_GivesReadableError()
+    {
+        var result = await _tools.DispatchAsync("play_music", "{}");
+
+        Assert.Contains("\"error\"", result);
+        Assert.Contains("至少给一个", result);
+    }
 }

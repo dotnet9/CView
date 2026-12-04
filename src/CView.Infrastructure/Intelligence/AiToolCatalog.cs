@@ -459,8 +459,11 @@ public static class AiToolCatalog
             "收藏的曲目列表", Json([], [])),
         // —— 音乐·写 ——
         W("play_music", AiToolKind.Write, 1,
-            "播放曲目(按标题/艺术家搜索命中即播)",
-            Json([("query", "string", "歌名/艺术家关键词")], ["query"])),
+            "播放曲目。给 query:按标题/艺术家搜索,命中整列连播;给 file(search_music / list_favorite_tracks 返回的路径):"
+            + "精确播这一首,可带同列的 queue(整列入队、从 file 起播)",
+            Json([("query", "string", "歌名/艺术家关键词;与 file 二选一"),
+                  ("file", "string", "要起播的那一首的 file 路径,可空"),
+                  ("queue", "array of string", "同一次返回里的 file 列表(整列入队、从 file 起播),可空")], [])),
         W("toggle_favorite_music", AiToolKind.Write, 2,
             "收藏/取消收藏曲目(按多数态反向)",
             Json([("query", "string", "歌名/艺术家关键词")], ["query"])),

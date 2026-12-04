@@ -52,6 +52,7 @@
         "NotConfigured": "No AI endpoint configured: pick a preset (DeepSeek/Kimi/GLM/Ollama) in Settings and fill in the key and model.",
         "MaxRounds": "Tool-call rounds reached the limit; stopping here. Feel free to keep asking.",
         "CallFailed": "Call failed: {0}",
+        "UnknownTool": "There is no tool called “{0}”.",
         "NoModelContent": "(the model returned no content)",
         "GatedResult": "That module is parked; re-enable it in Settings and retry",
         "GatedTrace": "{0}: module parked, denied",

@@ -5,6 +5,7 @@ using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Shell;
 using CView.Modules.Music.Views.Ai;
 using CView.Shell.ViewModels.Ai;
+using CView.Shell.ViewModels.Ai.Cards;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
@@ -17,9 +18,15 @@ namespace CView.Modules.Music.UiTests.Support;
 public sealed class ScriptedAiApp : IDisposable
 {
     public ScriptedAiApp(params AiChatResult[] script)
+        : this(trackCount: 2, script)
+    {
+    }
+
+    /// <param name="trackCount">音乐文件夹里预先放几首 WAV(歌1 … 歌N;验结果卡的行数上限时多放几首)。</param>
+    public ScriptedAiApp(int trackCount, params AiChatResult[] script)
     {
         Llm = new ScriptedLlmHandler(script);
-        App = new MusicTestApp(aiClient: new LlmClient(new HttpClient(Llm)), productShell: true);
+        App = new MusicTestApp(trackCount, aiClient: new LlmClient(new HttpClient(Llm)), productShell: true);
     }
 
     /// <summary>脚本化的模型(Requests = 跑了几轮)。</summary>
@@ -97,6 +104,36 @@ public sealed class ScriptedAiApp : IDisposable
 
     /// <summary>点一颗带该类名、键面是该文字的键。</summary>
     public Task ClickAsync(string @class, string text) => HeadlessUi.ClickIntoViewAsync(Window, Key(@class, text));
+
+    /// <summary>结果卡某一行的动作键(「播放」):键的数据上下文就是这一行。</summary>
+    public TKCode.Arc.Button PlayKeyOf(AiResultRowViewModel row) =>
+        HeadlessUi.Visible<TKCode.Arc.Button>(Window)
+            .Single(b => b.Classes.Contains("aiplay") && ReferenceEquals(b.DataContext, row));
+
+    /// <summary>点结果卡某一行的「播放」键。</summary>
+    public Task ClickPlayKeyAsync(AiResultRowViewModel row) => HeadlessUi.ClickIntoViewAsync(Window, PlayKeyOf(row));
+
+    /// <summary>
+    /// 盯住播放器的「当前第几首」,记下之后每一次落点。无头环境里音频引擎起不来,起播失败会顺着队列往下走,
+    /// 所以「从哪一首起播」看第一个落点,不能看最后停在哪。
+    /// </summary>
+    public List<int> WatchCurrentIndex()
+    {
+        var seen = new List<int>();
+        var player = Shell.NowPlaying!;
+        player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(player.CurrentIndex))
+            {
+                seen.Add(player.CurrentIndex);
+            }
+        };
+        return seen;
+    }
+
+    /// <summary>等这次播放请求走完:位置已经落过、助手也不再忙。</summary>
+    public Task UntilPlaySettledAsync(List<int> seen) =>
+        HeadlessUi.WaitUntilAsync(() => seen.Count > 0 && !Ai.IsBusy);
 
     /// <summary>控件里看得见的文本块。</summary>
     public static List<TextBlock> TextBlocks(Control scope) =>

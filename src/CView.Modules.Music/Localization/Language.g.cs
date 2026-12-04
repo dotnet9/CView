@@ -29,6 +29,11 @@ public static class Language
         public const string InputPlaceholder = "Localization.CView_Music.Ai.InputPlaceholder";
         public const string PanelSub = "Localization.CView_Music.Ai.PanelSub";
         public const string PanelTitle = "Localization.CView_Music.Ai.PanelTitle";
+        public const string PlayKey = "Localization.CView_Music.Ai.PlayKey";
+        public const string ResultAlbumsArtistsFormat = "Localization.CView_Music.Ai.ResultAlbumsArtistsFormat";
+        public const string ResultArtistDetailFormat = "Localization.CView_Music.Ai.ResultArtistDetailFormat";
+        public const string ResultSongsFormat = "Localization.CView_Music.Ai.ResultSongsFormat";
+        public const string ResultTracksFormat = "Localization.CView_Music.Ai.ResultTracksFormat";
         public const string Welcome = "Localization.CView_Music.Ai.Welcome";
     }
     public static class Category

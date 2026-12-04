@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ai="using:CView.Shell.ViewModels.Ai"
+             xmlns:cards="using:CView.Shell.ViewModels.Ai.Cards"
+             xmlns:dock="using:CView.Modules.Music.Views.Ai"
              xmlns:controls="using:CView.Modules.Music.Views.Controls"
              xmlns:converters="using:CView.Modules.Music.Views.Converters"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
@@ -45,15 +47,58 @@
                 </Border>
               </Grid>
 
-              <!-- 助手:靠左的气泡(最宽九成)+ 脚下小行(原型没有:耗时步数可展开轨迹、末条可重新生成) -->
+              <!-- 助手:靠左的气泡(最宽九成;正文 + 结果卡)+ 脚下小行(原型没有:耗时步数可展开轨迹、末条可重新生成) -->
               <StackPanel Spacing="4" IsVisible="{Binding IsAssistant}">
                 <Grid ColumnDefinitions="9*,1*">
                   <Border Grid.Column="0" Classes="bubble" HorizontalAlignment="Left" IsVisible="{Binding HasText}">
-                    <arc:Markdown Text="{Binding Text}">
-                      <arc:Markdown.Resources>
-                        <x:Double x:Key="Md.FontSize">12</x:Double>
-                      </arc:Markdown.Resources>
-                    </arc:Markdown>
+                    <StackPanel>
+                      <!-- 正文:贴着内容的宽度(原型 .bubble 的 max-width 语义),靠 HugMarkdown 把 Markdown 的宽度收到文字的自然宽度;比结果卡窄时靠左 -->
+                      <arc:Markdown Text="{Binding Text}" dock:HugMarkdown.Content="True" HorizontalAlignment="Left">
+                        <arc:Markdown.Resources>
+                          <x:Double x:Key="Md.FontSize">12</x:Double>
+                        </arc:Markdown.Resources>
+                      </arc:Markdown>
+
+                      <!-- 结果卡(原型 .ai-result:只读工具的返回讲成的行,画在回复气泡里;上边距 8、内边距 10、12 圆角) -->
+                      <ItemsControl ItemsSource="{Binding ResultCards}" IsVisible="{Binding HasResultCards}" Margin="0,8,0,0">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="8" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="cards:AiResultCardViewModel">
+                            <Border Classes="airesult">
+                              <ItemsControl ItemsSource="{Binding Rows}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="cards:AiResultRowViewModel">
+                                    <!-- 行(原型 .ai-result-row:上下内边距 7;行间一条 hover 线,第一行上方与最后一行下方没有) -->
+                                    <Grid RowDefinitions="Auto,Auto">
+                                      <Border Grid.Row="0" Height="1" Background="{DynamicResource CViewRowHover}" IsVisible="{Binding !IsFirst}" />
+                                      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,7">
+                                        <!-- 图标位(38px、8 圆角、135° 渐变,中间一个字形) -->
+                                        <Border Grid.Column="0" Classes="aiart" IsVisible="{Binding HasGlyph}">
+                                          <TextBlock Classes="aiartglyph" Text="{Binding Glyph}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                          <TextBlock Classes="airowtitle" Text="{Binding Title}" />
+                                          <TextBlock Classes="airowsub" Text="{Binding Subline}" IsVisible="{Binding HasSubline}" />
+                                        </StackPanel>
+                                        <!-- 动作键(「播放」):一次用户点出来的工具调用请求,照审批档走闸门 -->
+                                        <arc:Button Grid.Column="2" Classes="aiplay" Content="{Binding ActionLabel}" VerticalAlignment="Center"
+                                                    IsVisible="{Binding HasAction}"
+                                                    Command="{Binding $parent[UserControl].DataContext.RunResultActionCommand}"
+                                                    CommandParameter="{Binding Action}" />
+                                      </Grid>
+                                    </Grid>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
                   </Border>
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,0"
@@ -296,6 +341,53 @@
     <Style Selector="arc|Button.aisecondary TextBlock">
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+
+    <!-- 结果卡(原型 .ai-result:内边距 10、1px 描边、12 圆角;深 #2b2026 / 浅 #fdf1f4) -->
+    <Style Selector="Border.airesult">
+      <Setter Property="Background" Value="{DynamicResource CViewAiResultFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CViewAiResultStroke}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <!-- 图标位(原型 .result-art:38px、8 圆角、135° 渐变,字形 #f7e3ea) -->
+    <Style Selector="Border.aiart">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource CViewAiResultArt}" />
+    </Style>
+    <Style Selector="TextBlock.aiartglyph">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewAiResultArtText}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- 行标题 11px 700 / 行小字 9px 弱色 -->
+    <Style Selector="TextBlock.airowtitle">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+    </Style>
+    <Style Selector="TextBlock.airowsub">
+      <Setter Property="FontSize" Value="9" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewMutedText}" />
+    </Style>
+    <!-- 行上的动作键(原型 .ai-result-row button:accent 底、accent-contrast 字、7 圆角、内边距 6px 9px、10px 700) -->
+    <Style Selector="arc|Button.aiplay">
+      <Setter Property="Background" Value="{DynamicResource CViewModeResource}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="9,6" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="arc|Button.aiplay TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource CViewAccentContrast}" />
+      <Setter Property="FontSize" Value="10" />
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
 

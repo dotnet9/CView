@@ -52,6 +52,7 @@
         "NotConfigured": "还没配置 AI 接口:到设置页选一个预设(DeepSeek/Kimi/GLM/Ollama)并填 Key 与模型名。",
         "MaxRounds": "工具调用轮数已达上限,先到这里;你可以继续问。",
         "CallFailed": "调用失败:{0}",
+        "UnknownTool": "没有叫「{0}」的工具。",
         "NoModelContent": "(模型没有返回内容)",
         "GatedResult": "该模块已放下;到设置页开启后重试",
         "GatedTrace": "{0}:模块已放下,已拒绝",

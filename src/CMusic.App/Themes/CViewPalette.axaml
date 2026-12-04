@@ -100,6 +100,12 @@
       <SolidColorBrush x:Key="CViewAccentContrast" Color="#2B0C13" />
       <SolidColorBrush x:Key="CViewAiResultFill" Color="#2B2026" />
       <SolidColorBrush x:Key="CViewAiResultStroke" Color="#46323A" />
+      <!-- 结果卡图标位(原型 .result-art):135° 渐变 #8b5b68 → #2e2529 与字形色 #f7e3ea 都是原型写死的,浅色没有覆盖,深浅同值 -->
+      <LinearGradientBrush x:Key="CViewAiResultArt" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#8B5B68" Offset="0" />
+        <GradientStop Color="#2E2529" Offset="1" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="CViewAiResultArtText" Color="#F7E3EA" />
 
       <!-- toast(深色:粉底深字;浅色反过来) -->
       <SolidColorBrush x:Key="CViewToastFill" Color="#FFD7E0" />
@@ -202,6 +208,11 @@
       <SolidColorBrush x:Key="CViewAccentContrast" Color="#2B0C13" />
       <SolidColorBrush x:Key="CViewAiResultFill" Color="#FDF1F4" />
       <SolidColorBrush x:Key="CViewAiResultStroke" Color="#ECD2DA" />
+      <LinearGradientBrush x:Key="CViewAiResultArt" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#8B5B68" Offset="0" />
+        <GradientStop Color="#2E2529" Offset="1" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="CViewAiResultArtText" Color="#F7E3EA" />
 
       <SolidColorBrush x:Key="CViewToastFill" Color="#3A1220" />
       <SolidColorBrush x:Key="CViewToastText" Color="#FFD7E0" />

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using CView.Shell.ViewModels.Ai.Presenting;
 using MusicLang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
@@ -73,23 +72,8 @@ public sealed class MusicAiToolPresenter : IAiToolPresenter
     }
 
     /// <summary>读一个字符串参数;坏 JSON、非对象、不是字符串都当没给。</summary>
-    private static string Arg(string argumentsJson, string name)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-            var root = document.RootElement;
-            return root.ValueKind == JsonValueKind.Object
-                && root.TryGetProperty(name, out var value)
-                && value.ValueKind == JsonValueKind.String
-                    ? value.GetString() ?? string.Empty
-                    : string.Empty;
-        }
-        catch (JsonException)
-        {
-            return string.Empty;
-        }
-    }
+    private static string Arg(string argumentsJson, string name) =>
+        ToolResultJson.TryOpenObject(argumentsJson, out var root) ? ToolResultJson.Str(root, name) : string.Empty;
 
     /// <summary>靠一个名字参数说话的调用:名字为空就不认领。</summary>
     private static string? Named(string argumentsJson, string name, Func<string, string> describe)
