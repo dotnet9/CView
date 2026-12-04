@@ -6,7 +6,7 @@ using Lang = CView.Modules.Music.Localization.Language;
 
 namespace CView.Modules.Music.Tests.ViewModels.Shell;
 
-/// <summary>侧栏结构对照原型:两个固定区的行与顺序、「收藏电台」区随收藏出现、库管理入口作次级行挂在「我的音乐」末尾。</summary>
+/// <summary>侧栏结构对照原型:两个固定区的真实目的地与顺序、「收藏电台」区随收藏出现,不重复放设置页已有的库管理操作。</summary>
 public sealed class MusicSidebarItemsTests
 {
     [Fact]
@@ -19,10 +19,9 @@ public sealed class MusicSidebarItemsTests
             Section(Lang.Sidebar.MusicSection), MusicSidebarItems.HomeAction, MusicSidebarItems.SearchAction,
             MusicSidebarItems.RecentAction, MusicSidebarItems.FavoritesAction,
             Section(Lang.Sidebar.LibrarySection), "music", MusicSidebarItems.PlaylistsAction, MusicSidebarItems.RadioAction,
-            "addlibrary", MusicSidebarItems.AddSourceRow,
         ], items.Select(Key).ToList());
         Assert.Equal(2, items.Count(i => i.IsSection));
-        Assert.Equal(2, items.Count(i => i.IsSub)); // 只有两条库管理入口是次级行
+        Assert.DoesNotContain(items, i => i.IsSub); // 曲库扫描 / 切换目录 / 添加音源统一从设置页进入
     }
 
     [Fact]
