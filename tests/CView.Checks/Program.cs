@@ -1,3 +1,4 @@
+using CView.Checks;
 using CView.Core.Imaging;
 using CView.Core.Layout;
 using CView.Infrastructure.Backup;
@@ -309,6 +310,9 @@ void RunArchitectureChecks()
         Expect(false, "架构检查:未定位仓库根(CView.slnx)");
         return;
     }
+
+    // 解决方案组织:全仓库解决方案不漏工程;三个单产品解决方案各自正好是自家的引用闭包。
+    SolutionChecks.Run(root.FullName, Expect);
 
     var src = Path.Combine(root.FullName, "src");
     var matrix = new Dictionary<string, string[]>

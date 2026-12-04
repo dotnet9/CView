@@ -44,6 +44,17 @@ dotnet run --project tests/CView.Snaps          # 三产品界面快照
 pwsh build.ps1                                  # 三产品打包(可 -Products CViewer,CVideo)
 ```
 
+### 按产品看
+
+全仓库视图是 `CView.slnx`(三产品 + 跨产品的 `CView.Checks` / `CView.Snaps`)。单独做一个产品时打开以产品英文名命名的解决方案——`CViewer.slnx` / `CVideo.slnx` / `CMusic.slnx`:只装这一个产品用得到的工程(自家薄壳与模块、共享层、相关测试与测试支撑件),看着干净,跑测试也只跑相关的:
+
+```sh
+dotnet build CMusic.slnx                        # 另两个:CVideo.slnx / CViewer.slnx
+dotnet test CMusic.slnx
+```
+
+三个产品解决方案的工程清单由 `CView.Checks` 按各 csproj 的引用闭包守着:新增工程漏归、或把别家产品带进单产品解决方案,自检直接红。
+
 ### 移动端
 
 三个产品壳都是单工程多目标:桌面批(`net11.0`)与移动批(`net11.0-android` / `net11.0-ios`)按构建开关切换,窗口展示统一走 `AppDialogs`(桌面模态、移动端降级),移动端单视图生命周期挂各产品 `ProductShellView`。
