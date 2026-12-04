@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.Views.Controls;
 using CView.Shell.ViewModels;
@@ -43,6 +46,7 @@ public partial class NowPlayingView : UserControl
     {
         InitializeComponent();
         ApplyTier(); // 实化时先取一次现值(列表滚动新实化的页面同样落对)
+        HookQueueDrag(); // 队列拖动排序(原型 queue-item 拖拽)
         DataContextChanged += (_, _) =>
         {
             if (DataContext is NowPlayingViewModel vm)
@@ -144,5 +148,105 @@ public partial class NowPlayingView : UserControl
                 _ = vm.PlayAtAsync(index);
             }
         }
+    }
+
+    // —— 队列拖动排序(原型 queue-item 的拖拽;↑/↓ 键的等价增强):按下记起点,竖向超 6px 进入拖拽并捕获指针,
+    //    越过别的行当场换位(MoveAt),松手收工。捕获后行的 Click 不会再触发,拖完不跳播。 ——
+
+    private int? _dragFrom;
+    private bool _dragging;
+    private Point _dragStart;
+
+    /// <summary>把拖拽事件挂到队列列表上(隧道接按下,气泡接移动与松手)。</summary>
+    private void HookQueueDrag()
+    {
+        QueueList.AddHandler(PointerPressedEvent, OnQueuePointerPressed, RoutingStrategies.Tunnel);
+        QueueList.PointerMoved += OnQueuePointerMoved;
+        QueueList.PointerReleased += OnQueuePointerReleased;
+    }
+
+    private void OnQueuePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(QueueList).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var source = e.Source as Visual;
+        if (source?.FindAncestorOfType<TKCode.Arc.Button>() is not null)
+        {
+            return; // ↑/↓/✕ 动作键:不拖
+        }
+
+        if (source?.FindAncestorOfType<Button>() is not { } rowButton || rowButton.Tag is not QueueRowViewModel row || Vm is not { } vm)
+        {
+            return;
+        }
+
+        var from = vm.Queue.IndexOf(row);
+        if (from < 0)
+        {
+            return;
+        }
+
+        _dragFrom = from;
+        _dragStart = e.GetPosition(QueueList);
+        _dragging = false;
+    }
+
+    private void OnQueuePointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragFrom is not int from || Vm is not { } vm)
+        {
+            return;
+        }
+
+        var pos = e.GetPosition(QueueList);
+        if (!_dragging)
+        {
+            if (Math.Abs(pos.Y - _dragStart.Y) < 6)
+            {
+                return; // 竖向超过 6px 才算拖(原型同款);水平晃动不算
+            }
+
+            _dragging = true;
+            e.Pointer.Capture(QueueList);
+        }
+
+        var to = HitRowIndex(pos);
+        if (to >= 0 && to != from)
+        {
+            vm.MoveAt(from, to);
+            _dragFrom = to; // 拖着的行已经换到位,接着从新位子继续算
+        }
+    }
+
+    private void OnQueuePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_dragging)
+        {
+            e.Handled = true; // 拖完松手:不再触发行点击跳播
+        }
+
+        _dragFrom = null;
+        _dragging = false;
+    }
+
+    /// <summary>指针落在第几行(按 qrowsep 容器的可视顺序,即队列顺序;不在任何行上返回 -1)。</summary>
+    private int HitRowIndex(Point posInList)
+    {
+        var index = 0;
+        foreach (var border in QueueList.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("qrowsep")))
+        {
+            if (border.TranslatePoint(new Point(0, 0), QueueList) is { } top
+                && posInList.Y >= top.Y && posInList.Y < top.Y + border.Bounds.Height)
+            {
+                return index;
+            }
+
+            index++;
+        }
+
+        return -1;
     }
 }
