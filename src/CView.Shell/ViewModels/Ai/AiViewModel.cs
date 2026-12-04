@@ -73,6 +73,9 @@ public partial class AiViewModel : ObservableObject
     /// <summary>这一轮攒下的轨迹与结果卡:工具每回一次结果就记一笔,交给这一轮的最终回复。</summary>
     private readonly AiTurnTrace _turn;
 
+    /// <summary>结果卡上的动作被拍板后的产品反馈(拒绝播放弹 toast 之类);没给就没有。</summary>
+    private readonly Action<AiResultAction, bool>? _resultActionResolved;
+
     /// <summary>开场白那一条(切语言时重写正文;用户一发问它就只是普通的历史项)。</summary>
     private readonly AiChatItemViewModel _welcomeCard;
 
@@ -92,6 +95,7 @@ public partial class AiViewModel : ObservableObject
         _turn = new AiTurnTrace(options?.ResultPresenters is { Count: > 0 } resultPresenters
             ? new AiResultPresenters(resultPresenters)
             : AiResultPresenters.None);
+        _resultActionResolved = options?.ResultActionResolved;
         _welcomeText = options?.WelcomeText ?? (() => Tr.F(Lang.Ai.Welcome, tools.Specs.Count));
         _history = [AiMessage.System(CurrentSystemPrompt())];
         _welcomeCard = new AiChatItemViewModel("assistant", _welcomeText());
@@ -683,6 +687,7 @@ public partial class AiViewModel : ObservableObject
             {
                 // 用户从结果卡上点出来的:执行完就完,这不是模型的回合(不回喂、不续跑)。
                 await ExecuteUserActionAsync(pending.Calls[0]);
+                _resultActionResolved?.Invoke(pending.Source!, true);
                 return;
             }
 
@@ -711,6 +716,7 @@ public partial class AiViewModel : ObservableObject
         pending.Resolve(Tr.R(Lang.Ai.RejectedState));
         if (pending.FromResultCard)
         {
+            _resultActionResolved?.Invoke(pending.Source!, false);
             return; // 没有模型的回合要续:卡上留一句「已拒绝」即可
         }
 
@@ -763,8 +769,7 @@ public partial class AiViewModel : ObservableObject
         var call = new AiToolCall("ui_" + Guid.NewGuid().ToString("N"), action.ToolName, action.ArgumentsJson);
         if (AiPolicy.ShouldAsk(spec.Kind, spec.Risk, approvalMode))
         {
-            _pending = AiPendingApproval.For([(call, spec.Risk)], approvalMode, _presenters,
-                fromResultCard: true, note: action.Note);
+            _pending = AiPendingApproval.ForResultAction(call, action, spec.Risk, approvalMode, _presenters);
             Messages.Add(_pending.Card);
             StatusLine = Tr.R(Lang.Ai.WaitingApprovalShort);
             return;
@@ -779,6 +784,8 @@ public partial class AiViewModel : ObservableObject
         {
             IsBusy = false;
         }
+
+        _resultActionResolved?.Invoke(action, true); // 免审直接做了
     }
 
     /// <summary>执行用户点出来的工具调用:不回喂模型、不进轨迹;失败摆到对话流里(成功与否播放条 / 界面自己会说话)。</summary>

@@ -367,6 +367,7 @@
         "PanelSub": "已连接音乐工具 · 可查询与执行音乐操作",
         "Welcome": "你好!我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏,也可以按你的描述播放指定歌曲。你想从哪里开始?",
         "InputPlaceholder": "说说你想听什么…",
+        "PlayRejected": "已拒绝播放请求",
         "PlayKey": "播放",
         "ResultSongsFormat": "{0} 首歌曲",
         "ResultAlbumsArtistsFormat": "{0} 张专辑 · {1} 位歌手",

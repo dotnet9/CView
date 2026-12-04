@@ -12,9 +12,11 @@ using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Player.Ai;
 using CView.Modules.Music.ViewModels.Radio;
 using CView.Modules.Music.ViewModels.Settings;
+using CView.Modules.Music.ViewModels.Toast;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
 using CView.Shell.ViewModels.Ai;
+using CView.Shell.ViewModels.Ai.Cards;
 using CodeWF.Toolkit.EventBus;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,8 +50,9 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
     {
         _aiClient = aiClient;
         _subscriptions = new EventBusSubscriptions(eventBus);
-        // 模块发到总线上的界面事件:动作反馈转给宿主视图弹 toast。
-        _subscriptions.Add<MusicToastEvent>(e => ToastRequested?.Invoke(this, e.Text));
+        // 模块发到总线上的界面事件:侧栏状态行同步最近动作;要提醒的动作另弹 toast(原型:toast 与状态行同步)。
+        _subscriptions.Add<MusicStatusEvent>(e => StatusLine = e.Text);
+        _subscriptions.Add<MusicToastEvent>(e => ShowToast(e.Text));
         _subscriptions.Add<StationFavoriteChangedEvent>(e => RebuildNavItems()); // 侧栏「收藏电台」分区随收藏增删
         // 曲库目录有变化就静默重扫;曲目数变了补一句来源说明(重扫自带完成状态行)。
         _autoRescan = new LibraryAutoRescan(
@@ -119,8 +122,19 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
     /// <summary>AI 助手模块(开库后创建,工具面 = 音乐)。</summary>
     public override AiViewModel? AiModule { get; set; }
 
-    /// <summary>动作反馈(原型 toast 与侧栏状态行同步):宿主视图订阅弹 toast。</summary>
+    /// <summary>toast(原型 .toast):动作反馈,窗口底部居中、播放条之上,亮 1.7 秒淡出。</summary>
+    public MusicToastViewModel Toast { get; } = new(MusicToastClock.HideLater);
+
+    /// <summary>有人要弹 toast(留给只关心文字的订阅者;界面画的是 <see cref="Toast" />)。</summary>
     public event EventHandler<string>? ToastRequested;
+
+    /// <summary>弹一句 toast,同时写侧栏状态行(原型 toast())。</summary>
+    private void ShowToast(string text)
+    {
+        StatusLine = text;
+        Toast.Show(text);
+        ToastRequested?.Invoke(this, text);
+    }
 
     /// <summary>产品配置的 AI 欢迎案例(product.json 的 welcomeCases);未配置返回 null 走默认集。</summary>
     public IReadOnlyList<WelcomeCaseViewModel>? ProductWelcomeCases() =>
@@ -284,7 +298,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
 
                 var items = hits.Select(t => MusicQueueItems.FromTrack(musicRoot, t)).ToList();
                 await NowPlaying!.PlayQueueAsync(items, 0);
-                StatusLine = $"AI 连播:{hits[0].Title} · 共 {items.Count} 首";
+                StartedPlaying(hits[0]);
                 return $"本地命中 {hits.Count} 首,从「{hits[0].Title}」起播整列连播";
             },
             playExactQueue: async (files, startFile) =>
@@ -293,7 +307,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
                 var tracks = files.Select(session.Music.FindTrack).OfType<MusicTrack>().ToList();
                 var index = Math.Max(0, tracks.FindIndex(t => t.FilePath == startFile));
                 await NowPlaying!.PlayQueueAsync(MusicQueueItems.FromTracks(musicRoot, tracks), index);
-                StatusLine = $"AI 播放:{tracks[index].Title}";
+                StartedPlaying(tracks[index]);
             },
             searchAndPlayOnline: query => MusicModule is { } module
                 ? module.Search.PlayKeywordAsync(query)
@@ -308,6 +322,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
             Client = _aiClient,
             Presenters = [new MusicAiToolPresenter()],
             ResultPresenters = [new MusicAiResultPresenter()],
+            ResultActionResolved = ResultActionFeedback,
             WelcomeText = () => Tr.R(MusicLang.Ai.Welcome),
         });
         OnPropertyChanged(nameof(MusicModule));
@@ -324,6 +339,19 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
 
     /// <summary>播放页「问问 AI」转发器(M96):宿主(ProductShellView)挂接,模块重建随 NowPlaying 更新。</summary>
     public Action<string>? AskAiRequested { get; set; }
+
+    /// <summary>起播反馈(原型 play():toast「正在播放:歌名」,并写状态行)。</summary>
+    private void StartedPlaying(MusicTrack track) =>
+        ShowToast(Tr.F(MusicLang.Status.PlayingFormat, track.Title, track.Artist));
+
+    /// <summary>结果卡上的动作被拍板(原型 requestPlay:批准即播,播放自己会弹「正在播放」;拒绝弹「已拒绝播放请求」)。</summary>
+    private void ResultActionFeedback(AiResultAction action, bool approved)
+    {
+        if (!approved)
+        {
+            ShowToast(Tr.R(MusicLang.Ai.PlayRejected));
+        }
+    }
 
     /// <summary>侧栏「本地曲库」:进音乐模块并复位默认歌曲 Tab(否则在其他页面点它无反应)。</summary>
     protected override Task OnNavigateModuleAsync(string module)

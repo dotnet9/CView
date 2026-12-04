@@ -92,6 +92,20 @@
                           CloseCommand="{Binding $parent.DataContext.CloseAiDockCommand}" />
     </Border>
 
+    <!-- toast(原型 .toast:整窗底部水平居中、距底 88 = 播放条之上;内边距 10px 16px、10 圆角、12px 700;0.2 秒淡入淡出;
+         跨侧栏与主列整窗居中;不挡鼠标;层级在浮窗之上) -->
+    <Border Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0" Grid.RowSpan="3" Classes="toast"
+            DataContext="{Binding Toast}" Opacity="{Binding Opacity}"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,88"
+            IsHitTestVisible="False" ZIndex="120">
+      <TextBlock Classes="toasttext" Text="{Binding Text}" />
+      <Border.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+        </Transitions>
+      </Border.Transitions>
+    </Border>
+
   </Grid>
 
   <UserControl.Styles>
@@ -104,6 +118,17 @@
       <Setter Property="Opacity" Value="1" />
       <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
       <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <!-- toast(原型 .toast:深色粉底深字、浅色反过来,色值在调色板 CViewToastFill / CViewToastText) -->
+    <Style Selector="Border.toast">
+      <Setter Property="Background" Value="{DynamicResource CViewToastFill}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="16,10" />
+    </Style>
+    <Style Selector="TextBlock.toasttext">
+      <Setter Property="Foreground" Value="{DynamicResource CViewToastText}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Bold" />
     </Style>
   </UserControl.Styles>
 </UserControl>

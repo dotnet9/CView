@@ -28,8 +28,9 @@ public sealed class MusicTestApp : IDisposable
             WavFile.Write(Path.Combine(MusicFolder, $"歌{i}.wav"));
         }
 
+        Bus = new EventBus();
         App = new MusicAppViewModel(MusicTestProducts.CMusic, new LibrarySessionFactory(Path.Combine(Root, "data")),
-            () => null!, new SettingsStore(Path.Combine(Root, "settings.json")), new EventBus(), aiClient);
+            () => null!, new SettingsStore(Path.Combine(Root, "settings.json")), Bus, aiClient);
         Window = new Window
         {
             Title = "CMusic app UI tests",
@@ -44,6 +45,9 @@ public sealed class MusicTestApp : IDisposable
     }
 
     public MusicAppViewModel App { get; }
+
+    /// <summary>外壳用的进程内事件总线:用例可以直接往总线上发模块事件(状态行 / toast 反馈)。</summary>
+    public EventBus Bus { get; }
 
     public Window Window { get; }
 

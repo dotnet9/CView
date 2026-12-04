@@ -10,26 +10,33 @@ namespace CView.Shell.ViewModels.Ai.Cards;
 /// </summary>
 public sealed class AiPendingApproval
 {
-    private AiPendingApproval(IReadOnlyList<(AiToolCall Call, AiToolRisk Risk)> pending,
-        AiChatItemViewModel card, bool fromResultCard)
+    private AiPendingApproval(IReadOnlyList<AiToolCall> calls, AiChatItemViewModel card, AiResultAction? source)
     {
-        Calls = pending.Select(p => p.Call).ToList();
+        Calls = calls;
         Card = card;
-        FromResultCard = fromResultCard;
+        Source = source;
     }
-
-    /// <summary>为一批写操作挂起审批:建卡并记下这批调用。<paramref name="note" /> 只对单条调用生效(模块讲好的说明句)。</summary>
-    public static AiPendingApproval For(IReadOnlyList<(AiToolCall Call, AiToolRisk Risk)> pending,
-        string approvalMode, AiToolPresenters presenters, bool fromResultCard = false, string? note = null) =>
-        new(pending, AiApprovalCard.Create(pending, approvalMode, presenters, note), fromResultCard);
 
     /// <summary>批准后要执行的调用(按模型给出的顺序)。</summary>
     public IReadOnlyList<AiToolCall> Calls { get; }
 
     public AiChatItemViewModel Card { get; }
 
-    /// <summary>是用户从结果卡的动作键上点出来的(不是模型的回合):执行完不回喂模型、也不续跑对话循环。</summary>
-    public bool FromResultCard { get; }
+    /// <summary>用户从结果卡的动作键上点出来的那次请求(模型回合里发起的没有)。</summary>
+    public AiResultAction? Source { get; }
+
+    /// <summary>是不是用户点出来的(不是模型的回合):执行完不回喂模型、也不续跑对话循环。</summary>
+    public bool FromResultCard => Source is not null;
+
+    /// <summary>模型要做的写操作:建卡并记下这批调用。</summary>
+    public static AiPendingApproval For(IReadOnlyList<(AiToolCall Call, AiToolRisk Risk)> pending,
+        string approvalMode, AiToolPresenters presenters) =>
+        new(pending.Select(p => p.Call).ToList(), AiApprovalCard.Create(pending, approvalMode, presenters), null);
+
+    /// <summary>结果卡上的动作键:一条调用,审批卡上用模块讲好的说明句(「播放《…」」)。</summary>
+    public static AiPendingApproval ForResultAction(AiToolCall call, AiResultAction action, AiToolRisk risk,
+        string approvalMode, AiToolPresenters presenters) =>
+        new([call], AiApprovalCard.Create([(call, risk)], approvalMode, presenters, action.Note), action);
 
     /// <summary>定案(批准或拒绝):卡上记下结果,动作键收起。</summary>
     public void Resolve(string state) => Card.Resolve(state);

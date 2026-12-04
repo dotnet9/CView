@@ -42,6 +42,10 @@ ViewModels/      展示层:页面 VM(各自实现 IMusicPage 策略)+ 行/卡片
 「AI 助理」卡(AiCard)的三颗循环键点一下即生效、即落盘(状态在外壳 VM 上),它的「接口配置」是 AiConfigForm(打开抄草稿,保存才写回外壳并落盘,取消即丢)
 ```
 
+toast 宿主(`ViewModels/Toast/`:`MusicToastViewModel` 只管「亮一句、到点收起、新来的顶掉旧的」,什么时候收由外面给的时钟决定,产品给 `MusicToastClock`、单测给假件):
+原型 `toast()` 同时写侧栏状态行,所以外壳订阅总线上的 `MusicStatusEvent`(每条都写状态行)与 `MusicToastEvent`(要提醒的才弹,`notify`);页面只管发事件,不知道有没有人在弹。
+AI 的播放反馈也从这里走:起播弹「正在播放:…」,结果卡上的播放请求被拒绝弹「已拒绝播放请求」(共享层经 `AiAssistantOptions.ResultActionResolved` 把「拍了板」告诉产品)。
+
 共享层的设置分区(`CView.Shell/Views/Settings/`):外观 / AI 助理 / 本地语言模型 / MCP 各自成视图,`SettingsCoreView` 只是按序摆开四块的组合体;
 产品设置页需要自带卡片版式时,单独嵌某几块并关掉分区外壳(附加属性 `SettingsChrome.ShowChrome="False"`),不要复制分区内容。
 

@@ -1,4 +1,5 @@
 using CView.Content.Ai;
+using CView.Shell.ViewModels.Ai.Cards;
 using CView.Shell.ViewModels.Ai.Presenting;
 
 namespace CView.Shell.ViewModels.Ai;
@@ -16,6 +17,9 @@ public sealed record AiAssistantOptions
 
     /// <summary>各模块的结果讲解员(只读工具的返回讲成结果卡,画在回复气泡里);没有就永远不出卡。</summary>
     public IReadOnlyList<IAiResultPresenter> ResultPresenters { get; init; } = [];
+
+    /// <summary>结果卡上的动作被拍板了:(动作, 是否批准)。产品据此给反馈(原型:拒绝播放弹「已拒绝播放请求」)。</summary>
+    public Action<AiResultAction, bool>? ResultActionResolved { get; init; }
 
     /// <summary>开场白(没有往来时对话流里的第一条);缺省是通用欢迎语。每次显示现取,切语言即换。</summary>
     public Func<string>? WelcomeText { get; init; }
