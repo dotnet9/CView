@@ -21,11 +21,12 @@
             <DataTemplate x:DataType="infra:ResourceSource">
               <arc:Button Variant="Ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                           Click="OnSourceClicked" Margin="0,2">
-                <arc:Button.ContextMenu>
-                  <ContextMenu>
-                    <MenuItem Header="{codewf:I18n Localization.CView_Video.Resource.DeleteSiteMenu}" Click="OnDeleteSourceMenuItemClicked" />
-                  </ContextMenu>
-                </arc:Button.ContextMenu>
+                <!-- 站点右键菜单:挂 Arc 菜单(应用只挂 Arc 主题,原生 ContextMenu 没有控件模板、画不出来) -->
+                <arc:ContextMenu.Menu>
+                  <arc:MenuSurface ItemClicked="OnDeleteSourceMenuItemClicked">
+                    <arc:MenuEntry Header="{codewf:I18n Localization.CView_Video.Resource.DeleteSiteMenu}" />
+                  </arc:MenuSurface>
+                </arc:ContextMenu.Menu>
                 <arc:Button.Variant>
                   <MultiBinding Converter="{x:Static views:SelectedVariantConverter.Instance}" x:CompileBindings="False">
                     <Binding Path="." />

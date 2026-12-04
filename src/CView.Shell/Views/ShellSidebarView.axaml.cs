@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using CView.Shell.ViewModels;
+using MenuEntry = TKCode.Arc.MenuEntry;
 using TKCode.Arc.Icons.Lucide;
 using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
@@ -42,8 +43,8 @@ public partial class ShellSidebarView : UserControl
         await ShellNavigation.ChooseLibraryAsync(Vm, this);
     }
 
-    /// <summary>在线源项右键:确认后删除该源(含已拉取站点;侧栏即时重建)。</summary>
-    private async void OnSidebarContextRequested(object? sender, ContextRequestedEventArgs e)
+    /// <summary>在线源项右键:在指针处弹「删除源」菜单,确认后删除该源(含已拉取站点;侧栏即时重建)。</summary>
+    private void OnSidebarContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (!e.TryGetPosition(this, out var pt))
         {
@@ -58,26 +59,23 @@ public partial class ShellSidebarView : UserControl
                 && Vm is CView.Shell.ViewModels.ShellViewModel shellVm)
             {
                 e.Handled = true;
-                var menu = new Avalonia.Controls.ContextMenu();
-                menu.Items.Add(new Avalonia.Controls.MenuItem
+                ArcMenu.Show(btn, e.TryGetPosition(btn, out var at) ? at : null, new MenuEntry
                 {
                     Header = Lang.Sidebar.RemoveSource,
-                    Command = new RelayCommandWrapper(async () =>
-                    {
-                        var id = long.Parse(tag["action:source:".Length..]);
-                        var name = shellVm.NavItems.FirstOrDefault(n => n.Module == tag)?.Label ?? tag;
-                        if (await CView.Shell.Views.ConfirmWindow.ShowAsync(
-                                Lang.Sidebar.RemoveSource,
-                                Tr.F(Lang.Sidebar.RemoveConfirmFormat, name),
-                                this))
-                        {
-                            shellVm.RunSidebarAction($"removesource:{id}");
-                        }
-                    }),
+                    Command = new RelayCommandWrapper(() => _ = RemoveSourceAsync(shellVm, tag)),
                 });
-                menu.Open(btn);
                 return;
             }
+        }
+    }
+
+    private async Task RemoveSourceAsync(CView.Shell.ViewModels.ShellViewModel shellVm, string tag)
+    {
+        var id = long.Parse(tag["action:source:".Length..]);
+        var name = shellVm.NavItems.FirstOrDefault(n => n.Module == tag)?.Label ?? tag;
+        if (await ConfirmWindow.ShowAsync(Lang.Sidebar.RemoveSource, Tr.F(Lang.Sidebar.RemoveConfirmFormat, name), this))
+        {
+            shellVm.RunSidebarAction($"removesource:{id}");
         }
     }
 

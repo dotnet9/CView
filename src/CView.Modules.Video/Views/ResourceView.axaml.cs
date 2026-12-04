@@ -5,6 +5,7 @@ using CView.Modules.Video.ViewModels;
 using CView.Shell.ViewModels;
 using CView.Shell.Views;
 using CView.Content.Resources;
+using MenuEntryClickedEventArgs = TKCode.Arc.MenuEntryClickedEventArgs;
 
 using Lang = CView.Modules.Video.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
@@ -48,13 +49,10 @@ public partial class ResourceView : UserControl
         }
     }
 
-    /// <summary>站点右键菜单:先选中再删除(与底部删除按钮同一路径)。</summary>
-    private void OnDeleteSourceMenuItemClicked(object? sender, RoutedEventArgs e)
+    /// <summary>站点右键菜单:先选中再删除(与底部删除按钮同一路径)。菜单面挂在站点行上,菜单行的 DataContext 就是那一行的站点。</summary>
+    private void OnDeleteSourceMenuItemClicked(object? sender, MenuEntryClickedEventArgs e)
     {
-        if (Vm is not null && sender is Avalonia.Controls.MenuItem
-            {
-                Parent: ContextMenu { PlacementTarget: TKCode.Arc.Button { DataContext: CView.Infrastructure.Resources.ResourceSource source } },
-            })
+        if (Vm is not null && e.Entry.DataContext is CView.Infrastructure.Resources.ResourceSource source)
         {
             Vm.SelectedSource = source;
             Vm.DeleteSourceCommand.Execute(null);
