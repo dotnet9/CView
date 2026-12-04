@@ -28,7 +28,7 @@ body{min-height:100vh;display:grid;place-items:center;padding:24px;background:ra
 .window-frame{position:relative;width:min(1500px,calc(100vw - 48px));height:min(940px,calc(100vh - 48px));min-height:620px;border:1px solid var(--frame-line);border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:0 28px 100px #000b,0 0 0 1px #ffffff08;display:flex;flex-direction:column}
 .window-titlebar{height:48px;flex:0 0 48px;display:flex;align-items:center;padding-left:15px;background:var(--titlebar);border-bottom:1px solid var(--titlebar-line);user-select:none}
 .window-brand{display:flex;align-items:center;gap:9px;min-width:205px;font-size:12px}.window-appicon{width:22px;height:22px;border-radius:6px;background:var(--accent);color:var(--accent-contrast);display:grid;place-items:center;font-size:15px}.window-brand strong{font-size:12px}.window-separator{color:#555d68}.window-caption{color:#a0a7b2;font-size:11px}
-.window-menu{display:flex;align-items:center;gap:22px;color:#aab1bc;font-size:11px}.window-menu span{cursor:default}.window-menu span:hover{color:white}
+
 .window-controls{display:flex;height:100%;margin-left:auto}.window-controls button{width:46px;height:100%;background:transparent;color:var(--nav);font-size:15px}.window-controls button:hover{background:var(--hover)}.window-controls button.close:hover{background:#c74343;color:white}
 .app{height:calc(100% - 48px);min-height:0;flex:1;overflow:hidden}
 .sidebar{min-height:0;overflow-y:auto}
@@ -36,7 +36,7 @@ main{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .player{position:absolute;left:208px;right:0;bottom:0}\n@media(max-width:1050px){.player{left:190px}}
 .ai-panel{position:absolute;right:22px;bottom:92px}
 .toast{bottom:88px}
-@media(max-width:700px){body{padding:0}.window-frame{width:100vw;height:100vh;min-height:0;border:0;border-radius:0}.window-titlebar{height:42px;flex-basis:42px;padding-left:10px}.window-brand{min-width:0}.window-menu{display:none}.window-controls button{width:38px}.app{height:calc(100% - 42px)}}
+@media(max-width:700px){body{padding:0}.window-frame{width:100vw;height:100vh;min-height:0;border:0;border-radius:0}.window-titlebar{height:42px;flex-basis:42px;padding-left:10px}.window-brand{min-width:0}.window-controls button{width:38px}.app{height:calc(100% - 42px)}}
 
 /* Collection pages and desktop-first playback workspace */
 .page-intro{color:var(--muted);margin:0 0 26px}.collection-toolbar{display:flex;align-items:center;justify-content:space-between;margin:22px 0 14px;color:var(--nav);font-size:11px}.collection-tracks{margin-top:10px}
