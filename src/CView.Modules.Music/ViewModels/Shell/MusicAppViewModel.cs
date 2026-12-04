@@ -66,7 +66,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         };
 
         // 设置页:外壳级的卡(外观 / 关于)现在就能用;随库的卡开库时再挂上。
-        SettingsPage = new MusicSettingsViewModel(this);
+        SettingsPage = new MusicSettingsViewModel(this, eventBus);
     }
 
     /// <summary>内容顶栏面包屑(当前视图名:音乐馆 / 正在播放 / 设置 …)。</summary>

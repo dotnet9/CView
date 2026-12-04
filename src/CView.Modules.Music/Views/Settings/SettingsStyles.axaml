@@ -114,8 +114,8 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
-  <!-- 「添加…」展开的表单:弱底 + 细线 + 10 圆角,贴在那一行下面 -->
-  <Style Selector="Border.sourceform">
+  <!-- 设置行下方展开的表单(添加音源 / 接口配置):弱底 + 细线 + 10 圆角,贴在那一行下面 -->
+  <Style Selector="Border.formbox">
     <Setter Property="Background" Value="{DynamicResource CViewChipFill2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
     <Setter Property="BorderThickness" Value="1" />

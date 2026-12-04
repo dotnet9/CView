@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using CView.Infrastructure.Intelligence.Presets;
 using CView.Shell.ViewModels;
 using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
@@ -17,22 +18,17 @@ public partial class AiSection : UserControl
         InitializeComponent();
     }
 
-    /// <summary>AI 预设一键填地址与模型名;Key 需要自己填(Ollama 免 Key)。</summary>
+    /// <summary>AI 预设一键填地址与模型名(地址与模型名取自预设目录);Key 需要自己填(Ollama 免 Key)。</summary>
     private void OnAiPresetClicked(object? sender, RoutedEventArgs e)
     {
-        if (Vm is null || sender is not Avalonia.Controls.Button button || button.Tag is not string preset)
+        if (Vm is null || sender is not Avalonia.Controls.Button button || button.Tag is not string presetKey
+            || AiServicePresets.Find(presetKey) is not { } preset)
         {
             return;
         }
 
-        (Vm.AiBaseUrl, Vm.AiModel) = preset switch
-        {
-            "deepseek" => ("https://api.deepseek.com", "deepseek-chat"),
-            "kimi" => ("https://api.moonshot.cn/v1", "moonshot-v1-8k"),
-            "glm" => ("https://open.bigmodel.cn/api/paas/v4", "glm-4-flash"),
-            _ => ("http://localhost:11434/v1", string.Empty),
-        };
-        Vm.StatusLine = preset == "ollama"
+        (Vm.AiBaseUrl, Vm.AiModel) = (preset.BaseUrl, preset.Model);
+        Vm.StatusLine = preset == AiServicePresets.Ollama
             ? Tr.R(Lang.Settings.PresetOllamaHint)
             : Tr.R(Lang.Settings.PresetHint);
     }

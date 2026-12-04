@@ -211,7 +211,7 @@ public sealed class SettingsPageUiTests : MusicUiTests
         Assert.Equal(
         [
             Tr.R(Lang.Settings.AppearanceSection),
-            Tr.R(ShellLang.Settings.AiSection),
+            Tr.R(Lang.Settings.AiSection),
             Tr.R(Lang.Settings.AboutSection),
             Tr.R(ShellLang.Settings.LocalLlmTitle),
             Tr.R(ShellLang.Settings.McpTitle),

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Windows.Input;
+using CodeWF.Toolkit.EventBus;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Settings.Cards;
 using CView.Modules.Music.ViewModels.Shell;
@@ -12,17 +13,20 @@ namespace CView.Modules.Music.ViewModels.Settings;
 /// <summary>
 /// 设置页(原型 #settingsView):只做编排——页面由一张张设置卡组成,各卡自己管一摊;
 /// 这里决定有哪些卡、「← 返回」回哪、进页时让各卡重读状态。
-/// 外壳级的卡(外观 / 关于)随外壳建一次;随库的卡(音乐库 / 在线音源 / 播放)开库时挂上,换库整批换新。
+/// 外壳级的卡(外观 / AI 助理 / 关于)随外壳建一次;随库的卡(音乐库 / 在线音源 / 播放)开库时挂上,换库整批换新。
 /// </summary>
 public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly MusicAppViewModel _shell;
     private readonly SettingsReturn _return = new();
 
-    public MusicSettingsViewModel(MusicAppViewModel shell)
+    /// <param name="shell">产品外壳。</param>
+    /// <param name="eventBus">进程内事件总线(各卡的动作反馈走 toast)。</param>
+    public MusicSettingsViewModel(MusicAppViewModel shell, IEventBus eventBus)
     {
         _shell = shell;
         Appearance = new AppearanceCard(shell.Appearance, () => shell.LanguagePreference, ApplyLanguage);
+        Ai = new AiCard(shell, eventBus);
         About = new AboutCard(shell.Product, AppVersion.Of(Assembly.GetEntryAssembly() ?? typeof(MusicSettingsViewModel).Assembly));
         BackCommand = new RelayCommand(() => _ = BackAsync());
         shell.PropertyChanged += OnShellChanged;
@@ -34,6 +38,9 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>「外观」卡。</summary>
     public AppearanceCard Appearance { get; }
+
+    /// <summary>「AI 助理」卡。</summary>
+    public AiCard Ai { get; }
 
     /// <summary>「关于」卡。</summary>
     public AboutCard About { get; }
@@ -70,6 +77,7 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
     public void Refresh()
     {
         Appearance.Refresh();
+        Ai.Refresh();
         Library?.Refresh();
         Sources?.Refresh();
         Playback?.Refresh();
@@ -109,6 +117,7 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
         _shell.PropertyChanged -= OnShellChanged;
         _shell.LanguageChanged -= OnLanguageChanged;
         Appearance.Dispose();
+        Ai.Dispose();
         DisposeLibraryCards();
     }
 

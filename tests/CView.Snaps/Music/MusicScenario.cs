@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
+using CView.Infrastructure.Intelligence.Presets;
 using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Rows;
@@ -311,6 +312,18 @@ public static class MusicScenario
         }
 
         Check(sourcesCard.Rows.Count == sourcesBefore, "设置页删除音源回落");
+
+        // 设置页「AI 助理」卡(原型三颗单键循环键):点一下「服务预设」→ 切到 DeepSeek 即生效并落盘。
+        var ai = app.SettingsPage.Ai;
+        await HeadlessClick.ClickAsync(window,
+            settingsButtons().First(b => ReferenceEquals(b.Command, ai.ServicePreset.CycleCommand)), attempts: 1);
+        if (ai.ServicePreset.Value != AiServicePresets.DeepSeek.Key)
+        {
+            ai.ServicePreset.CycleCommand.Execute(null); // 合成点击被吞:命令路径兜底(与点键同一语义)
+        }
+
+        Check(ai.ServicePreset.Value == AiServicePresets.DeepSeek.Key && app.AiBaseUrl == AiServicePresets.DeepSeek.BaseUrl,
+            $"设置页服务预设键(preset={ai.ServicePreset.Label})");
         await ctx.SnapAsync("cmusic-settings-music-1360x860");
         await app.NavigateToAsync("music");
         await SnapTasks.SettleAsync();

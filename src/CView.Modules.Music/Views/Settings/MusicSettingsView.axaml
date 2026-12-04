@@ -56,11 +56,10 @@
           <cards:PlaybackCardView DataContext="{Binding Playback}" />
         </Border>
 
-        <!-- AI 助理 / 本地语言模型 / MCP:先嵌共享层分区(关掉分区自己的外壳,用这里的卡片版式) -->
-        <controls:SettingsCard Title="{codewf:I18n Localization.CView_Shell.Settings.AiSection}">
-          <shellviews:AiSection shellviews:SettingsChrome.ShowChrome="False" DataContext="{Binding Shell}" />
-        </controls:SettingsCard>
+        <cards:AiCardView DataContext="{Binding Ai}" />
         <cards:AboutCardView DataContext="{Binding About}" />
+
+        <!-- 本地语言模型 / MCP:原型没有的附加卡,嵌共享层分区(关掉分区自己的外壳,用这里的卡片版式);由下方「保存设置」落盘 -->
         <controls:SettingsCard Title="{codewf:I18n Localization.CView_Shell.Settings.LocalLlmTitle}">
           <shellviews:LocalLlmSection shellviews:SettingsChrome.ShowChrome="False" DataContext="{Binding Shell}" />
         </controls:SettingsCard>
@@ -69,7 +68,7 @@
         </controls:SettingsCard>
       </controls:SettingsGrid>
 
-      <!-- 保存 AI 助理 / 本地语言模型 / MCP 的设置(共享层那条保存;AI 卡下一轮换成原型版式) -->
+      <!-- 保存本地语言模型 / MCP 的设置(共享层那条保存) -->
       <arc:Button Classes="secondarybtn" Margin="0,16,0,0" HorizontalAlignment="Left" Click="OnSaveClicked"
                   Content="{codewf:I18n Localization.CView_Shell.Settings.Save}" />
     </StackPanel>

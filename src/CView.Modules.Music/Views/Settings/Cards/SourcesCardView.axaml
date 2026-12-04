@@ -56,7 +56,7 @@
         </controls:SettingRow.Action>
 
         <!-- 展开的表单:输入区绑表单(SourceAddForm);「添加 / 取消」绑卡——提交成了要由卡收起表单 -->
-        <Border Classes="sourceform" IsVisible="{Binding IsAdding}">
+        <Border Classes="formbox" IsVisible="{Binding IsAdding}">
           <StackPanel Spacing="8">
             <StackPanel DataContext="{Binding Form}" Spacing="8">
               <Grid ColumnDefinitions="*,2*" ColumnSpacing="6">
