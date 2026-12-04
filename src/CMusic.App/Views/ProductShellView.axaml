@@ -7,6 +7,7 @@
                xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
                xmlns:views="using:CMusic.App.Views"
                xmlns:module="using:CView.Modules.Music.Views"
+               xmlns:mctrl="using:CView.Modules.Music.Views.Controls"
                xmlns:player="using:CView.Modules.Music.Views.Player"
                xmlns:settings="using:CView.Modules.Music.Views.Settings"
                xmlns:tabvm="using:CView.Modules.Music.ViewModels.Shell.TabBar"
@@ -49,9 +50,12 @@
                 <player:NowPlayingView DataContext="{Binding NowPlaying}" />
               </Panel>
 
-              <Panel IsVisible="{Binding ShowMusicPage}">
-                <module:MusicView DataContext="{Binding MusicModule}" />
-              </Panel>
+          <Panel IsVisible="{Binding ShowMusicPage}">
+            <!-- 档位级联挂在页面区上(可继承附加属性):曲目行、各页栅格的窄屏反应都从可视树上读 -->
+            <module:MusicView mctrl:MusicTiers.IsNarrow="{Binding $parent[UserControl].DataContext.Layout.IsNarrow}"
+                              mctrl:MusicTiers.IsMedium="{Binding $parent[UserControl].DataContext.Layout.IsMedium}"
+                              DataContext="{Binding MusicModule}" />
+          </Panel>
 
               <Panel IsVisible="{Binding ShowAi}">
                 <shell:AiView DataContext="{Binding AiModule}" />

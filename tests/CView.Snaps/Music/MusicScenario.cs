@@ -37,21 +37,23 @@ public static class MusicScenario
             report.AppendLine(ok ? $"## music-ui: {name} ✓" : $"## music-ui: {name} ✗");
         }
 
-        // —— 壳层(原型标题栏 / 侧栏):月亮钮切外观再切回 → 齿轮进设置 → 侧栏 AI 助理入口开浮窗 ——
+        // —— 壳层(原型标题栏):标题栏只有一颗设置键(外观在设置页切)→ 齿轮进设置 → 侧栏 AI 助理入口开浮窗 ——
         var titleTools = () => window.GetVisualDescendants().OfType<Button>()
             .Where(b => b.Classes.Contains("titletool") && b.IsEffectivelyVisible).ToList();
-        var themeButton = titleTools().FirstOrDefault();
-        Check(themeButton is not null, "标题栏月亮钮已渲染");
-        var wasDark = app.Appearance.IsDark;
-        await HeadlessClick.ClickAsync(window, themeButton, attempts: 1);
-        Check(app.Appearance.IsDark != wasDark, $"点月亮钮 → 外观切换(dark={app.Appearance.IsDark})");
-        await HeadlessClick.ClickAsync(window, titleTools().FirstOrDefault(), attempts: 1);
-        Check(app.Appearance.IsDark == wasDark, $"再点月亮钮 → 外观切回(dark={app.Appearance.IsDark})");
-
-        var settingsButton = titleTools().ElementAtOrDefault(1);
-        Check(settingsButton is not null, "标题栏齿轮钮已渲染");
+        Check(titleTools().Count == 1, "标题栏只有一颗设置键");
+        var settingsButton = titleTools().FirstOrDefault();
         await HeadlessClick.ClickAsync(window, settingsButton, attempts: 1);
         Check(app.ShowSettings, "点齿轮 → 设置页");
+
+        // 设置页「外观」卡:主题单键循环,点一下深浅互换(外观已收进设置页,标题栏不再有月亮钮)
+        var wasDark = app.Appearance.IsDark;
+        var themeKey = window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+            .FirstOrDefault(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, app.SettingsPage.Appearance.Theme.CycleCommand));
+        Check(themeKey is not null, "设置页「外观」卡主题键已渲染");
+        await HeadlessClick.ClickAsync(window, themeKey, attempts: 1);
+        Check(app.Appearance.IsDark != wasDark, $"点主题键 → 外观切换(dark={app.Appearance.IsDark})");
+        await HeadlessClick.ClickAsync(window, themeKey, attempts: 1); // 主题键再点一下切回,顺手验单键循环
+        Check(app.Appearance.IsDark == wasDark, $"再点主题键 → 外观切回(dark={app.Appearance.IsDark})");
 
         // 设置页(原型 #settingsView):Esc = 返回(原型 keydown);「← 返回」键回进设置前所在的页面。
         window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None,
@@ -61,7 +63,7 @@ public static class MusicScenario
         await SnapTasks.SettleAsync();
         Check(!app.ShowSettings && app.CurrentModule == "music", "设置页按 Esc → 回音乐页");
 
-        await HeadlessClick.ClickAsync(window, titleTools().ElementAtOrDefault(1), attempts: 1);
+        await HeadlessClick.ClickAsync(window, titleTools().FirstOrDefault(), attempts: 1);
         Check(app.ShowSettings, "再点齿轮 → 设置页");
         var backButton = window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
             .FirstOrDefault(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, app.SettingsPage.BackCommand));

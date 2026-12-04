@@ -18,9 +18,29 @@ namespace CView.Modules.Music.Views.Controls;
 /// </summary>
 public partial class MusicTrackRow : UserControl
 {
+    /// <summary>窄档的列定义(原型 .track 的窄屏规则:22px 34px 1fr 40px 26px 26px,时长收起——时长列宽归 0 让后面的键顶上来)。</summary>
+    private const string NarrowColumns = "22,34,*,40,0,26,26";
+
+    private const string WideColumns = "32,34,*,.65*,44,26,26";
+
+    static MusicTrackRow()
+    {
+        // 档位是挂在页面区上的可继承附加属性:任何一行上的窄档变化都当场落(列表滚动新实化的行在构造里先取一次现值)。
+        MusicTiers.IsNarrowProperty.Changed.AddClassHandler<MusicTrackRow>((row, _) => row.ApplyTier());
+    }
+
     public MusicTrackRow()
     {
         InitializeComponent();
+        ApplyTier();
+    }
+
+    /// <summary>窄档与宽档的两套列定义,时长格随之收起。</summary>
+    private void ApplyTier()
+    {
+        var narrow = GetValue(MusicTiers.IsNarrowProperty);
+        TrackGrid.ColumnDefinitions = new ColumnDefinitions(narrow ? NarrowColumns : WideColumns);
+        DurationText.IsVisible = !narrow;
     }
 
     /// <summary>这一行的菜单面(没开时不在可视树里;界面自动化靠它找到菜单行)。</summary>
