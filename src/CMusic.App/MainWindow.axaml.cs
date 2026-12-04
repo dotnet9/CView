@@ -7,7 +7,7 @@ using TKCode.Arc;
 namespace CMusic.App;
 
 /// <summary>
-/// CMusic 主窗口:壳层宿主。标题栏(ArcWindow 自绘)= 品牌 + 月亮(深浅外观)+ 齿轮(设置)+ 窗口键,
+/// CMusic 主窗口:壳层宿主。标题栏(ArcWindow 自绘)= 品牌 + 设置入口 + 窗口键,
 /// 见 MainWindow.axaml;这里只管窗口几何记忆与全局键盘。
 /// </summary>
 public partial class MainWindow : ArcWindow
