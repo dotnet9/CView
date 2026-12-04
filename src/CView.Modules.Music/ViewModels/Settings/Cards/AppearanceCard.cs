@@ -6,8 +6,8 @@ using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Music.ViewModels.Settings.Cards;
 
 /// <summary>
-/// 设置页「外观」卡:主题与语言两颗单键循环键。主题与标题栏月亮钮同一个偏好(<see cref="AppearancePreference" />),
-/// 别处切过了键面跟着变;语言切换交给外壳(即时生效并落盘)。
+/// 设置页「外观」卡:主题与语言两颗单键循环键。主题状态由 <see cref="AppearancePreference" /> 统一持有;
+/// 语言切换交给外壳(即时生效并落盘)。
 /// </summary>
 public sealed class AppearanceCard : IDisposable
 {
