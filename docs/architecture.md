@@ -14,10 +14,10 @@
 解析层     CView.Content                               (M3U/CMS/网页目录/字幕等外部格式解析)
 媒体内核   CView.Playback                              (libvlc/ffmpeg 封装,唯一允许碰内核的层)
 领域层     CView.Core                                  (成像/匹配/媒体记录,纯计算零依赖)
-测试       CView.Checks / CView.Snaps                  (集成点,允许引用一切)
+测试       CView.Architecture.Tests / CView.Checks / CView.Snaps   (集成点,允许引用一切;Architecture.Tests 是标准 xunit,只读仓库文件)
 ```
 
-依赖只准向下,**矩阵以 `tests/CView.Checks/Program.cs → RunArchitectureChecks` 为唯一事实源**:
+依赖只准向下,**矩阵以 `tests/CView.Architecture.Tests/Dependencies/DependencyMatrixTests.cs` 为唯一事实源**(标准 xunit 用例,`dotnet test` 的一部分,越界即红):
 
 - Core:无项目引用;禁 Avalonia / TKCode.Arc / LibVLCSharp 任何包
 - Playback:→ Core;允许 LibVLCSharp(媒体内核边界)
@@ -63,7 +63,9 @@ AI 服务预设目录在共享层 `CView.Infrastructure/Intelligence/Presets/`(`
 - 依赖只朝一个方向:ViewModels → Application → Domain;Infrastructure 实现领域的端口。库曲目 → 队列条目这类映射属于展示层(`MusicQueueItems`),领域值对象不返回展示层类型
 - 页面之间、页面与宿主之间只经进程内事件总线(CodeWF.Toolkit.EventBus)协作;订阅一律经 `EventBusSubscriptions` 登记、Dispose 解除
 - 对象图由组合根 `MusicModuleServices` 建(Microsoft.Extensions.DependencyInjection,`ValidateOnBuild`),宿主注入 `IEventBus`,换库整棵销毁
-- 以上三条规矩由 `CView.Checks → RunArchitectureChecks` 机器守门,越界即红:分层方向(Domain / Application 不得引用模块的 Infrastructure 与 ViewModels,Infrastructure 不得引用 ViewModels)、一类型一文件、命名空间跟目录走
+- 以上三条规矩由 `CView.Modules.Music.Tests/Architecture/MusicModuleArchitectureTests` 机器守门(标准 xunit,随 `dotnet test` 跑,随 CMusic.slnx 单跑也行),越界即红:分层方向(Domain / Application 不得引用模块的 Infrastructure 与 ViewModels,Infrastructure 不得引用 ViewModels)、一类型一文件、命名空间跟目录走
+
+仓库级的守门在 `tests/CView.Architecture.Tests`(同样只读仓库文件、不引用产品工程,所以不必先编完三个产品):工程依赖矩阵、算法/平台层不引 UI 包、共享层不出现产品名、模块互引零容忍、解决方案组织(全仓库解决方案不漏工程;`CViewer.slnx` / `CVideo.slnx` / `CMusic.slnx` 三个单产品解决方案各自正好是自家的引用闭包 + 相关测试,期望集从各 csproj 的 ProjectReference 现算)。
 
 测试工程(与源码同目录,一工程一 *.Tests):
 
@@ -106,10 +108,10 @@ CView.Modules.Music.UiTests     界面自动化:无头 Avalonia 渲染真实主�
 **步骤(按周计)**:
 1. 共享五层(Core/Playback/Content/Infrastructure/Shell)整体迁入 `cview-platform` 仓,发 NuGet(私有源即可)
 2. 各产品仓 = 自家 Module + 宿主 + `brand/<id>/`,`ProjectReference` 换 `PackageReference`(矩阵不变,只是引用形态变)
-3. `RunArchitectureChecks` 拷入平台仓守护共享层;各产品仓保留自己的 Checks 子集与 Snaps
+3. `tests/CView.Architecture.Tests` 拷入平台仓守护共享层;各产品仓保留自己的 Checks 子集与 Snaps
 4. 历史保留:`git filter-repo --subdirectory-filter` 按 src 子目录切,commit 历史不丢
 
-**为什么敢保证快**:`RunArchitectureChecks` 每次跑 Checks 都在验证矩阵——
+**为什么敢保证快**:`CView.Architecture.Tests` 每次跑 `dotnet test`(CI 也跑)都在验证矩阵——
 越界依赖进不了 main;产品名不泄漏进共享层,共享层天然产品无关;
 接缝点全部外置为数据(product.json/设置文件/工具面声明),没有藏在代码里的产品分支要理。
 层是干净的,拆就是按目录搬 + 改引用形态。

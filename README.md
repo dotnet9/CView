@@ -28,7 +28,7 @@
 | `CViewer.App / CVideo.App / CMusic.App` | 产品薄壳宿主(桌面 WinExe;Android/iOS 按开关多目标) |
 | `CView.Checks / CView.Snaps` | 逻辑断言自测 / 三产品无头界面快照 |
 
-> 工程边界契约(依赖矩阵/产品接缝/拆分手册)见 [docs/architecture.md](docs/architecture.md);`RunArchitectureChecks` 每次自测自动验证矩阵,越界引用直接红。
+> 工程边界契约(依赖矩阵/产品接缝/拆分手册)见 [docs/architecture.md](docs/architecture.md);`tests/CView.Architecture.Tests`(标准 xunit,`dotnet test` 的一部分)每次都验证矩阵、共享层纯净度与解决方案组织,越界引用直接红。
 
 ## 构建
 
@@ -36,6 +36,7 @@
 
 ```sh
 dotnet build                                    # 构建全部(桌面)
+dotnet test                                   # 标准单元测试(xunit.v3,每工程一个 *.Tests;可按工程 / 类 / 用例筛)
 dotnet run --project src/CViewer.App            # 启动相册
 dotnet run --project src/CVideo.App             # 启动影视
 dotnet run --project src/CMusic.App             # 启动音乐
@@ -53,7 +54,7 @@ dotnet build CMusic.slnx                        # 另两个:CVideo.slnx / CViewe
 dotnet test CMusic.slnx
 ```
 
-三个产品解决方案的工程清单由 `CView.Checks` 按各 csproj 的引用闭包守着:新增工程漏归、或把别家产品带进单产品解决方案,自检直接红。
+三个产品解决方案的工程清单由 `tests/CView.Architecture.Tests`(标准 xunit)按各 csproj 的引用闭包守着:新增工程漏归、或把别家产品带进单产品解决方案,用例直接红。
 
 ### 移动端
 

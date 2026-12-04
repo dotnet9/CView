@@ -25,6 +25,9 @@ jobs:
       - name: Restore and build
         run: dotnet build CView.slnx -c Release
 
+      - name: Architecture guards (xunit)
+        run: dotnet test tests/CView.Architecture.Tests -c Release --no-build
+
       - name: Logic checks
         run: dotnet run --project tests/CView.Checks -c Release
 
