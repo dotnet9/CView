@@ -20,32 +20,33 @@
       <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Library.Intro}" TextWrapping="Wrap" />
 
       <!-- 统计卡(.library-stats):曲数 / 专辑 / 歌手 / 占用 -->
-      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12" Margin="0,25,0,0" IsVisible="{Binding !Library.IsEmpty}">
+      <UniformGrid Columns="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ResponsiveColumns}, ConverterParameter='4,4,2|1050,700'}"
+                   ColumnSpacing="12" RowSpacing="12" Margin="0,25,0,0" IsVisible="{Binding !Library.IsEmpty}">
         <Border Classes="panelcard statcard">
           <StackPanel>
             <TextBlock Text="{Binding Library.Stats.TracksText}" FontSize="23" FontWeight="Bold" Foreground="{arc:ArcDesignTokenResource Foreground}" />
             <TextBlock Classes="statlabel" Text="{codewf:I18n Localization.CView_Music.Home.StatsTracks}" />
           </StackPanel>
         </Border>
-        <Border Grid.Column="1" Classes="panelcard statcard">
+        <Border Classes="panelcard statcard">
           <StackPanel>
             <TextBlock Text="{Binding Library.Stats.AlbumsText}" FontSize="23" FontWeight="Bold" Foreground="{arc:ArcDesignTokenResource Foreground}" />
             <TextBlock Classes="statlabel" Text="{codewf:I18n Localization.CView_Music.Home.StatsAlbums}" />
           </StackPanel>
         </Border>
-        <Border Grid.Column="2" Classes="panelcard statcard">
+        <Border Classes="panelcard statcard">
           <StackPanel>
             <TextBlock Text="{Binding Library.Stats.ArtistsText}" FontSize="23" FontWeight="Bold" Foreground="{arc:ArcDesignTokenResource Foreground}" />
             <TextBlock Classes="statlabel" Text="{codewf:I18n Localization.CView_Music.Home.StatsArtists}" />
           </StackPanel>
         </Border>
-        <Border Grid.Column="3" Classes="panelcard statcard">
+        <Border Classes="panelcard statcard">
           <StackPanel>
             <TextBlock Text="{Binding Library.Stats.SizeText}" FontSize="23" FontWeight="Bold" Foreground="{arc:ArcDesignTokenResource Foreground}" />
             <TextBlock Classes="statlabel" Text="{codewf:I18n Localization.CView_Music.Home.StatsSize}" />
           </StackPanel>
         </Border>
-      </Grid>
+      </UniformGrid>
 
       <!-- 空库 -->
       <StackPanel Classes="stateblock" IsVisible="{Binding Library.IsEmpty}">
