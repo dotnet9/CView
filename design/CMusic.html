@@ -532,6 +532,21 @@ $("#appearanceLang").onclick=()=>{const zh=$("#appearanceLang").textContent==="�
 $("#rescanLibrary").onclick=()=>{status("扫描中…（TagLib 读标签/时长）");toast("已发起曲库扫描（原型演示）");setTimeout(()=>{status("扫描完成：新入库 3，清理失效 1，跳过 12，现 1,286 首");toast("扫描完成")},1600)};
 $("#switchLibrary").onclick=()=>toast("打开文件夹选择器（原型示意）");
 $("#addSourceBtn").onclick=()=>{$("#sourceAddForm").hidden=!$("#sourceAddForm").hidden};
+document.querySelectorAll("[data-source-kind]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-source-kind]").forEach(x=>x.classList.toggle("active",x===b));selectedSourceKind=b.dataset.sourceKind});
+$("#cancelSource").onclick=()=>{$("#sourceAddForm").hidden=true};
+$("#saveSource").onclick=()=>{
+ const url=$("#sourceUrl").value.trim();
+ if(!/^https?:\/\//i.test(url)){toast("请输入有效的 http / https 地址");return}
+ let hostname="新音源";try{hostname=new URL(url).hostname}catch(e){}
+ const name=$("#sourceName").value.trim()||hostname;
+ const row=document.createElement("div");row.className="source-row";
+ const dot=document.createElement("span");dot.className="source-dot";
+ const info=document.createElement("div");const title=document.createElement("b");title.textContent=name;
+ const desc=document.createElement("small");desc.textContent=selectedSourceKind+" · 新增源（原型模拟）";
+ const state=document.createElement("span");state.className="source-status";state.textContent="待探测";
+ info.append(title,desc);row.append(dot,info,state);$("#sourceAddForm").before(row);
+ $("#sourceName").value="";$("#sourceUrl").value="";$("#sourceAddForm").hidden=true;toast("已添加音源（原型模拟）");
+};
 $("#repullSource").onclick=()=>{status("正在重拉 junguler 社区电台…");setTimeout(()=>{status("重拉完成：该源新增 0 个站点（示例仍失败,可稍后再试）");toast("重拉完成：新增 0 个站点")},1200)};
 $("#refreshSources").onclick=()=>{status("正在重拉全部源…");setTimeout(()=>{status("重拉完成：新增 6 个站点");toast("重拉完成：新增 6 个站点")},1400)};
 const aiPresets=["DeepSeek","Kimi","GLM","Ollama"];let aiPresetIdx=2;
