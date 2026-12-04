@@ -320,7 +320,7 @@ body.light .track-time,body.light .lyric-muted,body.light .playback-hint,body.li
 </div><!-- /.window-frame -->
 <script>
 const $=s=>document.querySelector(s);
-let current="Weightless",playing=true,playMode=0,muted=false,volume=70,deskLyricsEnabled=false;
+let current="Weightless",playing=true,playMode=0,muted=false,volume=70,deskLyricsEnabled=false,deskLyricsLocked=false,deskLyricsSizeIndex=1,selectedSourceKind="m3u";
 let currentIndex=0,currentTimeSec=92,currentTotalSec=284;
 let activeView="home",settingsReturn="home",detailReturn="home";
 const modeDefs=[["↻","列表循环"],["↻¹","单曲循环"],["⤨","随机播放"]];
@@ -348,17 +348,30 @@ function renderCollections(){
  $("#recentTracks").innerHTML=trackRows(demoTracks.slice(0,4));
  $("#favoriteTracks").innerHTML=trackRows(demoTracks.filter(t=>favorites.has(t.title)));
  $("#favoriteCountLabel").textContent="已收藏 "+favorites.size+" 首歌曲";
- $("#libraryTracks").innerHTML=trackRows(demoTracks);
+ $("#libraryTracks").innerHTML=trackRows(demoTracks);\n renderLibraryTab("songs");
  $("#favoritesEmpty").hidden=favorites.size>0;
  $("#favoriteTracks").style.display=favorites.size?"":"none";
  $("#playFavorites").style.display=favorites.size?"":"none";
  bindSongButtons()}
+function renderLibraryTab(key){
+ document.querySelectorAll("[data-library-pane]").forEach(p=>p.classList.toggle("active",p.dataset.libraryPane===key));
+ if(key==="albums"){
+  const unique=[...new Map(demoTracks.map(t=>[t.album,t])).values()];
+  $("#libraryAlbums").innerHTML=unique.map(t=>'<div class="album"><div class="cover"><img src="'+t.img+'" alt=""></div><b>'+t.album+'</b><small>'+t.artist+'</small></div>').join("");
+ }else if(key==="artists"){
+  const unique=[...new Map(demoTracks.map(t=>[t.artist,t])).values()];
+  $("#libraryArtists").innerHTML=unique.map(t=>'<div class="artist-tile"><img src="'+t.img+'" alt=""><b>'+t.artist+'</b><small>示例歌手</small></div>').join("");
+ }else if(key==="most-played"){
+  const counts={"Weightless":42,"Sunset Lover":37,"A Walk":29,"Intro":18,"Awake":15};
+  $("#mostPlayedTracks").innerHTML=trackRows([...demoTracks].sort((a,b)=>(counts[b.title]||0)-(counts[a.title]||0)));
+ }
+}
 function bindSongButtons(){document.querySelectorAll("[data-song]:not(.rowmenu)").forEach(b=>b.onclick=()=>play(b.dataset.song))}
 function queueArtist(name){const info=demoTracks.find(t=>t.title===name);if(info)return info.artist;return name.indexOf("电台直播")>=0?"电台直播":"未知艺术家"}
 function queueKind(name){const info=demoTracks.find(t=>t.title===name);if(!info)return "◉";return info.source==="本地曲库"?"♪":"☁"}
 function renderQueue(){const pane=$("#queuePane");if(!pane)return;pane.innerHTML=queue.map((name,i)=>'<div class="queue-item" data-queue-song="'+name+'"><span>'+String(i+1).padStart(2,"0")+'</span><span class="qk" title="'+(queueKind(name)==="◉"?"电台":queueKind(name)==="☁"?"在线":"本地")+'">'+queueKind(name)+'</span><div><b>'+name+'</b><small>'+queueArtist(name)+'</small></div>'+(name===current?'<span style="color:var(--accent-text);font-size:10px;flex:none">正在播放</span>':'<button class="qx" data-qx="'+i+'" title="从队列移除">✕</button>')+'</div>').join("");pane.querySelectorAll("[data-queue-song]").forEach(el=>el.onclick=e=>{if(e.target.closest(".qx"))return;play(el.dataset.queueSong)});pane.querySelectorAll("[data-qx]").forEach(el=>el.onclick=e=>{e.stopPropagation();const i=+el.dataset.qx;if(i===currentIndex){toast("正在播放的条目不能移除");return}queue.splice(i,1);if(i<currentIndex)currentIndex--;renderQueue();toast("已从队列移除")});$("#queueCount").textContent=queue.length}
 document.querySelectorAll("[data-player-tab]").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("[data-player-tab]").forEach(t=>t.classList.toggle("active",t===tab));$("#lyricsPane").hidden=tab.dataset.playerTab!=="lyrics";$("#queuePane").hidden=tab.dataset.playerTab!=="queue";if(tab.dataset.playerTab==="queue")renderQueue()});
-document.querySelectorAll("[data-library-tab]").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("[data-library-tab]").forEach(t=>t.classList.toggle("active",t===tab));toast("已切换："+({songs:"歌曲列表",albums:"专辑视图",artists:"歌手视图"}[tab.dataset.libraryTab]))});
+document.querySelectorAll("[data-library-tab]").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("[data-library-tab]").forEach(t=>t.classList.toggle("active",t===tab));renderLibraryTab(tab.dataset.libraryTab)});
 $("#createPlaylist").onclick=()=>{const name=prompt("请输入歌单名称");if(name?.trim())toast("已创建歌单："+name.trim()+"（原型示意）")};
 $("#playFavorites").onclick=()=>{const first=[...favorites][0];if(first)play(first)};
 $("#goLibrary").onclick=()=>showView("library");
@@ -396,8 +409,20 @@ $("#favorite").onclick=toggleFavorite;
 function renderFavStations(){const wrap=$("#favStationsWrap");wrap.style.display=radioFavs.size?"":"none";$("#favStations").innerHTML=[...radioFavs].map(n=>'<button data-play="'+n+' · 电台直播"><span class="ico">♥</span>'+n+'</button>').join("");document.querySelectorAll(".rfav").forEach(el=>{el.textContent=radioFavs.has(el.dataset.rfav)?"♥":"♡";el.classList.toggle("on",radioFavs.has(el.dataset.rfav))})}
 document.querySelectorAll(".rfav").forEach(el=>el.onclick=e=>{e.stopPropagation();const n=el.dataset.rfav;if(radioFavs.has(n))radioFavs.delete(n);else radioFavs.add(n);renderFavStations();toast(radioFavs.has(n)?"已收藏电台："+n:"已取消收藏电台："+n)});
 document.querySelectorAll("[data-radio]").forEach(card=>card.onclick=()=>play(card.dataset.radio+" · 电台直播"));
-document.querySelectorAll("#radioSourceChips .chip").forEach(c=>c.onclick=()=>{document.querySelectorAll("#radioSourceChips .chip").forEach(x=>x.classList.remove("active"));c.classList.add("active");const src=c.dataset.rsource;document.querySelectorAll(".radio-card").forEach(card=>card.style.display=(src==="all"||card.dataset.rsource===src)?"":"none")});
-$("#searchRadio").onclick=()=>toast("搜索电台："+($("#radioSearch").value||"全部")+"（示例数据）");
+document.querySelectorAll("#radioSourceChips .chip").forEach(c=>c.onclick=()=>{document.querySelectorAll("#radioSourceChips .chip").forEach(x=>x.classList.remove("active"));c.classList.add("active");filterRadioCards()});
+document.querySelectorAll("#radioGroupChips .chip").forEach(c=>c.onclick=()=>{document.querySelectorAll("#radioGroupChips .chip").forEach(x=>x.classList.remove("active"));c.classList.add("active");filterRadioCards()});
+function filterRadioCards(){
+ const src=$("#radioSourceChips .chip.active")?.dataset.rsource||"all";
+ const group=$("#radioGroupChips .chip.active")?.dataset.rgroup||"all";
+ const q=($("#radioSearch")?.value||"").trim().toLowerCase();
+ document.querySelectorAll(".radio-card").forEach(card=>{
+  const matchSource=src==="all"||card.dataset.rsource===src;
+  const matchGroup=group==="all"||card.dataset.group===group;
+  const matchText=!q||card.textContent.toLowerCase().includes(q);
+  card.style.display=matchSource&&matchGroup&&matchText?"":"none";
+ });
+}
+ $("#searchRadio").onclick=()=>{filterRadioCards();toast("已筛选电台（示例数据）")};
 document.querySelectorAll("[data-toast]").forEach(b=>b.onclick=()=>toast(b.dataset.toast));
 
 // 行右键菜单(QQ 音乐式 ⋯):下一首播放/查看专辑/查看歌手/添加到歌单
@@ -475,7 +500,7 @@ $("#askSong").onclick=()=>openAi();
 function syncVolume(){$("#muteButton").textContent=muted?"🔇":"🔊";$("#volumeSlider").value=muted?0:volume}
 $("#muteButton").onclick=()=>{muted=!muted;syncVolume();toast(muted?"已静音":"已取消静音")};
 $("#volumeSlider").oninput=e=>{volume=+e.target.value;muted=volume===0;syncVolume()};
-function syncDeskLyricsUI(){$("#lyricsToggle").classList.toggle("on",deskLyricsEnabled);$("#deskLyricsSetting").textContent=deskLyricsEnabled?"已开启":"未开启"}
+function syncDeskLyricsUI(){$("#lyricsToggle").classList.toggle("on",deskLyricsEnabled);$("#deskLyricsSetting").textContent=deskLyricsEnabled?"已开启":"未开启";$("#deskLyricsLock").textContent=deskLyricsLocked?"已锁定":"未锁定";$("#deskLyricsSize").textContent=["小","中","大"][deskLyricsSizeIndex]}
 $("#lyricsToggle").onclick=()=>{deskLyricsEnabled=!deskLyricsEnabled;syncDeskLyricsUI();toast(deskLyricsEnabled?"桌面歌词已开启（原型演示）":"桌面歌词已关闭")};
 
 function openAi(){$("#aiPanel").classList.add("open")}
@@ -506,7 +531,7 @@ $("#appearanceTheme").onclick=()=>applyTheme(!document.body.classList.contains("
 $("#appearanceLang").onclick=()=>{const zh=$("#appearanceLang").textContent==="中文";$("#appearanceLang").textContent=zh?"English":"中文";toast(zh?"界面语言切到 English（原型示意,正式版内置双语）":"界面语言切到中文（原型示意）")};
 $("#rescanLibrary").onclick=()=>{status("扫描中…（TagLib 读标签/时长）");toast("已发起曲库扫描（原型演示）");setTimeout(()=>{status("扫描完成：新入库 3，清理失效 1，跳过 12，现 1,286 首");toast("扫描完成")},1600)};
 $("#switchLibrary").onclick=()=>toast("打开文件夹选择器（原型示意）");
-$("#addSourceBtn").onclick=()=>{const url=prompt("粘贴 M3U 或 Radio Browser 地址");if(url&&url.trim())toast("已添加源「"+(url.trim().replace(/^https?:\/\//,"").split("/")[0]||"新源")+"」（原型示意）")};
+$("#addSourceBtn").onclick=()=>{$("#sourceAddForm").hidden=!$("#sourceAddForm").hidden};
 $("#repullSource").onclick=()=>{status("正在重拉 junguler 社区电台…");setTimeout(()=>{status("重拉完成：该源新增 0 个站点（示例仍失败,可稍后再试）");toast("重拉完成：新增 0 个站点")},1200)};
 $("#refreshSources").onclick=()=>{status("正在重拉全部源…");setTimeout(()=>{status("重拉完成：新增 6 个站点");toast("重拉完成：新增 6 个站点")},1400)};
 const aiPresets=["DeepSeek","Kimi","GLM","Ollama"];let aiPresetIdx=2;
@@ -516,9 +541,13 @@ $("#aiApproval").onclick=()=>{aiApprovalIdx=(aiApprovalIdx+1)%aiApprovals.length
 const aiTools=["精简","标准","深全"];let aiToolsIdx=1;
 $("#aiTools").onclick=()=>{aiToolsIdx=(aiToolsIdx+1)%aiTools.length;$("#aiTools").textContent=aiTools[aiToolsIdx];toast("工具档："+aiTools[aiToolsIdx])};
 $("#playModeSetting").onclick=()=>setPlayMode((playMode+1)%3);
-$("#deskLyricsSetting").onclick=()=>{deskLyricsEnabled=!deskLyricsEnabled;syncDeskLyricsUI();toast(deskLyricsEnabled?"桌面歌词已开启（原型演示）":"桌面歌词已关闭")};
+ $("#deskLyricsSetting").onclick=()=>{deskLyricsEnabled=!deskLyricsEnabled;syncDeskLyricsUI();toast(deskLyricsEnabled?"桌面歌词已开启（原型演示）":"桌面歌词已关闭")};
+$("#deskLyricsLock").onclick=()=>{deskLyricsLocked=!deskLyricsLocked;syncDeskLyricsUI();toast(deskLyricsLocked?"桌面歌词已锁定":"桌面歌词已解锁")};
+$("#deskLyricsSize").onclick=()=>{deskLyricsSizeIndex=(deskLyricsSizeIndex+1)%3;syncDeskLyricsUI();toast("歌词字号："+["小","中","大"][deskLyricsSizeIndex])};
 $("#settingsAi").onclick=()=>openAi();
-$("#settingsAbout").onclick=()=>toast("已是最新版本（原型示意）");
+ $("#aiConfigToggle").onclick=()=>{$("#aiConfigForm").hidden=!$("#aiConfigForm").hidden};
+$("#cancelAiConfig").onclick=()=>{$("#aiConfigForm").hidden=true};
+$("#saveAiConfig").onclick=()=>{if(!$("#aiBaseUrl").value.trim()||!$("#aiModel").value.trim()){toast("请填写接口地址和模型名称");return}$("#aiConfigForm").hidden=true;toast("AI 接口配置已保存（原型模拟）")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&activeView==="settings")showView(settingsReturn)});
 
 renderCollections();
