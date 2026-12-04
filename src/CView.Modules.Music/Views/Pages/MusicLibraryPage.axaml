@@ -4,8 +4,13 @@
              xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
              xmlns:codewf="https://codewf.com"
              xmlns:vm="using:CView.Modules.Music.ViewModels"
+             xmlns:converters="using:CView.Modules.Music.Views.Converters"
              x:Class="CView.Modules.Music.Views.Pages.MusicLibraryPage"
              x:DataType="vm:MusicViewModel">
+
+  <UserControl.Resources>
+    <converters:ResponsiveColumnsConverter x:Key="ResponsiveColumns" />
+  </UserControl.Resources>
 
   <!-- 本地曲库(原型 #libraryView):统计卡 + 歌曲/专辑/歌手 Tab;最常听暂挂第四 Tab(原型未给入口,待商) -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
