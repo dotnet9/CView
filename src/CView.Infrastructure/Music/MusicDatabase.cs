@@ -584,13 +584,22 @@ public sealed class MusicDatabase
         }
     }
 
-    /// <summary>最常听(次数降序,再按最近播放);零次的琴不进榜。</summary>
+    /// <summary>最常听(次数降序,同次数按最近播放);零次的曲不进榜。</summary>
     public IReadOnlyList<MusicTrack> GetMostPlayed(int limit = 100)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
+        // last_played 是秒级:同次数且同一秒内播过的曲,先后靠播放明细的自增 id 定(否则由扫表顺序决定,会抖);
+        // 没有明细的老数据回落时间戳。
         command.CommandText =
-            "SELECT * FROM tracks WHERE play_count > 0 ORDER BY play_count DESC, last_played DESC LIMIT $limit";
+            """
+            SELECT * FROM tracks AS t
+            WHERE t.play_count > 0
+            ORDER BY t.play_count DESC,
+                     (SELECT MAX(id) FROM play_history AS h WHERE h.file_path = t.file_path) DESC,
+                     t.last_played DESC
+            LIMIT $limit
+            """;
         command.Parameters.AddWithValue("$limit", limit);
         return ReadTracks(command);
     }

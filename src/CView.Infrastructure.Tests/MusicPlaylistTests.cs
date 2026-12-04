@@ -216,4 +216,24 @@ public sealed class PlayHistoryTests : IDisposable
         Assert.Equal(0, _db.CountPlayHistory(7));
         Assert.Empty(_db.GetPlayHistory(7));
     }
+
+    [Fact]
+    public void MostPlayed_CountFirst_ThenTheLatestPlayAmongEquals()
+    {
+        _db.BumpPlay("a.mp3"); // 先播 a
+        _db.BumpPlay("b.mp3"); // 再播 b:同次数,后播的在前(与两下是否落在同一秒无关)
+        _db.BumpPlay("a.mp3"); // a 两次:次数优先
+
+        Assert.Equal(["a.mp3", "b.mp3"], _db.GetMostPlayed().Select(t => t.FilePath).ToList());
+    }
+
+    [Fact]
+    public void MostPlayed_EqualCounts_WithinTheSameSecond_AreOrderedByPlayDetail()
+    {
+        _db.BumpPlay("a.mp3");
+        _db.BumpPlay("b.mp3");
+
+        // last_played 只精确到秒:这两下几乎总在同一秒,先后只能靠播放明细的自增 id 定(存量缺陷:此前由扫表顺序决定,偶尔翻过来)
+        Assert.Equal(["b.mp3", "a.mp3"], _db.GetMostPlayed().Select(t => t.FilePath).ToList());
+    }
 }

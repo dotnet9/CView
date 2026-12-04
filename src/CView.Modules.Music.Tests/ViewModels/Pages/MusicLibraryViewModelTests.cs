@@ -64,12 +64,13 @@ public sealed class MusicLibraryViewModelTests : IDisposable
     }
 
     [Fact]
-    public void MostPlayedTab_ListsByPlayCount()
+    public void MostPlayedTab_ListsByPlayCount_ThenTheLatestPlayAmongEquals()
     {
         _lib.Page.Category = MusicPageState.MostPlayed;
 
         Assert.True(_lib.Page.ShowMostPlayed);
-        Assert.Equal(["a.mp3", "c.mp3"], _lib.Library.Tracks.Rows.Select(r => r.Track.FilePath).ToList());
+        // 夹具先播 a 再播 c、各一次:同次数按最近播放定先后(由播放明细定,不受同一秒的影响),所以 c 在前
+        Assert.Equal(["c.mp3", "a.mp3"], _lib.Library.Tracks.Rows.Select(r => r.Track.FilePath).ToList());
     }
 
     [Fact]
