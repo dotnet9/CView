@@ -249,6 +249,7 @@
         "AskAiTip": "Ask AI with the current track (editable draft)",
         "QueueRestoredHint": "Queue restored — click a track or press play to continue",
         "NowPlayingLabel": "Now Playing",
+        "RowFailedLabel": "Failed to play",
         "KindLocal": "Local",
         "KindOnline": "Online",
         "KindStation": "Radio",

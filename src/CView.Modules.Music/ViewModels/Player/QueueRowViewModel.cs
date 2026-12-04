@@ -69,6 +69,13 @@ public sealed partial class QueueRowViewModel : ObservableObject
     /// <summary>当前行文案(原型 queue-item 的「正在播放」标签)。</summary>
     public string CurrentLabel => Tr.R(Lang.Player.NowPlayingLabel);
 
+    /// <summary>起播失败的行(行尾显「播放失败」小字,与「正在播放」同款;重试成功后由宿主清)。</summary>
+    [ObservableProperty]
+    public partial bool IsFailed { get; set; }
+
+    /// <summary>失败行文案。</summary>
+    public string FailedLabel => Tr.R(Lang.Player.RowFailedLabel);
+
     [RelayCommand]
     private void Remove() => _remove(this);
 

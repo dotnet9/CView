@@ -318,6 +318,7 @@
                                       ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.RemoveFromQueue}" />
                         </StackPanel>
                         <TextBlock Grid.Column="3" Classes="qnow" Text="{Binding CurrentLabel}" IsVisible="{Binding IsCurrent}" />
+                        <TextBlock Grid.Column="3" Classes="qnow" Text="{Binding FailedLabel}" IsVisible="{Binding IsFailed}" />
                       </Grid>
                     </Button>
                   </Border>

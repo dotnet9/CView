@@ -249,6 +249,7 @@
         "AskAiTip": "带着当前曲目问 AI(草稿可改后发送)",
         "QueueRestoredHint": "已恢复上次播放队列,点歌曲或播放键继续",
         "NowPlayingLabel": "正在播放",
+        "RowFailedLabel": "播放失败",
         "KindLocal": "本地",
         "KindOnline": "在线",
         "KindStation": "电台",

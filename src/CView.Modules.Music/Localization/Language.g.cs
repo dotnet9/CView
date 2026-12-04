@@ -150,6 +150,7 @@ public static class Language
         public const string QueueShort = "Localization.CView_Music.Player.QueueShort";
         public const string QueueTitle = "Localization.CView_Music.Player.QueueTitle";
         public const string RemoveFromQueue = "Localization.CView_Music.Player.RemoveFromQueue";
+        public const string RowFailedLabel = "Localization.CView_Music.Player.RowFailedLabel";
         public const string UnknownSourceKindFormat = "Localization.CView_Music.Player.UnknownSourceKindFormat";
         public const string VolumeTip = "Localization.CView_Music.Player.VolumeTip";
     }

@@ -184,6 +184,32 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task FailedItem_MarksItsRow_ThenRetryClearsIt()
+    {
+        var failOnce = true; // 歌二只失败一次,重试=源恢复
+        var vm = CreateVm(this, onOpen: item =>
+        {
+            if (item.Title == "歌二" && failOnce)
+            {
+                failOnce = false;
+                throw new MusicSourceException("音源失效");
+            }
+
+            return Task.CompletedTask;
+        });
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+
+        await vm.PlayAtAsync(1); // 第二首起播失败:行尾标「播放失败」,自动跳第三首
+
+        Assert.True(vm.Queue[1].IsFailed);
+        Assert.Equal("歌三", vm.CurrentItem!.Title); // 失败跳曲管线照常
+
+        await vm.PlayAtAsync(1); // 源恢复(假 opener 只对歌二抛):重试成功,失败小字摘掉
+        Assert.False(vm.Queue[1].IsFailed);
+        Assert.Equal("歌二", vm.CurrentItem!.Title);
+    }
+
+    [Fact]
     public async Task AllOpenFailures_StopsWithHint()
     {
         var vm = CreateVm(this, onOpen: _ => throw new MusicSourceException("全部失败"));

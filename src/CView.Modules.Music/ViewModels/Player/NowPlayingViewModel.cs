@@ -571,6 +571,11 @@ public partial class NowPlayingViewModel : ObservableObject
                         ? StartAtAsync(CurrentIndex, resetFailures: true)
                         : NextAsync());
                 Hint = string.Empty;
+                if (index < Queue.Count && Queue[index].IsFailed)
+                {
+                    Queue[index].IsFailed = false; // 重试成功:失败小字摘掉
+                }
+
                 SetSession(player);
                 _ = LoadCoverAsync(item, index);
             }
@@ -599,6 +604,12 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         _consecutiveFailures++;
         System.Diagnostics.Trace.WriteLine($"[CView] 播放失败({item.Title}):{ex.Message}");
+        var row = Queue.FirstOrDefault(r => ReferenceEquals(r.Item, item));
+        if (row is not null)
+        {
+            row.IsFailed = true; // 行尾「播放失败」小字(原型 queue-item 的错误态),重试成功即清
+        }
+
         if (_consecutiveFailures >= Queue.Count)
         {
             Hint = Tr.F(Lang.Player.PlayFailedFormat, item.Title);
