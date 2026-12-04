@@ -43,23 +43,65 @@ h2{font-size:27px;letter-spacing:-.7px;margin:17px 0 8px}.lead{font-size:13px;li
 .traffic{display:flex;gap:7px}.traffic i{width:11px;height:11px;border-radius:50%;background:#ff6058}.traffic i:nth-child(2){background:#febc2e}.traffic i:nth-child(3){background:#28c840}
 .dmg-stage{height:210px;border:1px solid #303640;border-radius:15px;background:radial-gradient(ellipse at 50% 20%,#29212a,#15191f 72%);display:flex;align-items:center;justify-content:center;gap:36px;margin:4px 0 20px;position:relative;overflow:hidden}.dmg-stage:after{content:"";position:absolute;width:390px;height:390px;border:1px solid #e8557020;border-radius:50%;box-shadow:0 0 0 34px #e8557008,0 0 0 70px #e8557005}.app-tile{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:7px;width:125px;padding:10px 6px;border-radius:13px;background:transparent;border:1px solid transparent}.app-tile:hover,.app-tile.selected{background:#ffffff08;border-color:#e8557055}.app-logo{width:72px;height:72px;border-radius:17px;background:linear-gradient(135deg,#e85570,#ff9bad);display:grid;place-items:center;box-shadow:0 12px 28px #e8557035}.app-logo svg{width:60px;height:60px}.app-tile b{font-size:12px}.app-tile small{font-size:10px;color:var(--muted)}.drag-arrow{z-index:1;color:#e77b90;font-size:28px;text-shadow:0 0 20px #e8557055}.folder-icon{width:72px;height:58px;border-radius:9px;background:linear-gradient(160deg,#9da8b8,#586474);position:relative;box-shadow:0 12px 26px #0006}.folder-icon:before{content:"";position:absolute;top:-7px;left:5px;width:29px;height:12px;border-radius:5px 5px 0 0;background:#9da8b8}.folder-icon i{position:absolute;inset:7px;border:1px solid #ffffff30;border-radius:4px}
 @media(max-width:620px){.dmg-stage{gap:10px}.app-tile{width:105px}.drag-arrow{font-size:20px}}
+
+/* Finder-style disk image: the mounted volume is the installer UI, not a setup wizard. */
+body{padding:30px 22px}
+.window{width:min(900px,calc(100vw - 44px));min-height:0;height:min(620px,calc(100vh - 60px));border-radius:14px}
+.chrome{height:44px;flex-basis:44px;justify-content:space-between;background:#191c22}
+.chrome-title{margin:0;position:absolute;left:50%;transform:translateX(-50%);font-size:12px;color:#d9dde4}
+.content{display:block;min-height:0;flex:1}
+.brand-panel{display:none}
+.form-panel{height:100%;padding:34px clamp(24px,6vw,72px) 26px;justify-content:center;background:radial-gradient(ellipse at 50% 0%,#2a1b23 0,transparent 55%),#101319}
+.form-panel .state{width:100%;max-width:680px;margin:0 auto}
+.dmg-heading{text-align:center;margin-bottom:26px}
+.dmg-heading .step-line{justify-content:center}
+.dmg-heading h2{font-size:25px;margin:14px 0 7px}
+.dmg-heading .lead{margin:0 auto;max-width:540px}
+.dmg-stage{height:245px;max-width:620px;margin:0 auto 20px;gap:clamp(14px,4vw,48px);background:linear-gradient(145deg,#20242c,#141820);box-shadow:inset 0 1px #ffffff08,0 18px 50px #0003}
+.app-tile{width:150px;min-height:145px;cursor:grab}
+.app-tile:active{cursor:grabbing}
+.app-logo{width:82px;height:82px}
+.drag-arrow{font-size:32px;color:#f18a9d;text-shadow:0 0 24px #e8557055;animation:drift 1.6s ease-in-out infinite}
+@keyframes drift{50%{transform:translateX(7px);opacity:.65}}
+.app-tile.destination{border-color:#ffffff12;background:#ffffff05}
+.app-tile.destination.drop-ready{border-color:#e85570;background:#e8557015;box-shadow:0 0 0 5px #e8557012}
+.dmg-hint{max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;color:#9ba4b1;font-size:11px}
+.dmg-hint strong{color:#e9edf2;font-weight:600}
+.dmg-hint .status{color:#f18a9d;text-align:right}
+.dmg-info{max-width:620px;margin:20px auto 0}
+.dmg-info .info{margin:0}
+.dmg-actions{max-width:620px;margin:24px auto 0;padding-top:0}
+.dmg-actions .btn.primary{background:#242a33;border-color:#414956;color:#e8ebef;box-shadow:none}
+.footer{height:40px;flex-basis:40px}
+@media(max-width:620px){body{padding:0}.window{width:100vw;height:100vh;border:0;border-radius:0}.form-panel{padding:26px 18px 22px}.dmg-stage{height:210px;gap:8px}.app-tile{width:112px}.app-logo{width:68px;height:68px}.drag-arrow{font-size:24px}.dmg-hint{align-items:flex-start;flex-direction:column}.dmg-hint .status{text-align:left}.footer{padding:0 12px}}
 </style></head><body>
 <section class="window">
-<header class="chrome"><div class="brand"><span class="logo"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M160 82a56 56 0 1 0 0 92" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round"/><rect x="104" y="116" width="13" height="24" rx="6" fill="#fff"/><rect x="122" y="104" width="13" height="48" rx="6" fill="#fff"/><rect x="140" y="112" width="13" height="32" rx="6" fill="#fff"/></svg></span>CMusic</div><div class="traffic"><i></i><i></i><i></i></div></header>
-<div class="content"><aside class="brand-panel"><div class="brand-kicker">A LITTLE MORE MUSIC.</div><h1>把音乐，<em>带进你的 Mac。</em></h1><p>熟悉的拖放体验，清晰的安装步骤。让 CMusic 自然融入 macOS。</p><div class="visualizer"><i style="height:33px"></i><i style="height:70px"></i><i style="height:14px"></i><i style="height:51px"></i><i style="height:88px"></i><i style="height:32px"></i><i style="height:69px"></i><i style="height:106px"></i><i style="height:50px"></i><i style="height:87px"></i><i style="height:31px"></i><i style="height:68px"></i><i style="height:105px"></i><i style="height:49px"></i><i style="height:86px"></i><i style="height:30px"></i><i style="height:67px"></i><i style="height:104px"></i><i style="height:48px"></i><i style="height:85px"></i><i style="height:29px"></i><i style="height:66px"></i><i style="height:103px"></i><i style="height:47px"></i><i style="height:84px"></i><i style="height:28px"></i><i style="height:65px"></i><i style="height:102px"></i><i style="height:46px"></i><i style="height:83px"></i><i style="height:27px"></i></div><div class="disc-wrap"></div><div class="brand-foot">卡带 CMusic · 本地优先 · 不迁移、不上传、免账号</div></aside>
-<main class="form-panel">
-<div class="state active" id="ready"><div class="step-line"><i class="step-dot"></i>macOS · DISK IMAGE <span>／ DRAG & DROP</span></div><h2>将 CMusic 放入应用程序</h2><p class="lead">把左侧应用图标拖到右侧 Applications，即可完成安装。</p><div class="dmg-stage"><button class="app-tile" id="appTile"><span class="app-logo"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M160 82a56 56 0 1 0 0 92" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round"/><rect x="104" y="116" width="13" height="24" rx="6" fill="#fff"/><rect x="122" y="104" width="13" height="48" rx="6" fill="#fff"/><rect x="140" y="112" width="13" height="32" rx="6" fill="#fff"/></svg></span><b>CMusic</b><small>应用程序</small></button><div class="drag-arrow">⟶</div><button class="app-tile destination" id="destination"><span class="folder-icon"><i></i></span><b>Applications</b><small>应用程序</small></button></div><div class="info"><span>ⓘ</span><div><b>安装提示</b><br>将应用拖入 Applications 后，可从 Launchpad 或应用程序文件夹启动。首次打开时，系统可能显示安全确认提示。</div></div><div class="actions"><button class="btn" id="cancel">关闭窗口</button><span class="spacer"></span><button class="btn primary" id="start">模拟复制到应用程序 <span>→</span></button></div></div>
-<section class="state" id="installing"><div class="step-line"><i class="step-dot"></i>macOS · DISK IMAGE <span>／ 02</span></div><h2>正在复制 CMusic.app</h2><p class="lead">正在准备应用文件与桌面入口，请稍候。</p><div class="progress-box"><div class="progress-meta"><span id="progressText">正在复制文件…</span><span id="percent">0%</span></div><div class="progress-track"><i id="progressBar"></i></div></div><div class="mini-list"><div class="mini-row"><span>应用程序</span><b>CMusic</b></div><div class="mini-row"><span>安装目标</span><b>/Applications/CMusic.app</b></div><div class="mini-row"><span>系统集成</span><b>应用程序目录</b></div></div><div class="actions"><span class="spacer"></span><button class="btn" id="stop">取消</button></div></section>
-<section class="state" id="done"><div class="step-line"><i class="step-dot"></i>macOS · DISK IMAGE <span>／ 03</span></div><div class="complete-mark">✓</div><h2>CMusic 已准备就绪。</h2><p class="lead">你的音乐空间已经准备好。打开 CMusic，连接本地曲库，继续发现喜欢的声音。</p><div class="mini-list"><div class="mini-row"><span>应用</span><b>CMusic · 卡带</b></div><div class="mini-row"><span>品牌主色</span><b><span style="color:#f17c91">●</span> 珊瑚绯</b></div><div class="mini-row"><span>安装目标</span><b>/Applications/CMusic.app</b></div></div><div class="actions"><button class="btn" id="close">完成</button><span class="spacer"></span><button class="btn primary" id="launch">♫ 启动 CMusic</button></div></section>
-</main></div><footer class="footer"><span>macOS DESKTOP · DMG CONCEPT</span><span class="prototype-note">交互原型 · 不会执行真实系统安装</span></footer>
+<header class="chrome"><div class="brand"><span class="logo"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M160 82a56 56 0 1 0 0 92" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round"/><rect x="104" y="116" width="13" height="24" rx="6" fill="#fff"/><rect x="122" y="104" width="13" height="48" rx="6" fill="#fff"/><rect x="140" y="112" width="13" height="32" rx="6" fill="#fff"/></svg></span>CMusic</div><span class="chrome-title">CMusic · 磁盘映像</span><div class="traffic"><i></i><i></i><i></i></div></header>
+<div class="content"><main class="form-panel">
+<section class="state active" id="ready">
+<div class="dmg-heading"><div class="step-line"><i class="step-dot"></i>macOS · DISK IMAGE <span>／ FINDER INSTALL</span></div><h2>把 CMusic 拖进应用程序</h2><p class="lead">像安装其他 Mac 应用一样，将 CMusic 图标拖到 Applications 文件夹。完成后即可从启动台打开。</p></div>
+<div class="dmg-stage" id="dmgStage">
+<button class="app-tile" id="appTile" draggable="true" aria-label="拖动 CMusic 到应用程序"><span class="app-logo"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M160 82a56 56 0 1 0 0 92" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round"/><rect x="104" y="116" width="13" height="24" rx="6" fill="#fff"/><rect x="122" y="104" width="13" height="48" rx="6" fill="#fff"/><rect x="140" y="112" width="13" height="32" rx="6" fill="#fff"/></svg></span><b>CMusic</b><small>应用程序</small></button>
+<div class="drag-arrow" aria-hidden="true">⟶</div>
+<button class="app-tile destination" id="destination" aria-label="Applications 文件夹"><span class="folder-icon"><i></i></span><b>Applications</b><small>应用程序</small></button>
+</div>
+<div class="dmg-hint"><span><strong>安装方式</strong>　拖动左侧图标到右侧文件夹</span><span class="status" id="dmgStatus">等待拖放</span></div>
+<div class="dmg-info info"><span>ⓘ</span><div><b>首次打开提示</b><br>安装完成后，从「应用程序」或 Launchpad 启动 CMusic。若系统提示来自互联网下载，请按 macOS 安全提示确认应用来源。</div></div>
+<div class="actions dmg-actions"><button class="btn" id="eject">关闭窗口</button><span class="spacer"></span><button class="btn primary" id="help">查看安装说明</button></div>
+</section>
+</main></div>
+<footer class="footer"><span>CMUSIC FOR macOS · DMG</span><span class="prototype-note">Finder 拖放体验原型 · 不执行真实文件复制</span></footer>
 </section>
 <script>
-(()=>{const $=s=>document.querySelector(s);let timer=null,progress=0;function show(id){document.querySelectorAll(".state").forEach(x=>x.classList.remove("active"));$("#"+id).classList.add("active")}
-function start(){progress=0;show("installing");$("#progressBar").style.width="0%";timer=setInterval(()=>{progress=Math.min(100,progress+Math.floor(5+Math.random()*10));$("#progressBar").style.width=progress+"%";$("#percent").textContent=progress+"%";$("#progressText").textContent=progress<35?"正在准备应用文件…":progress<80?"正在配置桌面集成…":"正在完成安装…";if(progress>=100){clearInterval(timer);timer=null;show("done")}},210)}
-function stop(){if(timer){clearInterval(timer);timer=null}show("ready")}
-$("#start").addEventListener("click",start);$("#cancel")?.addEventListener("click",()=>{if(confirm("退出安装原型？"))show("ready")});$("#stop").addEventListener("click",()=>{if(confirm("要取消当前演示流程吗？"))stop()});$("#close").addEventListener("click",()=>show("ready"));$("#launch").addEventListener("click",()=>alert("这是安装交互原型，不会真正启动桌面应用。"));
-$("#browse")?.addEventListener("click",()=>alert("原型演示：正式安装器将在这里调用系统目录选择器。"));
-document.querySelectorAll("[data-choice]").forEach(el=>el.addEventListener("click",()=>{document.querySelectorAll("[data-choice]").forEach(x=>x.classList.remove("selected"));el.classList.add("selected")}));
-$("#appTile")?.addEventListener("click",()=>$("#appTile").classList.toggle("selected"));$("#destination")?.addEventListener("click",()=>$("#destination").classList.toggle("selected"));
+(()=>{const app=document.querySelector("#appTile"),dest=document.querySelector("#destination"),status=document.querySelector("#dmgStatus");
+function complete(){dest.classList.add("drop-ready");status.textContent="已演示拖放 · 请在 Finder 中完成真实安装";app.classList.add("selected")}
+app.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain","CMusic.app");e.dataTransfer.effectAllowed="copy";status.textContent="拖到 Applications 文件夹";dest.classList.add("drop-ready")});
+app.addEventListener("dragend",()=>dest.classList.remove("drop-ready"));
+dest.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="copy";dest.classList.add("drop-ready")});
+dest.addEventListener("dragleave",e=>{if(!dest.contains(e.relatedTarget))dest.classList.remove("drop-ready")});
+dest.addEventListener("drop",e=>{e.preventDefault();complete()});
+dest.addEventListener("click",complete);
+document.querySelector("#help").addEventListener("click",()=>{status.textContent="在 Finder 中将 CMusic.app 拖入 Applications 文件夹";});
+document.querySelector("#eject").addEventListener("click",()=>{status.textContent="可关闭此窗口并在 Finder 中推出 CMusic 磁盘映像";});
 })();
 </script></body></html>
