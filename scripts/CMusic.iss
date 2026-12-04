@@ -41,7 +41,6 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignorevers
 
 [Icons]
 Name: "{autoprograms}\CMusic"; Filename: "{app}\CMusic.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\CMusic"; Filename: "{app}\CMusic.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\CMusic.exe"; WorkingDir: "{app}"; Description: "Launch CMusic"; Flags: postinstall nowait skipifsilent
