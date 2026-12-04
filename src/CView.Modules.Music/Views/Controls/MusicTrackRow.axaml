@@ -3,18 +3,17 @@
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
              xmlns:codewf="https://codewf.com"
-             xmlns:rows="using:CView.Modules.Music.ViewModels.Rows"
+             xmlns:contracts="using:CView.Modules.Music.ViewModels.Contracts"
              xmlns:menus="using:CView.Modules.Music.Views.Controls.Menu"
              xmlns:opts="using:CView.Modules.Music.Views.Controls"
              x:Class="CView.Modules.Music.Views.Controls.MusicTrackRow"
-             x:DataType="rows:MusicTrackRowViewModel">
+             x:DataType="contracts:IMusicTrackRowModel">
 
   <!-- 曲目行(原型 .track):num(32) | thumb(34) | 标题/副行(1fr) | 来源(.65fr) | 时长(44) | ⋯ | ▶。
-       点行即播;右键在指针处弹菜单、⋯ 键在键下方弹同一张(下一首播放 / 收藏 / 查看专辑 / 查看歌手 / 添加到歌单)。
-       菜单有哪些项由行 VM 决定(ItemsSource),这里只负责摆成 Arc 菜单行;动作全走行 VM 的命令。 -->
-  <Border x:Name="RowRoot" Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}"
+       曲库行与搜歌结果行共用这一个控件(行 VM 各实现 IMusicTrackRowModel):点行即播;右键在指针处弹菜单、
+       ⋯ 键在键下方弹同一张。菜单有哪些项由行 VM 决定(MenuItems),这里只负责摆成 Arc 菜单行;动作全走行 VM 的命令。 -->
+  <Border x:Name="RowRoot" Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}" IsVisible="{Binding IsVisible}"
           PointerReleased="OnRowReleased">
-    <!-- 菜单有哪些项由行 VM 决定(MenuItems 经 TrackMenuRowsConverter 投影成 Arc 菜单行),动作全走行 VM 的命令 -->
     <arc:ContextMenu.Menu>
       <arc:MenuSurface x:Name="RowMenu" ItemsSource="{Binding MenuItems, Converter={x:Static menus:TrackMenuRowsConverter.Instance}}"
                        ItemClicked="OnMenuItemClicked" />
@@ -24,10 +23,13 @@
 
       <Border Grid.Column="1" Classes="thumb">
         <Panel>
+          <!-- 封面两路:库内曲目的缓存路径 / 在线行的懒加载位图;都没有回落 ♪ 占位 -->
           <Image Source="{Binding CoverPath}" Stretch="UniformToFill"
                  IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
+                 IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Text="♪" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNull}}"
+                     IsVisible="{Binding !HasCover}"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           <!-- 播放中(原型 .thumb .eq):品牌色淡底铺满缩略图,中间一个品牌色 ♫ -->
           <Border Classes="nowbadge" IsVisible="{Binding IsCurrent}">

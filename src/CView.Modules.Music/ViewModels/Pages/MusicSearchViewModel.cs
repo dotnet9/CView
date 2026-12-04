@@ -230,7 +230,7 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     private void FillSearchResults(SongSearchResult outcome)
     {
         SearchResults.Clear();
-        foreach (var row in SearchResultRows.Build(outcome, _root, PlayFrom, QueueNext))
+        foreach (var row in SearchResultRows.Build(outcome, _root, PlayFrom, QueueNext, _actions))
         {
             SearchResults.Add(row);
         }
@@ -339,36 +339,6 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     /// <summary>顶栏搜索框回车:按当前文本真搜(空词 = 清空搜索)。</summary>
     [RelayCommand]
     private Task SubmitSearch() => RunSearchAsync(SearchBoxText);
-
-    /// <summary>右键「添加到歌单」的可选歌单(经库动作口取)。</summary>
-    public IReadOnlyList<PlaylistCardViewModel> PlaylistChoices => _actions.Playlists;
-
-    /// <summary>本地结果行「查看专辑」。</summary>
-    public void ViewAlbum(SearchResultRowViewModel row)
-    {
-        if (row.Track is { } track)
-        {
-            _actions.OpenAlbumOf(track);
-        }
-    }
-
-    /// <summary>本地结果行「查看歌手」。</summary>
-    public void ViewArtist(SearchResultRowViewModel row)
-    {
-        if (row.Track is { } track)
-        {
-            _actions.OpenArtistOf(track.Artist);
-        }
-    }
-
-    /// <summary>本地结果行「添加到歌单」。</summary>
-    public async Task AddToPlaylistAsync(SearchResultRowViewModel row, long playlistId)
-    {
-        if (row.Track is { } track)
-        {
-            await _actions.AddTrackToPlaylistAsync(playlistId, track.FilePath);
-        }
-    }
 
     /// <summary>连播换歌/手动切歌时点亮当前结果行。</summary>
     public void Highlight(NowPlayingItem? current)

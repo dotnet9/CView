@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using CView.Modules.Music.UiTests.Support;
+using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Rows;
 using CView.Modules.Music.ViewModels.Rows.Cards;
@@ -98,15 +99,15 @@ public sealed class LibraryPageUiTests : MusicUiTests
     internal static ArcButton ButtonWithText(MusicUiWindow ui, string text) =>
         HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => HeadlessUi.TextOf(b) == text);
 
-    internal static MusicTrackRow RowControl(MusicUiWindow ui, MusicTrackRowViewModel row) =>
+    internal static MusicTrackRow RowControl(MusicUiWindow ui, IMusicTrackRowModel row) =>
         HeadlessUi.Visible<MusicTrackRow>(ui.Window).Single(c => ReferenceEquals(c.DataContext, row));
 
     /// <summary>行尾的 ⋯ 键。</summary>
-    internal static ArcButton RowMenuKey(MusicUiWindow ui, MusicTrackRowViewModel row) =>
+    internal static ArcButton RowMenuKey(MusicUiWindow ui, IMusicTrackRowModel row) =>
         HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => ReferenceEquals(b.DataContext, row) && HeadlessUi.TextOf(b) == "⋯");
 
     /// <summary>点行尾的 ⋯ 打开菜单(先滚进视口:合成点击点不到视口外的键)。</summary>
-    internal static async Task<MenuSurface> OpenRowMenuAsync(MusicUiWindow ui, MusicTrackRowViewModel row)
+    internal static async Task<MenuSurface> OpenRowMenuAsync(MusicUiWindow ui, IMusicTrackRowModel row)
     {
         var control = RowControl(ui, row);
 
@@ -118,7 +119,7 @@ public sealed class LibraryPageUiTests : MusicUiTests
     }
 
     /// <summary>经「⋯」菜单对一行执行一项操作(收藏 / 取消收藏 / 下一首播放 …)。</summary>
-    internal static async Task ChooseFromRowMenuAsync(MusicUiWindow ui, MusicTrackRowViewModel row, string header)
+    internal static async Task ChooseFromRowMenuAsync(MusicUiWindow ui, IMusicTrackRowModel row, string header)
     {
         var menu = await OpenRowMenuAsync(ui, row);
         var entry = menu.GetVisualDescendants().OfType<MenuEntry>().Single(e => e.Header?.ToString() == header);

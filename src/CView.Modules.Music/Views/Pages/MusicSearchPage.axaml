@@ -22,14 +22,14 @@
         </ItemsControl.ItemsPanel>
       </ItemsControl>
 
-      <!-- 搜索历史:有才出;点词即搜,右侧清空 -->
-      <StackPanel IsVisible="{Binding History.HasItems}" Margin="0,14,0,0" Spacing="10">
+      <!-- 搜索历史(原型 .results-note 小标题常驻):有记录出芯片、右侧清空;没有就一句说明。点词即搜 -->
+      <StackPanel Margin="0,14,0,0" Spacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center" Text="{codewf:I18n Localization.CView_Music.View.SearchHistory}" />
           <arc:Button Grid.Column="1" Classes="linkbtn" Content="{codewf:I18n Localization.CView_Music.View.ClearHistory}"
-                      Command="{Binding ClearSearchHistoryCommand}" />
+                      Command="{Binding ClearSearchHistoryCommand}" IsVisible="{Binding History.HasItems}" />
         </Grid>
-        <ItemsControl ItemsSource="{Binding History.Items}">
+        <ItemsControl ItemsSource="{Binding History.Items}" IsVisible="{Binding History.HasItems}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel Orientation="Horizontal" />
@@ -42,12 +42,15 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Classes="muted" FontSize="11" Text="{codewf:I18n Localization.CView_Music.View.SearchHistoryEmpty}"
+                   IsVisible="{Binding !History.HasItems}" />
       </StackPanel>
 
-      <!-- 推荐歌手 -->
-      <StackPanel IsVisible="{Binding Recommend.HasChips}" Margin="0,14,0,0" Spacing="10">
+      <!-- 推荐歌手(小标题常驻) -->
+      <StackPanel Margin="0,14,0,0" Spacing="10">
         <TextBlock Classes="muted" FontSize="11" Text="{codewf:I18n Localization.CView_Music.Search.Recommend}" />
-        <ItemsControl ItemsSource="{Binding Recommend.Chips}" ItemTemplate="{DynamicResource ChipTemplate}">
+        <ItemsControl ItemsSource="{Binding Recommend.Chips}" ItemTemplate="{DynamicResource ChipTemplate}"
+                      IsVisible="{Binding Recommend.HasChips}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel Orientation="Horizontal" />
@@ -86,10 +89,10 @@
         <TextBlock Classes="statehint" Text="{codewf:I18n Localization.CView_Music.Search.EmptyHint}" />
       </StackPanel>
 
-      <!-- 结果列表(加载中禁点,骨架在上) -->
+      <!-- 结果列表(加载中禁点,骨架在上):与曲库行同一个行控件(⋯ 菜单:下一首播放;本地行另有查看专辑 / 歌手、添加到歌单) -->
       <Border Classes="tracklist" IsVisible="{Binding HasSearchResults}"
               IsEnabled="{Binding !ShowSearchLoading}">
-        <ItemsControl ItemsSource="{Binding SearchResults}" ItemTemplate="{DynamicResource SearchRowTemplate}" />
+        <ItemsControl ItemsSource="{Binding SearchResults}" ItemTemplate="{DynamicResource TrackRowTemplate}" />
       </Border>
     </StackPanel>
   </ScrollViewer>

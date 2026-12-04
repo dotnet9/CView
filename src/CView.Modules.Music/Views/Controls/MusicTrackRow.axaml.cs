@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using CView.Modules.Music.ViewModels.Rows;
+using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Rows.Menu;
 using CommunityToolkit.Mvvm.Input;
 using TKCode.Arc;
@@ -13,7 +13,7 @@ namespace CView.Modules.Music.Views.Controls;
 
 /// <summary>
 /// 曲目行控件:点行即播;右键(Arc 的 ContextMenu 附件接管,菜单在指针处开)与 ⋯ 键弹同一张菜单。
-/// 菜单有哪些项由行 VM 的 <see cref="MusicTrackRowViewModel.MenuItems" /> 决定,
+/// 菜单有哪些项由行 VM 的 <see cref="IMusicTrackRowModel.MenuItems" /> 决定,
 /// 这里只负责在点了「先问一句」的项时先弹输入框,问到的文字当命令参数。
 /// </summary>
 public partial class MusicTrackRow : UserControl
@@ -31,7 +31,7 @@ public partial class MusicTrackRow : UserControl
         // 右键归 Arc 的 ContextMenu 附件;这里只管左键点行即播
         if (!e.Handled
             && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased
-            && DataContext is MusicTrackRowViewModel row)
+            && DataContext is IMusicTrackRowModel row)
         {
             row.PlayCommand.Execute(null);
         }

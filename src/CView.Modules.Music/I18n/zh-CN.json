@@ -99,6 +99,7 @@
         "OnlineSearchPlaceholder": "搜在线曲库(歌名/歌手)",
         "SearchOnline": "搜歌",
         "SearchHistory": "搜索历史",
+        "SearchHistoryEmpty": "搜索过的词会记在这里",
         "ClearHistory": "清空搜索历史",
         "PlayNext": "下一首播放",
         "ViewAlbum": "查看专辑",

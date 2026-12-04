@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.UiTests.Support;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Rows;
@@ -223,6 +224,51 @@ public sealed class TrackRowUiTests : MusicUiTests
         Assert.Equal(BadgeFill, ColorOf(badge.Background));
         Assert.Equal(thumb.Bounds.Width, badge.Bounds.Width, 0.5); // 与曲库行一样铺满缩略图
         Assert.Equal(thumb.Bounds.Height, badge.Bounds.Height, 0.5);
+    });
+
+    [Fact]
+    public Task SearchRows_UseTheSameRowControl_AndLocalRowsGetThePrototypeMenu() => Ui(async () =>
+    {
+        using var stub = new GdStub();
+        using var ui = new MusicUiWindow();
+        stub.AddSource(ui.Library.Database);
+        await ui.GoToAsync(MusicPageState.Search);
+        await ui.SearchAsync("歌"); // 本地命中 3 首 + 假源回的 2 首
+        var search = ui.Module.Search;
+
+        Assert.Equal(5, search.SearchResults.Count);
+        Assert.Equal(5, HeadlessUi.Visible<MusicTrackRow>(ui.Window).Count()); // 搜歌行就是曲目行控件:一份版式、一套样式、同一张菜单
+
+        var local = search.SearchResults[0];
+        var localMenu = await LibraryPageUiTests.OpenRowMenuAsync(ui, local);
+        Assert.Equal( // 本地行照原型 .ctxmenu:下一首播放 · 查看专辑 · 查看歌手 ─ 添加到歌单(产品多一手「＋ 新歌单」)
+            [Tr.R(Lang.View.PlayNext), Tr.R(Lang.View.ViewAlbum), Tr.R(Lang.View.ViewArtist), "─",
+                Tr.R(Lang.View.AddToPlaylist), Tr.R(Lang.View.NewPlaylistItem)],
+            LibraryPageUiTests.MenuRows(localMenu));
+        await LibraryPageUiTests.ChooseFromRowMenuAsync(ui, local, Tr.R(Lang.View.ViewAlbum));
+
+        Assert.Equal(MusicPageState.AlbumDetail, ui.Page.Category);
+        Assert.Equal("专辑一", ui.Module.Detail.ContextTitle);
+    });
+
+    [Fact]
+    public Task OnlineSearchRow_MenuOnlyOffersPlayNext_AndItStartsTheSongWhenNothingIsPlaying() => Ui(async () =>
+    {
+        using var stub = new GdStub();
+        using var ui = new MusicUiWindow();
+        stub.AddSource(ui.Library.Database);
+        await ui.GoToAsync(MusicPageState.Search);
+        await ui.SearchAsync("歌");
+        var online = ui.Module.Search.SearchResults.First(row => !row.IsLocal);
+
+        var menu = await LibraryPageUiTests.OpenRowMenuAsync(ui, online);
+
+        Assert.Equal([Tr.R(Lang.View.PlayNext)], LibraryPageUiTests.MenuRows(menu)); // 在线行没有专辑页 / 歌手页可看,也进不了歌单
+        await LibraryPageUiTests.ChooseFromRowMenuAsync(ui, online, Tr.R(Lang.View.PlayNext));
+        await HeadlessUi.WaitUntilAsync(() => ui.Library.NowPlaying.CurrentItem is not null);
+
+        Assert.Equal(online.Title, ui.Library.NowPlaying.CurrentItem?.Title); // 没在播时「下一首播放」即起播
+        Assert.Single(ui.Library.NowPlaying.Queue);
     });
 
     private static IEnumerable<string> Texts(MusicTrackRow row) =>

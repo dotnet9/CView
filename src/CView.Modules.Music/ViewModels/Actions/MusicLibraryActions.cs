@@ -29,4 +29,10 @@ public sealed class MusicLibraryActions : IMusicLibraryActions
 
     public Task AddTrackToPlaylistAsync(long playlistId, string filePath) =>
         _playlists.AddTrackAsync(playlistId, filePath);
+
+    public async Task CreatePlaylistAndAddAsync(string name, string filePath)
+    {
+        var id = await _playlists.CreatePlaylistNamedAsync(name);
+        await _playlists.AddTrackAsync(id, filePath);
+    }
 }

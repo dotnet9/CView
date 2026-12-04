@@ -1,6 +1,7 @@
 using CView.Modules.Music.Application.Search;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Rows;
 using Lang = CView.Modules.Music.Localization.Language;
@@ -13,15 +14,17 @@ public static class SearchResultRows
 {
     /// <param name="playFrom">点播回调(整结果列入队,该行起播)。</param>
     /// <param name="queueNext">「下一首播放」回调。</param>
+    /// <param name="library">本地行的菜单动作口(看专辑 / 歌手、加歌单)。</param>
     public static IEnumerable<SearchResultRowViewModel> Build(
         SongSearchResult outcome, MusicLibraryRoot root,
-        Action<SearchResultRowViewModel> playFrom, Action<SearchResultRowViewModel> queueNext)
+        Action<SearchResultRowViewModel> playFrom, Action<SearchResultRowViewModel> queueNext,
+        IMusicLibraryActions library)
     {
         var index = 0;
         foreach (var track in outcome.Local)
         {
             yield return new SearchResultRowViewModel(MusicQueueItems.FromTrack(root, track), index++, Tr.R(Lang.Category.LocalLibrary),
-                playFrom, durationMs: track.DurationMs, queueNext: queueNext)
+                playFrom, durationMs: track.DurationMs, queueNext: queueNext, library: library)
             {
                 Track = track,
             };

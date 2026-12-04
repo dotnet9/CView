@@ -53,7 +53,8 @@ AI 服务预设目录在共享层 `CView.Infrastructure/Intelligence/Presets/`(`
 
 菜单一律走 Arc 菜单——三个产品都只挂 Arc 主题,Avalonia 原生 `ContextMenu` / `MenuItem` 没有控件模板,开了也画不出来:
 挂在目标上用附加属性 `arc:ContextMenu.Menu` + `arc:MenuSurface`(右键、菜单键都在指针处开;行控件 `MusicTrackRow` 即此);
-菜单内容是行 VM 的菜单模型(`ViewModels/Rows/Menu/`:`TrackMenuEntry` = 动作 / 分隔线 / 分组小标题,每次打开现装),
+菜单内容是行 VM 的菜单模型(`ViewModels/Rows/Menu/`:`TrackMenuEntry` = 动作 / 分隔线 / 分组小标题,拼装走 `TrackMenu`,每次打开现装),
+行控件 `MusicTrackRow` 只认 `IMusicTrackRowModel`(曲库行与搜歌结果行各实现一份,共用一份版式、一套样式、同一张菜单——别再另写行模板),
 视图用 `TrackMenuRowsConverter` 把它投影成 Arc 菜单行(Arc 菜单面对现成的 `MenuEntry` 原样使用,数据项只会变成没有命令的行头);
 要「先问一句」的动作(如 ＋ 新歌单)不绑命令,由行控件在 `ItemClicked` 里先弹输入框。
 代码里临时拼的菜单走共享层 `CView.Shell/Views/ArcMenu.cs`(壳层侧栏的「删除源」右键菜单即此;机制由卡带的 `ArcMenuUiTests` 无头背书)。

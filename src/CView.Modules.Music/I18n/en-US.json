@@ -99,6 +99,7 @@
         "OnlineSearchPlaceholder": "Search online catalog (title/artist)",
         "SearchOnline": "Search",
         "SearchHistory": "Search history",
+        "SearchHistoryEmpty": "Words you searched for show up here",
         "ClearHistory": "Clear search history",
         "PlayNext": "Play next",
         "ViewAlbum": "View album",

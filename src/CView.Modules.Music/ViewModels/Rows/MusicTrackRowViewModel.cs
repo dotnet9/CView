@@ -10,11 +10,11 @@ using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Music.ViewModels.Rows;
 
 /// <summary>
-/// 曲目行(首页最近在听/本地曲库/收藏/最近播放/各详情页共用;原型 .track)。
+/// 曲目行(首页最近在听/本地曲库/收藏/最近播放/各详情页共用;原型 .track);行控件只认 <see cref="IMusicTrackRowModel" />,搜歌结果行走同一套。
 /// 行自己不认识数据库与播放中心:播放与收藏经构造注入的回调交给拥有它的列表,
 /// 「⋯」菜单动作经 <see cref="IMusicTrackRowActions" />(不传则这一行没有菜单键)。
 /// </summary>
-public sealed partial class MusicTrackRowViewModel : ObservableObject
+public sealed partial class MusicTrackRowViewModel : ObservableObject, IMusicTrackRowModel
 {
     /// <summary>扫描器给无标签文件补的专辑占位;副行/专辑列遇到它按「无专辑」处理。</summary>
     public const string UnknownAlbum = "未知专辑";
@@ -66,6 +66,14 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     /// <summary>内嵌封面缓存路径(QQ 音乐式行内缩略图;缺失回落 ♪ 占位)。</summary>
     public string? CoverPath => string.IsNullOrWhiteSpace(Track.CoverPath) ? null : Track.CoverPath;
 
+    /// <summary>库内曲目的封面只有缓存路径这一路(在线位图是搜歌行的事)。</summary>
+    public Avalonia.Media.Imaging.Bitmap? CoverImage => null;
+
+    public bool HasCover => CoverPath is not null;
+
+    /// <summary>列表行不做实时过滤,恒可见。</summary>
+    public bool IsVisible => true;
+
     /// <summary>行首两位序号(原型 .track .num「01」;拥有它的列表装行时赋值)。</summary>
     [ObservableProperty]
     public partial string Number { get; set; } = string.Empty;
@@ -95,39 +103,31 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject
     {
         get
         {
-            List<TrackMenuEntry> items = [];
+            var menu = new TrackMenu();
             if (CanToggleFavorite)
             {
-                items.Add(new TrackMenuAction(FavoriteMenuLabel, ToggleFavoriteCommand));
-                items.Add(TrackMenuSeparator.Instance);
+                menu.Action(FavoriteMenuLabel, ToggleFavoriteCommand).Separator();
             }
 
-            items.Add(new TrackMenuAction(Tr.R(Lang.View.PlayNext), QueueNextCommand));
-            items.Add(new TrackMenuAction(Tr.R(Lang.View.ViewAlbum), ViewAlbumCommand));
-            items.Add(new TrackMenuAction(Tr.R(Lang.View.ViewArtist), ViewArtistCommand));
+            menu.Action(Tr.R(Lang.View.PlayNext), QueueNextCommand)
+                .Action(Tr.R(Lang.View.ViewAlbum), ViewAlbumCommand)
+                .Action(Tr.R(Lang.View.ViewArtist), ViewArtistCommand);
             if (CanEditPlaylist)
             {
-                items.Add(TrackMenuSeparator.Instance);
-                items.Add(new TrackMenuAction(Tr.R(Lang.View.MoveUp), MoveUpCommand));
-                items.Add(new TrackMenuAction(Tr.R(Lang.View.MoveDown), MoveDownCommand));
-                items.Add(new TrackMenuAction(Tr.R(Lang.View.RemoveFromPlaylistRow), RemoveFromPlaylistCommand));
+                menu.Separator()
+                    .Action(Tr.R(Lang.View.MoveUp), MoveUpCommand)
+                    .Action(Tr.R(Lang.View.MoveDown), MoveDownCommand)
+                    .Action(Tr.R(Lang.View.RemoveFromPlaylistRow), RemoveFromPlaylistCommand);
             }
 
-            items.Add(TrackMenuSeparator.Instance);
-            items.Add(new TrackMenuHeading(Tr.R(Lang.View.AddToPlaylist)));
-            foreach (var playlist in PlaylistChoices)
-            {
-                items.Add(new TrackMenuAction(playlist.Name, AddToPlaylistCommand, playlist));
-            }
-
-            items.Add(new TrackMenuAction(Tr.R(Lang.View.NewPlaylistItem), CreatePlaylistAndAddCommand,
-                Prompt: new TrackMenuPrompt(Tr.R(Lang.View.NewPlaylistPlaceholder), Tr.R(Lang.View.CreatePlaylist))));
-            return items;
+            return menu.PlaylistSection(PlaylistChoices, AddToPlaylistCommand, CreatePlaylistAndAddCommand).Build();
         }
     }
 
     [RelayCommand]
     private void Play() => _play(this);
+
+    System.Windows.Input.ICommand IMusicTrackRowModel.PlayCommand => PlayCommand;
 
     /// <summary>收藏切换(「⋯」菜单里的那一项;拥有它的列表负责落库并回写展示态)。</summary>
     [RelayCommand]

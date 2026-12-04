@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.UiTests.Support;
@@ -51,7 +52,7 @@ public sealed class SearchPageUiTests : MusicUiTests
     });
 
     [Fact]
-    public Task HistoryChip_ClickSearchesThatKeyword_AndClearHidesTheRow() => Ui(async () =>
+    public Task HistoryChip_ClickSearchesThatKeyword_AndClearEmptiesTheRow() => Ui(async () =>
     {
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Search);
@@ -77,7 +78,7 @@ public sealed class SearchPageUiTests : MusicUiTests
 
         Assert.False(search.History.HasItems);
         Assert.Empty(ui.Library.Service<ISearchHistory>().Recent());
-        Assert.Empty(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand)); // 历史行连同清空键一起收起
+        Assert.Empty(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand)); // 历史芯片连同清空键一起收起(小标题常驻)
         Assert.Empty(ClearHistoryButton(ui));
         Assert.Equal(3, search.SearchResults.Count); // 清历史不动当前结果
     });
@@ -104,6 +105,34 @@ public sealed class SearchPageUiTests : MusicUiTests
         Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "林俊杰")));
         Assert.False(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "周杰伦")));
     });
+
+    [Fact]
+    public Task HistoryAndRecommendTitles_StayWhetherOrNotThereAreChips() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await ui.GoToAsync(MusicPageState.Search);
+        var search = ui.Module.Search;
+
+        Assert.True(HasText(ui, Tr.R(Lang.View.SearchHistory))); // 小标题常驻(原型 .results-note)
+        Assert.True(HasText(ui, Tr.R(Lang.Search.Recommend)));
+        Assert.True(HasText(ui, Tr.R(Lang.View.SearchHistoryEmpty))); // 还没搜过:一句说明
+        Assert.Empty(ClearHistoryButton(ui));
+
+        await ui.SearchAsync("歌"); // 本地命中:记入历史
+
+        Assert.False(HasText(ui, Tr.R(Lang.View.SearchHistoryEmpty)));
+        Assert.Single(ClearHistoryButton(ui));
+        Assert.Single(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand));
+
+        await HeadlessUi.ClickAsync(ui.Window, Assert.Single(ClearHistoryButton(ui)));
+
+        Assert.True(HasText(ui, Tr.R(Lang.View.SearchHistory))); // 清空后小标题还在,回到「一句说明」
+        Assert.True(HasText(ui, Tr.R(Lang.View.SearchHistoryEmpty)));
+        Assert.Empty(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand));
+    });
+
+    private static bool HasText(MusicUiWindow ui, string text) =>
+        HeadlessUi.Visible<TextBlock>(ui.Window).Any(t => t.Text == text);
 
     private static List<ArcButton> ClearHistoryButton(MusicUiWindow ui) =>
         HeadlessUi.Visible<ArcButton>(ui.Window)

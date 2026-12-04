@@ -6,57 +6,18 @@
                     xmlns:views="using:CView.Shell.Views"
                     xmlns:home="using:CView.Modules.Music.ViewModels.Pages"
                     xmlns:rows="using:CView.Modules.Music.ViewModels.Rows"
+                    xmlns:contracts="using:CView.Modules.Music.ViewModels.Contracts"
                     xmlns:cards="using:CView.Modules.Music.ViewModels.Rows.Cards"
                     xmlns:radio="using:CView.Modules.Music.ViewModels.Radio"
                     xmlns:controls="using:CView.Modules.Music.Views.Controls">
 
-  <!-- 音乐模块共用数据模板:曲目行 / 搜歌行 / 芯片 / 快速入口 / 专辑卡 / 歌手卡 / 歌单卡 / 电台卡 / 源行。 -->
+  <!-- 音乐模块共用数据模板:曲目行(含搜歌结果行)/ 芯片 / 快速入口 / 专辑卡 / 歌手卡 / 歌单卡 / 电台卡 / 源行。 -->
 
   <views:LucideKindConverter x:Key="LucideKind" />
 
-  <!-- 曲目行:交互(点行即播 / 右键与 ⋯ 菜单)在 MusicTrackRow 控件里 -->
-  <DataTemplate x:Key="TrackRowTemplate" x:DataType="rows:MusicTrackRowViewModel">
+  <!-- 曲目行(曲库 / 收藏 / 最近播放 / 首页 / 详情页 / 搜歌结果共用):交互(点行即播 / 右键与 ⋯ 菜单)在 MusicTrackRow 控件里 -->
+  <DataTemplate x:Key="TrackRowTemplate" x:DataType="contracts:IMusicTrackRowModel">
     <controls:MusicTrackRow />
-  </DataTemplate>
-
-  <!-- 搜歌结果行(原型 .track):序号 | 封面 | 标题/副行(1fr) | 来源(.65fr) | 时长 | 下一首播放 | ▶(⋯ 菜单待接,与曲目行同一个控件);
-       播放中的行与曲库行同一套高亮(标题落品牌色、缩略图铺淡底 ♫ 徽标) -->
-  <DataTemplate x:Key="SearchRowTemplate" x:DataType="rows:SearchResultRowViewModel">
-    <Border Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}">
-      <Grid ColumnDefinitions="32,34,*,.65*,44,26,26" ColumnSpacing="10">
-        <TextBlock Classes="num" Text="{Binding Number}" />
-        <Border Grid.Column="1" Classes="thumb">
-          <Panel>
-            <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
-                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBlock Text="♪" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
-                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-            <Border Classes="nowbadge" IsVisible="{Binding IsCurrent}">
-              <TextBlock Classes="nowglyph" Text="♫" />
-            </Border>
-          </Panel>
-        </Border>
-        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
-          <TextBlock Classes="tracktitle" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
-                     TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Subline}" FontSize="10" TextTrimming="CharacterEllipsis"
-                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-        </StackPanel>
-        <TextBlock Grid.Column="3" Text="{Binding SourceLabel}" FontSize="11" VerticalAlignment="Center"
-                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-        <TextBlock Grid.Column="4" Text="{Binding Duration}" FontSize="11" VerticalAlignment="Center"
-                   Foreground="{DynamicResource CViewNumFill}" />
-        <arc:Button Grid.Column="5" Classes="rowtool" Command="{Binding QueueNextCommand}"
-                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.PlayNext}">
-          <lucide:LucideIcon Kind="SkipForward" Size="13" />
-        </arc:Button>
-        <arc:Button Grid.Column="6" Classes="rowtool" Command="{Binding PlayCommand}"
-                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
-          <lucide:LucideIcon Kind="Play" Size="13" />
-        </arc:Button>
-      </Grid>
-    </Border>
   </DataTemplate>
 
   <!-- 芯片:来源 / 分组 / 曲库 Tab / 推荐歌手共用;命令由创建它的页面 VM 挂在芯片上 -->

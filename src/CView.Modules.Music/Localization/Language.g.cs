@@ -369,6 +369,7 @@ public static class Language
         public const string RemoveFromPlaylistRow = "Localization.CView_Music.View.RemoveFromPlaylistRow";
         public const string RenamePlaylist = "Localization.CView_Music.View.RenamePlaylist";
         public const string SearchHistory = "Localization.CView_Music.View.SearchHistory";
+        public const string SearchHistoryEmpty = "Localization.CView_Music.View.SearchHistoryEmpty";
         public const string SearchOnline = "Localization.CView_Music.View.SearchOnline";
         public const string SearchPlaceholder = "Localization.CView_Music.View.SearchPlaceholder";
         public const string SourceNamePlaceholder = "Localization.CView_Music.View.SourceNamePlaceholder";

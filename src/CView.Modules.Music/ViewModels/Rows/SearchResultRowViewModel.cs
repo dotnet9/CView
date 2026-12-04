@@ -5,32 +5,40 @@ using CView.Infrastructure.Music;
 using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Rows.Cards;
+using CView.Modules.Music.ViewModels.Rows.Menu;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Music.ViewModels.Rows;
 
 /// <summary>
-/// 统一搜歌结果行(原型搜索页 .track):本地曲库与各在线源的结果同列表呈现,
+/// 统一搜歌结果行(原型搜索页 .track,与曲库行共用同一个行控件):本地曲库与各在线源的结果同列表呈现,
 /// 来源列区分「本地曲库 / 源名」;本地行带时长,在线行起播时由播放中心解析直链。
 /// </summary>
-public sealed partial class SearchResultRowViewModel : ObservableObject
+public sealed partial class SearchResultRowViewModel : ObservableObject, IMusicTrackRowModel
 {
     private static readonly HttpClient CoverHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
     private static readonly SemaphoreSlim CoverGate = new(4, 4); // 封面并发上限,防上游限流
 
     private readonly Action<SearchResultRowViewModel> _play;
     private readonly Action<SearchResultRowViewModel>? _queueNext;
+    private readonly IMusicLibraryActions? _library;
 
+    /// <param name="library">本地行的菜单动作口(看专辑 / 歌手、加歌单);在线行不传,菜单里只有「下一首播放」。</param>
     public SearchResultRowViewModel(NowPlayingItem item, int index, string sourceLabel,
         Action<SearchResultRowViewModel> play,
         (MusicSourceConfig Config, OnlineSong Song)? online = null, long durationMs = 0,
-        Action<SearchResultRowViewModel>? queueNext = null)
+        Action<SearchResultRowViewModel>? queueNext = null, IMusicLibraryActions? library = null)
     {
         Item = item;
         _play = play;
         _queueNext = queueNext;
+        _library = library;
         SourceLabel = sourceLabel;
         Online = online;
         IsLocal = item.Kind == NowPlayingKinds.Local;
@@ -80,6 +88,37 @@ public sealed partial class SearchResultRowViewModel : ObservableObject
     [ObservableProperty]
     public partial Bitmap? CoverImage { get; private set; }
 
+    public bool HasCover => CoverPath is not null || CoverImage is not null;
+
+    /// <summary>搜歌行都带「⋯」菜单(至少有「下一首播放」)。</summary>
+    public bool HasActions => true;
+
+    /// <summary>上次播放时间:搜歌行不显这一行副行。</summary>
+    public string LastPlayedText => string.Empty;
+
+    /// <summary>来源列(本地曲库 / 在线源名)。</summary>
+    public string SourceText => SourceLabel;
+
+    /// <summary>
+    /// 「⋯」菜单(原型 .ctxmenu):下一首播放 · 查看专辑 · 查看歌手 ─ 添加到歌单(各歌单 · ＋ 新歌单);
+    /// 在线行没有专辑页 / 歌手页可看、也进不了歌单,只有「下一首播放」。
+    /// </summary>
+    public IReadOnlyList<TrackMenuEntry> MenuItems
+    {
+        get
+        {
+            var menu = new TrackMenu().Action(Tr.R(Lang.View.PlayNext), QueueNextCommand);
+            if (_library is not null)
+            {
+                menu.Action(Tr.R(Lang.View.ViewAlbum), ViewAlbumCommand)
+                    .Action(Tr.R(Lang.View.ViewArtist), ViewArtistCommand)
+                    .PlaylistSection(_library.Playlists, AddToPlaylistCommand, CreatePlaylistAndAddCommand);
+            }
+
+            return menu.Build();
+        }
+    }
+
     /// <summary>实时过滤后的可见性(原型「输入即过滤」)。</summary>
     [ObservableProperty]
     public partial bool IsVisible { get; set; } = true;
@@ -97,9 +136,44 @@ public sealed partial class SearchResultRowViewModel : ObservableObject
     [RelayCommand]
     private void Play() => _play(this);
 
+    System.Windows.Input.ICommand IMusicTrackRowModel.PlayCommand => PlayCommand;
+
     /// <summary>「下一首播放」:插到当前曲目之后,不打断播放。</summary>
     [RelayCommand]
     private void QueueNext() => _queueNext?.Invoke(this);
+
+    // —— 本地行的菜单动作(经库动作口:换页类发总线事件,歌单类直接找歌单模块)——
+
+    [RelayCommand]
+    private void ViewAlbum()
+    {
+        if (Track is { } track)
+        {
+            _library?.OpenAlbumOf(track);
+        }
+    }
+
+    [RelayCommand]
+    private void ViewArtist()
+    {
+        if (Track is { } track)
+        {
+            _library?.OpenArtistOf(track.Artist);
+        }
+    }
+
+    [RelayCommand]
+    private Task AddToPlaylist(PlaylistCardViewModel? playlist) =>
+        playlist is null || Track is not { } track
+            ? Task.CompletedTask
+            : _library?.AddTrackToPlaylistAsync(playlist.Id, track.FilePath) ?? Task.CompletedTask;
+
+    /// <summary>菜单「＋ 新歌单」(参数是歌单名)。</summary>
+    [RelayCommand]
+    private Task CreatePlaylistAndAdd(string? name) =>
+        string.IsNullOrWhiteSpace(name) || Track is not { } track
+            ? Task.CompletedTask
+            : _library?.CreatePlaylistAndAddAsync(name.Trim(), track.FilePath) ?? Task.CompletedTask;
 
     private async Task LoadCoverAsync()
     {
