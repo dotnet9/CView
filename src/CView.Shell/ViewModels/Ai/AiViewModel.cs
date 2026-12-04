@@ -11,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
-namespace CView.Shell.ViewModels;
+namespace CView.Shell.ViewModels.Ai;
 
 /// <summary>
 /// AI 助手面板:OpenAI 兼容协议(DeepSeek/Kimi/GLM/Ollama 一套),工具调用代理循环,
@@ -836,55 +836,4 @@ public partial class AiViewModel : ObservableObject
 
     private static string TruncateArgs(string argumentsJson) =>
         argumentsJson.Length <= 160 ? argumentsJson : argumentsJson[..160] + "…";
-}
-
-/// <summary>展示项构造器收拢到这里,调用点更整齐。</summary>
-public static class AiChatItemFactory
-{
-    public static AiChatItemViewModel User(string text) => new("user", text);
-
-    public static AiChatItemViewModel Assistant(string text) => new("assistant", text);
-}
-
-/// <summary>欢迎页案例卡:标题 + 说明 + 提示词。</summary>
-/// <summary>欢迎页案例卡:中英双文案,按界面语言切换显示。</summary>
-public sealed partial class WelcomeCaseViewModel : ObservableObject
-{
-    private readonly string _title;
-    private readonly string _detail;
-    private readonly string _prompt;
-    private readonly string? _titleEn;
-    private readonly string? _detailEn;
-    private readonly string? _promptEn;
-
-    public WelcomeCaseViewModel(string title, string detail, string prompt,
-        string? titleEn = null, string? detailEn = null, string? promptEn = null)
-    {
-        _title = title;
-        _detail = detail;
-        _prompt = prompt;
-        _titleEn = titleEn;
-        _detailEn = detailEn;
-        _promptEn = promptEn;
-        Title = _title;
-        Detail = _detail;
-        Prompt = _prompt;
-    }
-
-    [ObservableProperty]
-    public partial string Title { get; private set; }
-
-    [ObservableProperty]
-    public partial string Detail { get; private set; }
-
-    [ObservableProperty]
-    public partial string Prompt { get; private set; }
-
-    /// <summary>语言切换:英文界面用 En 文案,En 缺省回落中文。</summary>
-    public void ApplyLanguage(bool isChinese)
-    {
-        Title = isChinese || string.IsNullOrEmpty(_titleEn) ? _title : _titleEn;
-        Detail = isChinese || string.IsNullOrEmpty(_detailEn) ? _detail : _detailEn;
-        Prompt = isChinese || string.IsNullOrEmpty(_promptEn) ? _prompt : _promptEn;
-    }
 }

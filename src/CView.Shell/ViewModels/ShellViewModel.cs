@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Platform;
 using CView.Playback.Engine;
+using CView.Shell.ViewModels.Ai;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Shell.Localization.Language;

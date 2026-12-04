@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:CView.Shell.ViewModels"
-             xmlns:views="using:CView.Shell.Views"
+             xmlns:vm="using:CView.Shell.ViewModels.Ai"
+             xmlns:converters="using:CView.Shell.Views.Converters"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:codewf="https://codewf.com"
              x:Class="CView.Shell.Views.AiView"
@@ -98,7 +98,7 @@
                   <TextBlock x:Name="AvatarGlyph" FontSize="13" HorizontalAlignment="Center"
                              VerticalAlignment="Center"
                              Foreground="{arc:ArcDesignTokenResource Foreground}"
-                             Text="{Binding Kind, Converter={x:Static views:AiAvatarConverter.Instance}}" />
+                             Text="{Binding Kind, Converter={x:Static converters:AiAvatarConverter.Instance}}" />
                 </Border>
 
                 <Border Padding="10,8" CornerRadius="10" MaxWidth="760"
@@ -109,7 +109,7 @@
                       <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.7"
                                  Foreground="{arc:ArcDesignTokenResource TextSecondary}">
                         <TextBlock.Text>
-                          <MultiBinding Converter="{x:Static views:AiRoleConverter.Instance}">
+                          <MultiBinding Converter="{x:Static converters:AiRoleConverter.Instance}">
                             <Binding Path="Kind" />
                             <Binding Path="ToolName" />
                           </MultiBinding>

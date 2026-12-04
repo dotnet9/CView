@@ -12,6 +12,7 @@ using CView.Modules.Music.ViewModels.Radio;
 using CView.Modules.Music.ViewModels.Settings;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
+using CView.Shell.ViewModels.Ai;
 using CodeWF.Toolkit.EventBus;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -116,10 +117,11 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
     public event EventHandler<string>? ToastRequested;
 
     /// <summary>产品配置的 AI 欢迎案例(product.json 的 welcomeCases);未配置返回 null 走默认集。</summary>
-    public IReadOnlyList<CView.Shell.ViewModels.WelcomeCaseViewModel>? ProductWelcomeCases() =>
+    public IReadOnlyList<WelcomeCaseViewModel>? ProductWelcomeCases() =>
         Product.WelcomeCases.Count == 0
             ? null
-            : Product.WelcomeCases.Select(w => new CView.Shell.ViewModels.WelcomeCaseViewModel(w.Title, w.Detail, w.Prompt)).ToList();
+            : Product.WelcomeCases.Select(w => new WelcomeCaseViewModel(
+                w.Title, w.Detail, w.Prompt, w.TitleEn, w.DetailEn, w.PromptEn)).ToList();
 
     public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>
         new HashSet<CView.Infrastructure.Intelligence.AiToolModule>

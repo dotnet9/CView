@@ -26,6 +26,7 @@ using CView.Modules.Video.ViewModels;
 using CView.Modules.Video.Views;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
+using CView.Shell.ViewModels.Ai;
 using CView.Shell.Views;
 using CView.Shell;
 using CView.Snaps;

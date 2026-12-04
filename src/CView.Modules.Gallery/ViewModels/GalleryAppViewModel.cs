@@ -9,6 +9,7 @@ using CView.Playback.Engine;
 using CView.Playback.Ffmpeg;
 using CView.Modules.Gallery.MemoryMovie;
 using CView.Shell.ViewModels;
+using CView.Shell.ViewModels.Ai;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Data.Sqlite;
@@ -72,10 +73,11 @@ public partial class GalleryAppViewModel : ShellViewModel
 
     /// <summary>CViewer 工具箱:只暴露图库模块。</summary>
     /// <summary>产品配置的 AI 欢迎案例(product.json 的 welcomeCases);未配置返回 null 走默认集。</summary>
-    public IReadOnlyList<CView.Shell.ViewModels.WelcomeCaseViewModel>? ProductWelcomeCases() =>
+    public IReadOnlyList<WelcomeCaseViewModel>? ProductWelcomeCases() =>
         Product.WelcomeCases.Count == 0
             ? null
-            : Product.WelcomeCases.Select(w => new CView.Shell.ViewModels.WelcomeCaseViewModel(w.Title, w.Detail, w.Prompt)).ToList();
+            : Product.WelcomeCases.Select(w => new WelcomeCaseViewModel(
+                w.Title, w.Detail, w.Prompt, w.TitleEn, w.DetailEn, w.PromptEn)).ToList();
 
     public override IReadOnlySet<CView.Infrastructure.Intelligence.AiToolModule>? ProductToolModules() =>
     new HashSet<CView.Infrastructure.Intelligence.AiToolModule>

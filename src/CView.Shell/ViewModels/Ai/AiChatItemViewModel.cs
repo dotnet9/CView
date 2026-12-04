@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Lang = CView.Shell.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
-namespace CView.Shell.ViewModels;
+namespace CView.Shell.ViewModels.Ai;
 
 /// <summary>对话流里的一条展示项。</summary>
 public partial class AiChatItemViewModel : ObservableObject
