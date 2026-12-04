@@ -51,7 +51,7 @@ public sealed class ProductContractTests
         var root = FindRepoRoot();
         var titleBar = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "MainWindow.axaml"));
 
-        Assert.Contains("Kind=\"Settings\"", titleBar);
+        Assert.Equal(1, titleBar.Split("Classes=\"titletool\"").Length - 1);\n        Assert.Contains("Kind=\"Settings\"", titleBar);
         Assert.Contains("CommandParameter=\"settings\"", titleBar);
         Assert.DoesNotContain("Kind=\"Moon\"", titleBar);
         Assert.DoesNotContain("Kind=\"Sun\"", titleBar);
