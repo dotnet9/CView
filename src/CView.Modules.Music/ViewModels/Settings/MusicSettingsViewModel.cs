@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Windows.Input;
 using CodeWF.Toolkit.EventBus;
 using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Settings.Cards;
 using CView.Modules.Music.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -64,7 +65,15 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
     public void AttachLibrary(MusicViewModel module, string musicFolder, NowPlayingViewModel nowPlaying)
     {
         DisposeLibraryCards();
-        Library = new LibraryCard(module.Library.Stats, musicFolder, module.Library);
+        Library = new LibraryCard(module.Library.Stats, musicFolder, module.Library,
+            goRescan: () =>
+            {
+                _ = _shell.NavigateToAsync("music");
+                if (_shell.MusicModule is { } music)
+                {
+                    music.Category = MusicPageState.Library;
+                }
+            });
         Sources = new SourcesCard(module.SourceList);
         Playback = new PlaybackCard(nowPlaying);
         OnPropertyChanged(nameof(Library));

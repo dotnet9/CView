@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.Views.Controls;
 using CView.Shell.ViewModels;
 
 namespace CView.Modules.Music.Views.Player;
@@ -12,11 +13,36 @@ public partial class NowPlayingView : UserControl
     /// <summary>行容器还没生成时的估计行距(14px 字 + 17px 行距)。</summary>
     private const double EstimatedLinePitch = 36;
 
+    /// <summary>宽档:版心 1120、两栏 0.9fr/1.1fr、海报 480、词/队列面板 260。</summary>
+    private const string WideColumns = "0.9*,1.1*";
+
+    private const double WideRootWidth = 1120;
+
+    private const double WideArtWidth = 480;
+
+    private const double WidePaneHeight = 260;
+
+    /// <summary>紧凑档(原型 @media(max-width:950px) 折进档位级联):单列、版心 620、海报 300、面板 210、行距 20。</summary>
+    private const string CompactColumns = "*";
+
+    private const double CompactRootWidth = 620;
+
+    private const double CompactArtWidth = 300;
+
+    private const double CompactPaneHeight = 210;
+
     private PlayerViewModel? _hookedSession;
+
+    static NowPlayingView()
+    {
+        // 档位沿可视树继承(挂在页面区上的附加属性);本页挂在产品壳的主区里,同样收得到。
+        MusicTiers.IsPlayerCompactProperty.Changed.AddClassHandler<NowPlayingView>((view, _) => view.ApplyTier());
+    }
 
     public NowPlayingView()
     {
         InitializeComponent();
+        ApplyTier(); // 实化时先取一次现值(列表滚动新实化的页面同样落对)
         DataContextChanged += (_, _) =>
         {
             if (DataContext is NowPlayingViewModel vm)
@@ -31,6 +57,23 @@ public partial class NowPlayingView : UserControl
                 HookSession(vm.Session);
             }
         };
+    }
+
+    /// <summary>紧凑档与宽档的两套版面:单列(海报在上、详情在下)、版心收窄、海报 300、词/队列面板 210。</summary>
+    private void ApplyTier()
+    {
+        var compact = GetValue(MusicTiers.IsPlayerCompactProperty);
+        LayoutGrid.ColumnDefinitions = new ColumnDefinitions(compact ? CompactColumns : WideColumns);
+        LayoutGrid.RowDefinitions = new RowDefinitions(compact ? "Auto,Auto" : "Auto");
+        LayoutGrid.RowSpacing = compact ? 20 : 0;
+        RootGrid.MaxWidth = compact ? CompactRootWidth : WideRootWidth;
+        Art.MaxWidth = compact ? CompactArtWidth : WideArtWidth;
+        Grid.SetRow(Art, 0);
+        Grid.SetColumn(Art, 0);
+        Grid.SetRow(Detail, compact ? 1 : 0);
+        Grid.SetColumn(Detail, compact ? 0 : 1);
+        LyricsScroller.Height = compact ? CompactPaneHeight : WidePaneHeight;
+        QueueScroller.Height = compact ? CompactPaneHeight : WidePaneHeight;
     }
 
     private NowPlayingViewModel? Vm => DataContext as NowPlayingViewModel;

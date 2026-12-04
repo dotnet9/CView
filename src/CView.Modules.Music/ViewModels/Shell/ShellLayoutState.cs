@@ -18,6 +18,9 @@ public sealed partial class ShellLayoutState : ObservableObject
     /// <summary>底部 Tab 条高(原型 .mobile-tabs{height:50px});窄档下播放条让出这么多。</summary>
     public const double TabBarHeight = 50;
 
+    /// <summary>播放页紧凑断点(原型 @media(max-width:950px):播放页收成单列;与 1050/700 档位不同,单独一路)。</summary>
+    public const double PlayerCompactMaxWidth = 950;
+
     /// <summary>侧栏宽(原型 .app 第一列:宽档 208、中档 190;窄档整列收成 0)。</summary>
     public const double WideSidebarWidth = 208;
 
@@ -60,6 +63,9 @@ public sealed partial class ShellLayoutState : ObservableObject
     public bool IsMedium => Tier == ShellTier.Medium;
 
     public bool IsNarrow => Tier == ShellTier.Narrow;
+
+    /// <summary>播放页紧凑(原型 @media(max-width:950px)):窄档恒紧凑,宽档在 ≤950 时紧凑。窗口没量过按宽档(不紧凑)。</summary>
+    public bool PlayerCompact => IsNarrow || (!double.IsPositiveInfinity(_width) && _width <= PlayerCompactMaxWidth);
 
     /// <summary>侧栏在不在(窄档收起,它的那一列随之归零)。</summary>
     public bool ShowSidebar => !IsNarrow;
@@ -115,6 +121,7 @@ public sealed partial class ShellLayoutState : ObservableObject
     {
         var before = Numbers();
         var tierBefore = Tier;
+        var compactBefore = PlayerCompact;
         _width = width;
         _height = height;
         Tier = mobilePlatform ? ShellTier.Narrow : TierOf(width);
@@ -126,6 +133,11 @@ public sealed partial class ShellLayoutState : ObservableObject
             {
                 OnPropertyChanged(name);
             }
+        }
+
+        if (compactBefore != PlayerCompact)
+        {
+            OnPropertyChanged(nameof(PlayerCompact));
         }
 
         for (var i = 0; i < after.Length; i++)

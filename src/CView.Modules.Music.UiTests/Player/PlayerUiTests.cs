@@ -97,7 +97,7 @@ public sealed class PlayerUiTests : MusicUiTests
         // 当前曲的移除钮不显示(正在播的条目不可移):挑第一条非当前行。
         var victim = player.Queue.First(r => !r.IsCurrent);
         var row = HeadlessUi.Visible<Button>(ui.Window).First(b => ReferenceEquals(b.DataContext, victim));
-        var remove = HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => ReferenceEquals(b.DataContext, victim));
+        var remove = HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => ReferenceEquals(b.DataContext, victim) && (b.Content as string) == "✕");
         Assert.Equal(1, remove.Classes.Count(c => c == "qx"));
 
         remove.Command!.Execute(null); // 移除钮常态透明、悬停才显:直接走它的命令(与点击同一语义)
@@ -137,8 +137,11 @@ public sealed class PlayerUiTests : MusicUiTests
         foreach (var other in rows.Where(b => !ReferenceEquals(b, current)))
         {
             Assert.DoesNotContain(other.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible), t => t.Text == Tr.R(Lang.Player.NowPlayingLabel));
-            var remove = Assert.Single(other.GetVisualDescendants().OfType<ArcButton>().Where(b => b.Classes.Contains("qx")));
+            // 行尾三键(原型 queue-item 拖动排序的产品等价):↑ ↓ ✕;移动键随队首/队尾隐藏(见 PlayerQueueUiTests)
+            var remove = Assert.Single(other.GetVisualDescendants().OfType<ArcButton>().Where(b => b.Classes.Contains("qx") && (b.Content as string) == "✕"));
             Assert.Equal(0, remove.Opacity); // 移除键悬停才显(原型 .qx 的 opacity:0)
+            Assert.Single(other.GetVisualDescendants().OfType<ArcButton>().Where(b => b.Classes.Contains("qx") && (b.Content as string) == "↑"));
+            Assert.Single(other.GetVisualDescendants().OfType<ArcButton>().Where(b => b.Classes.Contains("qx") && (b.Content as string) == "↓"));
         }
     });
 

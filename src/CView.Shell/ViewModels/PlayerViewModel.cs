@@ -306,6 +306,26 @@ public partial class PlayerViewModel : ObservableObject
     private void EndSeek()
     {
         IsSeeking = false;
+        CommitSeek();
+    }
+
+    /// <summary>键盘 ±N 秒(原型 ←/→;走与拖动同一道闸门:进 seeking 档、按当前时长落点提交并收档)。</summary>
+    public void NudgeSeek(int seconds)
+    {
+        var length = _session.LengthMs;
+        if (length <= 0)
+        {
+            return;
+        }
+
+        BeginSeek();
+        SeekValue = Math.Clamp(_session.TimeMs + seconds * 1000L, 0, length) * 1000.0 / length;
+        EndSeek();
+    }
+
+    /// <summary>把 SeekValue 的档位落点写进会话并刷新时长文案(拖动结束与键盘共用)。</summary>
+    private void CommitSeek()
+    {
         var length = _session.LengthMs;
         if (length <= 0)
         {

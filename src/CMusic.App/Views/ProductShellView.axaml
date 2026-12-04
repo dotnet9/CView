@@ -45,10 +45,11 @@
                                 Compact="{Binding Layout.IsNarrow}" SearchWidth="{Binding Layout.SearchWidth}" />
 
             <Panel Grid.Row="1">
-              <!-- 播放页(原型 #playerView):播放中心展开时占住内容区,音乐页面整体让位。 -->
-              <Panel IsVisible="{Binding NowPlaying.IsExpanded}">
-                <player:NowPlayingView DataContext="{Binding NowPlaying}" />
-              </Panel>
+          <!-- 播放页(原型 #playerView):播放中心展开时占住内容区,音乐页面整体让位;紧凑档(≤950)经档位级联挂上来 -->
+          <Panel IsVisible="{Binding NowPlaying.IsExpanded}">
+            <player:NowPlayingView DataContext="{Binding NowPlaying}"
+                                   mctrl:MusicTiers.IsPlayerCompact="{Binding $parent[UserControl].DataContext.Layout.PlayerCompact}" />
+          </Panel>
 
           <Panel IsVisible="{Binding ShowMusicPage}">
             <!-- 档位级联挂在页面区上(可继承附加属性):曲目行、各页栅格的窄屏反应都从可视树上读 -->

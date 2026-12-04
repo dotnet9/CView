@@ -13,7 +13,7 @@ public sealed class QueueRowViewModelTests
     [InlineData(NowPlayingKinds.Station, "◉", Lang.Player.KindStation)]
     public void KindGlyph_FollowsThePrototype_AndCarriesItsOwnTooltip(string kind, string glyph, string labelKey)
     {
-        var row = new QueueRowViewModel(new NowPlayingItem("歌", Kind: kind), static _ => { });
+        var row = new QueueRowViewModel(new NowPlayingItem("歌", Kind: kind), static _ => { }, static (_, _) => { });
 
         Assert.Equal(glyph, row.KindGlyph);
         Assert.Equal(labelKey, row.KindLabel); // 测试态返回键名:文案走资源(本地 / 在线 / 电台)
@@ -24,7 +24,7 @@ public sealed class QueueRowViewModelTests
     public void Remove_HandsTheRowBackToItsHost()
     {
         QueueRowViewModel? removed = null;
-        var row = new QueueRowViewModel(new NowPlayingItem("歌"), r => removed = r);
+        var row = new QueueRowViewModel(new NowPlayingItem("歌"), r => removed = r, static (_, _) => { });
 
         row.RemoveCommand.Execute(null);
 

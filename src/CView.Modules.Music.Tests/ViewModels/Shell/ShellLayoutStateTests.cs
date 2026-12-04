@@ -36,6 +36,22 @@ public sealed class ShellLayoutStateTests
     }
 
     [Fact]
+    public void PlayerCompact_FollowsItsOwn950Breakpoint_AndAlwaysAppliesOnMobile()
+    {
+        Assert.False(new ShellLayoutState().PlayerCompact); // 窗口没量过:按宽档
+
+        var layout = new ShellLayoutState();
+        layout.Update(1000, 800, mobilePlatform: false);
+        Assert.False(layout.PlayerCompact); // 1000 > 950:两栏
+        layout.Update(900, 800, mobilePlatform: false);
+        Assert.True(layout.PlayerCompact); // ≤950:单列
+        layout.Update(640, 800, mobilePlatform: false);
+        Assert.True(layout.PlayerCompact); // 窄档恒紧凑
+        layout.Update(1360, 860, mobilePlatform: true);
+        Assert.True(layout.PlayerCompact); // 手机平台恒紧凑
+    }
+
+    [Fact]
     public void BeforeTheWindowIsMeasured_ItIsLaidOutAsWide()
     {
         var layout = new ShellLayoutState();

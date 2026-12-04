@@ -141,7 +141,11 @@ public static class Language
         public const string QualityLossless = "Localization.CView_Music.Player.QualityLossless";
         public const string QualityStandard = "Localization.CView_Music.Player.QualityStandard";
         public const string QualityTip = "Localization.CView_Music.Player.QualityTip";
+        public const string QueueClear = "Localization.CView_Music.Player.QueueClear";
+        public const string QueueClearedHint = "Localization.CView_Music.Player.QueueClearedHint";
         public const string QueueEmpty = "Localization.CView_Music.Player.QueueEmpty";
+        public const string QueueMoveDown = "Localization.CView_Music.Player.QueueMoveDown";
+        public const string QueueMoveUp = "Localization.CView_Music.Player.QueueMoveUp";
         public const string QueueRestoredHint = "Localization.CView_Music.Player.QueueRestoredHint";
         public const string QueueShort = "Localization.CView_Music.Player.QueueShort";
         public const string QueueTitle = "Localization.CView_Music.Player.QueueTitle";
@@ -248,6 +252,7 @@ public static class Language
         public const string DeskLyricsSection = "Localization.CView_Music.Settings.DeskLyricsSection";
         public const string DeskLyricsSize = "Localization.CView_Music.Settings.DeskLyricsSize";
         public const string DeskLyricsSummary = "Localization.CView_Music.Settings.DeskLyricsSummary";
+        public const string GoRescan = "Localization.CView_Music.Settings.GoRescan";
         public const string Intro = "Localization.CView_Music.Settings.Intro";
         public const string Language = "Localization.CView_Music.Settings.Language";
         public const string LanguageHint = "Localization.CView_Music.Settings.LanguageHint";
@@ -312,6 +317,7 @@ public static class Language
         public const string AddedToPlaylistFormat = "Localization.CView_Music.Status.AddedToPlaylistFormat";
         public const string AlbumOpenFormat = "Localization.CView_Music.Status.AlbumOpenFormat";
         public const string AlbumsFormat = "Localization.CView_Music.Status.AlbumsFormat";
+        public const string AlreadyInPlaylistFormat = "Localization.CView_Music.Status.AlreadyInPlaylistFormat";
         public const string ArtistOpenFormat = "Localization.CView_Music.Status.ArtistOpenFormat";
         public const string ArtistsFormat = "Localization.CView_Music.Status.ArtistsFormat";
         public const string ExportDoneFormat = "Localization.CView_Music.Status.ExportDoneFormat";

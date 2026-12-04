@@ -176,13 +176,20 @@ public sealed partial class MusicPlaylistViewModel : ObservableObject, IMusicPag
 
     // —— 收歌 / 移歌 / 排序 ——
 
-    /// <summary>曲目加入歌单(右键菜单)。</summary>
+    /// <summary>曲目加入歌单(右键菜单)。库里 ON CONFLICT DO NOTHING 天然去重;重复时不再报「已加入」,明说「歌单里已有这首」。</summary>
     public async Task AddTrackAsync(long playlistId, string filePath)
     {
-        _playlists.AddTracks(playlistId, [filePath]);
         var name = _playlists.All().FirstOrDefault(p => p.Id == playlistId)?.Name ?? string.Empty;
-        NotifyChanged(); // 详情页内加入:列表即时可见。
-        Post(Tr.F(Lang.Status.AddedToPlaylistFormat, name));
+        var duplicate = _playlists.Tracks(playlistId).Any(t => t.FilePath == filePath);
+        if (!duplicate)
+        {
+            _playlists.AddTracks(playlistId, [filePath]);
+            NotifyChanged(); // 详情页内加入:列表即时可见。
+        }
+
+        Post(duplicate
+            ? Tr.F(Lang.Status.AlreadyInPlaylistFormat, name)
+            : Tr.F(Lang.Status.AddedToPlaylistFormat, name));
         await Task.CompletedTask;
     }
 

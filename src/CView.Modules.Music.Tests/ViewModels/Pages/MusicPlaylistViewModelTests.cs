@@ -90,6 +90,20 @@ public sealed class MusicPlaylistViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AddTrack_Duplicate_SkipsTheInsert_AndSaysSo()
+    {
+        // 原型语义:重复加入不重复入库并明说(库里 ON CONFLICT 天然去重,这里把「已有这首」讲出来)
+        var id = await _lib.Playlists.CreatePlaylistNamedAsync("夜跑");
+        await _lib.Playlists.AddTrackAsync(id, "a.mp3");
+        Assert.StartsWith("Localization.CView_Music.Status.AddedToPlaylistFormat", _lib.Module.StatusLine);
+
+        await _lib.Playlists.AddTrackAsync(id, "a.mp3"); // 同一首再收一次
+
+        Assert.Single(_lib.Database.GetPlaylistTracks(id)); // 不重复入库
+        Assert.StartsWith("Localization.CView_Music.Status.AlreadyInPlaylistFormat", _lib.Module.StatusLine);
+    }
+
+    [Fact]
     public async Task RowPlay_InPlaylistDetail_EnqueuesWholePlaylist()
     {
         var id = await _lib.Playlists.CreatePlaylistNamedAsync("夜跑");

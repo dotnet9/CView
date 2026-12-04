@@ -180,7 +180,7 @@ public partial class NowPlayingViewModel : ObservableObject
         Queue.Clear();
         foreach (var item in snapshot.Items)
         {
-            Queue.Add(new QueueRowViewModel(item, RemoveRow));
+            Queue.Add(new QueueRowViewModel(item, RemoveRow, MoveRow));
         }
 
         CurrentIndex = Math.Clamp(snapshot.Index, 0, Queue.Count - 1);
@@ -251,6 +251,7 @@ public partial class NowPlayingViewModel : ObservableObject
         {
             Queue[i].Number = (i + 1).ToString("00");
             Queue[i].IsCurrent = i == CurrentIndex;
+            Queue[i].SetMoveFlags(canMoveUp: i > 0, canMoveDown: i < Queue.Count - 1);
         }
 
         Favorite.Track = CurrentItem;
@@ -329,7 +330,7 @@ public partial class NowPlayingViewModel : ObservableObject
         Queue.Clear();
         foreach (var item in items)
         {
-            Queue.Add(new QueueRowViewModel(item, RemoveRow));
+            Queue.Add(new QueueRowViewModel(item, RemoveRow, MoveRow));
         }
 
         CurrentIndex = Math.Clamp(startIndex, 0, items.Count - 1);
@@ -345,7 +346,7 @@ public partial class NowPlayingViewModel : ObservableObject
         Queue.Clear();
         Queue.Add(new QueueRowViewModel(
             new NowPlayingItem(player.Title, Kind: NowPlayingKinds.Station,
-                PlayTarget: player.Source.ToString()), RemoveRow));
+                PlayTarget: player.Source.ToString()), RemoveRow, MoveRow));
         CurrentIndex = 0;
         SyncQueueRows();
         _consecutiveFailures = 0;
@@ -389,7 +390,7 @@ public partial class NowPlayingViewModel : ObservableObject
             return;
         }
 
-        Queue.Insert(CurrentIndex + 1, new QueueRowViewModel(item, RemoveRow));
+        Queue.Insert(CurrentIndex + 1, new QueueRowViewModel(item, RemoveRow, MoveRow));
         SyncQueueRows();
     }
 
@@ -407,6 +408,58 @@ public partial class NowPlayingViewModel : ObservableObject
             CurrentIndex--;
         }
 
+        _sequence.Rebuild(Queue.Count, CurrentIndex);
+        SyncQueueRows();
+    }
+
+    /// <summary>清空队列(原型 queue-head 的「清空」):保留正在播放的条目(队列快照照常可续播),其余全移。</summary>
+    [RelayCommand]
+    private void ClearQueue()
+    {
+        if (Queue.Count == 0)
+        {
+            return;
+        }
+
+        var keep = CurrentIndex >= 0 && CurrentIndex < Queue.Count ? Queue[CurrentIndex] : null;
+        Queue.Clear();
+        if (keep is not null)
+        {
+            Queue.Add(keep);
+            CurrentIndex = 0;
+        }
+
+        _sequence.Rebuild(Queue.Count, CurrentIndex);
+        SyncQueueRows();
+        Hint = Tr.R(Lang.Player.QueueClearedHint);
+    }
+
+    /// <summary>队列行上下移动(原型 queue-item 拖动排序的按钮等价):正在播放的行移到哪,游标跟到哪。</summary>
+    public void MoveRow(QueueRowViewModel row, int delta) => MoveAt(Queue.IndexOf(row), Queue.IndexOf(row) + delta);
+
+    /// <summary>把 from 位的行移到 to 位(to/from 越界按队列首尾钳制——与原型拖到边缘的落点一致;游标与随机序列随之整理)。</summary>
+    public void MoveAt(int from, int to)
+    {
+        if (Queue.Count == 0)
+        {
+            return;
+        }
+
+        from = Math.Clamp(from, 0, Queue.Count - 1);
+        to = Math.Clamp(to, 0, Queue.Count - 1);
+        if (from == to)
+        {
+            return;
+        }
+
+        var row = Queue[from];
+        Queue.RemoveAt(from);
+        Queue.Insert(to, row);
+        CurrentIndex = from == CurrentIndex
+            ? to
+            : from < CurrentIndex && to >= CurrentIndex ? CurrentIndex - 1
+            : from > CurrentIndex && to <= CurrentIndex ? CurrentIndex + 1
+            : CurrentIndex;
         _sequence.Rebuild(Queue.Count, CurrentIndex);
         SyncQueueRows();
     }

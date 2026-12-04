@@ -35,7 +35,7 @@ public sealed class LibraryCardTests : IDisposable
     }
 
     [Fact]
-    public async Task RescanCommand_IsTheLibraryRescan_AndTheSummaryFollowsWhenItFinishes()
+    public async Task TheSummaryFollowsAFinishedRescan_OnTheLibraryPipeline()
     {
         var music = Path.Combine(_library.Root, "music");
         Directory.CreateDirectory(music);
@@ -46,9 +46,8 @@ public sealed class LibraryCardTests : IDisposable
             var card = new LibraryCard(library.Library.Stats, library.MusicFolder, library.Library);
             card.Refresh();
             Assert.Contains("0", card.ScanSummary);
-            Assert.Same(library.Library.RescanCommand, card.RescanCommand);
 
-            await library.Library.RescanAsync(); // 「重新扫描」键跑的就是它:真扫描,TagLib 读时长入库
+            await library.Library.RescanAsync(); // 扫描入口在曲库页:卡片摘要跟同一条管线刷新
 
             Assert.False(card.IsBusy);
             Assert.Contains("1", card.ScanSummary); // 扫完(IsBusy 落回)摘要已重取
@@ -57,6 +56,22 @@ public sealed class LibraryCardTests : IDisposable
         {
             library.Dispose();
         }
+    }
+
+    [Fact]
+    public void GoRescanCommand_InvokesTheInjectedNavigation()
+    {
+        // 扫描入口归一(与原型一致):设置页不再自带「重新扫描」,改「去扫描」跳本地曲库页,导航由设置页注入
+        var gone = 0;
+        var card = new LibraryCard(_library.Library.Stats, _library.MusicFolder, _library.Library, goRescan: () => gone++);
+
+        card.GoRescanCommand.Execute(null);
+        card.GoRescanCommand.Execute(null);
+
+        Assert.Equal(2, gone);
+
+        var noWiring = new LibraryCard(_library.Library.Stats, _library.MusicFolder, _library.Library);
+        noWiring.GoRescanCommand.Execute(null); // 没注入导航回调:点了也不炸(空操作)
     }
 
     [Fact]

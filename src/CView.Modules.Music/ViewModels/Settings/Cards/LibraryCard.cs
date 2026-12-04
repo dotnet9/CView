@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using CView.Modules.Music.ViewModels.Pages;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -14,20 +15,23 @@ public sealed class LibraryCard : ObservableObject, IDisposable
     private readonly MusicLibraryStats _stats;
     private readonly string _musicFolder;
     private readonly MusicLibraryViewModel _library;
+    private readonly Action? _goRescan;
 
-    public LibraryCard(MusicLibraryStats stats, string musicFolder, MusicLibraryViewModel library)
+    public LibraryCard(MusicLibraryStats stats, string musicFolder, MusicLibraryViewModel library, Action? goRescan = null)
     {
         _stats = stats;
         _musicFolder = musicFolder;
         _library = library;
+        _goRescan = goRescan;
         _library.PropertyChanged += OnLibraryChanged;
+        GoRescanCommand = new RelayCommand(() => _goRescan?.Invoke());
     }
 
     /// <summary>「本地音乐扫描」说明行:「路径 · N 首 · 占用」。</summary>
     public string ScanSummary => _stats.Summary(_musicFolder);
 
-    /// <summary>「重新扫描」:整库重扫(TagLib 读标签),完成后各页自行重载。</summary>
-    public ICommand RescanCommand => _library.RescanCommand;
+    /// <summary>「去扫描」:扫描入口只留在本地曲库页(与原型一致),设置页只留摘要与目录管理。</summary>
+    public ICommand GoRescanCommand { get; private set; }
 
     /// <summary>正在扫描(扫描中「重新扫描」键不可点)。</summary>
     public bool IsBusy => _library.IsBusy;

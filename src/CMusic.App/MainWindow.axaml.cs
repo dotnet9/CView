@@ -120,6 +120,23 @@ public partial class MainWindow : ArcWindow
                 _ = nowPlaying.PreviousAsync();
                 e.Handled = true;
                 break;
+            case Avalonia.Input.Key.Left when nowPlaying.Session is not null:
+                nowPlaying.Session.NudgeSeek(-5); // 原型 ←/→:跳 5 秒
+                e.Handled = true;
+                break;
+            case Avalonia.Input.Key.Right when nowPlaying.Session is not null:
+                nowPlaying.Session.NudgeSeek(+5);
+                e.Handled = true;
+                break;
+            case Avalonia.Input.Key.Up when nowPlaying.IsExpanded:
+                // 原型 ↑/↓:音量 ±5。只在播放页占住内容区时接管——列表页的方向键留给键盘导航。
+                nowPlaying.VolumePercent = Math.Min(100, nowPlaying.VolumePercent + 5);
+                e.Handled = true;
+                break;
+            case Avalonia.Input.Key.Down when nowPlaying.IsExpanded:
+                nowPlaying.VolumePercent = Math.Max(0, nowPlaying.VolumePercent - 5);
+                e.Handled = true;
+                break;
         }
     }
 }

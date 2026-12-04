@@ -4,6 +4,7 @@ using CView.Modules.Music.Domain.Playback;
 using CView.Modules.Music.Infrastructure.Playback;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.UiTests.Support;
+using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.Views.Settings.Controls;
 using CView.Shell.Theming;
 using CView.Shell.ViewModels;
@@ -120,7 +121,7 @@ public sealed class SettingsPageUiTests : MusicUiTests
     });
 
     [Fact]
-    public Task LibraryCard_ShowsTheScanSummary_AndRescansFromTheKey() => Ui(async () =>
+    public Task LibraryCard_ShowsTheScanSummary_AndGoRescanJumpsToTheLibraryPage() => Ui(async () =>
     {
         using var app = new MusicTestApp();
         await app.OpenAsync();
@@ -131,11 +132,11 @@ public sealed class SettingsPageUiTests : MusicUiTests
         Assert.Contains(stats.TracksText, card.ScanSummary);
         Assert.Contains(stats.SizeText, card.ScanSummary);
 
-        WavFile.Write(Path.Combine(app.MusicFolder, "新歌.wav"));
-        await HeadlessUi.ClickAsync(app.Window, RowKey(app.Window, Tr.R(Lang.Settings.RescanLibrary)));
-        await HeadlessUi.WaitUntilAsync(() => card.ScanSummary.Contains("3"));
-
-        Assert.Contains("3", card.ScanSummary); // 「重新扫描」扫完,摘要自己刷新
+        // 扫描入口归一(与原型一致):设置页只剩「去扫描」跳转,扫描键本体在本地曲库页
+        await HeadlessUi.ClickAsync(app.Window, RowKey(app.Window, Tr.R(Lang.Settings.GoRescan)));
+        await HeadlessUi.SettleAsync();
+        Assert.Equal("music", app.App.CurrentModule);
+        Assert.Equal(MusicPageState.Library, app.App.MusicModule!.Page.Category);
     });
 
     [Fact]

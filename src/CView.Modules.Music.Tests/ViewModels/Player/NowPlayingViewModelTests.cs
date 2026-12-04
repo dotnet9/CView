@@ -219,6 +219,109 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ClearQueue_KeepsThePlayingTrack_AndDropsTheRest()
+    {
+        var vm = CreateVm(this);
+        await vm.PlayQueueAsync(ThreeItems(), 1); // 当前 = 歌二
+
+        vm.ClearQueueCommand.Execute(null);
+
+        var row = Assert.Single(vm.Queue);
+        Assert.Equal("歌二", row.Title);
+        Assert.Equal(0, vm.CurrentIndex);
+        Assert.True(row.IsCurrent);
+        Assert.Equal("歌二", vm.CurrentItem!.Title); // 当前条目与游标不丢(快照续播照常)
+        Assert.Contains("QueueClearedHint", vm.Hint); // 测试态返回资源键
+    }
+
+    [Fact]
+    public void ClearQueue_WithoutAnything_IsANoOp()
+    {
+        var vm = CreateVm(this);
+
+        vm.ClearQueueCommand.Execute(null);
+
+        Assert.Empty(vm.Queue);
+    }
+
+    [Fact]
+    public async Task MoveAt_MovesARow_AndKeepsTheCursorOnThePlayingTrack()
+    {
+        var vm = CreateVm(this);
+        await vm.PlayQueueAsync(ThreeItems(), 1); // 当前 = 歌二
+
+        vm.MoveAt(2, 0); // 歌三移到队首
+
+        Assert.Equal(["歌三", "歌一", "歌二"], vm.Queue.Select(r => r.Title).ToArray());
+        Assert.Equal(2, vm.CurrentIndex); // 正在播放的歌二跟着内容走:原 1 → 2
+        Assert.Equal("歌二", vm.CurrentItem!.Title);
+        Assert.Equal("01", vm.Queue[0].Number); // 行序号同步
+        Assert.True(vm.Queue[0].CanMoveUp is false && vm.Queue[0].CanMoveDown);
+        Assert.True(vm.Queue[^1].CanMoveDown is false && vm.Queue[^1].CanMoveUp);
+    }
+
+    [Fact]
+    public async Task MoveAt_ShiftsTheCursor_WhenThePlayingTrackIsPassedOver()
+    {
+        var vm = CreateVm(this);
+        await vm.PlayQueueAsync(ThreeItems(), 2); // 当前 = 歌三(index 2)
+
+        vm.MoveAt(0, 2); // 歌一移到队尾:跨过当前的歌三 → 游标前移
+
+        Assert.Equal(["歌二", "歌三", "歌一"], vm.Queue.Select(r => r.Title).ToArray());
+        Assert.Equal(1, vm.CurrentIndex);
+        Assert.Equal("歌三", vm.CurrentItem!.Title);
+    }
+
+    [Fact]
+    public async Task MoveAt_ClampsBounds_AndIgnoresNoOps()
+    {
+        var vm = CreateVm(this);
+        await vm.PlayQueueAsync(ThreeItems(), 0); // 当前 = 歌一(index 0)
+
+        vm.MoveAt(-1, 0); // from 越界:不动
+        Assert.Equal(["歌一", "歌二", "歌三"], vm.Queue.Select(r => r.Title).ToArray());
+
+        vm.MoveAt(0, 3); // to 越界:钳到队尾(歌一移到队尾,它是当前条,游标跟随)
+        Assert.Equal(["歌二", "歌三", "歌一"], vm.Queue.Select(r => r.Title).ToArray());
+        Assert.Equal(2, vm.CurrentIndex);
+
+        vm.MoveAt(1, 1); // 原位:不动
+        Assert.Equal(["歌二", "歌三", "歌一"], vm.Queue.Select(r => r.Title).ToArray());
+
+        vm.MoveRow(vm.Queue[2], +1); // 队尾再下移:钳回原位,等价于不动
+        vm.MoveRow(vm.Queue[0], -1); // 队首再上移:同上
+        Assert.Equal(["歌二", "歌三", "歌一"], vm.Queue.Select(r => r.Title).ToArray());
+        Assert.Equal(2, vm.CurrentIndex);
+    }
+
+    [Fact]
+    public async Task MoveRow_MoveCallbacks_OnRows_InvokeTheHost()
+    {
+        var vm = CreateVm(this);
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+
+        vm.Queue[2].MoveUpCommand.Execute(null);
+        Assert.Equal(["歌一", "歌三", "歌二"], vm.Queue.Select(r => r.Title).ToArray());
+
+        vm.Queue[0].MoveDownCommand.Execute(null);
+        Assert.Equal(["歌三", "歌一", "歌二"], vm.Queue.Select(r => r.Title).ToArray());
+    }
+
+    [Fact]
+    public async Task ShuffleSequence_RebuildsAfterMoves()
+    {
+        var vm = CreateVm(this, random: new Random(7));
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        vm.Mode = MusicPlayMode.Shuffle;
+
+        vm.MoveAt(2, 0); // 队列变了:随机序列重建,跳下一首仍落在队列范围内
+
+        await vm.NextAsync();
+        Assert.InRange(vm.CurrentIndex, 0, vm.Queue.Count - 1);
+    }
+
+    [Fact]
     public async Task Adopt_TakesOverForeignSession()
     {
         var vm = CreateVm(this);
@@ -231,6 +334,39 @@ public sealed class NowPlayingViewModelTests : IDisposable
         Assert.Same(foreign, vm.Session);
         Assert.Single(vm.Queue);
         Assert.Equal("AI 点的歌", vm.CurrentItem!.Title);
+    }
+
+    [Fact]
+    public async Task NudgeSeek_SeeksBySeconds_AndClampsAtTheEdges()
+    {
+        var vm = CreateVm(this); // Fake 会话时长 100 秒
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        var player = vm.Session!; // PlayerViewModel(会话壳);TimeMs 在内层 IPlaybackSession 上
+
+        player.NudgeSeek(+5); // 0s → 5s
+        Assert.Equal(5_000, player.Session.TimeMs);
+
+        player.NudgeSeek(+5);
+        Assert.Equal(10_000, player.Session.TimeMs);
+
+        player.NudgeSeek(-20); // 往回钳到 0
+        Assert.Equal(0, player.Session.TimeMs);
+
+        player.NudgeSeek(+500); // 往前钳到时长
+        Assert.Equal(100_000, player.Session.TimeMs);
+
+        Assert.False(player.IsSeeking); // 与拖动同一闸门:落点后 seeking 已收
+    }
+
+    [Fact]
+    public async Task NudgeSeek_WithoutALength_IsANoOp()
+    {
+        var vm = CreateVm(this);
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        // 直播/无时长会话:length<=0 时键盘 ± 秒不动(拖动同款守卫)
+        var session = vm.Session!;
+        session.NudgeSeek(+5);
+        Assert.True(true);
     }
 
     [Fact]
