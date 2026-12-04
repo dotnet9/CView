@@ -363,8 +363,31 @@
         "Favorite": "Favorite"
       },
       "Ai": {
-        "PanelTitle": "✳ AI Music Assistant",
-        "PanelSub": "Music tools connected · can query and perform music actions"
+        "PanelTitle": "AI Music Assistant",
+        "PanelSub": "Music tools connected · can query and perform music actions",
+        "Welcome": "Hi! I can search for songs, browse your local library, look up artists, albums and favorites, or play a track you describe. Where shall we start?",
+        "InputPlaceholder": "Tell me what you'd like to hear…",
+        "ApprovalLead": "About to run",
+        "ApproveRun": "Approve",
+        "ApprovalModeLine": "Write action · approval: {0}",
+        "CallPlay": "Play “{0}”",
+        "CallPlayOnline": "Search online and play “{0}”",
+        "CallToggleFavorite": "Favorite / unfavorite “{0}”",
+        "CallCreatePlaylist": "Create playlist “{0}”",
+        "CallAddToPlaylist": "Add “{0}” to playlist “{1}”",
+        "CallAddRadioSource": "Add radio source “{0}”",
+        "CallRemoveRadioSource": "Remove radio source “{0}”",
+        "CallSearch": "Search for “{0}”",
+        "CallSearchStations": "Search radio stations for “{0}”",
+        "CallListStations": "List radio stations",
+        "CallListFavorites": "List favorite tracks",
+        "CallStats": "Summarize the library",
+        "CallListAlbums": "List albums",
+        "CallListArtists": "List artists",
+        "CallListPlaylists": "List playlists",
+        "CallQueueInfo": "Show the play queue",
+        "CallQueueNext": "Skip to the next track",
+        "CallQueuePrevious": "Back to the previous track"
       }
     }
   }

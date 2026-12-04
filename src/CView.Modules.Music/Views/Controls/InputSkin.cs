@@ -18,16 +18,19 @@ namespace CView.Modules.Music.Views.Controls;
 /// </summary>
 public static class InputSkin
 {
-    /// <summary>框的圆角(顶栏搜索框 12,其余输入框 11)。</summary>
+    /// <summary>框的圆角(顶栏搜索框 12,AI 浮窗输入框 10,其余输入框 11)。</summary>
     public static readonly AttachedProperty<double> CornerRadiusProperty =
         AvaloniaProperty.RegisterAttached<Input, double>("CornerRadius", typeof(InputSkin), 11.0);
+
+    /// <summary>框的描边资源键(缺省 line;AI 浮窗输入框按原型用 sugg-line)。聚焦时一律换聚焦描边。</summary>
+    public static readonly AttachedProperty<string> BorderBrushKeyProperty =
+        AvaloniaProperty.RegisterAttached<Input, string>("BorderBrushKey", typeof(InputSkin), "CViewHairline");
 
     /// <summary>设为 true 即换皮。</summary>
     public static readonly AttachedProperty<bool> ApplyProperty =
         AvaloniaProperty.RegisterAttached<Input, bool>("Apply", typeof(InputSkin));
 
     private const string BackgroundKey = "CViewInputFill";
-    private const string BorderKey = "CViewHairline";
     private const string FocusBorderKey = "CViewFocusStroke";
 
     static InputSkin()
@@ -51,6 +54,10 @@ public static class InputSkin
     public static double GetCornerRadius(Input input) => input.GetValue(CornerRadiusProperty);
 
     public static void SetCornerRadius(Input input, double value) => input.SetValue(CornerRadiusProperty, value);
+
+    public static string GetBorderBrushKey(Input input) => input.GetValue(BorderBrushKeyProperty);
+
+    public static void SetBorderBrushKey(Input input, string value) => input.SetValue(BorderBrushKeyProperty, value);
 
     public static bool GetApply(Input input) => input.GetValue(ApplyProperty);
 
@@ -107,7 +114,9 @@ public static class InputSkin
             _borderBinding?.Dispose();
             _borderBinding = frame.Bind(
                 Avalonia.Controls.Border.BorderBrushProperty,
-                _input.GetResourceObservable(_input.IsFocused ? FocusBorderKey : BorderKey));
+                _input.GetResourceObservable(_input.IsFocused
+                    ? FocusBorderKey
+                    : GetBorderBrushKey(_input)));
         }
     }
 }

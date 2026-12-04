@@ -1,9 +1,11 @@
+using CView.Content.Ai;
 using CView.Infrastructure.Library;
 using CView.Infrastructure.Messaging;
 using CView.Infrastructure.Music;
 using CView.Infrastructure.Platform;
 using CView.Modules.Music.Domain.Events;
 using CView.Modules.Music.Domain.Favorites;
+using CView.Modules.Music.ViewModels.Ai.Presenting;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Player;
@@ -28,6 +30,8 @@ namespace CView.Modules.Music.ViewModels.Shell;
 /// </summary>
 public partial class MusicAppViewModel : ShellViewModel, IDisposable
 {
+    /// <summary>助手的模型客户端:产品里缺省真连网,测试注入脚本化应答把对话循环钉成确定性。</summary>
+    private readonly LlmClient? _aiClient;
     private readonly EventBusSubscriptions _subscriptions;
     private readonly LibraryAutoRescan _autoRescan;
     private readonly ShellContentState _content = new();
@@ -38,9 +42,11 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         ILibrarySessionFactory sessionFactory,
         Func<VideoPlayerSession> playerFactory,
         SettingsStore settings,
-        IEventBus eventBus)
+        IEventBus eventBus,
+        LlmClient? aiClient = null)
         : base(product, sessionFactory, playerFactory, settings)
     {
+        _aiClient = aiClient;
         _subscriptions = new EventBusSubscriptions(eventBus);
         // 模块发到总线上的界面事件:动作反馈转给宿主视图弹 toast。
         _subscriptions.Add<MusicToastEvent>(e => ToastRequested?.Invoke(this, e.Text));
@@ -288,7 +294,13 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
             queueNext: () => PlayerQueueTools.SkipNextAsync(NowPlaying),
             queuePrevious: () => PlayerQueueTools.SkipPreviousAsync(NowPlaying));
         _aiTools = aiTools;
-        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
+        // 助手的卡带化:音乐工具的调用说明(审批卡上的「播放《…」)+ 原型开场白。
+        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases(), new AiAssistantOptions
+        {
+            Client = _aiClient,
+            Presenters = [new MusicAiToolPresenter()],
+            WelcomeText = () => Tr.R(MusicLang.Ai.Welcome),
+        });
         OnPropertyChanged(nameof(MusicModule));
         OnPropertyChanged(nameof(AiModule));
         OnPropertyChanged(nameof(NowPlaying));

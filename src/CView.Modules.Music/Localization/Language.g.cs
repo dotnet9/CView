@@ -5,8 +5,31 @@ public static class Language
 {
     public static class Ai
     {
+        public const string ApprovalLead = "Localization.CView_Music.Ai.ApprovalLead";
+        public const string ApprovalModeLine = "Localization.CView_Music.Ai.ApprovalModeLine";
+        public const string ApproveRun = "Localization.CView_Music.Ai.ApproveRun";
+        public const string CallAddRadioSource = "Localization.CView_Music.Ai.CallAddRadioSource";
+        public const string CallAddToPlaylist = "Localization.CView_Music.Ai.CallAddToPlaylist";
+        public const string CallCreatePlaylist = "Localization.CView_Music.Ai.CallCreatePlaylist";
+        public const string CallListAlbums = "Localization.CView_Music.Ai.CallListAlbums";
+        public const string CallListArtists = "Localization.CView_Music.Ai.CallListArtists";
+        public const string CallListFavorites = "Localization.CView_Music.Ai.CallListFavorites";
+        public const string CallListPlaylists = "Localization.CView_Music.Ai.CallListPlaylists";
+        public const string CallListStations = "Localization.CView_Music.Ai.CallListStations";
+        public const string CallPlay = "Localization.CView_Music.Ai.CallPlay";
+        public const string CallPlayOnline = "Localization.CView_Music.Ai.CallPlayOnline";
+        public const string CallQueueInfo = "Localization.CView_Music.Ai.CallQueueInfo";
+        public const string CallQueueNext = "Localization.CView_Music.Ai.CallQueueNext";
+        public const string CallQueuePrevious = "Localization.CView_Music.Ai.CallQueuePrevious";
+        public const string CallRemoveRadioSource = "Localization.CView_Music.Ai.CallRemoveRadioSource";
+        public const string CallSearch = "Localization.CView_Music.Ai.CallSearch";
+        public const string CallSearchStations = "Localization.CView_Music.Ai.CallSearchStations";
+        public const string CallStats = "Localization.CView_Music.Ai.CallStats";
+        public const string CallToggleFavorite = "Localization.CView_Music.Ai.CallToggleFavorite";
+        public const string InputPlaceholder = "Localization.CView_Music.Ai.InputPlaceholder";
         public const string PanelSub = "Localization.CView_Music.Ai.PanelSub";
         public const string PanelTitle = "Localization.CView_Music.Ai.PanelTitle";
+        public const string Welcome = "Localization.CView_Music.Ai.Welcome";
     }
     public static class Category
     {

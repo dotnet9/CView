@@ -363,8 +363,31 @@
         "Favorite": "收藏"
       },
       "Ai": {
-        "PanelTitle": "✳ AI 音乐助理",
-        "PanelSub": "已连接音乐工具 · 可查询与执行音乐操作"
+        "PanelTitle": "AI 音乐助理",
+        "PanelSub": "已连接音乐工具 · 可查询与执行音乐操作",
+        "Welcome": "你好!我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏,也可以按你的描述播放指定歌曲。你想从哪里开始?",
+        "InputPlaceholder": "说说你想听什么…",
+        "ApprovalLead": "即将执行",
+        "ApproveRun": "批准执行",
+        "ApprovalModeLine": "写操作 · 审批档:{0}",
+        "CallPlay": "播放《{0}》",
+        "CallPlayOnline": "在线搜歌并播放《{0}》",
+        "CallToggleFavorite": "收藏 / 取消收藏「{0}」",
+        "CallCreatePlaylist": "新建歌单「{0}」",
+        "CallAddToPlaylist": "把「{0}」收进歌单「{1}」",
+        "CallAddRadioSource": "添加电台源「{0}」",
+        "CallRemoveRadioSource": "删除电台源「{0}」",
+        "CallSearch": "搜索「{0}」",
+        "CallSearchStations": "搜索电台「{0}」",
+        "CallListStations": "列出电台站点",
+        "CallListFavorites": "查看收藏的曲目",
+        "CallStats": "统计曲库",
+        "CallListAlbums": "列出专辑",
+        "CallListArtists": "列出歌手",
+        "CallListPlaylists": "列出歌单",
+        "CallQueueInfo": "查看播放队列",
+        "CallQueueNext": "播放队列下一首",
+        "CallQueuePrevious": "回到队列上一首"
       }
     }
   }

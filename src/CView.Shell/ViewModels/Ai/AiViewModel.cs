@@ -6,6 +6,8 @@ using CView.Infrastructure.Intelligence;
 using CView.Infrastructure.Data;
 using CView.Infrastructure.Platform;
 using CView.Infrastructure.TV;
+using CView.Shell.ViewModels.Ai.Cards;
+using CView.Shell.ViewModels.Ai.Presenting;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Shell.Localization.Language;
@@ -60,24 +62,35 @@ public partial class AiViewModel : ObservableObject
             [AiToolModule.NetCinema] = "网络影院",
             [AiToolModule.Music] = "音乐",
         };
-    private readonly LlmClient _client = new();
+    private readonly LlmClient _client;
+    private readonly AiToolPresenters _presenters;
+    private readonly Func<string> _welcomeText;
     private readonly List<AiMessage> _history;
 
     /// <summary>挂起的待审批工具调用批(批准后整批执行)。</summary>
     private List<AiToolCall>? _pendingCalls;
     private AiChatItemViewModel? _pendingCard;
 
+    /// <summary>开场白那一条(切语言时重写正文;用户一发问它就只是普通的历史项)。</summary>
+    private readonly AiChatItemViewModel _welcomeCard;
+
     public AiViewModel(AiTools tools, SettingsStore settings,
         IReadOnlySet<AiToolModule>? modules = null,
-        IReadOnlyList<WelcomeCaseViewModel>? welcomeCases = null)
+        IReadOnlyList<WelcomeCaseViewModel>? welcomeCases = null,
+        AiAssistantOptions? options = null)
     {
         _tools = tools;
         _settings = settings;
         _modules = modules;
         _welcomeCases = welcomeCases;
+        _client = options?.Client ?? new LlmClient();
+        _presenters = options?.Presenters is { Count: > 0 } presenters
+            ? new AiToolPresenters(presenters)
+            : AiToolPresenters.None;
+        _welcomeText = options?.WelcomeText ?? (() => Tr.F(Lang.Ai.Welcome, tools.Specs.Count));
         _history = [AiMessage.System(CurrentSystemPrompt())];
-        Messages.Add(new AiChatItemViewModel("assistant",
-            Tr.F(Lang.Ai.Welcome, tools.Specs.Count)));
+        _welcomeCard = new AiChatItemViewModel("assistant", _welcomeText());
+        Messages.Add(_welcomeCard);
         // 欢迎页显隐与编辑可用性跟随消息集合变化(种子/清空/重生成都走这里)。
         Messages.CollectionChanged += (_, _) =>
         {
@@ -107,6 +120,11 @@ public partial class AiViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusLine { get; set; } = Tr.R(Lang.Ai.Ready);
+
+    /// <summary>状态行有没有值得显示的内容(就绪时藏起,紧凑界面不留空行)。</summary>
+    public bool ShowStatus => StatusLine != Tr.R(Lang.Ai.Ready);
+
+    partial void OnStatusLineChanged(string value) => OnPropertyChanged(nameof(ShowStatus));
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -212,12 +230,18 @@ public partial class AiViewModel : ObservableObject
         new(Tr.R(Lang.Ai.CaseCleanupTitle), Tr.R(Lang.Ai.CaseCleanupDetail), Tr.R(Lang.Ai.CaseCleanupPrompt)),
     ];
 
-    /// <summary>语言切换:欢迎案例卡切到对应语言文案。</summary>
+    /// <summary>语言切换:开场白与欢迎案例卡切到对应语言文案。</summary>
     public void WelcomeCasesApplyLanguage(bool isChinese)
     {
         foreach (var welcomeCase in WelcomeCases)
         {
             welcomeCase.ApplyLanguage(isChinese);
+        }
+
+        // 开场白还在流的首位(没被编辑/回滚动过)就重写成新语言。
+        if (Messages.Count > 0 && ReferenceEquals(Messages[0], _welcomeCard))
+        {
+            _welcomeCard.Text = _welcomeText();
         }
     }
 
@@ -505,18 +529,7 @@ public partial class AiViewModel : ObservableObject
                 {
                     // 有写操作等批准:挂起,循环交由批准/拒绝按钮续跑。
                     _pendingCalls = pending.Select(p => p.Call).ToList();
-                    var risky = pending.Any(p => p.Risk == AiToolRisk.High);
-                    _pendingCard = new AiChatItemViewModel("approval",
-                        pending.Count == 1
-                            ? Tr.F(Lang.Ai.ApproveOne, pending[0].Call.Name,
-                                risky ? Tr.R(Lang.Ai.RiskHigh) : string.Empty)
-                            : Tr.F(Lang.Ai.ApproveMany, pending.Count, pending[^1].Call.Name,
-                                risky ? Tr.R(Lang.Ai.RiskHighSome) : string.Empty))
-                    {
-                        ToolName = pending[^1].Call.Name,
-                        ArgsPreview = TruncateArgs(pending[^1].Call.ArgumentsJson),
-                    };
-                    _pendingCard.Resolve(Tr.R(Lang.Ai.PendingState));
+                    _pendingCard = AiApprovalCard.Create(pending, approvalMode, _presenters);
                     Messages.Add(_pendingCard);
                     StatusLine = Tr.R(Lang.Ai.WaitingApprovalShort);
                     return;
@@ -712,7 +725,11 @@ public partial class AiViewModel : ObservableObject
         var json = await _tools.DispatchAsync(call.Name, call.ArgumentsJson);
         _history.Add(AiMessage.ToolResult(call.Id, json));
         var summary = SummarizeResult(json);
-        Messages.Add(new AiChatItemViewModel("toolresult", summary) { ToolName = call.Name });
+        Messages.Add(new AiChatItemViewModel("toolresult", summary)
+        {
+            ToolName = call.Name,
+            CallNote = _presenters.DescribeCall(call.Name, call.ArgumentsJson),
+        });
         var flat = summary.Replace("\n", " ").Trim();
         toolLines.Add($"{call.Name}:{(flat.Length > 46 ? flat[..46] + "…" : flat)}");
     }
@@ -831,9 +848,7 @@ public partial class AiViewModel : ObservableObject
         Messages.Add(new AiChatItemViewModel("toolcall", string.Empty)
         {
             ToolName = call.Name,
-            ArgsPreview = TruncateArgs(call.ArgumentsJson),
+            ArgsPreview = AiChatItemViewModel.PreviewArgs(call.ArgumentsJson),
+            CallNote = _presenters.DescribeCall(call.Name, call.ArgumentsJson),
         });
-
-    private static string TruncateArgs(string argumentsJson) =>
-        argumentsJson.Length <= 160 ? argumentsJson : argumentsJson[..160] + "…";
 }

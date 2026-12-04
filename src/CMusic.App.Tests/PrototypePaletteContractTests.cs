@@ -32,11 +32,13 @@ public sealed class PrototypePaletteContractTests
         ("CViewNavText", "--nav"),
         ("CViewNavLabel", "--navlabel"),
         ("CViewToolText", "--tool"),
+        ("CViewMutedText", "--muted"),
         ("CViewOverlayStroke", "--overlay-line"),
         ("CViewChipStroke", "--line"),
         ("CViewInputFill", "--input"),
         ("CViewSuggestFill", "--sugg"),
-        ("CViewSuggestStroke", "--sugg-line"), // .settings-row button 的描边
+        ("CViewSuggestStroke", "--sugg-line"), // .settings-row button 与 AI 浮窗输入框的描边
+        ("CViewSuggestHoverStroke", "#8d5b66"), // .suggestions button:hover 的描边(AI 浮窗建议键)
         ("CViewGlassFill", "--bubble"),
         ("CViewHairline", "--line"),
         ("CViewTrackLine", "--trackline"),
@@ -54,6 +56,11 @@ public sealed class PrototypePaletteContractTests
         ("CViewLyricMuted", "dark:#717986|light:--navlabel"), // .lyric-muted(浅色改为变量 navlabel)
         ("CViewToastFill", "dark:#ffd7e0|light:#3a1220"), // .toast(浅色反过来)
         ("CViewToastText", "dark:#3a1220|light:#ffd7e0"),
+        ("CViewChatUserFill", "#4a2c33"), // .bubble.user(浅色没有覆盖,深浅同值)
+        ("CViewChatUserText", "#fdeef1"), // .bubble.user 的字
+        ("CViewAccentContrast", "#2b0c13"), // accent 底上的字:发送键 / 结果卡的播放键(--accent-contrast,浅色没有覆盖)
+        ("CViewAiResultFill", "dark:#2b2026|light:#fdf1f4"), // .ai-result
+        ("CViewAiResultStroke", "dark:#46323a|light:#ecd2da"),
     ];
 
     [Theory]

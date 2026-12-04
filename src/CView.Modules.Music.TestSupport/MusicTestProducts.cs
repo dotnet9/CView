@@ -19,7 +19,13 @@ public static class MusicTestProducts
           "welcomeHint": "选择一个音乐文件夹。", "wizardHeadline": "这个音乐库想拾起哪些能力?",
           "defaultModule": "music", "alwaysModules": ["music", "ai"],
           "optionalModules": [], "accentHex": "#E85570", "defaultAppearance": "dark",
-          "defaultMcpPort": 17920, "recommendedModelId": "cview-qwen2.5:1.5b"
+          "defaultMcpPort": 17920, "recommendedModelId": "cview-qwen2.5:1.5b",
+          "welcomeCases": [
+            { "title": "帮我找一下 Tycho 的歌曲", "detail": "搜歌", "prompt": "帮我找一下 Tycho 的歌曲", "titleEn": "Find songs by Tycho", "detailEn": "Song search", "promptEn": "Find songs by Tycho" },
+            { "title": "看看我收藏了哪些歌", "detail": "我的收藏", "prompt": "看看我收藏了哪些歌", "titleEn": "Show my favorites", "detailEn": "Favorites", "promptEn": "Show my favorites" },
+            { "title": "统计一下我的音乐库", "detail": "曲库概览", "prompt": "统计一下我的音乐库", "titleEn": "Summarize my music library", "detailEn": "Library stats", "promptEn": "Summarize my music library" },
+            { "title": "播放 Sunset Lover", "detail": "按描述播放", "prompt": "播放 Sunset Lover", "titleEn": "Play Sunset Lover", "detailEn": "Play by name", "promptEn": "Play Sunset Lover" }
+          ]
         }
         """);
 }

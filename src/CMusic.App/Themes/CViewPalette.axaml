@@ -57,6 +57,8 @@
       <SolidColorBrush x:Key="CViewNavText" Color="#AAB0BA" />
       <SolidColorBrush x:Key="CViewNavLabel" Color="#707783" />
       <SolidColorBrush x:Key="CViewToolText" Color="#9DA4AE" />
+      <!-- 弱色文字(变量 muted:AI 浮窗的小字、气泡副行) -->
+      <SolidColorBrush x:Key="CViewMutedText" Color="#9298A4" />
       <SolidColorBrush x:Key="CViewTrackLine" Color="#252930" />
       <SolidColorBrush x:Key="CViewNumFill" Color="#777F8C" />
       <!-- 播放页弱色文字(.lyric-muted / 队列序号 / 播放提示;浅色改为变量 navlabel) -->
@@ -86,11 +88,16 @@
       <SolidColorBrush x:Key="CViewChipStroke" Color="#292D35" />
       <SolidColorBrush x:Key="CViewInputFill" Color="#1B1E24" />
       <SolidColorBrush x:Key="CViewSuggestFill" Color="#22272D" />
-      <!-- 建议项 / 设置行内键的描边(变量 sugg-line) -->
+      <!-- 建议项 / 设置行内键的描边(变量 sugg-line);悬停描边是 AI 浮窗建议键写死的 #8d5b66(深浅同值) -->
       <SolidColorBrush x:Key="CViewSuggestStroke" Color="#353B43" />
+      <SolidColorBrush x:Key="CViewSuggestHoverStroke" Color="#8D5B66" />
       <SolidColorBrush x:Key="CViewGlassFill" Color="#252A30" />
+      <!-- AI 浮窗气泡(原型 .bubble.user:深红底 + 浅粉字,浅色主题没有覆盖,深浅同值);描边只给共享整页视图用 -->
       <SolidColorBrush x:Key="CViewChatUserFill" Color="#4A2C33" />
       <SolidColorBrush x:Key="CViewChatUserStroke" Color="#5C3A43" />
+      <SolidColorBrush x:Key="CViewChatUserText" Color="#FDEEF1" />
+      <!-- accent 底上的字(变量 accent-contrast:发送键 / 结果卡的播放键;浅色没有覆盖,深浅同值) -->
+      <SolidColorBrush x:Key="CViewAccentContrast" Color="#2B0C13" />
       <SolidColorBrush x:Key="CViewAiResultFill" Color="#2B2026" />
       <SolidColorBrush x:Key="CViewAiResultStroke" Color="#46323A" />
 
@@ -160,6 +167,7 @@
       <SolidColorBrush x:Key="CViewNavText" Color="#5C6370" />
       <SolidColorBrush x:Key="CViewNavLabel" Color="#8A93A3" />
       <SolidColorBrush x:Key="CViewToolText" Color="#5C6370" />
+      <SolidColorBrush x:Key="CViewMutedText" Color="#535B69" />
       <SolidColorBrush x:Key="CViewTrackLine" Color="#E7E9EE" />
       <SolidColorBrush x:Key="CViewNumFill" Color="#8A93A3" />
       <SolidColorBrush x:Key="CViewLyricMuted" Color="#8A93A3" />
@@ -186,9 +194,12 @@
       <SolidColorBrush x:Key="CViewInputFill" Color="#FFFFFF" />
       <SolidColorBrush x:Key="CViewSuggestFill" Color="#F5F6FA" />
       <SolidColorBrush x:Key="CViewSuggestStroke" Color="#DCDFE6" />
+      <SolidColorBrush x:Key="CViewSuggestHoverStroke" Color="#8D5B66" />
       <SolidColorBrush x:Key="CViewGlassFill" Color="#EEF0F4" />
-      <SolidColorBrush x:Key="CViewChatUserFill" Color="#F6DCE2" />
-      <SolidColorBrush x:Key="CViewChatUserStroke" Color="#E9C4CD" />
+      <SolidColorBrush x:Key="CViewChatUserFill" Color="#4A2C33" />
+      <SolidColorBrush x:Key="CViewChatUserStroke" Color="#5C3A43" />
+      <SolidColorBrush x:Key="CViewChatUserText" Color="#FDEEF1" />
+      <SolidColorBrush x:Key="CViewAccentContrast" Color="#2B0C13" />
       <SolidColorBrush x:Key="CViewAiResultFill" Color="#FDF1F4" />
       <SolidColorBrush x:Key="CViewAiResultStroke" Color="#ECD2DA" />
 

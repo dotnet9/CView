@@ -51,6 +51,15 @@ AI 服务预设目录在共享层 `CView.Infrastructure/Intelligence/Presets/`(`
 卡带设置页的网格是自写的 `Views/Settings/Controls/SettingsGrid`(原型 CSS Grid:每行按该行最高的卡取高、卡在格里撑满、不可见的卡不占格);
 不要换回 `UniformGrid`——它的格子尺寸取全部子项的最大值,一张高卡会把每一行都撑到一样高。
 
+卡带的 AI 浮窗(原型 `.ai-panel`:标题栏 AI 按钮 / 侧栏「AI 助理」入口开合,贴右浮在播放条之上)是模块自己的视图 `CView.Modules.Music/Views/Ai/MusicAiDockView`,
+只换一张皮,不复制助手的会话逻辑——对话循环、审批闸门、`ask_user` 暂停、轨迹折叠全在共享层 `CView.Shell/ViewModels/Ai/AiViewModel`。
+共享层不认识 `play_music`,也不该认识,所以留了两处接缝、由模块注入(`AiAssistantOptions`):
+- `LlmClient` / 欢迎语:宿主把设置里的接口配置递进来,模块把产品自己的欢迎语递进来;欢迎建议键是 `product.json` 的 `welcomeCases`(与原型四枚建议键一致),发出去就是一条用户消息。
+- `IAiToolPresenter`(`Ai/Presenting/`):模块用自己的话解释一次工具调用(「播放《…》」「搜索「…」」),审批卡与工具行显示的是这句话而不是裸参数 JSON;
+  卡带的实现是 `CView.Modules.Music/ViewModels/Ai/Presenting/MusicAiToolPresenter`。
+审批卡的「批准 / 拒绝」按钮是否出现看 `IsAwaitingApproval`(卡片未结案),不是看卡片上写没写「待批准」——写状态文案与结案是两件事。
+界面自动化在 `CView.Modules.Music.UiTests/Ai/`:`ScriptedLlmHandler`(TestSupport 里应答脚本化的假 LLM)把对话时序钉死,在真实的 `ProductShellView` 上点建议键 / 回车发送 / 批准 / 拒绝 / 问一句的选项键。
+
 菜单一律走 Arc 菜单——三个产品都只挂 Arc 主题,Avalonia 原生 `ContextMenu` / `MenuItem` 没有控件模板,开了也画不出来:
 挂在目标上用附加属性 `arc:ContextMenu.Menu` + `arc:MenuSurface`(右键、菜单键都在指针处开;行控件 `MusicTrackRow` 即此);
 菜单内容是行 VM 的菜单模型(`ViewModels/Rows/Menu/`:`TrackMenuEntry` = 动作 / 分隔线 / 分组小标题,拼装走 `TrackMenu`,每次打开现装),

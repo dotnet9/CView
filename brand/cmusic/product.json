@@ -21,36 +21,36 @@
   "wizardLabels": [],
   "welcomeCases": [
     {
-      "title": "盘点我的音乐库",
-      "detail": "曲目/专辑统计",
-      "prompt": "统计一下我的音乐库,告诉我有哪些专辑和曲目数量",
-      "titleEn": "Library stats",
-      "detailEn": "Tracks & albums",
-      "promptEn": "Summarize my music library with album and track counts"
+      "title": "帮我找一下 Tycho 的歌曲",
+      "detail": "搜歌",
+      "prompt": "帮我找一下 Tycho 的歌曲",
+      "titleEn": "Find songs by Tycho",
+      "detailEn": "Song search",
+      "promptEn": "Find songs by Tycho"
     },
     {
-      "title": "搜一首歌",
-      "detail": "曲目检索",
-      "prompt": "帮我搜一下有没有周杰伦的歌",
-      "titleEn": "Find a song",
-      "detailEn": "Track search",
-      "promptEn": "Search for songs and show me the results"
+      "title": "看看我收藏了哪些歌",
+      "detail": "我的收藏",
+      "prompt": "看看我收藏了哪些歌",
+      "titleEn": "Show my favorites",
+      "detailEn": "Favorites",
+      "promptEn": "Show my favorites"
     },
     {
-      "title": "电台有哪些",
-      "detail": "电台列表",
-      "prompt": "列出可用的电台",
-      "titleEn": "Radio stations",
-      "detailEn": "Station list",
-      "promptEn": "List the available radio stations"
+      "title": "统计一下我的音乐库",
+      "detail": "曲库概览",
+      "prompt": "统计一下我的音乐库",
+      "titleEn": "Summarize my music library",
+      "detailEn": "Library stats",
+      "promptEn": "Summarize my music library"
     },
     {
-      "title": "新建听歌歌单",
-      "detail": "歌单整理",
-      "prompt": "把我最常听的歌整理成一个歌单",
-      "titleEn": "Build a playlist",
-      "detailEn": "Playlist curation",
-      "promptEn": "Organize my most played tracks into a playlist"
+      "title": "播放 Sunset Lover",
+      "detail": "按描述播放",
+      "prompt": "播放 Sunset Lover",
+      "titleEn": "Play Sunset Lover",
+      "detailEn": "Play by name",
+      "promptEn": "Play Sunset Lover"
     }
   ]
 }
