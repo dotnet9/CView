@@ -78,6 +78,11 @@ AI 服务预设目录在共享层 `CView.Infrastructure/Intelligence/Presets/`(`
 它不是模型的回合——结果不回喂模型、不续跑循环。卡带的 `play_music` 为此认 `file`(精确一首)与 `queue`(同一次返回里的整列,从 file 起播)。
 `AiViewModel` 只留编排(对话循环、审批、ask_user 暂停);三块不带界面状态的逻辑各自成类、可直接单测:`Ai/Input/AiInputHistory`(输入历史翻查:翻到哪一句由它定)、
 `Ai/Input/AiActionChoices`(从回复正文抽行动候选)、`Ai/Prompting/AiPromptBuilder`(系统提示词拼装:角色提示词 → 身份 → 能力边界 → 工具规则)。
+浮窗头部小字显示「当前来源 + 模型」(`AiViewModel.SourceHeadline`,Shell 自家资源;开浮窗与每轮对话开头刷新)。
+
+播放与队列(音乐模块):常驻播放条吃 `MiniPlayerBar` 的 `Medium`/`Narrow` 两根输入(中档收工具区,窄档两行);播放页吃 `MusicTiers.IsPlayerCompact`
+(≤950 单列,断点独立于三档位);曲目行窄列见曲目行一节。队列管理:清空(保留正在播放)与行内 ↑/↓ 移动(`NowPlayingViewModel.MoveAt`,越界按队首尾钳制,
+游标与随机序列随移——原型拖动排序的按钮等价);键盘 ←/→ 跳 5 秒(`PlayerViewModel.NudgeSeek`,与拖动同一 seeking 闸门)、↑/↓ 音量 ±5(播放页展开时接管)。
 浮窗的回复气泡贴着内容宽度(原型 `.bubble` 的 max-width 语义):Arc Markdown 量出来永远是可用宽度,靠 `Views/Ai/HugMarkdown` 在 `DocumentReady` 之后把宽度收到正文的自然宽度
 (不要用 `LayoutUpdated` 触发:它只在点击 / 滚动引发排版时才轮到,回调里改布局会让随后的点击落在过期坐标上)。
 界面自动化在 `CView.Modules.Music.UiTests/Ai/`:`ScriptedLlmHandler`(TestSupport 里应答脚本化的假 LLM)把对话时序钉死,在真实的 `ProductShellView` 上点建议键 / 回车发送 / 批准 / 拒绝 / 问一句的选项键。

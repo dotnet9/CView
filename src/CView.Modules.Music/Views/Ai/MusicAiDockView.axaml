@@ -27,7 +27,7 @@
                                Foreground="{arc:ArcDesignTokenResource Foreground}" />
             <TextBlock Classes="aititle" Text="{codewf:I18n Localization.CView_Music.Ai.PanelTitle}" />
           </StackPanel>
-          <TextBlock Classes="aisub" Text="{codewf:I18n Localization.CView_Music.Ai.PanelSub}" />
+          <TextBlock Classes="aisub" Text="{Binding SourceHeadline}" />
         </StackPanel>
       </DockPanel>
     </Border>

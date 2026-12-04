@@ -35,9 +35,9 @@ public sealed class AiDockUiTests : MusicUiTests
         var dock = app.Dock();
         var texts = ScriptedAiApp.Texts(dock);
 
-        // 头(原型 .ai-head):标题 + 说明 + ✕
+        // 头(原型 .ai-head):标题 + 来源小字 + ✕(小字随设置即改即反映:脚本化模型名在此)
         Assert.Contains(Tr.R(Lang.Ai.PanelTitle), texts);
-        Assert.Contains(Tr.R(Lang.Ai.PanelSub), texts);
+        Assert.Contains(texts, t => t.Contains("scripted")); // 来源小字:开库设置的脚本化模型名即改即反映
         var close = app.Keys("aiclose").Single();
         Assert.Equal("✕", HeadlessUi.TextOf(close));
         Assert.Equal(13.0, ScriptedAiApp.TextBlocks(dock).Single(t => t.Classes.Contains("aititle")).FontSize);

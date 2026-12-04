@@ -50,6 +50,8 @@
         "EditedReloaded": "已载入原问题,改完回车重发。",
         "Welcome": "我是模块化助手,工具箱 {0} 件:能检索、能统计,也能收藏、加关键词、建相簿、删片、起播(写操作默认先问你,审批档在设置页调)。先在设置页填好接口地址与 Key。",
         "NotConfigured": "还没配置 AI 接口:到设置页选一个预设(DeepSeek/Kimi/GLM/Ollama)并填 Key 与模型名。",
+        "SourceHeadlineFormat": "已连接音乐工具 · 来源:{0}",
+        "SourceHeadlineFallback": "已连接音乐工具",
         "MaxRounds": "工具调用轮数已达上限,先到这里;你可以继续问。",
         "CallFailed": "调用失败:{0}",
         "UnknownTool": "没有叫「{0}」的工具。",

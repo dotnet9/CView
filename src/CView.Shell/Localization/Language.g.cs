@@ -58,6 +58,8 @@ public static class Language
         public const string RoleTool = "Localization.CView_Shell.Ai.RoleTool";
         public const string RoleUser = "Localization.CView_Shell.Ai.RoleUser";
         public const string Send = "Localization.CView_Shell.Ai.Send";
+        public const string SourceHeadlineFallback = "Localization.CView_Shell.Ai.SourceHeadlineFallback";
+        public const string SourceHeadlineFormat = "Localization.CView_Shell.Ai.SourceHeadlineFormat";
         public const string Stop = "Localization.CView_Shell.Ai.Stop";
         public const string StoppedKept = "Localization.CView_Shell.Ai.StoppedKept";
         public const string Stopping = "Localization.CView_Shell.Ai.Stopping";

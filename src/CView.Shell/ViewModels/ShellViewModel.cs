@@ -640,6 +640,7 @@ public partial class ShellViewModel : ObservableObject
     public async Task OpenAiDockAsync(string? question = null)
     {
         IsAiDockOpen = true;
+        AiModule?.RefreshSourceHeadline(); // 来源小字按当下设置重算(设置页改完回来即反映)
         if (!string.IsNullOrWhiteSpace(question) && AiModule is not null)
         {
             AiModule.Input = question.Trim();
@@ -651,6 +652,7 @@ public partial class ShellViewModel : ObservableObject
     public void OpenAiDockDraft(string draft)
     {
         IsAiDockOpen = true;
+        AiModule?.RefreshSourceHeadline();
         if (AiModule is { } ai && draft.Length > 0)
         {
             ai.Input = draft;
@@ -661,9 +663,13 @@ public partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void CloseAiDock() => IsAiDockOpen = false;
 
-    /// <summary>打开 AI 浮窗(FAB 点击)。</summary>
+    /// <summary>打开 AI 浮窗(FAB 点击):来源小字按当下设置重算。</summary>
     [RelayCommand]
-    private void OpenAiDock() => IsAiDockOpen = true;
+    private void OpenAiDock()
+    {
+        IsAiDockOpen = true;
+        AiModule?.RefreshSourceHeadline();
+    }
 
     /// <summary>标题栏搜索:回车走产品功能搜索;空查询也路由(音乐产品借此清除曲库筛选)。</summary>
     [RelayCommand]
