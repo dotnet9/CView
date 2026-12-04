@@ -295,7 +295,10 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         }
 
         await RunSearchAsync(artist);
-        Recommend.Select(artist); // RunSearchAsync 清了芯片选中;推荐词落回高亮
+        if (SearchQuery == artist)
+        {
+            Recommend.Select(artist); // RunSearchAsync 清了芯片选中,推荐词落回高亮(期间换了别的词就不抢:结果有纪元兜底,高亮也只认当前词)
+        }
     }
 
     // —— 行动作 ——
