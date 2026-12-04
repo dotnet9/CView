@@ -163,7 +163,9 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         _failedSourceCount = 0;
         _isSearching = true;
         _liveFilter = string.Empty;
-        Recommend.Select(null);
+        // 芯片高亮只认当前词,发起时就落定(结果上屏之前就是定态):搜的正是哪位推荐歌手就点亮谁,手工关键词都不亮;
+        // 被新搜索取代的旧结果有纪元兜底,不会再碰芯片。
+        Recommend.SelectByKeyword(keyword);
         NotifySearchState();
 
         var outcome = await _search.SearchAsync(keyword, Sources.Scope);
@@ -288,17 +290,13 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
 
     private async Task RunRecommendAsync(string artist, bool syncSearchBox = false)
     {
-        Recommend.Select(artist);
         if (syncSearchBox)
         {
             RequestSearchText(artist);
         }
 
+        // 高亮不在这里补:RunSearchAsync 发起时就按当前词落定(推荐歌手词即点亮)。
         await RunSearchAsync(artist);
-        if (SearchQuery == artist)
-        {
-            Recommend.Select(artist); // RunSearchAsync 清了芯片选中,推荐词落回高亮(期间换了别的词就不抢:结果有纪元兜底,高亮也只认当前词)
-        }
     }
 
     // —— 行动作 ——

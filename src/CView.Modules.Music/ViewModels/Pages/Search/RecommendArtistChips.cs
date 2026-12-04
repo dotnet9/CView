@@ -47,4 +47,7 @@ public sealed partial class RecommendArtistChips : ObservableObject
             chip.IsCurrent = chip.Key == _selectedKey;
         }
     }
+
+    /// <summary>按搜索词落高亮:当前词正好是哪位推荐歌手就点亮谁,别的一律不亮。</summary>
+    public void SelectByKeyword(string? keyword) => Select(Artists.Contains(keyword) ? keyword : null);
 }
