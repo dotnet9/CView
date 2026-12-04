@@ -159,7 +159,7 @@ body.light .track-time,body.light .lyric-muted,body.light .playback-hint,body.li
 <div class="window-frame">
   <div class="window-titlebar">
     <div class="window-brand"><span class="window-appicon">♫</span><strong>CMusic</strong></div>
-    <div class="window-title-actions"><button id="themeToggle" class="settings-trigger" aria-label="切换深浅主题" title="深 / 浅主题">☾</button><button id="settingsButton" class="settings-trigger" aria-label="设置" title="设置">⚙</button></div>
+    <div class="window-title-actions"><button id="settingsButton" class="settings-trigger" aria-label="设置" title="设置">⚙</button></div>
     <div class="window-controls"><button aria-label="最小化" title="最小化">−</button><button aria-label="最大化" title="最大化">□</button><button class="close" aria-label="关闭" title="关闭">×</button></div>
   </div>
 <div class="app">
@@ -249,7 +249,7 @@ body.light .track-time,body.light .lyric-muted,body.light .playback-hint,body.li
     <div class="search-head"><div><div class="eyebrow">SETTINGS</div><h1>设置</h1><p style="color:var(--muted);margin:0">集中管理外观、音乐库、在线音源、播放与 AI 助理。</p></div><button class="secondary" id="settingsBack">← 返回</button></div>
     <div class="settings-grid">
       <div class="settings-card"><h3>外观</h3>
-        <div class="settings-row"><div>主题<small>深色 / 浅色，与标题栏月亮按钮同步</small></div><button id="appearanceTheme">深色</button></div>
+        <div class="settings-row"><div>主题<small>深色 / 浅色，在此处统一切换</small></div><button id="appearanceTheme">深色</button></div>
         <div class="settings-row"><div>语言<small>跟随应用级设置（正式版内置中英双语）</small></div><button id="appearanceLang">中文</button></div>
       </div>
       <div class="settings-card"><h3>音乐库</h3>
@@ -482,9 +482,7 @@ $("#sendAi").onclick=()=>send($("#aiInput").value);
 $("#aiInput").addEventListener("keydown",e=>{if(e.key==="Enter")send(e.target.value)});
 
 // 深浅主题(标题栏月亮按钮与设置页同步,localStorage 记忆)
-function applyTheme(light){document.body.classList.toggle("light",light);$("#themeToggle").textContent=light?"☀":"☾";const at=$("#appearanceTheme");if(at)at.textContent=light?"浅色":"深色";try{localStorage.setItem("cmusic-proto-theme",light?"light":"dark")}catch(e){}}
-$("#themeToggle").onclick=()=>applyTheme(!document.body.classList.contains("light"));
-
+function applyTheme(light){document.body.classList.toggle("light",light);const at=$("#appearanceTheme");if(at)at.textContent=light?"浅色":"深色";try{localStorage.setItem("cmusic-proto-theme",light?"light":"dark")}catch(e){}}
 // 设置页(标题栏齿轮进入,返回回原页面)
 $("#settingsButton").onclick=()=>{settingsReturn=activeView==="settings"?settingsReturn:activeView;showView("settings")};
 $("#settingsBack").onclick=()=>showView(settingsReturn);
