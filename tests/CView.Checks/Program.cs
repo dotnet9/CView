@@ -2177,17 +2177,22 @@ void RunCatchupChecks()
     var window = new CatchupWindow(
         DateTimeOffset.Parse("2026-11-25T12:00:00+08:00").ToUnixTimeMilliseconds(),
         DateTimeOffset.Parse("2026-11-25T13:00:00+08:00").ToUnixTimeMilliseconds());
+    // CatchupBuilder 按运行机器的本地时区展开;断言也按本地时区计算,避免 CI 与开发机时区不同导致误报。
+    var startLocal = DateTimeOffset.FromUnixTimeMilliseconds(window.StartMs).ToLocalTime()
+        .ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
+    var endLocal = DateTimeOffset.FromUnixTimeMilliseconds(window.EndMs).ToLocalTime()
+        .ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
 
     var built = CatchupBuilder.Build(
         "https://epg.example.com/catchup?channel=1&start=${start}&end=${end}",
         "https://live.example.com/cctv1.m3u8", window);
-    Expect(built is not null && built.Contains("start=20261125120000") && built.Contains("end=20261125130000"),
+    Expect(built is not null && built.Contains($"start={startLocal}") && built.Contains($"end={endLocal}"),
         "标准 ${start}/${end} 展开");
 
     var aptv = CatchupBuilder.Build(
         "https://epg.example.com/seek?${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}",
         "https://live.example.com/cctv1.m3u8", window);
-    Expect(aptv!.Contains("20261125120000-20261125130000"), "APTV 起止变体展开");
+    Expect(aptv is not null && aptv.Contains($"{startLocal}-{endLocal}"), "APTV 起止变体展开");
 
     var appended = CatchupBuilder.Build(
         "?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}",
