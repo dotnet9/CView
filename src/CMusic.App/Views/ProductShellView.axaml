@@ -65,8 +65,11 @@
           </Grid>
         </Border>
 
-        <!-- 常驻播放条(原型 footer.player):任何视图都可见,点歌即出、可暂停/拖进度/调音量 -->
-        <player:MiniPlayerBar Grid.Column="1" Grid.Row="1" DataContext="{Binding NowPlaying}" />
+        <!-- 常驻播放条(原型 footer.player):任何视图都可见,点歌即出、可暂停/拖进度/调音量;版式跟档位(中档收工具区,窄档两行);
+             播放条的 DataContext 是播放中心,档位从壳上取 -->
+        <player:MiniPlayerBar Grid.Column="1" Grid.Row="1" DataContext="{Binding NowPlaying}"
+                              Medium="{Binding $parent[UserControl].DataContext.Layout.IsMedium}"
+                              Narrow="{Binding $parent[UserControl].DataContext.Layout.IsNarrow}" />
 
       </Grid>
 

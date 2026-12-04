@@ -6,12 +6,81 @@
                xmlns:codewf="https://codewf.com"
                xmlns:controls="using:CView.Modules.Music.Views.Controls"
                x:Class="CView.Modules.Music.Views.Player.MiniPlayerBar"
+               x:Name="Root"
                x:DataType="vm:NowPlayingViewModel">
 
   <!-- 常驻播放条(原型 footer.player):曲目区(封面 + 歌名/歌手 + 收藏)| 居中控制排 + 进度线 | 工具区(音质 / 词 / 静音 / 音量 / 队列 / 播放中心)。
-       颜色只给圆形播放键与进度色段,其余一律单色图标。 -->
+       颜色只给圆形播放键与进度色段,其余一律单色图标。
+       三档版式照原型媒体查询,宿主经 Medium / Narrow 喂(ShellLayoutState):
+       宽档 = 三栏 1fr / 1.25fr / auto,内边距 22×10,封面 45;
+       中档(≤1050)= 工具区收起,内边距 18×10;
+       窄档(≤700)= 两行:曲目区一行,控制排 + 进度整行落第二行,封面 38、控制排间距 16、内边距 12×9、行列距 10。 -->
 
   <UserControl.Styles>
+    <!-- 播放条底(原型 .player 的内边距三档) -->
+    <Style Selector="Border.playerbar">
+      <Setter Property="Padding" Value="22,10" />
+      <Setter Property="MinHeight" Value="65" />
+    </Style>
+    <Style Selector="Border.playerbar.medium">
+      <Setter Property="Padding" Value="18,10" />
+    </Style>
+    <Style Selector="Border.playerbar.narrow">
+      <Setter Property="Padding" Value="12,9" />
+    </Style>
+
+    <!-- 版面(原型 .player 的 grid 三档):宽/中一行三栏(第二行没有内容,Auto 行塌成 0);窄档中区整行落第二行 -->
+    <Style Selector="Grid.playerlayout">
+      <Setter Property="ColumnSpacing" Value="20" />
+    </Style>
+    <Style Selector="Grid.playerlayout.narrow">
+      <Setter Property="ColumnSpacing" Value="10" />
+      <Setter Property="RowSpacing" Value="10" />
+    </Style>
+    <Style Selector="Border.nowslot">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="0" />
+    </Style>
+    <Style Selector="StackPanel.centerslot">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <Style Selector="Grid.playerlayout.narrow StackPanel.centerslot">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" /> <!-- 原型 grid-column:1/-1:跨到最后一列 -->
+    </Style>
+    <Style Selector="StackPanel.toolsslot">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+
+    <!-- 封面(.now img:宽/中 45,窄档 38) -->
+    <Style Selector="Border.coverbox">
+      <Setter Property="Width" Value="45" />
+      <Setter Property="Height" Value="45" />
+    </Style>
+    <Style Selector="Border.coverbox.narrow">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+    </Style>
+    <Style Selector="Image.coverimg">
+      <Setter Property="Width" Value="45" />
+      <Setter Property="Height" Value="45" />
+    </Style>
+    <Style Selector="Image.coverimg.narrow">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+    </Style>
+
+    <!-- 控制排(.controls:间距宽档 20、窄档 16) -->
+    <Style Selector="StackPanel.controlsrow">
+      <Setter Property="Spacing" Value="20" />
+    </Style>
+    <Style Selector="StackPanel.controlsrow.narrow">
+      <Setter Property="Spacing" Value="16" />
+    </Style>
+
     <!-- 控制排键(.controls button):透明底、单色图标取变量 ctrl,悬停提亮 -->
     <Style Selector="arc|Button.ctrl">
       <Setter Property="Background" Value="Transparent" />
@@ -92,24 +161,25 @@
     </Style>
   </UserControl.Styles>
 
-  <Border MinHeight="65" Padding="22,10" BorderThickness="0,1,0,0"
+  <Border Classes="playerbar" Classes.medium="{Binding #Root.Medium}" Classes.narrow="{Binding #Root.Narrow}"
+          BorderThickness="0,1,0,0"
           Background="{DynamicResource CViewPlayerBarFill}"
           BorderBrush="{DynamicResource CViewPlayerBarLine}"
           PointerWheelChanged="OnBarWheel"
           IsVisible="{Binding HasSession}">
-    <!-- 原型三栏 1fr / 1.25fr / .8fr;工具区原型里会竖向折行(列宽不够),这里按内容定宽、图标与文字横排 -->
-    <Grid ColumnDefinitions="1*,1.25*,Auto" ColumnSpacing="20">
+    <!-- 原型三栏 1fr / 1.25fr / .8fr;工具区原型里会竖向折行(列宽不够),这里按内容定宽、图标与文字横排;三档的行列分配在上面样式里 -->
+    <Grid Classes="playerlayout" Classes.narrow="{Binding #Root.Narrow}" RowDefinitions="Auto,Auto" ColumnDefinitions="1*,1.25*,Auto">
 
       <!-- 曲目区(.now):封面 45 + 歌名 / 歌手 + 紧跟其后的收藏键;整块只占内容宽(宽度和曲目区一样宽就封顶),
            点封面或文字开播放页。 -->
-      <Border Grid.Column="0" x:Name="NowSlot">
+      <Border Classes="nowslot" x:Name="NowSlot">
         <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" MaxWidth="{Binding #NowSlot.Bounds.Width}"
               Cursor="Hand" PointerReleased="OnBarReleased">
           <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="11">
-            <Border Grid.Column="0" Width="45" Height="45" CornerRadius="8" ClipToBounds="True"
+            <Border Grid.Column="0" Classes="coverbox" Classes.narrow="{Binding #Root.Narrow}" CornerRadius="8" ClipToBounds="True"
                     Background="{DynamicResource CViewPanelFill}">
               <Panel>
-                <Image Source="{Binding CoverImage}" Width="45" Height="45" Stretch="UniformToFill" />
+                <Image Classes="coverimg" Classes.narrow="{Binding #Root.Narrow}" Source="{Binding CoverImage}" Stretch="UniformToFill" />
                 <lucide:LucideIcon Kind="Music2" Size="20" HorizontalAlignment="Center" VerticalAlignment="Center"
                                    IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"
                                    Foreground="{DynamicResource CViewModeTv}" />
@@ -132,9 +202,10 @@
         </Grid>
       </Border>
 
-      <!-- 中区(.player-center):控制排 + 进度线(两端时间) -->
-      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="20">
+      <!-- 中区(.player-center):控制排 + 进度线(两端时间);窄档整行落到第二行 -->
+      <StackPanel Classes="centerslot" VerticalAlignment="Center" Spacing="7">
+        <StackPanel Classes="controlsrow" Classes.narrow="{Binding #Root.Narrow}"
+                    Orientation="Horizontal" HorizontalAlignment="Center">
           <!-- 播放模式:循环 / 单曲 / 随机 三态图标 -->
           <arc:Button Classes="ctrl" Command="{Binding CycleModeCommand}" ToolTip.Tip="{Binding ModeTip}">
             <Panel>
@@ -181,8 +252,9 @@
         </Grid>
       </StackPanel>
 
-      <!-- 工具区(.player-tools):来源与音质徽标 / 桌面歌词 / 静音 / 音量 / 队列 / 播放中心 -->
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+      <!-- 工具区(.player-tools):来源与音质徽标 / 桌面歌词 / 静音 / 音量 / 队列 / 播放中心;中档与窄档收起(原型 @media 1050) -->
+      <StackPanel Classes="toolsslot" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center"
+                  IsVisible="{Binding !#Root.Medium}">
         <Border CornerRadius="4" BorderThickness="1" Padding="6,2" VerticalAlignment="Center"
                 BorderBrush="{DynamicResource CViewHairline}"
                 ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.QualityTip}">

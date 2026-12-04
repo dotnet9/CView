@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -5,12 +6,37 @@ using CView.Modules.Music.ViewModels.Player;
 
 namespace CView.Modules.Music.Views.Player;
 
-/// <summary>常驻播放条:进度条拖动期间暂停进度回写、松手提交;滚轮调音量;点曲目区展开播放页。</summary>
+/// <summary>
+/// 常驻播放条:进度条拖动期间暂停进度回写、松手提交;滚轮调音量;点曲目区展开播放页。
+/// 三档版式照原型媒体查询,宿主经 <see cref="Medium" /> / <see cref="Narrow" /> 喂(ShellLayoutState),控件不认识外壳 VM。
+/// </summary>
 public partial class MiniPlayerBar : UserControl
 {
+    /// <summary>中档(原型 @media(max-width:1050px)):工具区收起。</summary>
+    public static readonly StyledProperty<bool> MediumProperty =
+        AvaloniaProperty.Register<MiniPlayerBar, bool>(nameof(Medium));
+
+    /// <summary>窄档(原型 @media(max-width:700px)):两行版式、封面 38、控制排间距 16。</summary>
+    public static readonly StyledProperty<bool> NarrowProperty =
+        AvaloniaProperty.Register<MiniPlayerBar, bool>(nameof(Narrow));
+
     public MiniPlayerBar()
     {
         InitializeComponent();
+    }
+
+    /// <summary>中档版式开关(窄档隐含它:工具区在两档都收起)。</summary>
+    public bool Medium
+    {
+        get => GetValue(MediumProperty);
+        set => SetValue(MediumProperty, value);
+    }
+
+    /// <summary>窄档版式开关。</summary>
+    public bool Narrow
+    {
+        get => GetValue(NarrowProperty);
+        set => SetValue(NarrowProperty, value);
     }
 
     private NowPlayingViewModel? Vm => DataContext as NowPlayingViewModel;

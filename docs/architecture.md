@@ -51,6 +51,7 @@ AI 的播放反馈也从这里走:起播弹「正在播放:…」,结果卡上�
 (`ViewModels/Shell/TabBar/`:结构在 `MusicMobileTabs`,点亮在 `MusicTabBarViewModel`,点了走外壳给的路由;原型高亮是「视图键精确相等」,最近播放 / 收藏 / 歌单 / 详情 / 播放中心页没有一枚亮着)。
 侧栏高亮与底部 Tab 是同一条规则(`MusicSidebarItems.CurrentAction`):停在音乐馆亮「音乐馆」,曲库页亮「本地曲库」——壳层「行 = 当前模块」的点亮只对模块级行生效,页面级行由卡带自己落。
 手机 / 平板(`AppDialogs.IsMobile`)不看宽度恒按窄档。
+常驻播放条吃同样的档位(`MiniPlayerBar` 的 `Medium` / `Narrow` 两根输入,产品壳把版式状态绑上来,测试直接驱动):中档收起工具区、窄档两行(控制排 + 进度整行落第二行、封面 38、控制排间距 16)——三档的行列分配全在样式里(附加属性 `Grid.Row` / `Grid.ColumnSpan` 也由样式落,内联值会压住样式,槽位不要写内联列号)。
 
 共享层的设置分区(`CView.Shell/Views/Settings/`):外观 / AI 助理 / 本地语言模型 / MCP 各自成视图,`SettingsCoreView` 只是按序摆开四块的组合体;
 产品设置页需要自带卡片版式时,单独嵌某几块并关掉分区外壳(附加属性 `SettingsChrome.ShowChrome="False"`),不要复制分区内容。
