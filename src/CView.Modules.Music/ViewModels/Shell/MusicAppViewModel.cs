@@ -12,6 +12,7 @@ using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Player.Ai;
 using CView.Modules.Music.ViewModels.Radio;
 using CView.Modules.Music.ViewModels.Settings;
+using CView.Modules.Music.ViewModels.Shell.TabBar;
 using CView.Modules.Music.ViewModels.Toast;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
@@ -66,13 +67,16 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
             },
             () => StatusLine = $"[自动同步] {StatusLine}");
 
-        // 主区当前视图(面包屑 / 播放页占位)由 ShellContentState 算,这里只把结果转发成外壳属性通知。
+        // 主区当前视图(面包屑 / 播放页占位 / 底部 Tab 高亮)由 ShellContentState 算,这里只把结果转发成外壳属性通知。
         _content.SetModule(CurrentModule);
+        TabBar = new MusicTabBarViewModel(OpenMobileTabAsync);
         _content.Changed += (_, _) =>
         {
             OnPropertyChanged(nameof(ShowPlayerPage));
             OnPropertyChanged(nameof(ShowMusicPage));
             OnPropertyChanged(nameof(Crumb));
+            TabBar.Sync(_content.Category, ShowMusicPage, ShowSettings);
+            SyncSidebarHighlight();
         };
 
         // 设置页:外壳级的卡(外观 / 关于)现在就能用;随库的卡开库时再挂上。
@@ -81,6 +85,15 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
 
     /// <summary>内容顶栏面包屑(当前视图名:音乐馆 / 正在播放 / 设置 …)。</summary>
     public string Crumb => _content.Crumb;
+
+    /// <summary>
+    /// 外壳版式档位(宽 / 中 / 窄,按窗口宽度分,原型三档媒体查询):侧栏多宽、主区留白多少、AI 浮窗多大贴多高都从它取;
+    /// 窗口尺寸由产品壳视图喂进来,这里不管量尺寸。
+    /// </summary>
+    public ShellLayoutState Layout { get; } = new();
+
+    /// <summary>底部 Tab 条(原型 .mobile-tabs,窄档替代侧栏):五枚、当前哪枚亮着在这里,点了走 <see cref="OpenMobileTabAsync" />。</summary>
+    public MusicTabBarViewModel TabBar { get; }
 
     /// <summary>
     /// 销毁外壳:解除总线订阅、停目录监听、销毁当前库的对象图与设置页。
@@ -110,6 +123,22 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         if (e.PropertyName == nameof(CurrentModule))
         {
             _content.SetModule(CurrentModule);
+        }
+
+        // 壳层建行 / 切模块时按「行 = 当前模块」点亮(通用于三个产品);卡带的行是按页面分的,再按当前页落一次。
+        if (e.PropertyName is nameof(CurrentModule) or nameof(NavItems))
+        {
+            SyncSidebarHighlight();
+        }
+    }
+
+    /// <summary>侧栏高亮与底部 Tab 同一条规则(原型 .nav button.active 只认当前视图键):当前页对应哪行亮哪行;播放中心页、设置页没有一行亮着。</summary>
+    private void SyncSidebarHighlight()
+    {
+        var action = ShowMusicPage ? MusicSidebarItems.CurrentAction(_content.Category) : null;
+        foreach (var item in NavItems)
+        {
+            item.IsSelected = item.Module == action;
         }
     }
 
@@ -364,12 +393,22 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         return Task.CompletedTask;
     }
 
-    /// <summary>移动端壳判定(无侧栏,底部 Tab 导航;桌面走侧栏)。</summary>
+    /// <summary>手机 / 平板平台(没有侧栏可用):版式恒按窄档。桌面窄窗同样落窄档,由 <see cref="Layout" /> 按宽度算。</summary>
     public bool IsMobileShell => CView.Shell.Views.AppDialogs.IsMobile;
 
-    /// <summary>移动端底部 Tab 切换(与侧栏同一导航管线)。</summary>
+    /// <summary>标题栏齿轮 / 旧移动端 Tab 的入口(参数是模块键:settings / music …)。</summary>
     [RelayCommand]
     private Task SelectTab(string? module) => NavigateToAsync(module ?? "music");
+
+    /// <summary>底部 Tab 的路由:设置进设置页;其余先回音乐模块再落对应分类(与侧栏同一套导航管线)。</summary>
+    private async Task OpenMobileTabAsync(string key)
+    {
+        await NavigateToAsync(key == MusicMobileTabs.Settings ? "settings" : "music");
+        if (MusicMobileTabs.CategoryOf(key) is { } category && MusicModule is { } music)
+        {
+            music.Category = category;
+        }
+    }
 
     /// <summary>顶栏搜索回车:落在线搜歌页并真搜(空词 = 清空搜索)。</summary>
     public override async Task RouteSearchAsync(string query)
@@ -434,5 +473,6 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         AiModule?.WelcomeCasesApplyLanguage(IsChineseLanguage);
         MusicModule?.RefreshLocalized();
         _content.RefreshLanguage();
+        TabBar.RefreshNames();
     }
 }

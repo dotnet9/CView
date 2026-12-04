@@ -114,6 +114,20 @@ public sealed class ShellContentStateTests : IDisposable
     }
 
     [Fact]
+    public void Category_IsReportedEvenWhenTheCrumbStaysTheSame()
+    {
+        _library.Page.Category = MusicPageState.Library;
+        var crumb = _state.Crumb;
+        var before = _changes;
+
+        _library.Page.Category = MusicPageState.Albums; // 面包屑仍是「本地曲库」,但页面已经不是歌曲列表
+
+        Assert.Equal(crumb, _state.Crumb);
+        Assert.Equal(MusicPageState.Albums, _state.Category);
+        Assert.Equal(before + 1, _changes);
+    }
+
+    [Fact]
     public void MissingPage_FallsBackToTheMusicModuleName()
     {
         var state = new ShellContentState();

@@ -46,6 +46,12 @@ toast 宿主(`ViewModels/Toast/`:`MusicToastViewModel` 只管「亮一句、到�
 原型 `toast()` 同时写侧栏状态行,所以外壳订阅总线上的 `MusicStatusEvent`(每条都写状态行)与 `MusicToastEvent`(要提醒的才弹,`notify`);页面只管发事件,不知道有没有人在弹。
 AI 的播放反馈也从这里走:起播弹「正在播放:…」,结果卡上的播放请求被拒绝弹「已拒绝播放请求」(共享层经 `AiAssistantOptions.ResultActionResolved` 把「拍了板」告诉产品)。
 
+外壳版式跟窗口宽度走(原型三档媒体查询:>1050 宽 / ≤1050 中 / ≤700 窄):`ViewModels/Shell/ShellLayoutState` 只算数——档位、侧栏列宽、主区留白、顶栏搜索框宽、AI 浮窗几何;
+产品壳视图把窗口客户区尺寸喂进来(`SizeChanged`),视图按它的属性绑。窄档侧栏收起、那一列归零(内层 Grid 的 Auto 列,没有跨列元素压着),底部出五 Tab 条
+(`ViewModels/Shell/TabBar/`:结构在 `MusicMobileTabs`,点亮在 `MusicTabBarViewModel`,点了走外壳给的路由;原型高亮是「视图键精确相等」,最近播放 / 收藏 / 歌单 / 详情 / 播放中心页没有一枚亮着)。
+侧栏高亮与底部 Tab 是同一条规则(`MusicSidebarItems.CurrentAction`):停在音乐馆亮「音乐馆」,曲库页亮「本地曲库」——壳层「行 = 当前模块」的点亮只对模块级行生效,页面级行由卡带自己落。
+手机 / 平板(`AppDialogs.IsMobile`)不看宽度恒按窄档。
+
 共享层的设置分区(`CView.Shell/Views/Settings/`):外观 / AI 助理 / 本地语言模型 / MCP 各自成视图,`SettingsCoreView` 只是按序摆开四块的组合体;
 产品设置页需要自带卡片版式时,单独嵌某几块并关掉分区外壳(附加属性 `SettingsChrome.ShowChrome="False"`),不要复制分区内容。
 

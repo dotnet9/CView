@@ -1,4 +1,5 @@
 using CView.Infrastructure.Music;
+using CView.Modules.Music.ViewModels.Pages;
 using CView.Shell.ViewModels;
 using MusicLang = CView.Modules.Music.Localization.Language;
 using ShellLang = CView.Shell.Localization.Language;
@@ -38,6 +39,38 @@ public static class MusicSidebarItems
 
     /// <summary>收藏电台行的键(点击即播)。</summary>
     public static string PlayStationAction(long stationId) => $"action:playstation:{stationId}";
+
+    /// <summary>
+    /// 当前页对应侧栏哪一行(原型 .nav button.active 只认当前视图键):音乐馆 / 在线搜歌 / 最近播放 / 我的收藏 / 在线电台各是自己的行,
+    /// 曲库页的四个 Tab 归「本地曲库」,歌单与歌单详情归「我的歌单」;专辑 / 歌手详情页与别的页面没有一行亮着。
+    /// </summary>
+    public static string? CurrentAction(string? category)
+    {
+        if (category is null)
+        {
+            return null;
+        }
+
+        if (MusicPageState.IsLibraryTab(category))
+        {
+            return "music"; // 「本地曲库」行的模块键
+        }
+
+        if (category == MusicPageState.Playlists || MusicPageState.IsPlaylistDetail(category))
+        {
+            return PlaylistsAction;
+        }
+
+        return category switch
+        {
+            MusicPageState.Home => HomeAction,
+            MusicPageState.Search => SearchAction,
+            MusicPageState.Recent => RecentAction,
+            MusicPageState.Favorites => FavoritesAction,
+            MusicPageState.Radio => RadioAction,
+            _ => null,
+        };
+    }
 
     public static List<ShellNavItem> Build(IReadOnlyList<MusicStation> favoriteStations)
     {

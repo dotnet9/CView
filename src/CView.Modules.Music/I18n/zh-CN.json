@@ -394,6 +394,10 @@
         "CallQueueInfo": "查看播放队列",
         "CallQueueNext": "播放队列下一首",
         "CallQueuePrevious": "回到队列上一首"
+      },
+      "Tab": {
+        "Library": "曲库",
+        "Radio": "电台"
       }
     }
   }

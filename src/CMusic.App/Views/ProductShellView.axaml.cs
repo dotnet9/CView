@@ -1,4 +1,5 @@
 using System.IO;
+using Avalonia;
 using Avalonia.Controls;
 using CView.Infrastructure.Messaging;
 using CView.Modules.Music.ViewModels.Events;
@@ -25,6 +26,9 @@ public partial class ProductShellView : UserControl
     public ProductShellView()
     {
         InitializeComponent();
+
+        // 版式跟窗口客户区的尺寸走(原型的三档是按宽度分的媒体查询):量到新尺寸就喂给版式状态。
+        SizeChanged += (_, e) => FeedLayout(e.NewSize);
 
         // 窗口标题跟播(QQ 音乐任务栏形态):经进程内事件总线订阅播放中心的变化。
         AttachedToVisualTree += (_, _) =>
@@ -66,6 +70,7 @@ public partial class ProductShellView : UserControl
             if (DataContext is MusicAppViewModel viewModel)
             {
                 _vm = viewModel;
+                FeedLayout(Bounds.Size); // 版式状态先落到此刻的尺寸上,不等下一次拖窗口
                 // 播放器就绪收编进常驻播放条(QQ 音乐式),不再弹模态窗。
                 viewModel.PlayerReady += (_, player) => _ = viewModel.AdoptPlayerAsync(player);
                 // 播放页「问问 AI」(M96):草稿预填当前曲目上下文,不自动发送。
@@ -88,6 +93,15 @@ public partial class ProductShellView : UserControl
     }
 
     private MusicAppViewModel? _vm;
+
+    /// <summary>把壳此刻的尺寸喂给版式状态(宽 / 中 / 窄档位、侧栏列宽、留白、浮窗几何都从它算);还没量过(0 × 0)不喂。</summary>
+    private void FeedLayout(Size size)
+    {
+        if (size.Width > 0 && size.Height > 0 && DataContext is MusicAppViewModel viewModel)
+        {
+            viewModel.Layout.Update(size.Width, size.Height, viewModel.IsMobileShell);
+        }
+    }
 
     /// <summary>标题跟播:有曲目显示「歌名 - 歌手 · 产品名」,无曲目回落产品名。</summary>
     private void OnNowPlayingChangedForTitle(NowPlayingChangedEvent e)

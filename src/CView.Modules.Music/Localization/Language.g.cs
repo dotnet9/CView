@@ -366,6 +366,11 @@ public static class Language
         public const string PlaylistTracks = "Localization.CView_Music.Summary.PlaylistTracks";
         public const string RecentSummaryFormat = "Localization.CView_Music.Summary.RecentSummaryFormat";
     }
+    public static class Tab
+    {
+        public const string Library = "Localization.CView_Music.Tab.Library";
+        public const string Radio = "Localization.CView_Music.Tab.Radio";
+    }
     public static class View
     {
         public const string AddSource = "Localization.CView_Music.View.AddSource";

@@ -10,14 +10,15 @@
              x:DataType="pages:MusicSearchViewModel">
 
   <!-- 内容顶栏(原型 .topbar):左面包屑(当前视图名,宿主经 Crumb 给),右搜索框(输入即过滤,回车落在线搜歌);
-       搜索绑哪个搜歌页 VM 由宿主经 Search 给。上下留白 24 / 26,搜索框宽 min(420, 48%)、高 44,放大镜是输入框的前缀槽。 -->
-  <Grid ColumnDefinitions="Auto,*" Margin="0,24,0,26">
-    <TextBlock Text="{Binding #Root.Crumb}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+       搜索绑哪个搜歌页 VM 由宿主经 Search 给。上下留白 24 / 26,搜索框宽 min(420, 48%)、高 44,放大镜是输入框的前缀槽。
+       窄档由宿主经 Compact 给(原型 @media(max-width:700px)):上下留白 18 / 20、面包屑收起、搜索框撑满——见底部样式。 -->
+  <Grid ColumnDefinitions="Auto,*" Classes="topbar" Classes.compact="{Binding #Root.Compact}">
+    <TextBlock Text="{Binding #Root.Crumb}" Classes="crumb" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                Foreground="{arc:ArcDesignTokenResource Foreground}" />
     <!-- Arc 输入框(裸 TextBox 没有 Arc 模板,会渲染成空白)换上原型的皮;文本显式绑到 Search 属性给的搜歌页 VM 上;
          顶栏搜索框比通用输入框更圆一点(原型 .search input 圆角 12),放大镜在前缀槽里 -->
     <arc:Input Grid.Column="1" controls:InputSkin.Apply="True" controls:InputSkin.CornerRadius="12"
-               Width="420" Height="44" HorizontalAlignment="Right"
+               Classes="topsearch" Classes.compact="{Binding #Root.Compact}" Height="44"
                Text="{Binding #Root.Search.SearchBoxText}"
                PlaceholderText="{codewf:I18n Localization.CView_Music.View.SearchPlaceholder}"
                KeyDown="OnSearchKeyDown">
@@ -27,4 +28,28 @@
       </arc:Input.Prefix>
     </arc:Input>
   </Grid>
+
+  <UserControl.Styles>
+    <!-- 宽档与中档:上下留白 24 / 26(main 的上留白 + .topbar 的下留白),面包屑与搜索框之间 20;搜索框按宿主给的宽落右 -->
+    <Style Selector="Grid.topbar">
+      <Setter Property="Margin" Value="0,24,0,26" />
+      <Setter Property="ColumnSpacing" Value="20" />
+    </Style>
+    <Style Selector="arc|Input.topsearch">
+      <Setter Property="Width" Value="{Binding #Root.SearchWidth}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <!-- 窄档:main{padding:18px …} + .topbar{gap:12px;margin-bottom:20px};.crumb 收起;.search{width:auto;flex:1} -->
+    <Style Selector="Grid.topbar.compact">
+      <Setter Property="Margin" Value="0,18,0,20" />
+      <Setter Property="ColumnSpacing" Value="12" />
+    </Style>
+    <Style Selector="Grid.topbar.compact TextBlock.crumb">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="arc|Input.topsearch.compact">
+      <Setter Property="Width" Value="NaN" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
 </UserControl>

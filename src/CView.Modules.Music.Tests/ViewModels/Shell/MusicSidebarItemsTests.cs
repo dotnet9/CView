@@ -1,4 +1,5 @@
 using CView.Infrastructure.Music;
+using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Shell;
 using Xunit;
 using Lang = CView.Modules.Music.Localization.Language;
@@ -53,5 +54,27 @@ public sealed class MusicSidebarItemsTests
 
         Assert.All(items.Where(i => !i.IsSection), row => Assert.False(string.IsNullOrEmpty(row.Icon)));
         Assert.All(items.Where(i => i.IsSection), section => Assert.Equal(string.Empty, section.Icon));
+    }
+
+    // —— 当前页 → 侧栏哪一行亮(与底部 Tab 同一条规则,原型 .nav button.active 只认当前视图键) ——
+
+    [Theory]
+    [InlineData(MusicPageState.Home, MusicSidebarItems.HomeAction)]
+    [InlineData(MusicPageState.Search, MusicSidebarItems.SearchAction)]
+    [InlineData(MusicPageState.Recent, MusicSidebarItems.RecentAction)]
+    [InlineData(MusicPageState.Favorites, MusicSidebarItems.FavoritesAction)]
+    [InlineData(MusicPageState.Radio, MusicSidebarItems.RadioAction)]
+    [InlineData(MusicPageState.Library, "music")] // 曲库页归「本地曲库」
+    [InlineData(MusicPageState.Albums, "music")]
+    [InlineData(MusicPageState.Artists, "music")]
+    [InlineData(MusicPageState.MostPlayed, "music")]
+    [InlineData(MusicPageState.Playlists, MusicSidebarItems.PlaylistsAction)]
+    [InlineData("playlist:5", MusicSidebarItems.PlaylistsAction)] // 歌单详情归「我的歌单」
+    [InlineData(MusicPageState.AlbumDetail, null)] // 详情页没有一行亮着
+    [InlineData(MusicPageState.ArtistDetail, null)]
+    [InlineData(null, null)]
+    public void CurrentAction_MapsThePageToItsSidebarRow(string? category, string? expected)
+    {
+        Assert.Equal(expected, MusicSidebarItems.CurrentAction(category));
     }
 }

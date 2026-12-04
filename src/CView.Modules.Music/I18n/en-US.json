@@ -394,6 +394,10 @@
         "CallQueueInfo": "Show the play queue",
         "CallQueueNext": "Skip to the next track",
         "CallQueuePrevious": "Back to the previous track"
+      },
+      "Tab": {
+        "Library": "Library",
+        "Radio": "Radio"
       }
     }
   }
