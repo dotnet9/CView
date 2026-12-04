@@ -47,7 +47,7 @@ if (Test-Path -LiteralPath $PublishRoot) {
 
 Write-Host "Publishing CMusic $Version for $RuntimeIdentifier..."
 & dotnet publish $project -c Release -f net11.0 -r $RuntimeIdentifier --self-contained true `
-    -p:PublishSingleFile=false -p:Version=$Version -o $PublishRoot
+    -p:PublishSingleFile=false -p:DebugSymbols=false -p:DebugType=None -p:Version=$Version -o $PublishRoot
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
 $executableName = if ($RuntimeIdentifier.StartsWith("win-", [StringComparison]::OrdinalIgnoreCase)) { "CMusic.exe" } else { "CMusic" }
