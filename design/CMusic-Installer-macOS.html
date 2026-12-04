@@ -48,7 +48,7 @@ h2{font-size:27px;letter-spacing:-.7px;margin:17px 0 8px}.lead{font-size:13px;li
 body{padding:30px 22px}
 .window{width:min(900px,calc(100vw - 44px));min-height:0;height:min(620px,calc(100vh - 60px));border-radius:14px}
 .chrome{height:44px;flex-basis:44px;justify-content:space-between;background:#191c22}
-.chrome-title{margin:0;position:absolute;left:50%;transform:translateX(-50%);font-size:12px;color:#d9dde4}
+.chrome-title{margin:0;position:absolute;left:50%;transform:translateX(-50%);font-size:12px;color:#d9dde4}.chrome-volume{font-size:10px;color:#7f8997;letter-spacing:.5px}
 .content{display:block;min-height:0;flex:1}
 .brand-panel{display:none}
 .form-panel{height:100%;padding:34px clamp(24px,6vw,72px) 26px;justify-content:center;background:radial-gradient(ellipse at 50% 0%,#2a1b23 0,transparent 55%),#101319}
@@ -76,7 +76,7 @@ body{padding:30px 22px}
 @media(max-width:620px){body{padding:0}.window{width:100vw;height:100vh;border:0;border-radius:0}.form-panel{padding:26px 18px 22px}.dmg-stage{height:210px;gap:8px}.app-tile{width:112px}.app-logo{width:68px;height:68px}.drag-arrow{font-size:24px}.dmg-hint{align-items:flex-start;flex-direction:column}.dmg-hint .status{text-align:left}.footer{padding:0 12px}}
 </style></head><body>
 <section class="window">
-<header class="chrome"><div class="brand"><span class="logo"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M160 82a56 56 0 1 0 0 92" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round"/><rect x="104" y="116" width="13" height="24" rx="6" fill="#fff"/><rect x="122" y="104" width="13" height="48" rx="6" fill="#fff"/><rect x="140" y="112" width="13" height="32" rx="6" fill="#fff"/></svg></span>CMusic</div><span class="chrome-title">CMusic · 磁盘映像</span><div class="traffic"><i></i><i></i><i></i></div></header>
+<header class="chrome"><div class="traffic"><i></i><i></i><i></i></div><span class="chrome-title">CMusic</span><span class="chrome-volume">磁盘映像</span></header>
 <div class="content"><main class="form-panel">
 <section class="state active" id="ready">
 <div class="dmg-heading"><div class="step-line"><i class="step-dot"></i>macOS · DISK IMAGE <span>／ FINDER INSTALL</span></div><h2>把 CMusic 拖进应用程序</h2><p class="lead">像安装其他 Mac 应用一样，将 CMusic 图标拖到 Applications 文件夹。完成后即可从启动台打开。</p></div>
