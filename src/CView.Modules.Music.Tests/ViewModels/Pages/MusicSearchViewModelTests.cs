@@ -82,6 +82,25 @@ public sealed class MusicSearchViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Search503_RetriesWithinTheSameRequest_AndRecovers()
+    {
+        // GD 公共实例在 Cloudflare 后面,坏节点会随机吐 503(实测单发命中率不低):
+        // Provider 短退避重试两次,否则搜索/解析动辄全灭(2026-12-05 用户实测在线播放全军覆没)。
+        using var stub = new GdStub { FailFirst = 1 }; // 开屏搜索先吃掉一个 503
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+        Assert.False(_lib.Search.ShowSearchError); // 开屏没被 503 打挂:重试后成功
+
+        stub.FailFirst = 1; // 手动搜索再吃一个 503:同样应当重试恢复
+        await _lib.Search.RunSearchAsync("周杰伦");
+
+        Assert.False(_lib.Search.ShowSearchError);
+        Assert.Equal(2, _lib.Search.SearchResults.Count);
+        Assert.True(stub.Requests >= 4); // 开屏 2 发(503+重试)+ 手动 2 发(503+重试):确有重试而非缓存静默通过
+    }
+
+    [Fact]
     public async Task LocalScope_DropsOnlineSources_AndSwitchingBackClearsStaleRows()
     {
         using var stub = new GdStub();

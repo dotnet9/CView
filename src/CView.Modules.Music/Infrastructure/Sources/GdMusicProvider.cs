@@ -29,7 +29,7 @@ public sealed class GdMusicProvider : IMusicSourceProvider
     {
         var url = $"{source.Url.TrimEnd('/')}?types=search&source={Uri.EscapeDataString(SourceIdOf(source))}" +
                   $"&count=20&pages=1&name={Uri.EscapeDataString(keyword)}";
-        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await GetStringWithRetryAsync(url, cancellationToken).ConfigureAwait(false);
         return ParseSongs(body, source.SourceId);
     }
 
@@ -39,8 +39,30 @@ public sealed class GdMusicProvider : IMusicSourceProvider
         var sourceId = string.IsNullOrEmpty(song.SourceId) ? source.SourceId : song.SourceId;
         var url = $"{source.Url.TrimEnd('/')}?types=url&source={Uri.EscapeDataString(sourceId)}" +
                   $"&br={source.Br}&id={Uri.EscapeDataString(song.UrlId)}";
-        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await GetStringWithRetryAsync(url, cancellationToken).ConfigureAwait(false);
         return EnsurePlayableUrl(ParseUrl(body));
+    }
+
+    /// <summary>
+    /// GET 带短退避重试:GD 公共实例在 Cloudflare 后面,后端坏节点会随机吐 503/429
+    /// (实测同一请求时好时坏,单发命中率不低)——同一 URL 重试两次,
+    /// 把「搜索→解析」整条链路抬到可用水位;其余状态码与网络异常照旧上抛走失败链。
+    /// </summary>
+    private static async Task<string> GetStringWithRetryAsync(string url, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (attempt < 3 && ex.StatusCode
+                is System.Net.HttpStatusCode.ServiceUnavailable
+                or System.Net.HttpStatusCode.TooManyRequests)
+            {
+                await Task.Delay(attempt * 800, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>空地址统一转 MusicSourceException:上游偶发 {"url":""}(null/空串/纯空白同视),
@@ -56,7 +78,7 @@ public sealed class GdMusicProvider : IMusicSourceProvider
         var lyricId = string.IsNullOrEmpty(song.LyricId) ? song.SongId : song.LyricId;
         var url = $"{source.Url.TrimEnd('/')}?types=lyric&source={Uri.EscapeDataString(SourceIdOf(source))}" +
                   $"&id={Uri.EscapeDataString(lyricId)}";
-        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await GetStringWithRetryAsync(url, cancellationToken).ConfigureAwait(false);
         return ParseLyric(body);
     }
 
@@ -70,7 +92,7 @@ public sealed class GdMusicProvider : IMusicSourceProvider
 
         var url = $"{source.Url.TrimEnd('/')}?types=pic&source={Uri.EscapeDataString(SourceIdOf(source))}" +
                   $"&size=300&id={Uri.EscapeDataString(song.PicId)}";
-        var body = await Http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await GetStringWithRetryAsync(url, cancellationToken).ConfigureAwait(false);
         return ParseUrl(body);
     }
 

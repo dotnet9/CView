@@ -22,6 +22,9 @@ public sealed class GdStub : IDisposable
     /// <summary>已应答的请求数(证明搜索确实打到了假服务,而非缓存静默通过)。</summary>
     public int Requests { get; private set; }
 
+    /// <summary>故障注入:>0 时接下来 N 个请求先回 503(测 Provider 的短退避重试),回完恢复正常。</summary>
+    public int FailFirst { get; set; }
+
     /// <summary>建一条指向本假服务的 GD 搜歌源。</summary>
     public MusicSource AddSource(MusicDatabase database, string name = "GD") =>
         database.AddSource(name, $"http://127.0.0.1:{Port}/", "gdmusic");
@@ -48,6 +51,16 @@ public sealed class GdStub : IDisposable
                 }
 
                 var path = head.ToString().Split(' ')[1];
+                if (FailFirst > 0)
+                {
+                    FailFirst--;
+                    Requests++;
+                    var gone = Encoding.ASCII.GetBytes(
+                        "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    await stream.WriteAsync(gone);
+                    continue;
+                }
+
                 var body = path.Contains("types=search", StringComparison.Ordinal) ? SearchBody : """{"url":null}""";
                 var payload = Encoding.UTF8.GetBytes(body);
                 var header = Encoding.ASCII.GetBytes(
