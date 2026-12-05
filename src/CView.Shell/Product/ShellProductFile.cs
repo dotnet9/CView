@@ -25,6 +25,7 @@ public sealed class ShellProductFile
     public string[] OptionalModules { get; set; } = [];
     public string AccentHex { get; set; } = "#FFC46B";
     public string DefaultAppearance { get; set; } = "light";
+    public string DefaultAiApproval { get; set; } = "each";
     public int DefaultMcpPort { get; set; } = 17900;
     public string? AuditPath { get; set; }
     public string? SettingsFallbackPath { get; set; }
@@ -112,6 +113,7 @@ public static class ShellProductFileLoader
             OptionalModules = product.OptionalModules.ToArray(),
             AccentHex = product.AccentHex,
             DefaultAppearance = product.DefaultAppearance,
+            DefaultAiApproval = product.DefaultAiApproval,
             DefaultMcpPort = product.DefaultMcpPort,
             AuditPath = product.AuditPath,
             SettingsFallbackPath = product.SettingsFallbackPath,
@@ -139,6 +141,7 @@ public static class ShellProductFileLoader
             ChineseName = dto.ChineseName,
             AccentHex = dto.AccentHex,
             DefaultAppearance = dto.DefaultAppearance,
+            DefaultAiApproval = dto.DefaultAiApproval,
             RecommendedModelId = dto.RecommendedModelId,
             DataRoot = userDataDir ?? string.Empty,
             WizardLabels = wizardLabels,

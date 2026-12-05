@@ -270,13 +270,26 @@ public sealed class AiCardTests : IDisposable
         Assert.Equal(Lang.Settings.AiConfigSaved, Assert.Single(_toasts));
     }
 
-    private (MusicAppViewModel App, string SettingsPath) NewApp()
+    [Fact]
+    public void ApprovalKey_StartsFromTheProductDefault_WhenTheManifestDeclaresOne()
+    {
+        var (app, _) = NewApp(MusicTestProducts.CMusic with { DefaultAiApproval = "highrisk" });
+        var card = app.SettingsPage.Ai;
+
+        Assert.Equal("highrisk", card.Approval.Value); // 卡带清单声明的默认档 = 原型默认「高危询问」
+
+        card.Approval.Cycle();
+        Assert.Equal("auto", card.Approval.Value); // 循环顺序照旧:下一档是「自动」
+    }
+
+    /// <param name="product">换一份产品身份(验产品默认档时声明 highrisk);缺省卡带。</param>
+    private (MusicAppViewModel App, string SettingsPath) NewApp(CView.Shell.ViewModels.ShellProduct? product = null)
     {
         var dir = Path.Combine(Path.GetTempPath(), $"cmusic-ai-card-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
         _owned.Add(new DirectoryCleanup(dir));
         var settingsPath = Path.Combine(dir, "settings.json");
-        var app = new MusicAppViewModel(MusicTestProducts.CMusic, sessionFactory: null!, playerFactory: () => null!,
+        var app = new MusicAppViewModel(product ?? MusicTestProducts.CMusic, sessionFactory: null!, playerFactory: () => null!,
             new SettingsStore(settingsPath), _bus);
         _owned.Add(app);
         return (app, settingsPath);

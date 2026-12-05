@@ -58,14 +58,17 @@ public static class AiPolicy
         _ => "standard",
     };
 
-    /// <summary>审批档归一;兼容旧 AiAutoApprove(未填档且旧开关开 → auto)。</summary>
-    public static string NormalizeApprovalMode(string? mode, bool legacyAutoApprove = false) =>
+    /// <summary>
+    /// 审批档归一;兼容旧 AiAutoApprove(未填档且旧开关开 → auto);
+    /// 没填档时落到产品默认档(卡带 = 原型默认的「高危询问」),默认档本身非法再回 each。
+    /// </summary>
+    public static string NormalizeApprovalMode(string? mode, bool legacyAutoApprove = false, string? defaultMode = "each") =>
         mode?.Trim().ToLowerInvariant() switch
         {
             "each" => "each",
             "highrisk" => "highrisk",
             "auto" => "auto",
-            _ => legacyAutoApprove ? "auto" : "each",
+            _ => legacyAutoApprove ? "auto" : NormalizeApprovalMode(defaultMode),
         };
 
     /// <summary>该工具在该审批档下是否要先问用户。</summary>

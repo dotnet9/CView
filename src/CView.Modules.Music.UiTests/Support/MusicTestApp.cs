@@ -18,7 +18,9 @@ public sealed class MusicTestApp : IDisposable
     /// <param name="trackCount">音乐文件夹里预先放几首 WAV(开库首扫入库)。</param>
     /// <param name="aiClient">助手用的模型客户端(测试注入脚本化应答);缺省同产品一样真连网。</param>
     /// <param name="productShell">主区用真产品壳(侧栏 / 顶栏 / 播放条 / AI 浮窗都在);缺省用精简的测试壳。</param>
-    public MusicTestApp(int trackCount = 2, LlmClient? aiClient = null, bool productShell = false)
+    /// <param name="product">换一份产品身份(验产品默认审批档时声明 highrisk);缺省卡带。</param>
+    public MusicTestApp(int trackCount = 2, LlmClient? aiClient = null, bool productShell = false,
+        CView.Shell.ViewModels.ShellProduct? product = null)
     {
         Root = Path.Combine(Path.GetTempPath(), $"cmusic-app-ui-{Guid.NewGuid():N}");
         MusicFolder = Path.Combine(Root, "music");
@@ -29,7 +31,7 @@ public sealed class MusicTestApp : IDisposable
         }
 
         Bus = new EventBus();
-        App = new MusicAppViewModel(MusicTestProducts.CMusic, new LibrarySessionFactory(Path.Combine(Root, "data")),
+        App = new MusicAppViewModel(product ?? MusicTestProducts.CMusic, new LibrarySessionFactory(Path.Combine(Root, "data")),
             () => null!, new SettingsStore(Path.Combine(Root, "settings.json")), Bus, aiClient);
         Window = new Window
         {

@@ -84,4 +84,24 @@ public sealed class ShellSettingsSaveTests : IDisposable
         Assert.Equal("只聊音乐", saved.AiRolePrompt); // 以前:保存通用设置会把角色提示词清空
         Assert.Equal("en-US", saved.Language);
     }
+
+    [Fact]
+    public void AiApproval_StartsFromTheProductDefault_UntilTheUserPicks()
+    {
+        // 构造即产品默认(卡带清单声明的「高危询问」= 原型默认档),还没读设置文件
+        var vm = new ShellViewModel(Product() with { DefaultAiApproval = "highrisk" },
+            sessionFactory: null!, playerFactory: () => null!, settings: _settings);
+        Assert.Equal("highrisk", vm.AiApprovalMode);
+
+        vm.LoadAppSettings(); // 设置文件里没填档:仍是产品默认
+        Assert.Equal("highrisk", vm.AiApprovalMode);
+
+        _settings.Save(new AppSettings(LastLibraryPath: null) with { AiApprovalMode = "bogus" });
+        vm.LoadAppSettings();
+        Assert.Equal("highrisk", vm.AiApprovalMode); // 填了非法值 = 没填:仍是产品默认
+
+        _settings.Save(new AppSettings(LastLibraryPath: null) with { AiApprovalMode = "each" });
+        vm.LoadAppSettings();
+        Assert.Equal("each", vm.AiApprovalMode); // 用户选过就以用户为准
+    }
 }

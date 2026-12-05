@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CView.Shell.Product;
 
 using Xunit;
@@ -24,8 +25,30 @@ public sealed class ProductContractTests
         Assert.Equal("卡带", product.ChineseName);
         Assert.Equal(17920, product.DefaultMcpPort);
         Assert.Equal("music", product.DefaultModule);
+        Assert.Equal("highrisk", product.DefaultAiApproval); // 原型默认「高危询问」
         Assert.Matches("^#[0-9A-Fa-f]{6}$", product.AccentHex);
         Assert.Contains("music", product.AlwaysModules);
+    }
+
+    [Fact]
+    public void DefaultAiApproval_FollowsThePrototype()
+    {
+        var root = FindRepoRoot();
+        var html = File.ReadAllText(Path.Combine(root, "design", "CMusic.html"));
+
+        // 原型默认档 = 设置页审批键的初始键面
+        var match = Regex.Match(html, "<button id=\"aiApproval\">([^<]+)</button>");
+        Assert.True(match.Success, "原型里找不到 #aiApproval 键");
+        var expected = match.Groups[1].Value switch
+        {
+            "每次询问" => "each",
+            "高危询问" => "highrisk",
+            "自动" => "auto",
+            var other => throw new InvalidOperationException("原型审批键面无法识别:" + other),
+        };
+
+        var json = File.ReadAllText(Path.Combine(root, "brand", "cmusic", "product.json"));
+        Assert.Equal(expected, ShellProductFileLoader.FromJson(json).DefaultAiApproval);
     }
 
     [Fact]

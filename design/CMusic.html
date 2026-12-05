@@ -388,7 +388,7 @@ body.light .inline-form{background:var(--chipbg2)}
 </nav>
 <div class="ai-panel" id="aiPanel">
   <div class="ai-head"><div><b>✳ AI 音乐助理</b><small id="aiHeadSub">已连接音乐工具 · 可查询与执行音乐操作</small></div><button id="closeAi" style="background:none;color:var(--muted)">✕</button></div>
-  <div class="ai-body" id="aiBody"><div class="bubble">你好！我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏，也可以按你的描述播放指定歌曲。你想从哪里开始？</div><div class="suggestions"><button>帮我找一下 Tycho 的歌曲</button><button>看看我收藏了哪些歌</button><button>统计一下我的音乐库</button><button>播放 Sunset Lover</button></div></div>
+  <div class="ai-body" id="aiBody"><div class="bubble">你好！我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏，也可以按你的描述播放指定歌曲。你想从哪里开始？</div><div class="suggestions"><button>帮我找一下 Tycho 的歌曲</button><button>看看我收藏了哪些歌</button><button>统计一下我的音乐库</button><button>播放 Sunset Lover</button><button>添加一个电台源</button></div></div>
   <div class="ai-input"><input id="aiInput" placeholder="说说你想听什么…" /><button id="sendAi">发送</button></div>
 </div>
 
@@ -663,18 +663,31 @@ function openAi(){$("#aiPanel").classList.add("open")}
 $("#openAi").onclick=openAi;
 $("#closeAi").onclick=()=>$("#aiPanel").classList.remove("open");
 document.querySelectorAll(".suggestions button").forEach(b=>b.onclick=()=>send(b.textContent));
-// AI 播放走审批:审批档非「自动」时先出审批卡,批准后才播(对齐产品写操作审批)
-function requestPlay(title){
- if(aiApprovalIdx===2){play(title);return}
+// AI 执行工具前的审批闸门,与产品 AiPolicy.ShouldAsk 同一规则:只读工具永不审批;写操作——「每次询问」全问,「高危询问」只问高危(添加 / 删除电台源),「自动」都不问
+const TOOL_RISK={play_music:"normal",toggle_favorite_music:"normal",create_playlist:"normal",add_radio_source:"high",remove_radio_source:"high"};
+function needsAsk(tool){return aiApprovalIdx!==2&&!!TOOL_RISK[tool]&&(aiApprovalIdx===0||TOOL_RISK[tool]==="high")}
+// tool 只取自 TOOL_RISK 的键;desc 由调用方拼好,用户输入一律过 esc()
+function requestTool(tool,desc,run){
+ if(!needsAsk(tool)){run();return}
  const body=$("#aiBody");const b=document.createElement("div");b.className="bubble";
- b.innerHTML='即将执行 <b style="color:var(--accent-text)">play_music</b>：播放《'+title+'》<br><small style="color:var(--muted)">写操作 · 审批档：'+aiApprovals[aiApprovalIdx]+'（原型示意）</small>';
+ b.innerHTML='即将执行 <b style="color:var(--accent-text)">'+tool+'</b>：'+desc+'<br><small style="color:var(--muted)">写操作 · 审批档：'+aiApprovals[aiApprovalIdx]+'（原型示意）</small>';
  const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;margin-top:8px";
  row.innerHTML='<button class="primary" style="padding:6px 12px;border-radius:8px">批准执行</button><button class="secondary" style="padding:6px 12px;border-radius:8px">拒绝</button>';
  b.append(row);body.append(b);
- row.children[0].onclick=()=>{b.remove();play(title)};
- row.children[1].onclick=()=>{b.remove();toast("已拒绝播放请求")};
+ row.children[0].onclick=()=>{b.remove();run()};
+ row.children[1].onclick=()=>{b.remove();toast("已拒绝请求")};
  body.scrollTop=body.scrollHeight}
-function send(value){if(!value.trim())return;const body=$("#aiBody");const user=document.createElement("div");user.className="bubble user";user.textContent=value;body.append(user);const answer=document.createElement("div");answer.className="bubble";let msg="我可以通过现有音乐工具帮你搜索歌曲、查询歌手/专辑/收藏或播放指定曲目。告诉我具体的歌曲名或歌手吧。";let cards="";if(/播放/.test(value)){msg="我找到了可能匹配的曲目。播放为写操作，按你的审批档确认后执行。";cards='<div class="ai-result">'+demoTracks.slice(0,2).map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/收藏/.test(value)){msg="这是当前示例收藏列表。正式接入后会通过 list_favorite_tracks 获取真实数据。";cards='<div class="ai-result">'+demoTracks.filter(t=>favorites.has(t.title)).map(t=>'<div class="ai-result-row"><span class="result-art">♡</span><div><b>'+t.title+'</b><small>'+t.artist+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/统计|曲库/.test(value)){msg="当前曲库概览（示例数据）。正式接入后由 music_stats 返回实际统计。";cards='<div class="ai-result"><div class="ai-result-row"><div><b>1,286 首歌曲</b><small>96 张专辑 · 214 位歌手</small></div></div></div>'}else if(/Tycho|歌曲|找/.test(value)){msg="根据你的描述，找到以下示例结果。搜索能力对应现有 search_music 工具。";cards='<div class="ai-result">'+demoTracks.filter(t=>t.artist==="Tycho").map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}answer.innerHTML=msg+cards;body.append(answer);answer.querySelectorAll("[data-ai-play]").forEach(b=>b.onclick=()=>requestPlay(b.dataset.aiPlay));body.scrollTop=body.scrollHeight;$("#aiInput").value=""}
+function requestPlay(title){requestTool("play_music","播放《"+esc(title)+"》",()=>play(title))}
+// 高危工具的执行体(原型模拟):与设置页「添加音源」落到同一个列表——设置页音源列表 + 电台页「我的电台源」
+function addAiSource(name){
+ const row=document.createElement("div");row.className="source-row";
+ const dot=document.createElement("span");dot.className="source-dot";dot.style.background="var(--muted)"; // 「待探测」用灰点
+ const info=document.createElement("div");const title=document.createElement("b");title.textContent=name;
+ const desc=document.createElement("small");desc.textContent="M3U 电台 · 由 AI 助理添加（原型模拟）";
+ const state=document.createElement("span");state.className="source-status";state.textContent="待探测";
+ info.append(title,desc);row.append(dot,info,state);$("#sourceAddForm").before(row);$("#radioSourceList").append(row.cloneNode(true));
+ toast("已添加音源："+name+"（原型模拟）")}
+function send(value){if(!value.trim())return;const body=$("#aiBody");const user=document.createElement("div");user.className="bubble user";user.textContent=value;body.append(user);const answer=document.createElement("div");answer.className="bubble";let msg="我可以通过现有音乐工具帮你搜索歌曲、查询歌手/专辑/收藏或播放指定曲目。告诉我具体的歌曲名或歌手吧。";let cards="";if(/播放/.test(value)){msg="我找到了可能匹配的曲目，点「播放」即可。播放是写操作：要不要先问你，取决于设置里的审批档。";cards='<div class="ai-result">'+demoTracks.slice(0,2).map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/电台源|音源/.test(value)){msg="添加音源会改动你的音源配置，属于高危操作：除了「自动」档，都要你确认后才会执行。";cards='<div class="ai-result"><div class="ai-result-row"><span class="result-art">◉</span><div><b>SomaFM · 电台源</b><small>https://somafm.example/streams.m3u</small></div><button data-ai-source="SomaFM · 电台源">添加</button></div></div>'}else if(/收藏/.test(value)){msg="这是当前示例收藏列表。正式接入后会通过 list_favorite_tracks 获取真实数据。";cards='<div class="ai-result">'+demoTracks.filter(t=>favorites.has(t.title)).map(t=>'<div class="ai-result-row"><span class="result-art">♡</span><div><b>'+t.title+'</b><small>'+t.artist+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/统计|曲库/.test(value)){msg="当前曲库概览（示例数据）。正式接入后由 music_stats 返回实际统计。";cards='<div class="ai-result"><div class="ai-result-row"><div><b>1,286 首歌曲</b><small>96 张专辑 · 214 位歌手</small></div></div></div>'}else if(/Tycho|歌曲|找/.test(value)){msg="根据你的描述，找到以下示例结果。搜索能力对应现有 search_music 工具。";cards='<div class="ai-result">'+demoTracks.filter(t=>t.artist==="Tycho").map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}answer.innerHTML=msg+cards;body.append(answer);answer.querySelectorAll("[data-ai-play]").forEach(b=>b.onclick=()=>requestPlay(b.dataset.aiPlay));answer.querySelectorAll("[data-ai-source]").forEach(b=>b.onclick=()=>requestTool("add_radio_source","添加电台源「"+b.dataset.aiSource+"」",()=>addAiSource(b.dataset.aiSource)));body.scrollTop=body.scrollHeight;$("#aiInput").value=""}
 $("#sendAi").onclick=()=>send($("#aiInput").value);
 $("#aiInput").addEventListener("keydown",e=>{if(e.key==="Enter")send(e.target.value)});
 

@@ -353,7 +353,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
             ResultPresenters = [new MusicAiResultPresenter()],
             ResultActionResolved = ResultActionFeedback,
             WelcomeText = () => Tr.R(MusicLang.Ai.Welcome),
-        });
+        }, defaultApprovalMode: Product.DefaultAiApproval);
         OnPropertyChanged(nameof(MusicModule));
         OnPropertyChanged(nameof(AiModule));
         OnPropertyChanged(nameof(NowPlaying));

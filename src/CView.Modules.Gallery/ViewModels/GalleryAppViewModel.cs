@@ -2343,7 +2343,8 @@ public partial class GalleryAppViewModel : ShellViewModel
         var aiTools = new CView.Infrastructure.Intelligence.AiTools(
             session.Store, session.PhotoRoot, progress: session.Playback, playFile: PlayFile);
         _aiTools = aiTools;
-        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
+        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases(),
+            defaultApprovalMode: Product.DefaultAiApproval);
         OnPropertyChanged(nameof(AiModule));
     }
 

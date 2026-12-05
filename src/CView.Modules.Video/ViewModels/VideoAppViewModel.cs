@@ -129,7 +129,8 @@ public partial class VideoAppViewModel : ShellViewModel
             session.Store, session.PhotoRoot, session.Cinema, session.TV,
             session.Resources, session.Playback, PlayFile);
         _aiTools = aiTools;
-        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases());
+        AiModule = new AiViewModel(aiTools, _settings, ProductToolModules(), ProductWelcomeCases(),
+            defaultApprovalMode: Product.DefaultAiApproval);
         OnPropertyChanged(nameof(TvModule));
         OnPropertyChanged(nameof(CinemaModule));
         OnPropertyChanged(nameof(ResourceModule));

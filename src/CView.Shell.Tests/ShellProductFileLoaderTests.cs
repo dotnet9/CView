@@ -42,6 +42,7 @@ public sealed class ShellProductFileLoaderTests : IDisposable
               "optionalModules": ["ai"],
               "accentHex": "#17A88F",
               "defaultAppearance": "dark",
+              "defaultAiApproval": "highrisk",
               "defaultMcpPort": 17900,
               "recommendedModelId": "cview-qwen3vl:4b",
               "wizardLabels": [{ "key": "tv", "label": "电视" }]
@@ -60,6 +61,8 @@ public sealed class ShellProductFileLoaderTests : IDisposable
         Assert.Equal(product.AccentHex, roundTrip.AccentHex);
         Assert.Equal("dark", product.DefaultAppearance);
         Assert.Equal("dark", roundTrip.DefaultAppearance);
+        Assert.Equal("highrisk", product.DefaultAiApproval);
+        Assert.Equal("highrisk", roundTrip.DefaultAiApproval);
         Assert.Equal(product.WizardLabels.Count, roundTrip.WizardLabels.Count);
     }
 
@@ -69,6 +72,14 @@ public sealed class ShellProductFileLoaderTests : IDisposable
         var product = ShellProductFileLoader.FromJson("""{ "id": "cviewer", "accentHex": "#17A88F" }""");
 
         Assert.Equal("light", product.DefaultAppearance);
+    }
+
+    [Fact]
+    public void FromJson_WithoutDefaultAiApproval_DefaultsToEach()
+    {
+        var product = ShellProductFileLoader.FromJson("""{ "id": "cviewer", "accentHex": "#17A88F" }""");
+
+        Assert.Equal("each", product.DefaultAiApproval); // 另外两个产品没声明:行为不变
     }
 
     [Fact]

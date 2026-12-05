@@ -22,11 +22,22 @@ public sealed class ScriptedAiApp : IDisposable
     {
     }
 
+    /// <summary>换一份产品身份开库(验「产品默认审批档」:清单声明 highrisk 时,没选过档就不问播放)。</summary>
+    public ScriptedAiApp(CView.Shell.ViewModels.ShellProduct? product, params AiChatResult[] script)
+        : this(trackCount: 2, script, product)
+    {
+    }
+
     /// <param name="trackCount">音乐文件夹里预先放几首 WAV(歌1 … 歌N;验结果卡的行数上限时多放几首)。</param>
     public ScriptedAiApp(int trackCount, params AiChatResult[] script)
+        : this(trackCount, script, product: null)
+    {
+    }
+
+    private ScriptedAiApp(int trackCount, AiChatResult[] script, CView.Shell.ViewModels.ShellProduct? product)
     {
         Llm = new ScriptedLlmHandler(script);
-        App = new MusicTestApp(trackCount, aiClient: new LlmClient(new HttpClient(Llm)), productShell: true);
+        App = new MusicTestApp(trackCount, aiClient: new LlmClient(new HttpClient(Llm)), productShell: true, product: product);
     }
 
     /// <summary>脚本化的模型(Requests = 跑了几轮)。</summary>

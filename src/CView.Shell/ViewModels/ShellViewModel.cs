@@ -50,6 +50,9 @@ public sealed record ShellProduct(
     /// <summary>产品默认外观(ShellAppearance.Light / Dark):用户没选过深浅时用它(卡带 = 原型默认的深色)。</summary>
     public string DefaultAppearance { get; init; } = ShellAppearance.Light;
 
+    /// <summary>产品默认 AI 审批档(each / highrisk / auto):用户没选过审批档时用它(卡带 = 原型默认的「高危询问」)。</summary>
+    public string DefaultAiApproval { get; init; } = "each";
+
     /// <summary>AI 欢迎页案例卡(按产品定制;缺省用 AiViewModel 内置的通用集)。</summary>
     public IReadOnlyList<ShellWelcomeCase> WelcomeCases { get; init; } =
         Array.Empty<ShellWelcomeCase>();
@@ -166,6 +169,7 @@ public partial class ShellViewModel : ObservableObject
         var mcpHost = new CView.Infrastructure.Mcp.CViewMcpServerHost(() => Mcp.CommittedConfig, mcpDispatcher);
         Mcp = new McpViewModel(settings, mcpHost, mcpGate);
         Appearance = new AppearancePreference(settings, product.DefaultAppearance);
+        AiApprovalMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeApprovalMode(product.DefaultAiApproval);
         CurrentModule = product.DefaultModule;
         Title = string.IsNullOrWhiteSpace(product.ChineseName) ? product.Brand : product.ChineseName;
         RebuildNavItems();
@@ -258,7 +262,7 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial string AiModel { get; set; } = string.Empty;
 
-    /// <summary>写操作审批档:each 逐项 / highrisk 仅高危 / auto 全免(轨迹仍全量可见)。</summary>
+    /// <summary>写操作审批档:each 逐项 / highrisk 仅高危 / auto 全免(轨迹仍全量可见);用户没选过 = 产品默认(Product.DefaultAiApproval)。</summary>
     [ObservableProperty]
     public partial string AiApprovalMode { get; set; } = "each";
 
@@ -550,7 +554,7 @@ public partial class ShellViewModel : ObservableObject
         AiApiKey = app.AiApiKey ?? string.Empty;
         AiModel = app.AiModel ?? string.Empty;
         AiApprovalMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeApprovalMode(
-            app.AiApprovalMode, app.AiAutoApprove);
+            app.AiApprovalMode, app.AiAutoApprove, Product.DefaultAiApproval);
         AiToolMode = CView.Infrastructure.Intelligence.AiPolicy.NormalizeToolMode(app.AiToolMode);
         AiRolePrompt = app.AiRolePrompt ?? string.Empty;
         LocalLlm.LoadFromSettings(app);

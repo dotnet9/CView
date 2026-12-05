@@ -126,6 +126,45 @@ public sealed class AiConversationUiTests : MusicUiTests
     });
 
     [Fact]
+    public Task ProductDefaultHighRisk_PlaysWithoutAsking() => Ui(async () =>
+    {
+        // 卡带清单声明默认「高危询问」(= 原型默认档):用户没选过档,播放是常规写操作,不问直接播
+        using var app = new ScriptedAiApp(
+            MusicTestProducts.CMusic with { DefaultAiApproval = "highrisk" },
+            ScriptedLlmHandler.Calls("play_music", new { query = "歌1" }),
+            ScriptedLlmHandler.Says("正在播放《歌1》。"));
+        await app.OpenLibraryAsync();
+        Assert.Equal("highrisk", app.Shell.AiApprovalMode); // 没人选过:键面就是产品默认档
+        await HeadlessUi.ClickIntoViewAsync(app.Window, app.SidebarAiEntry());
+
+        await app.SayAsync("播放歌1");
+        await app.UntilRepliedAsync();
+
+        Assert.DoesNotContain(app.Ai.Messages, m => m.IsApproval);
+        Assert.Equal("歌1", app.Shell.NowPlaying!.Queue[0].Title);
+        Assert.Equal("正在播放《歌1》。", app.Ai.Messages[^1].Text);
+    });
+
+    [Fact]
+    public Task ProductDefaultHighRisk_StillAsksForARiskyCall_NamingTheApprovalMode() => Ui(async () =>
+    {
+        using var app = new ScriptedAiApp(
+            MusicTestProducts.CMusic with { DefaultAiApproval = "highrisk" },
+            ScriptedLlmHandler.Calls("add_radio_source", new { name = "社区台", url = "https://radio.example/community.m3u" }),
+            ScriptedLlmHandler.Says("好的,不添加了。"));
+        await app.OpenLibraryAsync();
+        await HeadlessUi.ClickIntoViewAsync(app.Window, app.SidebarAiEntry());
+
+        await app.SayAsync("帮我添加一个电台源");
+        await app.UntilApprovalAsync();
+
+        // 审批卡自己报档:产品默认档就是「高危询问」
+        var card = app.Ai.Messages.Single(m => m.IsApproval);
+        Assert.Contains("写操作 · 审批档:高危询问", ScriptedAiApp.Texts(app.BubbleOf(card)));
+        Assert.Equal("highrisk", card.ApprovalMode);
+    });
+
+    [Fact]
     public Task HighRiskApproval_StillAsksForARiskyCall_NamingTheApprovalMode() => Ui(async () =>
     {
         using var app = new ScriptedAiApp(
