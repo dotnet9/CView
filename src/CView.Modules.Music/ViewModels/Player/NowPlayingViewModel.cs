@@ -610,6 +610,9 @@ public partial class NowPlayingViewModel : ObservableObject
             row.IsFailed = true; // 行尾「播放失败」小字(原型 queue-item 的错误态),重试成功即清
         }
 
+        // 失败立刻 toast(对齐原型 tryPlay):失败标记只在队列行与播放中心,当前页(如在线搜歌)点播放的用户也要有即时反馈
+        _eventBus.Publish(new MusicToastEvent(Tr.F(Lang.Player.PlayFailedFormat, item.Title)));
+
         if (_consecutiveFailures >= Queue.Count)
         {
             Hint = Tr.F(Lang.Player.PlayFailedFormat, item.Title);

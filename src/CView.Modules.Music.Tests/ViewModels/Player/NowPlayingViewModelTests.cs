@@ -3,10 +3,14 @@ using CView.Infrastructure.Playback;
 using CView.Modules.Music.Domain.Playback;
 using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.TestSupport;
+using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Playback.Engine;
 using CView.Playback;
 using CView.Shell.ViewModels;
+using CodeWF.Toolkit.EventBus;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 using Xunit;
 
 namespace CView.Modules.Music.Tests.ViewModels.Player;
@@ -207,6 +211,25 @@ public sealed class NowPlayingViewModelTests : IDisposable
         await vm.PlayAtAsync(1); // 源恢复(假 opener 只对歌二抛):重试成功,失败小字摘掉
         Assert.False(vm.Queue[1].IsFailed);
         Assert.Equal("歌二", vm.CurrentItem!.Title);
+    }
+
+    [Fact]
+    public async Task OpenFailure_PublishesToastForTheFailedTitle()
+    {
+        // 对齐原型 tryPlay:起播失败立刻 toast——失败标记只在队列行与播放中心,当前页(如在线搜歌)点播放的用户也要有即时反馈
+        var bus = new EventBus();
+        var toasts = new List<string>();
+        bus.Subscribe<MusicToastEvent>(e => toasts.Add(e.Text));
+        var vm = new NowPlayingViewModel((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => item.Title == "歌一"
+                ? throw new MusicSourceException("解析失败")
+                : Task.FromResult(new PlayerViewModel(new FakePlaybackSession(lengthMs: 100_000), item.Title, uri, isLive: isLive)),
+            eventBus: bus);
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+
+        var toast = Assert.Single(toasts);
+        Assert.Equal(Tr.F(Lang.Player.PlayFailedFormat, "歌一"), toast); // 失败提示带失败曲名(与发布侧同一 Tr 状态,未初始化时键形式自洽)
+        Assert.Equal("歌二", vm.CurrentItem!.Title); // 失败跳曲管线照常
     }
 
     [Fact]
