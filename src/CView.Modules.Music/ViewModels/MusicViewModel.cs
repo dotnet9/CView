@@ -209,6 +209,9 @@ public sealed partial class MusicViewModel : ObservableObject, IDisposable
         if (e.PropertyName == nameof(MusicPageState.Category))
         {
             OnPropertyChanged(nameof(Category));
+            // 切页即收起展开的播放中心:它是盖在内容区上的一页(原型 showView 切走即失活)。
+            // 不收起的话侧栏/设置返回的导航都发生在被盖住的图层里,用户看到的就是「点了没反应」。
+            _nowPlaying.IsExpanded = false;
             Reload();
         }
     }

@@ -38,6 +38,22 @@ public sealed class MusicViewModelTests : IDisposable
     }
 
     [Fact]
+    public void CategoryChange_CollapsesTheExpandedPlayer()
+    {
+        // 播放中心展开时它是盖在内容区上的一页(原型 showView 切走即失活):切分类必须收起,
+        // 否则侧栏/设置返回的导航都发生在被盖住的图层里——用户看到的就是「点了没反应」。
+        _lib.SeedThreeTracks();
+        _lib.Page.Category = MusicPageState.Library;
+        _lib.NowPlaying.IsExpanded = true;
+        Assert.True(_lib.NowPlaying.IsExpanded);
+
+        _lib.Module.Category = MusicPageState.Home;
+
+        Assert.False(_lib.NowPlaying.IsExpanded); // 播放页收起,目标页露出
+        Assert.Equal(MusicPageState.Home, _lib.Page.Category);
+    }
+
+    [Fact]
     public async Task InsertNextRequest_SlidesItemBehindCurrent()
     {
         _lib.SeedThreeTracks();

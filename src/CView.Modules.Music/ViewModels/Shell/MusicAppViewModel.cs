@@ -388,6 +388,11 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         if (module == "music" && MusicModule is { } music)
         {
             music.Category = MusicPageState.Library;
+            // 分类未变时上面的赋值不会触发门面的收起,这里兜底再收一次(播放中心是盖在内容区上的一页)
+            if (NowPlaying is { } player)
+            {
+                player.IsExpanded = false;
+            }
         }
 
         return Task.CompletedTask;
