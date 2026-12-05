@@ -220,6 +220,24 @@ body.light .inline-form{background:var(--chipbg2)}
 .radio-card.cur{border-color:#8d4a58}
 .radio-card.cur b{color:var(--accent-text)}
 @media(max-width:700px){.window-titlebar{padding-left:10px}.feature-art{min-height:180px}.track{grid-template-columns:22px 34px minmax(0,1fr) 26px 26px;gap:8px}.player{left:0;grid-template-columns:1fr auto;padding:9px 12px;bottom:50px}main{padding:18px 16px 192px}}
+/* ---------- 桌面歌词窗(2026-12):独立悬浮窗版式参照——位置记忆 / 锁定 / 字号三档 ---------- */
+.desk-lyrics{position:fixed;z-index:90;min-width:280px;max-width:60vw;background:rgba(12,14,18,.88);border:1px solid var(--line);border-radius:14px;padding:10px 14px;backdrop-filter:blur(8px);box-shadow:0 12px 32px rgba(0,0,0,.45);cursor:move;user-select:none;touch-action:none}
+.desk-lyrics.locked{cursor:default}
+.desk-lyrics .dl-head{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted)}
+.desk-lyrics .dl-head b{color:var(--text);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk-lyrics .dl-head .dl-pin{margin-left:auto;flex:none}
+.desk-lyrics .dl-line{margin-top:4px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 10px rgba(232,85,112,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk-lyrics .dl-line.small{font-size:14px}.desk-lyrics .dl-line.mid{font-size:20px}.desk-lyrics .dl-line.big{font-size:28px}
+/* ---------- MCP 确认弹窗(2026-12):对齐产品 McpConfirmationWindow 的版式参照 ---------- */
+.mcp-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:120}
+.mcp-dialog{width:min(420px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 24px 64px rgba(0,0,0,.5)}
+.mcp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mcp-head button{background:none;border:0;color:var(--muted);cursor:pointer}
+.mcp-rows{display:grid;gap:8px;margin-bottom:12px}
+.mcp-row{display:flex;gap:10px;align-items:baseline}
+.mcp-row span{flex:none;width:44px;color:var(--muted);font-size:11px}
+.mcp-row b{font-size:12px}
+.mcp-row small{color:var(--muted);font-size:11px}
 </style>
 </head>
 <body>
@@ -231,30 +249,30 @@ body.light .inline-form{background:var(--chipbg2)}
   </div>
 <div class="app">
 <aside class="sidebar">
-  <div><div class="nav-label">音乐</div><nav class="nav">
-    <button class="active" data-view="home"><span class="ico">⌂</span>音乐馆</button>
-    <button data-view="search"><span class="ico">⌕</span>在线搜歌</button>
-    <button data-view="recent"><span class="ico">◷</span>最近播放</button>
-    <button data-view="favorites"><span class="ico">♡</span>我的收藏</button>
+  <div><div class="nav-label" data-i18n="音乐">音乐</div><nav class="nav">
+    <button class="active" data-view="home"><span class="ico">⌂</span><span data-i18n-tail="音乐馆">音乐馆</span></button>
+    <button data-view="search"><span class="ico">⌕</span><span data-i18n-tail="在线搜歌">在线搜歌</span></button>
+    <button data-view="recent"><span class="ico">◷</span><span data-i18n-tail="最近播放">最近播放</span></button>
+    <button data-view="favorites"><span class="ico">♡</span><span data-i18n-tail="我的收藏">我的收藏</span></button>
   </nav></div>
-  <div><div class="nav-label">我的音乐</div><nav class="nav">
-    <button data-view="library"><span class="ico">▤</span>本地曲库</button>
-    <button data-view="playlists"><span class="ico">▧</span>我的歌单</button>
-    <button data-view="radio"><span class="ico">◉</span>在线电台</button>
+  <div><div class="nav-label" data-i18n="我的音乐">我的音乐</div><nav class="nav">
+    <button data-view="library"><span class="ico">▤</span><span data-i18n-tail="本地曲库">本地曲库</span></button>
+    <button data-view="playlists"><span class="ico">▧</span><span data-i18n-tail="我的歌单">我的歌单</span></button>
+    <button data-view="radio"><span class="ico">◉</span><span data-i18n-tail="在线电台">在线电台</span></button>
   </nav></div>
-  <div id="favStationsWrap" style="display:none"><div class="nav-label">收藏电台</div><nav class="nav" id="favStations"></nav></div>
+  <div id="favStationsWrap" style="display:none"><div class="nav-label" data-i18n="收藏电台">收藏电台</div><nav class="nav" id="favStations"></nav></div>
   <div class="side-bottom">
-    <div class="ai-side compact-ai"><button id="openAi"><span>✳</span> AI 音乐助理</button></div>
+    <div class="ai-side compact-ai"><button id="openAi"><span>✳</span> <span data-i18n-tail="AI 音乐助理">AI 音乐助理</span></button></div>
   </div>
 </aside>
 <main>
-  <header class="topbar"><div class="crumb" id="crumbName">音乐馆</div><div class="search"><span>⌕</span><input id="globalSearch" placeholder="搜索歌曲、歌手、专辑…回车落在线搜歌" /></div></header>
+  <header class="topbar"><div class="crumb" id="crumbName">音乐馆</div><div class="search"><span>⌕</span><input id="globalSearch" data-i18n-ph="搜索歌曲、歌手、专辑…回车落在线搜歌" placeholder="搜索歌曲、歌手、专辑…回车落在线搜歌" /></div></header>
   <section class="view active" id="home">
     <div class="hero">
-      <div class="hero-copy"><div class="eyebrow">YOUR PERSONAL MUSIC SPACE</div><h1>让喜欢的音乐，<br><em>自然发生。</em></h1><p>本地收藏、在线音乐与电台汇聚一处。找到下一首喜欢的歌，也可以从 AI 助理开始。</p><div class="actions"><button class="primary" id="heroPlay">▶ 随机播放</button><button class="secondary" id="heroSearch">⌕ 搜索音乐</button></div></div>
+      <div class="hero-copy"><div class="eyebrow">YOUR PERSONAL MUSIC SPACE</div><h1>让喜欢的音乐，<br><em>自然发生。</em></h1><p>本地收藏、在线音乐与电台汇聚一处。找到下一首喜欢的歌，也可以从 AI 助理开始。</p><div class="actions"><button class="primary" id="heroPlay" data-i18n="▶ 随机播放">▶ 随机播放</button><button class="secondary" id="heroSearch" data-i18n="⌕ 搜索音乐">⌕ 搜索音乐</button></div></div>
       <div class="feature-art"><div class="art-tag">EDITOR'S PICK · 01</div><div class="disc"><img src="https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=400&h=400&fit=crop" alt="专辑封面"></div><div class="art-caption"><b>Blue Hour</b><small>今晚，听点不一样的</small></div></div>
     </div>
-    <div class="section-head"><h2>快速进入</h2><a data-view="search">探索更多 ↗</a></div>
+    <div class="section-head"><h2 data-i18n="快速进入">快速进入</h2><a data-view="search" data-i18n="探索更多 ↗">探索更多 ↗</a></div>
     <div class="quick-grid">
       <button class="quick" data-view="recent"><span class="quick-icon">◷</span><span><b>最近播放</b><small>接着上次的旋律</small></span></button>
       <button class="quick" data-view="favorites"><span class="quick-icon">♡</span><span><b>我的收藏</b><small>珍藏每一首喜欢</small></span></button>
@@ -273,7 +291,7 @@ body.light .inline-form{background:var(--chipbg2)}
     <div class="tracklist" id="homeTracks"></div>
   </section>
   <section class="view" id="searchView">
-    <div class="search-head"><div><div class="eyebrow">MUSIC DISCOVERY</div><h1>找到你想听的。</h1><p style="color:var(--muted);margin:0">一个入口搜索音乐，来源清晰，播放操作一致。搜索框在标题栏：输入即过滤，回车落到本页。</p></div></div>
+    <div class="search-head"><div><div class="eyebrow">MUSIC DISCOVERY</div><h1 data-i18n="找到你想听的。">找到你想听的。</h1><p style="color:var(--muted);margin:0" data-i18n="一个入口搜索音乐，来源清晰，播放操作一致。搜索框在标题栏：输入即过滤，回车落到本页。">一个入口搜索音乐，来源清晰，播放操作一致。搜索框在标题栏：输入即过滤，回车落到本页。</p></div></div>
     <div class="source-chips" id="sourceChips" style="margin-top:16px"><button class="chip active" data-source="all">全部来源</button><button class="chip" data-source="本地曲库">本地曲库</button><button class="chip" data-source="GD Music">GD Music</button><button class="chip" data-source="Music API">Music API</button><button class="chip" data-source="M3U 导入">M3U 导入</button></div>
     <div class="collection-toolbar" style="margin:14px 0 8px"><span class="results-note">搜索历史</span><button class="secondary" id="clearSearchHistory">清空</button></div>
     <div class="source-chips" id="searchHistoryChips"></div><div class="subtle" id="searchHistoryEmpty" hidden>暂无搜索记录</div>
@@ -287,12 +305,12 @@ body.light .inline-form{background:var(--chipbg2)}
 
   <section class="view" id="detailView">
     <div class="detail-head"><button class="secondary" id="detailBack" title="返回" style="padding:8px 12px">←</button><div class="detail-cover"><img id="detailCoverImg" alt="" hidden><span id="detailCoverGlyph">♫</span></div><div style="min-width:0"><div class="eyebrow" id="detailKind">专辑</div><b id="detailTitle">—</b><small id="detailSubtitle"></small></div></div>
-    <div class="detail-actions"><button class="primary" id="detailPlayAll">▶ 播放全部</button><button class="secondary" id="detailFavorite">♡ 收藏</button><button class="secondary" id="detailExport">⬇ 导出 M3U</button><button class="secondary" id="detailDelete">🗑 删除歌单</button></div>
+    <div class="detail-actions"><button class="primary" id="detailPlayAll" data-i18n="▶ 播放全部">▶ 播放全部</button><button class="secondary" id="detailFavorite" data-i18n="♡ 收藏">♡ 收藏</button><button class="secondary" id="detailExport" data-i18n="⬇ 导出 M3U">⬇ 导出 M3U</button><button class="secondary" id="detailDelete" data-i18n="🗑 删除歌单">🗑 删除歌单</button></div>
     <div class="tracklist collection-tracks" id="detailTracks"></div>
   </section>
 
   <section class="view" id="playerView">
-    <div class="eyebrow">NOW PLAYING</div><h1 class="page-title">正在播放</h1>
+    <div class="eyebrow">NOW PLAYING</div><h1 class="page-title" data-i18n="正在播放">正在播放</h1>
     <div class="now-playing-layout">
       <div class="now-playing-art"><div class="vinyl-disc" id="vinylDisc"><img id="largeCover" src="https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=600&h=600&fit=crop" alt="专辑封面"></div><div class="art-meta"><span>NOW PLAYING</span><b id="playerAlbumTitle">Blue Hour</b></div></div>
       <div class="now-playing-detail">
@@ -305,70 +323,77 @@ body.light .inline-form{background:var(--chipbg2)}
     </div>
   </section>
 
-  <section class="view collection-view" id="recentView"><div class="eyebrow">LISTENING HISTORY</div><h1 class="page-title">最近播放</h1><p class="page-intro">继续上次的音乐旅程，按最近播放时间整理。</p><div class="collection-toolbar"><span>最近 7 天</span><div style="display:flex;gap:8px"><button class="secondary" id="recentSort">⌁ 排序</button><button class="secondary" id="toggleHistoryDetails">播放明细</button></div></div><div class="tracklist collection-tracks" id="recentTracks"></div><div class="history-detail" id="historyDetails" hidden><div><time>15:42</time><b>Weightless</b><span>低苦艾</span></div><div><time>14:18</time><b>Sunset Lover</b><span>Petit Biscuit</span></div><div><time>昨日 22:06</time><b>A Walk</b><span>Tycho</span></div></div></section>
-  <section class="view collection-view" id="favoritesView"><div class="eyebrow">YOUR FAVORITES</div><h1 class="page-title">我的收藏</h1><p class="page-intro">喜欢的歌曲都在这里，随时可以加入播放队列。</p><div class="collection-toolbar"><span id="favoriteCountLabel">已收藏 3 首歌曲</span><button class="primary" id="playFavorites">▶ 播放全部</button></div><div class="state-block" id="favoritesEmpty" hidden><div class="state-ico">♡</div><b>还没有收藏的歌曲</b><small>在播放条或播放页点亮 ♡，歌曲就会出现在这里。</small><button class="secondary" id="goLibrary">去本地曲库逛逛</button></div><div class="tracklist collection-tracks" id="favoriteTracks"></div></section>
-  <section class="view collection-view" id="libraryView"><div class="eyebrow">LOCAL LIBRARY</div><h1 class="page-title">本地曲库</h1><p class="page-intro">管理本机音乐，按歌曲、专辑和歌手浏览。</p><div class="collection-toolbar"><span>本地曲库 · 示例统计</span><button class="secondary" id="libraryRescan">重新扫描</button></div><div class="library-stats"><div><b>1,286</b><span>首歌曲</span></div><div><b>96</b><span>张专辑</span></div><div><b>214</b><span>位歌手</span></div><div><b>12.8 GB</b><span>占用空间</span></div></div><div class="player-tabs library-tabs"><button class="tab active" data-library-tab="songs">歌曲</button><button class="tab" data-library-tab="albums">专辑</button><button class="tab" data-library-tab="artists">歌手</button><button class="tab" data-library-tab="most-played">最常听</button></div><div class="library-pane active" data-library-pane="songs"><div class="tracklist collection-tracks" id="libraryTracks"></div></div><div class="library-pane" data-library-pane="albums"><div class="albums library-albums" id="libraryAlbums"></div></div><div class="library-pane" data-library-pane="artists"><div class="artist-grid" id="libraryArtists"></div></div><div class="library-pane" data-library-pane="most-played"><div class="tracklist collection-tracks" id="mostPlayedTracks"></div></div></section>
-  <section class="view collection-view" id="playlistsView"><div class="eyebrow">YOUR PLAYLISTS</div><h1 class="page-title">我的歌单</h1><p class="page-intro">按场景整理音乐，让每种心情都有自己的声音。</p><div class="collection-toolbar"><span>管理自己的歌单</span><button class="secondary" id="importM3uButton">导入 M3U</button><input id="m3uImportInput" type="file" accept=".m3u,.m3u8" hidden></div><div class="playlist-grid"><button class="playlist-card"><span class="playlist-cover cover-coral">♫<span class="cardplay" data-playlistplay="通勤路上" title="播放">▶</span></span><b>通勤路上</b><small>32 首歌曲 · 最近更新</small></button><button class="playlist-card"><span class="playlist-cover cover-purple">☾<span class="cardplay" data-playlistplay="夜晚独处" title="播放">▶</span></span><b>夜晚独处</b><small>18 首歌曲 · 私人歌单</small></button><button class="playlist-card"><span class="playlist-cover cover-blue">◌<span class="cardplay" data-playlistplay="专注时刻" title="播放">▶</span></span><b>专注时刻</b><small>26 首歌曲 · 轻音乐</small></button></div><div class="state-block" id="playlistsEmpty" hidden><div class="state-ico">♪</div><b>还没有歌单</b><small>点「新建歌单」或从曲目行的 ⋯ 菜单添加。</small></div></section>
-  <section class="view collection-view" id="radioView"><div class="eyebrow">RADIO DISCOVERY</div><h1 class="page-title">在线电台</h1><p class="page-intro">探索全球广播，收藏常听的声音；电台可点亮 ♡ 收进侧栏「收藏电台」。</p><div class="radio-toolbar"><input id="radioSearch" placeholder="搜索电台名称、国家或音乐类型…"><button class="primary" id="searchRadio" title="搜索电台" aria-label="搜索电台">⌕</button></div><div class="source-chips" id="radioSourceChips" style="margin:16px 0 4px"><button class="chip active" data-rsource="all">全部来源</button><button class="chip" data-rsource="radio-browser">Radio Browser</button><button class="chip" data-rsource="m3u">M3U 电台</button></div><div class="source-chips radio-groups" id="radioGroupChips"><button class="chip active" data-rgroup="all">全部类型</button><button class="chip" data-rgroup="Ambient">Ambient</button><button class="chip" data-rgroup="Eclectic">Eclectic</button><button class="chip" data-rgroup="Indie">Indie</button></div><div class="radio-grid"><button class="radio-card" data-radio="Radio Paradise" data-rsource="radio-browser" data-group="Eclectic"><span class="radio-art radio-one">RP</span><span><b>Radio Paradise</b><small>美国 · Eclectic</small><em>● 正在广播</em></span><span class="rfav" data-rfav="Radio Paradise">♥</span><strong>▶</strong></button><button class="radio-card" data-radio="SomaFM Groove Salad" data-rsource="radio-browser" data-group="Ambient"><span class="radio-art radio-two">S</span><span><b>SomaFM · Groove Salad</b><small>美国 · Ambient</small><em>● 正在广播</em></span><span class="rfav" data-rfav="SomaFM Groove Salad">♡</span><strong>▶</strong></button><button class="radio-card" data-radio="FIP" data-rsource="m3u" data-group="Eclectic"><span class="radio-art radio-three">FIP</span><span><b>FIP</b><small>法国 · Eclectic</small><em>● 正在广播</em></span><span class="rfav" data-rfav="FIP">♡</span><strong>▶</strong></button><button class="radio-card" data-radio="KEXP" data-rsource="radio-browser" data-group="Indie"><span class="radio-art radio-four">KEXP</span><span><b>KEXP</b><small>美国 · Indie / Alternative</small><em>● 正在广播</em></span><span class="rfav" data-rfav="KEXP">♡</span><strong>▶</strong></button></div><div class="section-head"><h2>我的电台源</h2><span class="subtle">Radio Browser · M3U</span></div><div id="radioSourceList" class="radio-sources"><div class="source-row"><span class="source-dot"></span><div><b>Radio Browser</b><small>已添加 · 可搜索全球公开电台</small></div><span class="source-status">已连接</span></div><div class="source-row"><span class="source-dot" style="background:var(--muted)"></span><div><b>jungular 社区电台</b><small>电台源 · M3U · 上次拉取失败，已缓存的 1 个电台仍可播</small></div><span class="source-status" style="color:var(--muted)">上次拉取失败</span></div></div></section>
+  <section class="view collection-view" id="recentView"><div class="eyebrow">LISTENING HISTORY</div><h1 class="page-title" data-i18n="最近播放">最近播放</h1><p class="page-intro" data-i18n="继续上次的音乐旅程，按最近播放时间整理。">继续上次的音乐旅程，按最近播放时间整理。</p><div class="collection-toolbar"><span>最近 7 天</span><div style="display:flex;gap:8px"><button class="secondary" id="recentSort">⌁ 排序</button><button class="secondary" id="toggleHistoryDetails">播放明细</button></div></div><div class="tracklist collection-tracks" id="recentTracks"></div><div class="history-detail" id="historyDetails" hidden><div><time>15:42</time><b>Weightless</b><span>低苦艾</span></div><div><time>14:18</time><b>Sunset Lover</b><span>Petit Biscuit</span></div><div><time>昨日 22:06</time><b>A Walk</b><span>Tycho</span></div></div></section>
+  <section class="view collection-view" id="favoritesView"><div class="eyebrow">YOUR FAVORITES</div><h1 class="page-title" data-i18n="我的收藏">我的收藏</h1><p class="page-intro" data-i18n="喜欢的歌曲都在这里，随时可以加入播放队列。">喜欢的歌曲都在这里，随时可以加入播放队列。</p><div class="collection-toolbar"><span id="favoriteCountLabel">已收藏 3 首歌曲</span><button class="primary" id="playFavorites">▶ 播放全部</button></div><div class="state-block" id="favoritesEmpty" hidden><div class="state-ico">♡</div><b>还没有收藏的歌曲</b><small>在播放条或播放页点亮 ♡，歌曲就会出现在这里。</small><button class="secondary" id="goLibrary">去本地曲库逛逛</button></div><div class="tracklist collection-tracks" id="favoriteTracks"></div></section>
+  <section class="view collection-view" id="libraryView"><div class="eyebrow">LOCAL LIBRARY</div><h1 class="page-title" data-i18n="本地曲库">本地曲库</h1><p class="page-intro" data-i18n="管理本机音乐，按歌曲、专辑和歌手浏览。">管理本机音乐，按歌曲、专辑和歌手浏览。</p><div class="collection-toolbar"><span>本地曲库 · 示例统计</span><button class="secondary" id="libraryRescan">重新扫描</button></div><div class="library-stats"><div><b>1,286</b><span>首歌曲</span></div><div><b>96</b><span>张专辑</span></div><div><b>214</b><span>位歌手</span></div><div><b>12.8 GB</b><span>占用空间</span></div></div><div class="player-tabs library-tabs"><button class="tab active" data-library-tab="songs">歌曲</button><button class="tab" data-library-tab="albums">专辑</button><button class="tab" data-library-tab="artists">歌手</button><button class="tab" data-library-tab="most-played">最常听</button></div><div class="library-pane active" data-library-pane="songs"><div class="tracklist collection-tracks" id="libraryTracks"></div></div><div class="library-pane" data-library-pane="albums"><div class="albums library-albums" id="libraryAlbums"></div></div><div class="library-pane" data-library-pane="artists"><div class="artist-grid" id="libraryArtists"></div></div><div class="library-pane" data-library-pane="most-played"><div class="tracklist collection-tracks" id="mostPlayedTracks"></div></div></section>
+  <section class="view collection-view" id="playlistsView"><div class="eyebrow">YOUR PLAYLISTS</div><h1 class="page-title" data-i18n="我的歌单">我的歌单</h1><p class="page-intro" data-i18n="按场景整理音乐，让每种心情都有自己的声音。">按场景整理音乐，让每种心情都有自己的声音。</p><div class="collection-toolbar"><span>管理自己的歌单</span><button class="secondary" id="importM3uButton">导入 M3U</button><input id="m3uImportInput" type="file" accept=".m3u,.m3u8" hidden></div><div class="playlist-grid"><button class="playlist-card"><span class="playlist-cover cover-coral">♫<span class="cardplay" data-playlistplay="通勤路上" title="播放">▶</span></span><b>通勤路上</b><small>32 首歌曲 · 最近更新</small></button><button class="playlist-card"><span class="playlist-cover cover-purple">☾<span class="cardplay" data-playlistplay="夜晚独处" title="播放">▶</span></span><b>夜晚独处</b><small>18 首歌曲 · 私人歌单</small></button><button class="playlist-card"><span class="playlist-cover cover-blue">◌<span class="cardplay" data-playlistplay="专注时刻" title="播放">▶</span></span><b>专注时刻</b><small>26 首歌曲 · 轻音乐</small></button></div><div class="state-block" id="playlistsEmpty" hidden><div class="state-ico">♪</div><b>还没有歌单</b><small>点「新建歌单」或从曲目行的 ⋯ 菜单添加。</small></div></section>
+  <section class="view collection-view" id="radioView"><div class="eyebrow">RADIO DISCOVERY</div><h1 class="page-title" data-i18n="在线电台">在线电台</h1><p class="page-intro" data-i18n="探索全球广播，收藏常听的声音；电台可点亮 ♡ 收进侧栏「收藏电台」。">探索全球广播，收藏常听的声音；电台可点亮 ♡ 收进侧栏「收藏电台」。</p><div class="radio-toolbar"><input id="radioSearch" placeholder="搜索电台名称、国家或音乐类型…"><button class="primary" id="searchRadio" title="搜索电台" aria-label="搜索电台">⌕</button></div><div class="source-chips" id="radioSourceChips" style="margin:16px 0 4px"><button class="chip active" data-rsource="all">全部来源</button><button class="chip" data-rsource="radio-browser">Radio Browser</button><button class="chip" data-rsource="m3u">M3U 电台</button></div><div class="source-chips radio-groups" id="radioGroupChips"><button class="chip active" data-rgroup="all">全部类型</button><button class="chip" data-rgroup="Ambient">Ambient</button><button class="chip" data-rgroup="Eclectic">Eclectic</button><button class="chip" data-rgroup="Indie">Indie</button></div><div class="radio-grid"><button class="radio-card" data-radio="Radio Paradise" data-rsource="radio-browser" data-group="Eclectic"><span class="radio-art radio-one">RP</span><span><b>Radio Paradise</b><small>美国 · Eclectic</small><em>● 正在广播</em></span><span class="rfav" data-rfav="Radio Paradise">♥</span><strong>▶</strong></button><button class="radio-card" data-radio="SomaFM Groove Salad" data-rsource="radio-browser" data-group="Ambient"><span class="radio-art radio-two">S</span><span><b>SomaFM · Groove Salad</b><small>美国 · Ambient</small><em>● 正在广播</em></span><span class="rfav" data-rfav="SomaFM Groove Salad">♡</span><strong>▶</strong></button><button class="radio-card" data-radio="FIP" data-rsource="m3u" data-group="Eclectic"><span class="radio-art radio-three">FIP</span><span><b>FIP</b><small>法国 · Eclectic</small><em>● 正在广播</em></span><span class="rfav" data-rfav="FIP">♡</span><strong>▶</strong></button><button class="radio-card" data-radio="KEXP" data-rsource="radio-browser" data-group="Indie"><span class="radio-art radio-four">KEXP</span><span><b>KEXP</b><small>美国 · Indie / Alternative</small><em>● 正在广播</em></span><span class="rfav" data-rfav="KEXP">♡</span><strong>▶</strong></button></div><div class="section-head"><h2>我的电台源</h2><span class="subtle">Radio Browser · M3U</span></div><div id="radioSourceList" class="radio-sources"><div class="source-row"><span class="source-dot"></span><div><b>Radio Browser</b><small>已添加 · 可搜索全球公开电台</small></div><span class="source-status">已连接</span></div><div class="source-row"><span class="source-dot" style="background:var(--muted)"></span><div><b>jungular 社区电台</b><small>电台源 · M3U · 上次拉取失败，已缓存的 1 个电台仍可播</small></div><span class="source-status" style="color:var(--muted)">上次拉取失败</span></div></div></section>
 
   <section class="view" id="settingsView">
-    <div class="search-head"><div><div class="eyebrow">SETTINGS</div><h1>设置</h1><p style="color:var(--muted);margin:0">把低频配置收在这里，播放和浏览保持清爽。</p></div><button class="secondary" id="settingsBack">← 返回</button></div>
+    <div class="search-head"><div><div class="eyebrow">SETTINGS</div><h1 data-i18n="设置">设置</h1><p style="color:var(--muted);margin:0" data-i18n="把低频配置收在这里，播放和浏览保持清爽。">把低频配置收在这里，播放和浏览保持清爽。</p></div><button class="secondary" id="settingsBack">← 返回</button></div>
     <div class="settings-grid">
-      <div class="settings-card"><h3>外观</h3>
-        <div class="settings-row"><div>主题<small>深色 / 浅色</small></div><button id="appearanceTheme">深色</button></div>
-        <div class="settings-row"><div>语言<small>中文 / English</small></div><button id="appearanceLang">中文</button></div>
+      <div class="settings-card"><h3 data-i18n="外观">外观</h3>
+        <div class="settings-row"><div data-i18n-tail="主题" data-i18n-small="深色 / 浅色">主题<small>深色 / 浅色</small></div><button id="appearanceTheme">深色</button></div>
+        <div class="settings-row"><div data-i18n-tail="语言">语言<small>中文 / English</small></div><button id="appearanceLang">中文</button></div>
       </div>
-      <div class="settings-card"><h3>音乐库</h3>
-        <div class="settings-row"><div>本地音乐扫描<small>E:\Music · 1,286 首 · 12.8 GB(扫描入口在「本地曲库」页)</small></div><button id="gotoRescan">去扫描</button></div>
-        <div class="settings-row"><div>音乐文件夹<small>管理当前曲库目录</small></div><button id="switchLibrary">切换文件夹</button></div>
+      <div class="settings-card"><h3 data-i18n="音乐库">音乐库</h3>
+        <div class="settings-row"><div data-i18n-tail="本地音乐扫描">本地音乐扫描<small>E:\Music · 1,286 首 · 12.8 GB(扫描入口在「本地曲库」页)</small></div><button id="gotoRescan" data-i18n="去扫描">去扫描</button></div>
+        <div class="settings-row"><div data-i18n-tail="音乐文件夹" data-i18n-small="管理当前曲库目录">音乐文件夹<small>管理当前曲库目录</small></div><button id="switchLibrary" data-i18n="切换文件夹">切换文件夹</button></div>
       </div>
-      <div class="settings-card"><h3>在线音源</h3>
+      <div class="settings-card"><h3 data-i18n="在线音源">在线音源</h3>
         <div class="source-row"><span class="source-dot"></span><div><b>GD Music</b><small>搜歌源 · 在线曲库搜索与点播</small></div><span class="source-status">已连接</span></div>
         <div class="source-row"><span class="source-dot"></span><div><b>Music API</b><small>搜歌源 · 自建聚合</small></div><span class="source-status">已连接</span></div>
-        <div class="source-row"><span class="source-dot"></span><div><b>Radio Browser</b><small>电台源 · 全球公开电台检索</small></div><span class="source-status">已连接</span></div>
-        <div class="source-row"><span class="source-dot" style="background:var(--muted)"></span><div><b>junguler 社区电台</b><small>电台源 · M3U · 上次拉取失败</small></div><button class="source-action" id="repullSource">重拉</button></div>
-        <div class="settings-row"><div>添加音源<small>填写名称、地址并选择类型</small></div><button id="addSourceBtn">添加…</button></div>
+        <div class="source-row"><span class="source-dot"></span><div><b>Radio Browser</b><small>电台源 · 全球公开电台检索</small></div><span class="source-status">已连接</span><button class="source-action" data-remove-source="Radio Browser" data-i18n="移除">移除</button></div>
+        <div class="source-row"><span class="source-dot" style="background:var(--muted)"></span><div><b>junguler 社区电台</b><small>电台源 · M3U · 上次拉取失败</small></div><button class="source-action" id="repullSource" data-i18n="重拉">重拉</button><button class="source-action" data-remove-source="junguler 社区电台" data-i18n="移除">移除</button></div>
+        <div class="settings-row"><div data-i18n-tail="添加音源" data-i18n-small="填写名称、地址并选择类型">添加音源<small>填写名称、地址并选择类型</small></div><button id="addSourceBtn" data-i18n="添加…">添加…</button></div>
         <div class="inline-form" id="sourceAddForm" hidden>
-          <input id="sourceName" placeholder="音源名称（可选）">
-          <input id="sourceUrl" placeholder="https:// 音源地址">
+          <input id="sourceName" data-i18n-ph="音源名称（可选）" placeholder="音源名称（可选）">
+          <input id="sourceUrl" data-i18n-ph="https:// 音源地址" placeholder="https:// 音源地址">
           <div class="source-kind"><button class="chip active" data-source-kind="m3u">M3U 电台</button><button class="chip" data-source-kind="radio-browser">Radio Browser</button><button class="chip" data-source-kind="gdmusic">GD Music</button><button class="chip" data-source-kind="musicapi">Music API</button></div>
-          <div class="form-actions"><button class="primary" id="saveSource">添加音源</button><button class="secondary" id="cancelSource">取消</button></div>
+          <div class="form-actions"><button class="primary" id="saveSource" data-i18n="添加音源">添加音源</button><button class="secondary" id="cancelSource" data-i18n="取消">取消</button></div>
         </div>
-        <div class="settings-row"><div>重拉全部源<small>补充电台清单并更新连接状态</small></div><button id="refreshSources">重拉</button></div>
+        <div class="settings-row"><div data-i18n-tail="重拉全部源" data-i18n-small="补充电台清单并更新连接状态">重拉全部源<small>补充电台清单并更新连接状态</small></div><button id="refreshSources" data-i18n="重拉">重拉</button></div>
       </div>
-      <div class="settings-card"><h3>播放</h3>
-        <div class="settings-row"><div>播放模式<small>循环 / 单曲循环 / 随机（与播放条同步）</small></div><button id="playModeSetting">列表循环</button></div>
-        <div class="settings-row"><div>桌面歌词<small>独立歌词窗口，位置记忆</small></div><button id="deskLyricsSetting">未开启</button></div>
-        <div class="settings-row"><div>桌面歌词锁定<small>锁定后歌词窗不响应拖动</small></div><button id="deskLyricsLock">未锁定</button></div>
-        <div class="settings-row"><div>歌词字号<small>小 / 中 / 大</small></div><button id="deskLyricsSize">中</button></div>
+      <div class="settings-card"><h3 data-i18n="播放">播放</h3>
+        <div class="settings-row"><div data-i18n-tail="播放模式">播放模式<small>循环 / 单曲循环 / 随机（与播放条同步）</small></div><button id="playModeSetting">列表循环</button></div>
+        <div class="settings-row"><div data-i18n-tail="桌面歌词" data-i18n-small="独立歌词窗口，位置记忆">桌面歌词<small>独立歌词窗口，位置记忆</small></div><button id="deskLyricsSetting">未开启</button></div>
+        <div class="settings-row"><div data-i18n-tail="桌面歌词锁定" data-i18n-small="锁定后歌词窗不响应拖动">桌面歌词锁定<small>锁定后歌词窗不响应拖动</small></div><button id="deskLyricsLock">未锁定</button></div>
+        <div class="settings-row"><div data-i18n-tail="歌词字号" data-i18n-small="小 / 中 / 大">歌词字号<small>小 / 中 / 大</small></div><button id="deskLyricsSize">中</button></div>
       </div>
-      <div class="settings-card"><h3>AI 助理</h3>
-        <div class="settings-row"><div>默认模型来源<small>选择助手默认调用的模型服务</small></div><button id="aiDefaultSource">第三方服务</button></div>
-        <div class="settings-row"><div>第三方模型<small>DeepSeek、Kimi、GLM 或兼容 OpenAI 的服务</small></div><button id="thirdPartyConfigToggle">配置…</button></div>
+      <div class="settings-card"><h3 data-i18n="AI 助理">AI 助理</h3>
+        <div class="settings-row"><div data-i18n-tail="默认模型来源" data-i18n-small="选择助手默认调用的模型服务">默认模型来源<small>选择助手默认调用的模型服务</small></div><button id="aiDefaultSource">第三方服务</button></div>
+        <div class="settings-row"><div data-i18n-tail="第三方模型" data-i18n-small="DeepSeek、Kimi、GLM 或兼容 OpenAI 的服务">第三方模型<small>DeepSeek、Kimi、GLM 或兼容 OpenAI 的服务</small></div><button id="thirdPartyConfigToggle">配置…</button></div>
         <div class="inline-form ai-config-form" id="thirdPartyConfig" hidden>
-          <div class="config-caption">第三方模型服务</div>
-          <label>服务商</label><select id="thirdPartyProvider"><option>DeepSeek</option><option>Kimi</option><option>智谱 GLM</option><option>OpenAI 兼容接口</option></select>
-          <label>API 地址</label><input id="thirdPartyBaseUrl" placeholder="https://api.example.com/v1">
-          <label>API Key</label><input id="thirdPartyApiKey" type="password" placeholder="输入 API Key">
-          <label>模型名称</label><input id="thirdPartyModel" placeholder="例如 deepseek-chat">
-          <label>角色提示词（可选）</label><textarea id="thirdPartyRolePrompt" rows="3" placeholder="定义 AI 音乐助理的角色与行为"></textarea>
-          <div class="form-actions"><button class="primary" id="saveThirdPartyConfig">保存配置</button><button class="secondary" id="cancelThirdPartyConfig">取消</button></div>
+          <div class="config-caption" data-i18n="第三方模型服务">第三方模型服务</div>
+          <label data-i18n="服务商">服务商</label><select id="thirdPartyProvider"><option>DeepSeek</option><option>Kimi</option><option>智谱 GLM</option><option>OpenAI 兼容接口</option></select>
+          <label data-i18n="API 地址">API 地址</label><input id="thirdPartyBaseUrl" placeholder="https://api.example.com/v1">
+          <label>API Key</label><input id="thirdPartyApiKey" type="password" data-i18n-ph="输入 API Key" placeholder="输入 API Key">
+          <label data-i18n="模型名称">模型名称</label><input id="thirdPartyModel" data-i18n-ph="例如 deepseek-chat" placeholder="例如 deepseek-chat">
+          <label data-i18n="角色提示词（可选）">角色提示词（可选）</label><textarea id="thirdPartyRolePrompt" rows="3" data-i18n-ph="定义 AI 音乐助理的角色与行为" placeholder="定义 AI 音乐助理的角色与行为"></textarea>
+          <div class="form-actions"><button class="primary" id="saveThirdPartyConfig" data-i18n="保存配置">保存配置</button><button class="secondary" id="cancelThirdPartyConfig" data-i18n="取消">取消</button></div>
         </div>
-        <div class="settings-row"><div>本机大模型<small>连接本机运行的 Ollama、LM Studio 等服务</small></div><button id="localModelConfigToggle">配置…</button></div>
+        <div class="settings-row"><div data-i18n-tail="本机大模型" data-i18n-small="连接本机运行的 Ollama、LM Studio 等服务">本机大模型<small>连接本机运行的 Ollama、LM Studio 等服务</small></div><button id="localModelConfigToggle">配置…</button></div>
         <div class="inline-form ai-config-form" id="localModelConfig" hidden>
-          <div class="config-caption">本机模型服务</div>
-          <label>运行方式</label><select id="localModelRuntime"><option>Ollama</option><option>LM Studio</option><option>OpenAI 兼容本地服务</option></select>
-          <label>服务地址</label><input id="localModelBaseUrl" value="http://localhost:11434" placeholder="http://localhost:11434">
-          <label>模型名称</label><input id="localModelName" placeholder="例如 qwen2.5:7b">
+          <div class="config-caption" data-i18n="本机模型服务">本机模型服务</div>
+          <label data-i18n="运行方式">运行方式</label><select id="localModelRuntime"><option>Ollama</option><option>LM Studio</option><option>OpenAI 兼容本地服务</option></select>
+          <label data-i18n="服务地址">服务地址</label><input id="localModelBaseUrl" value="http://localhost:11434" placeholder="http://localhost:11434">
+          <label data-i18n="模型名称">模型名称</label><input id="localModelName" data-i18n-ph="例如 qwen2.5:7b" placeholder="例如 qwen2.5:7b">
           <div class="local-model-note">本机服务不需要填写第三方 API Key。请先在本机启动模型服务，再检测连接。</div>
-          <div class="form-actions"><button class="secondary" id="testLocalModel">检测连接</button><button class="primary" id="saveLocalModel">保存配置</button><button class="secondary" id="cancelLocalModel">取消</button></div>
+          <div class="form-actions"><button class="secondary" id="testLocalModel" data-i18n="检测连接">检测连接</button><button class="primary" id="saveLocalModel" data-i18n="保存配置">保存配置</button><button class="secondary" id="cancelLocalModel" data-i18n="取消">取消</button></div>
         </div>
-        <div class="settings-row"><div>审批档<small>每次询问 / 高危询问 / 自动</small></div><button id="aiApproval">高危询问</button></div>
-        <div class="settings-row"><div>工具档<small>精简 / 标准 / 深全</small></div><button id="aiTools">标准</button></div>
-        <div class="settings-row"><div>打开助手<small>音乐工具面：搜索 / 曲库 / 收藏 / 播放</small></div><button id="settingsAi">打开</button></div>
+        <div class="settings-row"><div data-i18n-tail="审批档">审批档<small>每次询问 / 高危询问 / 自动</small></div><button id="aiApproval">高危询问</button></div>
+        <div class="settings-row"><div data-i18n-tail="工具档">工具档<small>精简 / 标准 / 深全</small></div><button id="aiTools">标准</button></div>
+        <div class="settings-row"><div data-i18n-tail="打开助手" data-i18n-small="音乐工具面：搜索 / 曲库 / 收藏 / 播放">打开助手<small>音乐工具面：搜索 / 曲库 / 收藏 / 播放</small></div><button id="settingsAi" data-i18n="打开">打开</button></div>
       </div>
-      <div class="settings-card"><h3>关于</h3>
-        <div class="settings-row"><div>CMusic · 卡带<small>本地优先的音乐库 · 版本信息以正式构建为准</small></div><span class="subtle">关于</span></div>
+      <div class="settings-card"><h3 data-i18n="MCP 服务">MCP 服务</h3>
+        <div class="settings-row"><div data-i18n-tail="MCP 服务" data-i18n-small="Local MCP(Streamable HTTP),供外部客户端调用音乐工具">MCP 服务<small>Local MCP(Streamable HTTP),供外部客户端调用音乐工具</small></div><button id="mcpEnabled">已启用</button></div>
+        <div class="settings-row"><div data-i18n-tail="端口" data-i18n-small="127.0.0.1 监听;改端口重启后生效">端口<small>127.0.0.1 监听;改端口重启后生效</small></div><button id="mcpPort">17920</button></div>
+        <div class="settings-row"><div data-i18n-tail="写操作确认门" data-i18n-small="外部调用写操作前先弹确认(与 AI 审批闸门同一分级)">写操作确认门<small>外部调用写操作前先弹确认(与 AI 审批闸门同一分级)</small></div><button id="mcpGate">开启</button></div>
+        <div class="settings-row"><div data-i18n-tail="审计轨迹" data-i18n-small="每次工具调用与结果落 JSONL,只增不改">审计轨迹<small>每次工具调用与结果落 JSONL,只增不改</small></div><button id="mcpAudit" data-i18n="查看示例">查看示例</button></div>
+        <div class="settings-row"><div data-i18n-tail="确认弹窗版式" data-i18n-small="模拟一次外部客户端发起的写操作确认">确认弹窗版式<small>模拟一次外部客户端发起的写操作确认</small></div><button id="mcpConfirmDemo" data-i18n="模拟确认">模拟确认</button></div>
+      </div>
+      <div class="settings-card"><h3 data-i18n="关于">关于</h3>
+        <div class="settings-row"><div data-i18n-tail="CMusic · 卡带">CMusic · 卡带<small>本地优先的音乐库 · 版本信息以正式构建为准</small></div><span class="subtle">关于</span></div>
       </div>
     </div>
   </section>
@@ -377,7 +402,7 @@ body.light .inline-form{background:var(--chipbg2)}
 <footer class="player">
   <div class="now" title="播放中心"><img id="miniCover" src="https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=100&h=100&fit=crop" alt=""><div style="min-width:0"><b id="miniTitle">Weightless</b><small id="miniArtist">低苦艾 · Blue Hour</small></div><button id="favorite" title="收藏">♥</button></div>
   <div class="player-center"><div class="controls"><button id="modeButton" title="列表循环">↻</button><button id="prevButton" title="上一首">◀</button><button class="play" id="playToggle">Ⅱ</button><button id="nextButton" title="下一首">▶</button></div><div class="progress"><span id="timeCur">01:32</span><div class="bar"><i></i></div><span id="timeTotal">04:44</span></div></div>
-  <div class="player-tools"><span class="quality" id="qualityBadge" title="来源与音质">本地</span><button id="lyricsToggle" title="桌面歌词">词</button><button id="muteButton" title="静音">🔊</button><input type="range" id="volumeSlider" min="0" max="100" value="70" title="音量"><button id="queueButton" title="队列" aria-label="队列">☷</button><button id="playerExpand" title="播放中心" aria-label="播放中心">⛶</button></div>
+  <div class="player-tools"><span class="quality" id="qualityBadge" data-i18n-tt="来源与音质" title="来源与音质">本地</span><button id="lyricsToggle" data-i18n-tt="桌面歌词" title="桌面歌词">词</button><button id="muteButton" data-i18n-tt="静音" title="静音">🔊</button><input type="range" id="volumeSlider" min="0" max="100" value="70" data-i18n-tt="音量" title="音量"><button id="queueButton" data-i18n-tt="队列" title="队列" aria-label="队列">☷</button><button id="playerExpand" data-i18n-tt="播放中心" title="播放中心" aria-label="播放中心">⛶</button></div>
 </footer>
 <nav class="mobile-tabs" id="mobileTabs">
   <button data-view="home" class="active"><span>⌂</span>音乐馆</button>
@@ -387,13 +412,15 @@ body.light .inline-form{background:var(--chipbg2)}
   <button data-view="settings"><span>⚙</span>设置</button>
 </nav>
 <div class="ai-panel" id="aiPanel">
-  <div class="ai-head"><div><b>✳ AI 音乐助理</b><small id="aiHeadSub">已连接音乐工具 · 可查询与执行音乐操作</small></div><button id="closeAi" style="background:none;color:var(--muted)">✕</button></div>
-  <div class="ai-body" id="aiBody"><div class="bubble">你好！我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏，也可以按你的描述播放指定歌曲。你想从哪里开始？</div><div class="suggestions"><button>帮我找一下 Tycho 的歌曲</button><button>看看我收藏了哪些歌</button><button>统计一下我的音乐库</button><button>播放 Sunset Lover</button><button>添加一个电台源</button></div></div>
-  <div class="ai-input"><input id="aiInput" placeholder="说说你想听什么…" /><button id="sendAi">发送</button></div>
+  <div class="ai-head"><div><b data-i18n="✳ AI 音乐助理">✳ AI 音乐助理</b><small id="aiHeadSub">已连接音乐工具 · 可查询与执行音乐操作</small></div><button id="closeAi" style="background:none;color:var(--muted)">✕</button></div>
+  <div class="ai-body" id="aiBody"><div class="bubble" data-i18n="你好！我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏，也可以按你的描述播放指定歌曲。你想从哪里开始？">你好！我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏，也可以按你的描述播放指定歌曲。你想从哪里开始？</div><div class="suggestions"><button>帮我找一下 Tycho 的歌曲</button><button>看看我收藏了哪些歌</button><button>统计一下我的音乐库</button><button>播放 Sunset Lover</button><button>添加一个电台源</button><button>帮我建一个歌单</button></div></div>
+  <div class="ai-input"><input id="aiInput" data-i18n-ph="说说你想听什么…" placeholder="说说你想听什么…" /><button id="sendAi" data-i18n="发送">发送</button></div>
 </div>
 
 <div class="ctxmenu" id="ctxMenu"></div>
 <div class="toast" id="toast">已切换播放</div>
+<div class="desk-lyrics" id="deskLyricsWin" hidden><div class="dl-head"><b id="dlSong">Weightless</b><span id="dlState">拖动标题栏移动</span><span class="dl-pin" id="dlPin">📌</span></div><div class="dl-line mid" id="dlLine">♪ 让喜欢的音乐，自然发生</div></div>
+<div class="mcp-mask" id="mcpMask" hidden><div class="mcp-dialog"><div class="mcp-head"><b data-i18n="MCP 写操作确认">MCP 写操作确认</b><button id="mcpClose">✕</button></div><div class="mcp-rows"><div class="mcp-row"><span data-i18n="来源">来源</span><b>Claude Desktop（示例）</b></div><div class="mcp-row"><span data-i18n="工具">工具</span><b style="color:var(--accent-text)">create_album</b></div><div class="mcp-row"><span data-i18n="目标">目标</span><b>外部相簿「来自 MCP 的合影」</b></div><div class="mcp-row"><span data-i18n="说明">说明</span><small>写操作走确认门：批准一次放行一次，轨迹照记。拒绝 = 工具调用返回「用户拒绝」。</small></div></div><div class="form-actions"><button class="primary" id="mcpApprove" data-i18n="批准本次">批准本次</button><button class="secondary" id="mcpReject" data-i18n="拒绝">拒绝</button></div></div></div>
 </div><!-- /.window-frame -->
 <button id="restorePill">▣ 恢复窗口（原型演示）</button>
 <script>
@@ -656,8 +683,18 @@ $(".now").onclick=()=>showView("player"); // 迷你曲信息(封面/标题)整�
 function syncVolume(){$("#muteButton").textContent=muted?"🔇":"🔊";$("#volumeSlider").value=muted?0:volume}
 $("#muteButton").onclick=()=>{muted=!muted;syncVolume();toast(muted?"已静音":"已取消静音")};
 $("#volumeSlider").oninput=e=>{volume=+e.target.value;muted=volume===0;syncVolume()};
-function syncDeskLyricsUI(){$("#lyricsToggle").classList.toggle("on",deskLyricsEnabled);$("#deskLyricsSetting").textContent=deskLyricsEnabled?"已开启":"未开启";$("#deskLyricsLock").textContent=deskLyricsLocked?"已锁定":"未锁定";$("#deskLyricsSize").textContent=["小","中","大"][deskLyricsSizeIndex]}
+function syncDeskLyricsUI(){const w=$("#deskLyricsWin");w.hidden=!deskLyricsEnabled;w.classList.toggle("locked",deskLyricsLocked);$("#dlPin").textContent=deskLyricsLocked?"🔒":"📌";$("#dlState").textContent=deskLyricsLocked?"已锁定 · 不响应拖动":"拖动标题栏移动";$("#dlLine").className="dl-line "+["small","mid","big"][deskLyricsSizeIndex];$("#lyricsToggle").classList.toggle("on",deskLyricsEnabled);$("#deskLyricsSetting").textContent=deskLyricsEnabled?"已开启":"未开启";$("#deskLyricsLock").textContent=deskLyricsLocked?"已锁定":"未锁定";$("#deskLyricsSize").textContent=["小","中","大"][deskLyricsSizeIndex]}
 $("#lyricsToggle").onclick=()=>{deskLyricsEnabled=!deskLyricsEnabled;syncDeskLyricsUI();toast(deskLyricsEnabled?"桌面歌词已开启（原型演示）":"桌面歌词已关闭")};
+// 桌面歌词窗:位置记忆(localStorage)/锁定不响应拖动/歌词行随进度轮换——与产品桌面歌词窗同一组能力
+const DL_POS="cmusic-proto-desklyrics";let dlX=24,dlY=120;
+(function(){const w=$("#deskLyricsWin");try{const p=JSON.parse(localStorage.getItem(DL_POS)||"null");if(p&&isFinite(p.x)&&isFinite(p.y)){dlX=p.x;dlY=p.y}}catch(e){}
+ const place=()=>{w.style.left=Math.min(Math.max(8,dlX),Math.max(8,window.innerWidth-140))+"px";w.style.top=Math.min(Math.max(8,dlY),Math.max(8,window.innerHeight-70))+"px"};place();
+ let drag=null;w.addEventListener("pointerdown",e=>{if(deskLyricsLocked)return;drag={dx:e.clientX-dlX,dy:e.clientY-dlY};try{w.setPointerCapture(e.pointerId)}catch(err){}});
+ w.addEventListener("pointermove",e=>{if(!drag)return;dlX=e.clientX-drag.dx;dlY=e.clientY-drag.dy;place()});
+ w.addEventListener("pointerup",()=>{if(!drag)return;drag=null;try{localStorage.setItem(DL_POS,JSON.stringify({x:dlX,y:dlY}))}catch(e){}}); // 位置落盘:刷新后仍在原位
+ window.addEventListener("resize",place)})();
+const DL_LINES=["♪ 让喜欢的音乐，自然发生","♪ 城市的夜晚，灯还亮着","♪ 收音机里的旧情歌","♪ 风把副歌吹进副驾驶"];
+setInterval(()=>{if(!deskLyricsEnabled)return;$("#dlSong").textContent=current+(playing?" · 正在播放":" · 已暂停");if(playing)$("#dlLine").textContent=DL_LINES[Math.floor(currentTimeSec/8)%DL_LINES.length]},2000);
 
 function openAi(){$("#aiPanel").classList.add("open")}
 $("#openAi").onclick=openAi;
@@ -665,8 +702,9 @@ $("#closeAi").onclick=()=>$("#aiPanel").classList.remove("open");
 document.querySelectorAll(".suggestions button").forEach(b=>b.onclick=()=>send(b.textContent));
 // AI 执行工具前的审批闸门,与产品 AiPolicy.ShouldAsk 同一规则:只读工具永不审批;写操作——「每次询问」全问,「高危询问」只问高危(添加 / 删除电台源),「自动」都不问
 const TOOL_RISK={play_music:"normal",toggle_favorite_music:"normal",create_playlist:"normal",add_radio_source:"high",remove_radio_source:"high"};
-function needsAsk(tool){return aiApprovalIdx!==2&&!!TOOL_RISK[tool]&&(aiApprovalIdx===0||TOOL_RISK[tool]==="high")}
-// tool 只取自 TOOL_RISK 的键;desc 由调用方拼好,用户输入一律过 esc()
+// fail-closed:没登记进 TOOL_RISK 的工具一律按高危(「自动」以外都要问)——新工具忘了分级也不会静默放行
+function needsAsk(tool){if(aiApprovalIdx===2)return false;const r=TOOL_RISK[tool];return !r||r==="high"||aiApprovalIdx===0}
+// desc 由调用方拼好,用户输入一律过 esc()
 function requestTool(tool,desc,run){
  if(!needsAsk(tool)){run();return}
  const body=$("#aiBody");const b=document.createElement("div");b.className="bubble";
@@ -679,15 +717,18 @@ function requestTool(tool,desc,run){
  body.scrollTop=body.scrollHeight}
 function requestPlay(title){requestTool("play_music","播放《"+esc(title)+"》",()=>play(title))}
 // 高危工具的执行体(原型模拟):与设置页「添加音源」落到同一个列表——设置页音源列表 + 电台页「我的电台源」
-function addAiSource(name){
+function addAiSource(name,url){
  const row=document.createElement("div");row.className="source-row";
  const dot=document.createElement("span");dot.className="source-dot";dot.style.background="var(--muted)"; // 「待探测」用灰点
  const info=document.createElement("div");const title=document.createElement("b");title.textContent=name;
- const desc=document.createElement("small");desc.textContent="M3U 电台 · 由 AI 助理添加（原型模拟）";
+ const desc=document.createElement("small");desc.textContent=(url?url+" · ":"")+"M3U 电台 · 由 AI 助理添加（原型模拟）";
  const state=document.createElement("span");state.className="source-status";state.textContent="待探测";
  info.append(title,desc);row.append(dot,info,state);$("#sourceAddForm").before(row);$("#radioSourceList").append(row.cloneNode(true));
  toast("已添加音源："+name+"（原型模拟）")}
-function send(value){if(!value.trim())return;const body=$("#aiBody");const user=document.createElement("div");user.className="bubble user";user.textContent=value;body.append(user);const answer=document.createElement("div");answer.className="bubble";let msg="我可以通过现有音乐工具帮你搜索歌曲、查询歌手/专辑/收藏或播放指定曲目。告诉我具体的歌曲名或歌手吧。";let cards="";if(/播放/.test(value)){msg="我找到了可能匹配的曲目，点「播放」即可。播放是写操作：要不要先问你，取决于设置里的审批档。";cards='<div class="ai-result">'+demoTracks.slice(0,2).map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/电台源|音源/.test(value)){msg="添加音源会改动你的音源配置，属于高危操作：除了「自动」档，都要你确认后才会执行。";cards='<div class="ai-result"><div class="ai-result-row"><span class="result-art">◉</span><div><b>SomaFM · 电台源</b><small>https://somafm.example/streams.m3u</small></div><button data-ai-source="SomaFM · 电台源">添加</button></div></div>'}else if(/收藏/.test(value)){msg="这是当前示例收藏列表。正式接入后会通过 list_favorite_tracks 获取真实数据。";cards='<div class="ai-result">'+demoTracks.filter(t=>favorites.has(t.title)).map(t=>'<div class="ai-result-row"><span class="result-art">♡</span><div><b>'+t.title+'</b><small>'+t.artist+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/统计|曲库/.test(value)){msg="当前曲库概览（示例数据）。正式接入后由 music_stats 返回实际统计。";cards='<div class="ai-result"><div class="ai-result-row"><div><b>1,286 首歌曲</b><small>96 张专辑 · 214 位歌手</small></div></div></div>'}else if(/Tycho|歌曲|找/.test(value)){msg="根据你的描述，找到以下示例结果。搜索能力对应现有 search_music 工具。";cards='<div class="ai-result">'+demoTracks.filter(t=>t.artist==="Tycho").map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}answer.innerHTML=msg+cards;body.append(answer);answer.querySelectorAll("[data-ai-play]").forEach(b=>b.onclick=()=>requestPlay(b.dataset.aiPlay));answer.querySelectorAll("[data-ai-source]").forEach(b=>b.onclick=()=>requestTool("add_radio_source","添加电台源「"+b.dataset.aiSource+"」",()=>addAiSource(b.dataset.aiSource)));body.scrollTop=body.scrollHeight;$("#aiInput").value=""}
+function removeAiSource(name){ // 与产品 remove_radio_source 对齐:设置页与电台页两份列表一起摘
+ let n=0;document.querySelectorAll(".settings-card .source-row,#radioSourceList .source-row").forEach(row=>{const b=row.querySelector("b");if(b&&b.textContent===name){row.remove();n++}});
+ return n}
+function send(value){if(!value.trim())return;const body=$("#aiBody");const user=document.createElement("div");user.className="bubble user";user.textContent=value;body.append(user);const answer=document.createElement("div");answer.className="bubble";let msg="我可以通过现有音乐工具帮你搜索歌曲、查询歌手/专辑/收藏或播放指定曲目。告诉我具体的歌曲名或歌手吧。";let cards="";if(/播放/.test(value)){msg="我找到了可能匹配的曲目，点「播放」即可。播放是写操作：要不要先问你，取决于设置里的审批档。";cards='<div class="ai-result">'+demoTracks.slice(0,2).map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button></div>').join("")+'</div>'}else if(/电台源|音源/.test(value)){msg="添加音源会改动你的音源配置，属于高危操作：除了「自动」档，都要你确认后才会执行。";cards='<div class="ai-result"><div class="ai-result-row"><span class="result-art">◉</span><div><b>SomaFM · 电台源</b><small>https://somafm.example/streams.m3u</small></div><button data-ai-source="SomaFM · 电台源" data-ai-url="https://somafm.example/streams.m3u">添加</button></div></div>'}else if(/歌单/.test(value)){msg="建歌单是写操作：要不要先问你取决于审批档——「每次询问」全问，「高危询问」与「自动」直接执行。";cards='<div class="ai-result"><div class="ai-result-row"><span class="result-art">♫</span><div><b>新建歌单「深夜开车」</b><small>空歌单 · 建好后从曲目行 ⋯ 菜单添加歌曲，或导入 M3U</small></div><button data-ai-playlist="深夜开车">创建</button></div></div>'}else if(/收藏/.test(value)){msg="这是当前示例收藏列表。正式接入后会通过 list_favorite_tracks 获取真实数据。";cards='<div class="ai-result">'+demoTracks.filter(t=>favorites.has(t.title)).map(t=>'<div class="ai-result-row"><span class="result-art">♡</span><div><b>'+t.title+'</b><small>'+t.artist+'</small></div><button data-ai-play="'+t.title+'">播放</button><button data-ai-fav="'+t.title+'">♥</button></div>').join("")+'</div>'}else if(/统计|曲库/.test(value)){msg="当前曲库概览（示例数据）。正式接入后由 music_stats 返回实际统计。";cards='<div class="ai-result"><div class="ai-result-row"><div><b>1,286 首歌曲</b><small>96 张专辑 · 214 位歌手</small></div></div></div>'}else if(/Tycho|歌曲|找/.test(value)){msg="根据你的描述，找到以下示例结果。搜索能力对应现有 search_music 工具。";cards='<div class="ai-result">'+demoTracks.filter(t=>t.artist==="Tycho").map(t=>'<div class="ai-result-row"><span class="result-art">♫</span><div><b>'+t.title+'</b><small>'+t.artist+' · '+t.album+'</small></div><button data-ai-play="'+t.title+'">播放</button><button data-ai-fav="'+t.title+'">'+(favorites.has(t.title)?"♥":"♡")+'</button></div>').join("")+'</div>'}answer.innerHTML=msg+cards;body.append(answer);answer.querySelectorAll("[data-ai-play]").forEach(b=>b.onclick=()=>requestPlay(b.dataset.aiPlay));answer.querySelectorAll("[data-ai-source]").forEach(b=>b.onclick=()=>requestTool("add_radio_source","添加电台源「"+b.dataset.aiSource+"」",()=>addAiSource(b.dataset.aiSource,b.dataset.aiUrl)));answer.querySelectorAll("[data-ai-fav]").forEach(b=>b.onclick=()=>{const t=b.dataset.aiFav;requestTool("toggle_favorite_music",favorites.has(t)?"从收藏移除《"+esc(t)+"》":"把《"+esc(t)+"》加进收藏",()=>{if(favorites.has(t)){favorites.delete(t);toast("已取消收藏："+t)}else{favorites.add(t);toast("已加入收藏："+t)}syncFavorites();b.textContent=favorites.has(t)?"♥":"♡"})});answer.querySelectorAll("[data-ai-playlist]").forEach(b=>b.onclick=()=>{const n=b.dataset.aiPlaylist;requestTool("create_playlist","新建歌单「"+esc(n)+"」",()=>{if(playlists[n]){toast("歌单「"+n+"」已存在");return}playlists[n]=[];renderPlaylists();toast("已新建歌单「"+n+"」（空歌单，从曲目行 ⋯ 菜单添加歌曲）")})});body.scrollTop=body.scrollHeight;$("#aiInput").value=""}
 $("#sendAi").onclick=()=>send($("#aiInput").value);
 $("#aiInput").addEventListener("keydown",e=>{if(e.key==="Enter")send(e.target.value)});
 
@@ -729,7 +770,54 @@ $("#clearSearchHistory").onclick=()=>{searchHistory=[];renderSearchHistory();toa
 $("#settingsButton").onclick=()=>showView("settings"); // 来路由 showView 记(底部 Tab 进设置也走它)
 $("#settingsBack").onclick=()=>showView(settingsReturn);
 $("#appearanceTheme").onclick=()=>applyTheme(!document.body.classList.contains("light"));
-$("#appearanceLang").onclick=()=>{const zh=$("#appearanceLang").textContent==="中文";$("#appearanceLang").textContent=zh?"English":"中文";toast(zh?"界面语言切到 English（原型示意,正式版内置双语）":"界面语言切到中文（原型示意）")};
+// 语言切换(2026-12):真字典,chrome 级中英——静态文案靠 data-i18n* 属性,示例数据(歌名/歌手/电台名)与 JS 动态生成文案(toast/结果卡)保留中文
+const LANG_STORE="cmusic-proto-lang";let LANG="zh";
+const EN={
+"音乐":"Music","我的音乐":"My Music","收藏电台":"Favorite Stations",
+"音乐馆":"Home","在线搜歌":"Online Search","最近播放":"Recent","我的收藏":"Favorites","本地曲库":"Library","我的歌单":"Playlists","在线电台":"Online Radio","AI 音乐助理":" AI Assistant",
+"搜索歌曲、歌手、专辑…回车落在线搜歌":"Search songs, artists, albums… Enter to search online",
+"▶ 随机播放":"▶ Shuffle all","⌕ 搜索音乐":"⌕ Search music","快速进入":"Quick links","探索更多 ↗":"Explore more ↗",
+"▶ 播放全部":"▶ Play all","♡ 收藏":"♡ Favorite","⬇ 导出 M3U":"⬇ Export M3U","🗑 删除歌单":"🗑 Delete playlist",
+"来源与音质":"Source & quality","桌面歌词":"Desk lyrics","静音":"Mute","音量":"Volume","队列":"Queue","播放中心":"Now playing",
+"找到你想听的。":"Find what you want to hear.","一个入口搜索音乐，来源清晰，播放操作一致。搜索框在标题栏：输入即过滤，回车落到本页。":"One place to search music — clear sources, consistent playback. The search box is in the title bar: filter as you type, Enter lands here.",
+"正在播放":"Now Playing","设置":"Settings","把低频配置收在这里，播放和浏览保持清爽。":"Low-frequency settings live here, keeping playback and browsing clean.",
+"继续上次的音乐旅程，按最近播放时间整理。":"Continue your last music journey, ordered by play time.",
+"喜欢的歌曲都在这里，随时可以加入播放队列。":"All your favorite songs, ready to queue anytime.",
+"管理本机音乐，按歌曲、专辑和歌手浏览。":"Manage local music by songs, albums and artists.",
+"按场景整理音乐，让每种心情都有自己的声音。":"Organize music by mood — every moment has its own sound.",
+"探索全球广播，收藏常听的声音；电台可点亮 ♡ 收进侧栏「收藏电台」。":"Explore global radio and keep the stations you love — tap ♡ to pin them to the sidebar.",
+"✳ AI 音乐助理":"✳ AI Music Assistant","说说你想听什么…":"Tell me what you'd like to hear…","发送":"Send",
+"你好！我可以帮你搜索歌曲、查看本地曲库、查找歌手/专辑和收藏，也可以按你的描述播放指定歌曲。你想从哪里开始？":"Hi! I can search songs, browse your library, look up artists and albums, check favorites, and play whatever you describe. Where shall we start?",
+"外观":"Appearance","主题":"Theme","深色 / 浅色":"Dark / Light","语言":"Language",
+"音乐库":"Library","本地音乐扫描":"Local scan","去扫描":"Scan","音乐文件夹":"Music folder","管理当前曲库目录":"Manage the current library folder","切换文件夹":"Switch folder",
+"在线音源":"Online Sources","移除":"Remove","重拉":"Repull","添加音源":"Add a source","填写名称、地址并选择类型":"Fill in name, URL and kind","添加…":"Add…",
+"音源名称（可选）":"Source name (optional)","https:// 音源地址":"https:// source URL","取消":"Cancel",
+"重拉全部源":"Repull all","补充电台清单并更新连接状态":"Refresh station lists and connection status",
+"播放":"Playback","播放模式":"Play mode","独立歌词窗口，位置记忆":"Separate lyrics window · position remembered","桌面歌词锁定":"Lyrics lock","锁定后歌词窗不响应拖动":"Locked window ignores dragging","歌词字号":"Lyrics size","小 / 中 / 大":"Small / Mid / Large",
+"AI 助理":"AI Assistant","默认模型来源":"Default model source","选择助手默认调用的模型服务":"Which service the assistant calls by default",
+"第三方模型":"Third-party model","DeepSeek、Kimi、GLM 或兼容 OpenAI 的服务":"DeepSeek, Kimi, GLM or OpenAI-compatible services",
+"第三方模型服务":"Third-party model service","服务商":"Provider","API 地址":"API base URL","输入 API Key":"Enter API key","模型名称":"Model name","例如 deepseek-chat":"e.g. deepseek-chat","角色提示词（可选）":"Role prompt (optional)","定义 AI 音乐助理的角色与行为":"Describe the assistant's role and behavior","保存配置":"Save config",
+"本机大模型":"Local model","连接本机运行的 Ollama、LM Studio 等服务":"Connect to a local Ollama / LM Studio service","本机模型服务":"Local model service","运行方式":"Runtime","服务地址":"Server URL","例如 qwen2.5:7b":"e.g. qwen2.5:7b","检测连接":"Test connection",
+"审批档":"Approval mode","工具档":"Tool profile","打开助手":"Open assistant","音乐工具面：搜索 / 曲库 / 收藏 / 播放":"Music tools: search / library / favorites / playback","打开":"Open",
+"MCP 服务":"MCP service","Local MCP(Streamable HTTP),供外部客户端调用音乐工具":"Local MCP (Streamable HTTP) for external music-tool clients",
+"端口":"Port","127.0.0.1 监听;改端口重启后生效":"Listens on 127.0.0.1; changes apply after restart",
+"写操作确认门":"Write gate","外部调用写操作前先弹确认(与 AI 审批闸门同一分级)":"External write calls confirm first (same tiers as the AI gate)",
+"审计轨迹":"Audit trail","每次工具调用与结果落 JSONL,只增不改":"Every call & result appended to JSONL, append-only","查看示例":"View sample",
+"确认弹窗版式":"Confirmation dialog","模拟一次外部客户端发起的写操作确认":"Simulate a write confirmation from an external client","模拟确认":"Simulate",
+"CMusic · 卡带":"CMusic · Cassette","关于":"About",
+"MCP 写操作确认":"MCP Write Confirmation","来源":"Source","工具":"Tool","目标":"Target","说明":"Note","批准本次":"Approve once","拒绝":"Reject",
+};
+function T(s){return LANG==="en"?(EN[s]||s):s}
+function applyLang(){
+ document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=T(el.dataset.i18n)});
+ document.querySelectorAll("[data-i18n-tail]").forEach(el=>{for(let i=el.childNodes.length-1;i>=0;i--){const n=el.childNodes[i];if(n.nodeType===3){n.textContent=T(el.dataset.i18nTail);break}}});
+ document.querySelectorAll("[data-i18n-small]").forEach(el=>{const sm=el.querySelector("small");if(sm)sm.textContent=T(el.dataset.i18nSmall)});
+ document.querySelectorAll("[data-i18n-ph]").forEach(el=>{el.placeholder=T(el.dataset.i18nPh)});
+ document.querySelectorAll("[data-i18n-tt]").forEach(el=>{el.title=T(el.dataset.i18nTt)});
+ $("#appearanceLang").textContent=LANG==="en"?"English":"中文";
+}
+$("#appearanceLang").onclick=()=>{LANG=LANG==="en"?"zh":"en";try{localStorage.setItem(LANG_STORE,LANG)}catch(e){}applyLang();toast(LANG==="en"?"界面语言切到 English(界面框架文案;示例数据与动态文案仍为中文)":"界面语言切到中文")};
+try{if(localStorage.getItem(LANG_STORE)==="en"){LANG="en";applyLang()}}catch(e){}
 $("#switchLibrary").onclick=()=>toast("切换曲库目录需要系统文件选择器——模拟边界：原型内不真切换目录");
 $("#addSourceBtn").onclick=()=>{$("#sourceAddForm").hidden=!$("#sourceAddForm").hidden};
 document.querySelectorAll("[data-source-kind]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-source-kind]").forEach(x=>x.classList.toggle("active",x===b));selectedSourceKind=b.dataset.sourceKind});
@@ -749,6 +837,8 @@ $("#saveSource").onclick=()=>{
  $("#sourceName").value="";$("#sourceUrl").value="";$("#sourceAddForm").hidden=true;toast("已添加音源（原型模拟）");
 };
 $("#repullSource").onclick=()=>{toast("正在重拉 jungular 社区电台…");setTimeout(()=>toast("重拉完成：新增 0 个站点，该源仍不可用（示例）"),1200)};
+// 移除电台源 = 高危写 remove_radio_source 的演示路径:请求放进 AI 助理的审批闸门,「自动」以外都要先问
+document.querySelectorAll("[data-remove-source]").forEach(b=>b.onclick=()=>{const n=b.dataset.removeSource;openAi();requestTool("remove_radio_source","移除电台源「"+esc(n)+"」",()=>{const k=removeAiSource(n);toast(k?"已移除电台源："+n:"没找到电台源："+n)})});
 $("#refreshSources").onclick=()=>{toast("正在重拉全部源…");setTimeout(()=>toast("重拉完成：新增 6 个站点"),1400)};
 let aiDefaultSource="第三方服务";
 // 服务商 / 运行方式预置(与产品 AiServicePresets 同源):切换即预填地址与默认模型
@@ -773,7 +863,9 @@ $("#testLocalModel").onclick=()=>{const url=$("#localModelBaseUrl").value.trim()
  fetch(url.replace(/\/$/,"")+"/models",{signal:ctl.signal}).then(r=>{clearTimeout(timer);toast(r.ok?"连接成功：服务已应答":"服务已应答但状态异常（HTTP "+r.status+"）")}).catch(err=>{clearTimeout(timer);toast("连接失败："+(err&&err.name==="AbortError"?"3.5 秒无响应":"服务未启动或浏览器跨域受限（file:// 原型页按失败处理）"))})};
 $("#saveLocalModel").onclick=()=>{if(!$("#localModelBaseUrl").value.trim()||!$("#localModelName").value.trim()){toast("请填写本机服务地址和模型名称");return}$("#localModelConfig").hidden=true;saveAiState();updateAiHead();toast("本机模型配置已保存（存本机 localStorage，刷新后仍在）")};
 const aiApprovals=["每次询问","高危询问","自动"];let aiApprovalIdx=1;
-$("#aiApproval").onclick=()=>{aiApprovalIdx=(aiApprovalIdx+1)%aiApprovals.length;$("#aiApproval").textContent=aiApprovals[aiApprovalIdx];saveAiState();toast("审批档："+aiApprovals[aiApprovalIdx])};
+$("#aiApproval").onclick=()=>{aiApprovalIdx=(aiApprovalIdx+1)%aiApprovals.length;$("#aiApproval").textContent=aiApprovals[aiApprovalIdx];saveAiState();toast("审批档："+aiApprovals[aiApprovalIdx]);
+ // 挂起中的审批卡跟着刷新档名:卡面永远显示当下档,不定格在出卡那一刻
+ document.querySelectorAll("#aiBody .bubble").forEach(b=>{if(b.querySelector(".primary")&&b.querySelector(".secondary")){const s=b.querySelector("small");if(s)s.textContent="写操作 · 审批档："+aiApprovals[aiApprovalIdx]+"（原型示意）"}})};
 const aiTools=["精简","标准","深全"];let aiToolsIdx=1;
 $("#aiTools").onclick=()=>{aiToolsIdx=(aiToolsIdx+1)%aiTools.length;$("#aiTools").textContent=aiTools[aiToolsIdx];saveAiState();toast("工具档："+aiTools[aiToolsIdx])};
 $("#playModeSetting").onclick=()=>setPlayMode((playMode+1)%3);
@@ -781,6 +873,16 @@ $("#playModeSetting").onclick=()=>setPlayMode((playMode+1)%3);
 $("#deskLyricsLock").onclick=()=>{deskLyricsLocked=!deskLyricsLocked;syncDeskLyricsUI();toast(deskLyricsLocked?"桌面歌词已锁定":"桌面歌词已解锁")};
 $("#deskLyricsSize").onclick=()=>{deskLyricsSizeIndex=(deskLyricsSizeIndex+1)%3;syncDeskLyricsUI();toast("歌词字号："+["小","中","大"][deskLyricsSizeIndex])};
 $("#settingsAi").onclick=()=>openAi();
+// MCP 服务(对齐产品 McpViewModel/McpConfirmationWindow):设置键是真状态,确认弹窗演示外部写操作的批准/拒绝
+let mcpOn=true,mcpGateOn=true,mcpPortIdx=0;const MCP_PORTS=[17920,17930,18000];
+$("#mcpEnabled").onclick=()=>{mcpOn=!mcpOn;$("#mcpEnabled").textContent=mcpOn?"已启用":"已停用";toast(mcpOn?"MCP 服务已启用(端口 "+$("#mcpPort").textContent+")":"MCP 服务已停用")};
+$("#mcpPort").onclick=()=>{mcpPortIdx=(mcpPortIdx+1)%MCP_PORTS.length;$("#mcpPort").textContent=MCP_PORTS[mcpPortIdx];toast("MCP 端口："+MCP_PORTS[mcpPortIdx]+"(重启后生效)")};
+$("#mcpGate").onclick=()=>{mcpGateOn=!mcpGateOn;$("#mcpGate").textContent=mcpGateOn?"开启":"关闭";toast(mcpGateOn?"写操作确认门已开启":"确认门已关闭(原型演示;产品里关闭有二次确认)")};
+$("#mcpAudit").onclick=()=>toast('审计示例:{"ts":"20:41","source":"claude-desktop","tool":"search_music","ok":true}(JSONL,只增不改)');
+$("#mcpConfirmDemo").onclick=()=>{$("#mcpMask").hidden=false};
+$("#mcpClose").onclick=()=>{$("#mcpMask").hidden=true};
+$("#mcpApprove").onclick=()=>{$("#mcpMask").hidden=true;toast("已批准本次 create_album(轨迹已记录)")};
+$("#mcpReject").onclick=()=>{$("#mcpMask").hidden=true;toast("已拒绝:工具调用返回「用户拒绝」")};
 /* 滚动条浮出/收起由状态类 .sb-show 驱动(样式表末尾):滚动中、鼠标移入、键盘聚焦在内 → 浮出;闲置 0.9 秒且鼠标已移出 → 收起 */
 const SB_BOXES="main,.sidebar,.lyrics-pane,.queue-pane,.ai-body",sbTimers=new WeakMap();
 const sbBox=e=>e.target&&e.target.closest?e.target.closest(SB_BOXES):null;
