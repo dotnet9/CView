@@ -22,8 +22,8 @@
         </ItemsControl.ItemsPanel>
       </ItemsControl>
 
-      <!-- 搜索历史(原型 .results-note 小标题常驻):有记录出芯片、右侧清空;没有就一句说明。点词即搜 -->
-      <StackPanel Margin="0,14,0,0" Spacing="10">
+      <!-- 搜索历史(原型搜索引导区,框里有词即收起):有记录出芯片、右侧清空;没有就一句说明。点词即搜 -->
+      <StackPanel Margin="0,14,0,0" Spacing="10" IsVisible="{Binding ShowSearchAssist}">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center" Text="{codewf:I18n Localization.CView_Music.View.SearchHistory}" />
           <arc:Button Grid.Column="1" Classes="linkbtn" Content="{codewf:I18n Localization.CView_Music.View.ClearHistory}"
@@ -46,8 +46,8 @@
                    IsVisible="{Binding !History.HasItems}" />
       </StackPanel>
 
-      <!-- 推荐歌手(小标题常驻) -->
-      <StackPanel Margin="0,14,0,0" Spacing="10">
+      <!-- 推荐歌手(搜索引导区,框里有词即收起) -->
+      <StackPanel Margin="0,14,0,0" Spacing="10" IsVisible="{Binding ShowSearchAssist}">
         <TextBlock Classes="muted" FontSize="11" Text="{codewf:I18n Localization.CView_Music.Search.Recommend}" />
         <ItemsControl ItemsSource="{Binding Recommend.Chips}" ItemTemplate="{DynamicResource ChipTemplate}"
                       IsVisible="{Binding Recommend.HasChips}">

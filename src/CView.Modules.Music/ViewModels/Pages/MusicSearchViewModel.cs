@@ -332,7 +332,14 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     [ObservableProperty]
     public partial string SearchBoxText { get; set; } = string.Empty;
 
-    partial void OnSearchBoxTextChanged(string value) => ApplySearchFilter(value);
+    partial void OnSearchBoxTextChanged(string value)
+    {
+        ApplySearchFilter(value);
+        OnPropertyChanged(nameof(ShowSearchAssist));
+    }
+
+    /// <summary>搜索引导区(历史/推荐)可见 = 顶栏搜索框为空:有词即收起让结果成为重点,清空回到开屏入口(原型 2026-12-05 设计变更,同批对齐)。</summary>
+    public bool ShowSearchAssist => SearchBoxText.Trim().Length == 0;
 
     /// <summary>顶栏搜索框回车:按当前文本真搜(空词 = 清空搜索)。</summary>
     [RelayCommand]

@@ -293,10 +293,12 @@ body.light .inline-form{background:var(--chipbg2)}
   <section class="view" id="searchView">
     <div class="search-head"><div><div class="eyebrow">MUSIC DISCOVERY</div><h1 data-i18n="找到你想听的。">找到你想听的。</h1><p style="color:var(--muted);margin:0" data-i18n="一个入口搜索音乐，来源清晰，播放操作一致。搜索框在标题栏：输入即过滤，回车落到本页。">一个入口搜索音乐，来源清晰，播放操作一致。搜索框在标题栏：输入即过滤，回车落到本页。</p></div></div>
     <div class="source-chips" id="sourceChips" style="margin-top:16px"><button class="chip active" data-source="all">全部来源</button><button class="chip" data-source="本地曲库">本地曲库</button><button class="chip" data-source="GD Music">GD Music</button><button class="chip" data-source="Music API">Music API</button><button class="chip" data-source="M3U 导入">M3U 导入</button></div>
+    <div id="searchAssist"><!-- 搜索引导区(历史/推荐):框里有词即收起,列表成为重点;清空恢复(2026-12-05 设计变更) -->
     <div class="collection-toolbar" style="margin:14px 0 8px"><span class="results-note">搜索历史</span><button class="secondary" id="clearSearchHistory">清空</button></div>
     <div class="source-chips" id="searchHistoryChips"></div><div class="subtle" id="searchHistoryEmpty" hidden>暂无搜索记录</div>
     <div class="results-note">推荐歌手</div>
     <div class="source-chips"><button class="chip qchip">Tycho</button><button class="chip qchip">Petit Biscuit</button><button class="chip qchip">The xx</button><button class="chip qchip">低苦艾</button></div>
+    </div>
     <div class="results-note">示例搜索结果 · 在线源以来源标签区分 · 搜索词含「失败」可预览错误态</div>
     <div class="skeleton" id="searchSkeleton" hidden><i></i><i></i><i></i><i></i><i></i></div>
     <div class="state-block" id="searchState" hidden></div>
@@ -650,6 +652,8 @@ $("#heroSearch").onclick=()=>showView("search");
 // 空结果展示空态,带「失败」的词首次搜预览错误态,点「重试」再搜就恢复(失败 → 重试 → 恢复)
 function applySearchFilter(q){
  const k=q.trim().toLowerCase();
+ // 搜索引导区(历史/推荐)跟框走:有词=收起让结果成为重点,清空=恢复开屏入口
+ $("#searchAssist").hidden=k.length>0;
  const rows=document.querySelectorAll("#searchView .track");
  const st=$("#searchState");
  const isErr=searchFailArmed&&k.indexOf("失败")>=0;

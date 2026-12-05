@@ -147,6 +147,30 @@ public sealed class MusicSearchViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task SearchAssist_VisibleOnlyWhileTheBoxIsEmpty()
+    {
+        // 原型 2026-12-05 设计变更:框里有词即收起搜索引导区(历史/推荐),结果成为重点;清空恢复开屏入口
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2);
+        Assert.True(_lib.Search.ShowSearchAssist); // 开屏自动搜推荐歌手,但框是空的:引导区照常显示
+
+        _lib.Search.SearchBoxText = "七里";
+        Assert.False(_lib.Search.ShowSearchAssist); // 输入即收起
+        Assert.Equal(1, _lib.Search.VisibleSearchCount);
+
+        _lib.Search.SearchBoxText = string.Empty;
+        Assert.True(_lib.Search.ShowSearchAssist); // 清空恢复
+        Assert.Equal(2, _lib.Search.VisibleSearchCount);
+
+        var chip = _lib.Search.Recommend.Chips[0];
+        chip.Command!.Execute(chip.Key); // 点推荐芯片会同步进搜索框:同样收起
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchQuery == chip.Key);
+        Assert.False(_lib.Search.ShowSearchAssist);
+    }
+
+    [Fact]
     public async Task ClearSearchHistory_EmptiesChipsAndPort()
     {
         _lib.Page.Category = MusicPageState.Search;
