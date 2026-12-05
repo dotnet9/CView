@@ -1,5 +1,6 @@
 using CView.Infrastructure.Playback;
 using CView.Modules.Music.Domain.Sources;
+using CView.Modules.Music.Infrastructure.Playback;
 using CView.Modules.Music.Infrastructure.Sources;
 using CView.Playback.Engine;
 using CView.Shell.ViewModels;
@@ -46,15 +47,19 @@ public sealed class NowPlayingItemOpener(
         return player;
     }
 
-    /// <summary>真打开:解析地址 → 续播 / 落盘钩子 → 建会话。</summary>
+    /// <summary>真打开:解析地址 → 播放缓存(命中本地直读/未命中走环回代理边播边存)→ 续播 / 落盘钩子 → 建会话。</summary>
     private async Task<PlayerViewModel> OpenRealAsync(NowPlayingItem item)
     {
         var target = item.PlayTarget;
+        var cacheKey = string.Empty;
+        var isOnline = false;
         if (item.OnlineRef is { } song && item.OnlineSource is { } config)
         {
             var provider = MusicSourceProviders.Resolve(config.Kind)
                 ?? throw new MusicSourceException(Tr.F(Lang.Player.UnknownSourceKindFormat, config.Kind));
             target = await provider.ResolvePlayUrlAsync(config, song);
+            cacheKey = MusicPlaybackCache.KeyFor(config, song);
+            isOnline = true;
         }
 
         var uri = new Uri(target);
@@ -66,6 +71,15 @@ public sealed class NowPlayingItemOpener(
             persistPath = uri.LocalPath;
             resume = playback.GetResumable(persistPath)?.PositionMs ?? 0;
             persist = (position, duration) => playback.Save(persistPath, position, duration);
+        }
+
+        // 在线曲目走播放缓存:命中 = 直接播本地文件(离线可播、上游无关);
+        // 未命中 = 经环回代理播远端流,边播边落盘,播完(或中途停止后)后台补完,下次离线可播。
+        if (isOnline && cacheKey is { } key)
+        {
+            uri = MusicPlaybackCache.Instance.TryGetLocal(key, out var cached)
+                ? new Uri(cached)
+                : new Uri(MusicPlaybackCache.Instance.RegisterStreaming(key, uri));
         }
 
         return await PlayerViewModel.CreateAsync(playerFactory, item.Title, uri,

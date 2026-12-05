@@ -8,6 +8,7 @@ using CView.Modules.Music.Domain.Favorites;
 using CView.Modules.Music.ViewModels.Ai.Presenting;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.Infrastructure.Playback;
 using CView.Modules.Music.ViewModels.Player;
 using CView.Modules.Music.ViewModels.Player.Ai;
 using CView.Modules.Music.ViewModels.Radio;
@@ -296,6 +297,8 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         var session = _session!;
         // 上一棵对象图整体销毁:总线订阅随之解除(总线持强引用,不销毁会滞留旧库的模块)。
         _musicServices?.Dispose();
+        // 播放缓存挂在产品数据目录(cache/music):边播边存的在线歌离线可播,重播不回源
+        MusicPlaybackCache.Instance.ConfigureRoot(Path.Combine(_settings.Directory, "cache", "music"));
         NowPlaying = new NowPlayingViewModel(_playerFactory, _settings, session.Playback,
             eventBus: _subscriptions.Bus);
         NowPlaying.AskAiRequested += (_, prompt) => AskAiRequested?.Invoke(prompt);

@@ -71,6 +71,9 @@ public sealed class SettingsStore
         _defaultMcpPort = defaultMcpPort;
     }
 
+    /// <summary>设置文件所在目录(= 产品数据目录;播放缓存等派生数据挂这底下)。</summary>
+    public string Directory => System.IO.Path.GetDirectoryName(_filePath)!;
+
     public AppSettings Load()
     {
         try
@@ -93,7 +96,7 @@ public sealed class SettingsStore
 
     public void Save(AppSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
         File.WriteAllText(_filePath, JsonSerializer.Serialize(settings, Options));
     }
 }

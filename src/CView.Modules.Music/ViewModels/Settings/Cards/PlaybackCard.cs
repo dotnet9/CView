@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Windows.Input;
 using CView.Modules.Music.Domain.Playback;
+using CView.Modules.Music.Infrastructure.Playback;
 using CView.Modules.Music.ViewModels.Player;
+using CodeWF.Toolkit.EventBus;
+using CommunityToolkit.Mvvm.Input;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
@@ -9,9 +12,10 @@ namespace CView.Modules.Music.ViewModels.Settings.Cards;
 
 /// <summary>
 /// 设置页「播放」卡:播放模式、桌面歌词两颗单键循环键,与常驻播放条同一状态源(播放中心)——
-/// 播放条上的模式键 / 「词」键切过了,这里的键面跟着变。另带两项播放条上够不着的设置:桌面歌词锁定与字号。
+/// 播放条上的模式键 / 「词」键切过了,这里的键面跟着变。另带两项播放条上够不着的设置:桌面歌词锁定与字号,
+/// 以及播放缓存(在线歌边播边存,离线可播)的占用展示与清空。
 /// </summary>
-public sealed class PlaybackCard : IDisposable
+public sealed partial class PlaybackCard : INotifyPropertyChanged, IDisposable
 {
     /// <summary>桌面歌词字号三档(小 / 中 / 大)。</summary>
     public static readonly IReadOnlyList<double> LyricsSizes = [14, 17, 22];
@@ -52,6 +56,31 @@ public sealed class PlaybackCard : IDisposable
     /// <summary>播放模式键(列表循环 → 单曲循环 → 随机)。</summary>
     public CyclingOption<MusicPlayMode> PlayMode { get; }
 
+    /// <summary>播放缓存提示(在线歌边播边存的落盘量;进设置页/清空时刷新)。</summary>
+    public string PlaybackCacheHint => Tr.F("Localization.CView_Music.Settings.PlaybackCacheHintFormat",
+        FormatBytes(MusicPlaybackCache.Instance.UsedBytes()));
+
+    /// <summary>清空播放缓存(在线歌的边播边存;本地曲库文件不受影响)。</summary>
+    [RelayCommand]
+    private void ClearPlaybackCache()
+    {
+        MusicPlaybackCache.Instance.Clear();
+        Raise(nameof(PlaybackCacheHint));
+    }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1L * 1024 * 1024 * 1024 => $"{bytes / (1024.0 * 1024 * 1024):0.#} GB",
+        >= 1L * 1024 * 1024 => $"{bytes / (1024.0 * 1024):0.#} MB",
+        >= 1024 => $"{bytes / 1024.0:0.#} KB",
+        _ => $"{bytes} B",
+    };
+
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    /// <summary>键面刷新通知(设置行是绑定读取,清空/刷新后重算)。</summary>
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     /// <summary>桌面歌词开关键(未开启 ⇄ 已开启)。</summary>
     public CyclingOption<bool> DeskLyrics { get; }
 
@@ -68,6 +97,7 @@ public sealed class PlaybackCard : IDisposable
         DeskLyrics.Refresh();
         DeskLyricsLock.Refresh();
         DeskLyricsSize.Refresh();
+        Raise(nameof(PlaybackCacheHint));
     }
 
     private string LyricsSizeLabel(double size) => size switch

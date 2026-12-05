@@ -23,6 +23,10 @@
                            ButtonText="{Binding DeskLyricsLock.Label}" ButtonCommand="{Binding DeskLyricsLock.CycleCommand}" />
       <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.DeskLyricsSize}"
                            ButtonText="{Binding DeskLyricsSize.Label}" ButtonCommand="{Binding DeskLyricsSize.CycleCommand}" />
+      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.PlaybackCacheRow}"
+                           Hint="{Binding PlaybackCacheHint}"
+                           ButtonText="{codewf:I18n Localization.CView_Music.Settings.PlaybackCacheClear}"
+                           ButtonCommand="{Binding ClearPlaybackCacheCommand}" />
     </StackPanel>
   </controls:SettingsCard>
 </UserControl>
