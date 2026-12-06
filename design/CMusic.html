@@ -628,7 +628,7 @@ function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt
 const localTracks=()=>demoTracks.filter(t=>t.source==="本地曲库"||t.source==="M3U 导入"); // 「本地曲库」只列本机曲目(含 M3U 导入),在线搜歌结果不算
 
 // 曲目行(QQ 音乐式):序号|缩略图(播放中=♫ 徽标)|歌名+歌手|时长|⋯菜单|▶;current 高亮;不显示来源列(源在搜索前选定,列表只呈现音乐内容)
-function trackRows(list){return list.map((t,i)=>{const cur=t.title===current;return '<div class="track'+(cur?" cur":"")+'"><span class="num">'+String(i+1).padStart(2,"0")+'</span><span class="thumb">'+(cur?'<span class="eq">♫</span>':(t.img?'<img src="'+esc(t.img)+'" alt="">':"♪"))+'</span><div><div class="track-title">'+esc(t.title)+'</div><div class="track-sub">'+esc(t.artist)+' · '+esc(t.album)+'</div></div><span class="track-time">'+esc(t.time)+'</span><button class="rowmenu" data-song="'+esc(t.title)+'" title="更多操作">⋯</button><button data-song="'+esc(t.title)+'" title="播放">▶</button></div>'}).join("")}
+function trackRows(list,removable=false){return list.map((t,i)=>{const cur=t.title===current;return '<div class="track'+(cur?" cur":"")+'"><span class="num">'+String(i+1).padStart(2,"0")+'</span><span class="thumb">'+(cur?'<span class="eq">♫</span>':(t.img?'<img src="'+esc(t.img)+'" alt="">':"♪"))+'</span><div><div class="track-title">'+esc(t.title)+'</div><div class="track-sub">'+esc(t.artist)+' · '+esc(t.album)+'</div></div><span class="track-time">'+esc(t.time)+'</span>'+(removable?'<button class="playlist-track-remove" data-playlist-remove="'+i+'" title="从歌单移除" aria-label="从歌单移除：'+esc(t.title)+'">−</button>':'')+'<button class="rowmenu" data-song="'+esc(t.title)+'" title="更多操作">⋯</button><button data-song="'+esc(t.title)+'" title="播放">▶</button></div>'}).join("")}
 function sortedRecent(){const list=recent.map(byTitle).filter(Boolean);return recentSortIndex===1?[...list].sort((a,b)=>(playCounts[b.title]||0)-(playCounts[a.title]||0)):recentSortIndex===2?[...list].sort((a,b)=>a.title.localeCompare(b.title,"zh-CN")):list}
 function renderCollections(){
  $("#homeTracks").innerHTML=trackRows(recent.map(byTitle).filter(Boolean).slice(0,4));
@@ -732,9 +732,10 @@ function openDetail(type,title,subtitle,cover,icon,tracks){
  $("#detailDelete").style.display=type==="playlist"?"":"none";
  $("#detailFavorite").style.display=type==="album"||type==="playlist"?"":"none";
  detail={type,title,tracks};
- $("#detailTracks").innerHTML=trackRows(tracks);bindSongButtons();
+ $("#detailTracks").innerHTML=tracks.length?trackRows(tracks,type==="playlist"):'<div class="playlist-detail-empty">这个歌单还没有歌曲，去曲库或搜索中添加喜欢的音乐吧</div>';bindSongButtons();
  showView("detail")}
 $("#detailBack").onclick=()=>showView(detailReturn);
+$("#detailTracks").addEventListener("click",e=>{const button=e.target.closest("[data-playlist-remove]");if(!button||detail.type!=="playlist")return;const index=Number(button.dataset.playlistRemove);if(!Number.isInteger(index)||index<0||index>=detail.tracks.length)return;const removed=detail.tracks.splice(index,1)[0];playlists[detail.title]=detail.tracks;$("#detailSubtitle").textContent=detail.tracks.length+" 首歌曲";$("#detailTracks").innerHTML=detail.tracks.length?trackRows(detail.tracks,true):'<div class="playlist-detail-empty">这个歌单还没有歌曲，去曲库或搜索中添加喜欢的音乐吧</div>';renderPlaylists();bindSongButtons();toast("已从歌单移除「"+removed.title+"」")});
 $("#detailRename").onclick=()=>{if(detail.type!=="playlist"||!playlists[detail.title])return;openPlaylistEditor("rename",detail.title,$("#detailRename"))};
 $("#detailPlayAll").onclick=()=>{if(detail.tracks.length===0)return;queue=detail.tracks.map(t=>t.title);currentIndex=0;play(detail.tracks[0].title)};
 $("#detailFavorite").onclick=()=>{const add=detail.tracks.filter(t=>!favorites.has(t.title));add.forEach(t=>favorites.add(t.title));syncFavorites();toast(add.length?"已收藏「"+detail.title+"」的 "+add.length+" 首(收藏共 "+favorites.size+" 首)":"「"+detail.title+"」的曲目都已在收藏里")}; // 「收藏」整张 = 曲目全部进「我的收藏」(真改数据,计数随之更新)
@@ -1163,4 +1164,13 @@ setPlayMode(0);syncVolume();syncDeskLyricsUI();setPlaying(true);updateProgress()
 #detailRename{white-space:nowrap}
 @media(max-width:850px){.playlist-editor{grid-template-columns:1fr 1fr}.playlist-editor-copy{grid-column:1/-1}.playlist-editor .form-actions{grid-column:1/-1;grid-row:auto;justify-content:flex-end}.playlist-editor-error{grid-column:1/-1}}
 @media(max-width:700px){.playlist-editor{grid-template-columns:1fr;padding:12px}.playlist-editor-copy,.playlist-editor .form-actions,.playlist-editor-error{grid-column:1}.playlist-editor .form-actions{grid-row:auto}.detail-actions{gap:7px}.detail-actions button{padding:9px 11px;font-size:11px}}
+</style>
+
+<style>
+/* 歌单详情与播放中心：窄窗口下保持标题、动作和曲目操作可读 */
+.playlist-track-remove{width:26px;height:26px;border-radius:7px;background:transparent;color:var(--muted);font-size:17px;line-height:1;flex:none}
+.playlist-track-remove:hover,.playlist-track-remove:focus-visible{background:var(--accent-soft);color:var(--accent-text);outline-color:var(--accent)}
+.playlist-detail-empty{padding:34px 18px;text-align:center;color:var(--muted);font-size:12px;border:1px dashed var(--line);border-radius:12px}
+@media(max-width:850px){.detail-head{gap:12px}.detail-cover{width:76px;height:76px}.detail-head b{font-size:21px}.detail-head small{font-size:11px}.now-playing-layout{grid-template-columns:minmax(190px,.8fr) minmax(0,1.2fr);gap:22px}.now-playing-art{max-width:340px}.playing-heading h2{font-size:clamp(24px,3vw,32px)}.player-tabs{gap:16px}}
+@media(max-width:700px){.detail-head{align-items:flex-start;gap:10px}.detail-cover{width:62px;height:62px;border-radius:10px;font-size:26px}.detail-head b{font-size:18px;overflow-wrap:anywhere}.detail-head small{font-size:10px}.detail-actions{align-items:stretch}.detail-actions button{flex:0 0 auto}.collection-toolbar{gap:10px;flex-wrap:wrap}.now-playing-layout{grid-template-columns:minmax(0,1fr);gap:20px;margin:12px auto}.now-playing-art{width:min(68vw,270px);margin:0 auto;border-radius:18px}.now-playing-detail{width:100%}.playing-heading h2{font-size:28px}.player-tabs{margin-top:18px}.lyrics-pane,.queue-pane{height:220px}.track{grid-template-columns:20px 30px minmax(0,1fr) 25px 25px;gap:6px;padding:9px 5px}.track .thumb{width:30px;height:30px}.track-title{font-size:11px}.track-sub{font-size:9px}.playlist-track-remove{width:24px;height:25px}}
 </style>
