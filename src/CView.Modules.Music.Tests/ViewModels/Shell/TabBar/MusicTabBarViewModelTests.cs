@@ -4,15 +4,15 @@ using Xunit;
 
 namespace CView.Modules.Music.Tests.ViewModels.Shell.TabBar;
 
-/// <summary>底部 Tab 条:五枚、当前页对应的那一枚亮着(至多一枚),点了把键交给外壳给的路由。</summary>
+/// <summary>底部 Tab 条(原型定稿 v2:四枚):当前页对应的那一枚亮着(至多一枚),点了把键交给外壳给的路由。</summary>
 public sealed class MusicTabBarViewModelTests
 {
     [Fact]
-    public void StartsFresh_WithFiveTabs_AndNoneLit()
+    public void StartsFresh_WithFourTabs_AndNoneLit()
     {
         var bar = new MusicTabBarViewModel(_ => Task.CompletedTask);
 
-        Assert.Equal(5, bar.Tabs.Count);
+        Assert.Equal(4, bar.Tabs.Count);
         Assert.All(bar.Tabs, tab => Assert.False(tab.IsCurrent));
         Assert.Null(bar.CurrentKey);
     }
@@ -55,7 +55,7 @@ public sealed class MusicTabBarViewModelTests
         bar.Sync(MusicPageState.Albums, musicPageShown: true, settingsShown: false);
 
         Assert.Equal("library", bar.CurrentKey);
-        Assert.Equal(new[] { false, false, true, false, false }, bar.Tabs.Select(t => t.IsCurrent).ToArray());
+        Assert.Equal(new[] { false, true, false, false }, bar.Tabs.Select(t => t.IsCurrent).ToArray());
     }
 
     [Fact]

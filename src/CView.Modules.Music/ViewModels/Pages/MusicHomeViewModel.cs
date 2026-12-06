@@ -3,6 +3,10 @@ using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.Application.Search;
+using CView.Modules.Music.Domain.Sources;
+using CView.Modules.Music.Infrastructure.Sources;
+using CView.Modules.Music.ViewModels.Pages.Search;
 using CView.Modules.Music.ViewModels.Rows.Cards;
 using CView.Modules.Music.ViewModels.Rows;
 using CodeWF.Toolkit.EventBus;
@@ -23,9 +27,12 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
     private readonly ITrackLibrary _library;
     private readonly MusicLibraryRoot _root;
     private readonly IEventBus _eventBus;
+    private readonly IMusicSearch _search;
+    private readonly MusicSearchViewModel _searchVm;
 
     public MusicHomeViewModel(ITrackLibrary library, MusicLibraryRoot root, MusicLibraryStats stats,
-        IMusicCardActions cards, IEventBus eventBus, Func<MusicTrackListViewModel> trackLists)
+        IMusicCardActions cards, IEventBus eventBus, Func<MusicTrackListViewModel> trackLists,
+        IMusicSearch search, MusicSearchViewModel searchVm)
     {
         _library = library;
         _root = root;
@@ -33,6 +40,8 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
         Cards = cards;
         Recent = trackLists(); // 与别的页同一份装法:行带 ⋯ 菜单(下一首播放 / 查看专辑 / 查看歌手 / 添加到歌单 / 收藏)
         _eventBus = eventBus;
+        _search = search;
+        _searchVm = searchVm;
     }
 
     public void Dispose() => Recent.Dispose();
@@ -65,7 +74,24 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
     /// <summary>首页空态(整库无曲目)。</summary>
     public bool IsEmpty => Stats.Tracks == 0;
 
-    /// <summary>装首页:统计、最近在听、精选专辑、Hero 唱盘。</summary>
+    /// <summary>在线推荐行(本地精选不足时从所选曲库源拉取;复用搜歌行的懒加载封面与在线起播)。</summary>
+    public ObservableCollection<SearchResultRowViewModel> OnlineRecs { get; } = [];
+
+    /// <summary>在线推荐装载中(骨架态)。</summary>
+    [ObservableProperty]
+    public partial bool FetchingRecs { get; private set; }
+
+    /// <summary>本地没有精选、在线推荐也没拿到(无源 / 失败):显示空态提示行(方案 A)。</summary>
+    [ObservableProperty]
+    public partial bool ShowRecsEmpty { get; private set; }
+
+    /// <summary>在线推荐区显隐:装载中 / 有推荐 / 空态提示 任一为真。</summary>
+    public bool ShowRecSection => FetchingRecs || OnlineRecs.Count > 0 || ShowRecsEmpty;
+
+    /// <summary>推荐拉取纪元:换页重进 / 新一轮装载时作废在飞请求。</summary>
+    private int _recsEpoch;
+
+    /// <summary>装首页:统计、最近在听、精选专辑、Hero 唱盘;本地精选不足 5 时从所选曲库源拉在线推荐补足。</summary>
     public void Load(string category)
     {
         Stats.Refresh();
@@ -86,6 +112,81 @@ public sealed partial class MusicHomeViewModel : ObservableObject, IMusicPage, I
         var recentKey = recent.Count > 0 ? recent[0].AlbumKey : null;
         FeatureAlbum = Albums.FirstOrDefault(a => a.Key == recentKey) ?? Albums.FirstOrDefault();
         OnPropertyChanged(nameof(IsEmpty));
+
+        _ = FetchOnlineRecsAsync(++_recsEpoch);
+    }
+
+    /// <summary>
+    /// 在线推荐(用户拍板:方案 A + 从 GD 曲库源获取推荐信息):
+    /// 本地精选不足 5 时,按当前曲库源(默认 QQ 音乐)检索默认推荐歌手的歌曲补足;
+    /// 失败 / 无源静默回落空态提示行,不弹错误打扰首页。
+    /// </summary>
+    private async Task FetchOnlineRecsAsync(int epoch)
+    {
+        if (Albums.Count >= 5)
+        {
+            OnlineRecs.Clear();
+            ShowRecsEmpty = false;
+            OnPropertyChanged(nameof(ShowRecSection));
+            return; // 本地精选足够:不拉在线
+        }
+
+        var gdRow = _search.SearchSources().FirstOrDefault(s => s.Kind == MusicSourceKinds.GdMusic);
+        if (gdRow is null)
+        {
+            ShowRecsEmpty = Albums.Count == 0;
+            OnPropertyChanged(nameof(ShowRecSection));
+            return; // 没配 GD 源:只有空态提示
+        }
+
+        FetchingRecs = true;
+        OnPropertyChanged(nameof(ShowRecSection));
+        try
+        {
+            var outcome = await _search.SearchAsync(
+                RecommendArtistChips.DefaultArtist, gdRow.Id.ToString(), _searchVm.GdSource);
+            if (epoch != _recsEpoch)
+            {
+                return; // 期间换页 / 重载:在飞结果作废
+            }
+
+            void PlayRec(SearchResultRowViewModel row)
+            {
+                var index = OnlineRecs.IndexOf(row);
+                _eventBus.Publish(new MusicPlayRequestedEvent(
+                    OnlineRecs.Select(r => r.Item).ToList(), index,
+                    Tr.F(Lang.Status.PlayingFormat, row.Title, row.Artist)));
+            }
+
+            var rows = SearchResultRows.Build(outcome, _root, PlayRec, queueNext: null, library: null)
+                .Where(r => r.Online is not null).ToList(); // 只留在线行(该范围没有本地命中)
+            OnlineRecs.Clear();
+            foreach (var row in rows)
+            {
+                OnlineRecs.Add(row);
+            }
+
+            ShowRecsEmpty = OnlineRecs.Count == 0;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+            if (epoch != _recsEpoch)
+            {
+                return;
+            }
+
+            OnlineRecs.Clear();
+            ShowRecsEmpty = Albums.Count == 0; // 在线拿不到:回落方案 A 空态提示
+        }
+        finally
+        {
+            if (epoch == _recsEpoch)
+            {
+                FetchingRecs = false;
+                OnPropertyChanged(nameof(ShowRecSection));
+            }
+        }
     }
 
     /// <summary>整库随机播放(Hero 主键):全部曲目洗牌入队从头起播,随机一首计一次播放。</summary>

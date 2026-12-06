@@ -73,6 +73,7 @@ public static class Language
         public const string FullTracks = "Localization.CView_Music.Home.FullTracks";
         public const string HeroTitle = "Localization.CView_Music.Home.HeroTitle";
         public const string HeroTitleAccent = "Localization.CView_Music.Home.HeroTitleAccent";
+        public const string OnlineRecs = "Localization.CView_Music.Home.OnlineRecs";
         public const string PickCaption = "Localization.CView_Music.Home.PickCaption";
         public const string QuickFavorites = "Localization.CView_Music.Home.QuickFavorites";
         public const string QuickFavoritesSub = "Localization.CView_Music.Home.QuickFavoritesSub";
@@ -83,6 +84,7 @@ public static class Language
         public const string QuickRecent = "Localization.CView_Music.Home.QuickRecent";
         public const string QuickRecentSub = "Localization.CView_Music.Home.QuickRecentSub";
         public const string RecentPlaying = "Localization.CView_Music.Home.RecentPlaying";
+        public const string RecsEmptyHint = "Localization.CView_Music.Home.RecsEmptyHint";
         public const string SearchMusic = "Localization.CView_Music.Home.SearchMusic";
         public const string ShuffleAll = "Localization.CView_Music.Home.ShuffleAll";
         public const string ShuffleStarted = "Localization.CView_Music.Home.ShuffleStarted";
@@ -249,6 +251,7 @@ public static class Language
     {
         public const string AiAssistant = "Localization.CView_Music.Sidebar.AiAssistant";
         public const string AllStations = "Localization.CView_Music.Sidebar.AllStations";
+        public const string Discover = "Localization.CView_Music.Sidebar.Discover";
         public const string FavoriteStations = "Localization.CView_Music.Sidebar.FavoriteStations";
         public const string KindGdMusic = "Localization.CView_Music.Sidebar.KindGdMusic";
         public const string KindM3u = "Localization.CView_Music.Sidebar.KindM3u";
@@ -257,6 +260,8 @@ public static class Language
         public const string LibrarySection = "Localization.CView_Music.Sidebar.LibrarySection";
         public const string LocalMusic = "Localization.CView_Music.Sidebar.LocalMusic";
         public const string MusicSection = "Localization.CView_Music.Sidebar.MusicSection";
+        public const string MusicSpace = "Localization.CView_Music.Sidebar.MusicSpace";
+        public const string MyMusicSection = "Localization.CView_Music.Sidebar.MyMusicSection";
         public const string OnlineSearch = "Localization.CView_Music.Sidebar.OnlineSearch";
         public const string SourceCategoryRadio = "Localization.CView_Music.Sidebar.SourceCategoryRadio";
         public const string SourceCategorySearch = "Localization.CView_Music.Sidebar.SourceCategorySearch";

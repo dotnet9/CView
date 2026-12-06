@@ -86,6 +86,14 @@
     <Style Selector="Button.aientry:pointerover">
       <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
     </Style>
+    <Style Selector="StackPanel.nav-settings">
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="StackPanel.nav-settings Button.navrow">
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,10,0,0" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
   </UserControl.Styles>
 
   <Border Padding="14,6,14,18"
@@ -124,7 +132,17 @@
             <TextBlock Text="{codewf:I18n Localization.CView_Music.Sidebar.AiAssistant}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-      </StackPanel>
+              <StackPanel Classes="nav nav-settings">
+          <Button Classes="navrow" Tag="action:shell:settings" Click="OnNavClicked">
+            <StackPanel Orientation="Horizontal" Spacing="13">
+              <Border Width="18">
+                <lucide:LucideIcon Kind="Settings" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Text="{codewf:I18n Localization.CView_Shell.Nav.Settings}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+</StackPanel>
     </Grid>
   </Border>
 </UserControl>

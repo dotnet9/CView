@@ -137,7 +137,7 @@ public sealed class NarrowShellUiTests : MusicUiTests
     });
 
     [Fact]
-    public Task TheTabBar_ShowsThePrototypeFiveTabs_AndLightsTheCurrentPage() => Ui(async () =>
+    public Task TheTabBar_ShowsTheFourTabs_AndLightsTheCurrentPage() => Ui(async () =>
     {
         using var app = await OpenShellAsync();
 
@@ -145,18 +145,18 @@ public sealed class NarrowShellUiTests : MusicUiTests
 
         var tabs = TabKeys(app.Window);
         Assert.Equal(
-            new[] { "音乐馆", "搜歌", "曲库", "电台", "设置" },
+            new[] { "首页", "曲库", "电台", "设置" },
             tabs.Select(HeadlessUi.TextOf).ToArray());
         Assert.Equal((0.0, 640.0), (LeftIn(tabs[0], app.Window), tabs[^1].TranslatePoint(new Point(tabs[^1].Bounds.Width, 0), app.Window)!.Value.X));
-        Assert.All(tabs, tab => Assert.Equal(128.0, tab.Bounds.Width, 1)); // repeat(5,1fr)
+        Assert.All(tabs, tab => Assert.Equal(160.0, tab.Bounds.Width, 1)); // repeat(4,1fr)
         var icons = tabs.Select(tab => tab.GetVisualDescendants().OfType<LucideIcon>().Single()).ToList();
         Assert.Equal(
-            new[] { LucideIconKind.Home, LucideIconKind.Search, LucideIconKind.LibraryBig, LucideIconKind.Radio, LucideIconKind.Settings },
-            icons.Select(icon => icon.Kind).ToArray()); // ⌂ ⌕ ▤ ◉ ⚙
+            new[] { LucideIconKind.Home, LucideIconKind.LibraryBig, LucideIconKind.Radio, LucideIconKind.Settings },
+            icons.Select(icon => icon.Kind).ToArray()); // ⌂ ▤ ◉ ⚙
         Assert.All(icons, icon => Assert.Equal(15.0, icon.Size, 1)); // span{font-size:15px}
         Assert.All(tabs, tab => Assert.Equal(11.0, tab.GetVisualDescendants().OfType<TextBlock>().First().FontSize, 1)); // font-size:11px
 
-        Assert.Equal(new[] { true, false, false, false, false }, tabs.Select(IsLit).ToArray()); // 开库落在音乐馆
+        Assert.Equal(new[] { true, false, false, false }, tabs.Select(IsLit).ToArray()); // 开库落在首页
         Assert.Same(BrushOf("CViewModeResource"), tabs[0].GetVisualDescendants().OfType<TextBlock>().First().Foreground); // .active 取 accent-text
         Assert.Same(BrushOf("CViewMutedText"), tabs[1].GetVisualDescendants().OfType<TextBlock>().First().Foreground); // 其余 muted
     });
@@ -170,26 +170,19 @@ public sealed class NarrowShellUiTests : MusicUiTests
         var tabs = TabKeys(app.Window);
         var page = app.App.MusicModule!.Page;
 
-        await HeadlessUi.ClickAsync(app.Window, tabs[3]);
-        Assert.Equal(MusicPageState.Radio, page.Category);
-        Assert.Equal(new[] { false, false, false, true, false }, tabs.Select(IsLit).ToArray());
-
-        await HeadlessUi.ClickAsync(app.Window, tabs[1]);
-        Assert.Equal(MusicPageState.Search, page.Category);
-        Assert.Equal(new[] { false, true, false, false, false }, tabs.Select(IsLit).ToArray());
-
         await HeadlessUi.ClickAsync(app.Window, tabs[2]);
-        Assert.Equal(MusicPageState.Library, page.Category);
+        Assert.Equal(MusicPageState.Radio, page.Category);
+        Assert.Equal(new[] { false, false, true, false }, tabs.Select(IsLit).ToArray());
 
-        await HeadlessUi.ClickAsync(app.Window, tabs[4]);
+        await HeadlessUi.ClickAsync(app.Window, tabs[3]);
         Assert.Equal("settings", app.App.CurrentModule);
-        Assert.Equal(new[] { false, false, false, false, true }, tabs.Select(IsLit).ToArray());
+        Assert.Equal(new[] { false, false, false, true }, tabs.Select(IsLit).ToArray());
         Assert.Equal(Tr.R(ShellLang.Nav.Settings), CrumbOf(app.Window).Text);
 
         await HeadlessUi.ClickAsync(app.Window, tabs[0]);
         Assert.Equal("music", app.App.CurrentModule);
         Assert.Equal(MusicPageState.Home, page.Category);
-        Assert.Equal(new[] { true, false, false, false, false }, tabs.Select(IsLit).ToArray());
+        Assert.Equal(new[] { true, false, false, false }, tabs.Select(IsLit).ToArray());
     });
 
     [Fact]
@@ -207,7 +200,7 @@ public sealed class NarrowShellUiTests : MusicUiTests
 
         page.Category = MusicPageState.Albums; // 曲库页的四个 Tab 共用「曲库」这一枚
         await HeadlessUi.SettleAsync();
-        Assert.Equal(new[] { false, false, true, false, false }, tabs.Select(IsLit).ToArray());
+        Assert.Equal(new[] { false, true, false, false }, tabs.Select(IsLit).ToArray());
 
         app.App.NowPlaying!.IsExpanded = true; // 播放中心占住内容区
         await HeadlessUi.SettleAsync();
@@ -215,7 +208,7 @@ public sealed class NarrowShellUiTests : MusicUiTests
 
         app.App.NowPlaying.IsExpanded = false;
         await HeadlessUi.SettleAsync();
-        Assert.Equal(new[] { false, false, true, false, false }, tabs.Select(IsLit).ToArray());
+        Assert.Equal(new[] { false, true, false, false }, tabs.Select(IsLit).ToArray());
     });
 
     [Fact]

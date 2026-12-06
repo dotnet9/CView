@@ -8,43 +8,41 @@ using ShellLang = CView.Shell.Localization.Language;
 namespace CView.Modules.Music.Tests.ViewModels.Shell;
 
 /// <summary>
-/// 侧栏结构对照原型定稿:扁平四项——首页 / 最近播放 / 我的收藏 / 设置(⚙,标题栏齿轮已并入),
-/// 「收藏电台」区随收藏出现;本地曲库 / 我的歌单 / 在线电台三入口已撤(入口在首页快捷卡与标题栏搜索)。
+/// 侧栏结构(原型定稿 v2):两分区——「音乐空间」(首页 / 发现音乐 / 在线电台) +
+/// 「我的音乐」(本地曲库 / 我的歌单 / 我的收藏 / 最近播放),收藏电台随收藏出现;
+/// ⚙ 设置不在 NavItems 里(视图固定在侧栏底部 AI 入口之下)。搜歌行的文案是「发现音乐」。
 /// </summary>
 public sealed class MusicSidebarItemsTests
 {
     [Fact]
-    public void WithoutFavorites_BuildsTheFlatFour_InPrototypeOrder()
+    public void Build_TwoGroups_InPrototypeOrder()
     {
         var items = MusicSidebarItems.Build([]);
 
         Assert.Equal(
         [
+            Section(Lang.Sidebar.MusicSpace),
             MusicSidebarItems.HomeAction,
-            MusicSidebarItems.RecentAction,
-            MusicSidebarItems.FavoritesAction,
-            MusicSidebarItems.SettingsAction, // ⚙ 设置在「我的收藏」下侧
+            MusicSidebarItems.SearchAction, // 文案 = 发现音乐
+            MusicSidebarItems.RadioAction,
+            Section(Lang.Sidebar.MyMusicSection),
+            "music", MusicSidebarItems.PlaylistsAction, MusicSidebarItems.FavoritesAction, MusicSidebarItems.RecentAction,
         ], items.Select(Key).ToList());
-        Assert.All(items, i => Assert.False(i.IsSection)); // 无分组标签(「音乐」「我的音乐」已撤)
-        Assert.All(items, i => Assert.False(string.IsNullOrEmpty(i.Icon))); // 每行带图标(设置 = ⚙)
-        Assert.Equal("Settings", items[^1].Icon);
+        Assert.Equal(2, items.Count(i => i.IsSection));
+        Assert.All(items.Where(i => !i.IsSection), row => Assert.False(string.IsNullOrEmpty(row.Icon)));
     }
 
     [Fact]
-    public void RemovedEntries_AreGone_FromTheSidebar()
+    public void Discover_IsTheSearchRow_Label()
     {
         var items = MusicSidebarItems.Build([]);
+        var row = items.Single(i => i.Module == MusicSidebarItems.SearchAction);
 
-        Assert.DoesNotContain(items, i => i.Module == MusicSidebarItems.SearchAction); // 在线搜歌入口已撤
-        Assert.DoesNotContain(items, i => i.Module == "music"); // 本地曲库入口已撤
-        Assert.DoesNotContain(items, i => i.Module == MusicSidebarItems.PlaylistsAction); // 我的歌单入口已撤
-        Assert.DoesNotContain(items, i => i.Module == MusicSidebarItems.RadioAction); // 在线电台入口已撤
-        Assert.DoesNotContain(items, i => i.Label == Tr(Lang.Sidebar.MusicSection)); // 分组标签已撤
-        Assert.DoesNotContain(items, i => i.Label == Tr(Lang.Sidebar.LibrarySection));
+        Assert.Equal(CView.Shell.Localization.Tr.R(Lang.Sidebar.Discover), row.Label);
     }
 
     [Fact]
-    public void WithFavorites_AddsFavoriteStationsSection_EachRowPlaysItsStation()
+    public void WithFavorites_AddsFavoriteStationsSection_AtTheEnd()
     {
         var items = MusicSidebarItems.Build(
         [
@@ -63,8 +61,6 @@ public sealed class MusicSidebarItemsTests
     // 单测里 Tr.R 返回资源键:分区标题按键名比对
     private static string Section(string labelKey) => "§" + labelKey;
 
-    private static string Tr(string labelKey) => CView.Shell.Localization.Tr.R(labelKey);
-
     private static string Key(CView.Shell.ViewModels.ShellNavItem item) => item.IsSection ? "§" + item.Label : item.Module;
 
     // —— 当前页 → 侧栏哪一行亮(与底部 Tab 同一条规则,原型 .nav button.active 只认当前视图键) ——
@@ -75,7 +71,7 @@ public sealed class MusicSidebarItemsTests
     [InlineData(MusicPageState.Recent, MusicSidebarItems.RecentAction)]
     [InlineData(MusicPageState.Favorites, MusicSidebarItems.FavoritesAction)]
     [InlineData(MusicPageState.Radio, MusicSidebarItems.RadioAction)]
-    [InlineData(MusicPageState.Library, "music")] // 曲库页归「本地曲库」(行已撤:落在该页没有一行亮)
+    [InlineData(MusicPageState.Library, "music")] // 曲库页归「本地曲库」
     [InlineData(MusicPageState.Albums, "music")]
     [InlineData(MusicPageState.Artists, "music")]
     [InlineData(MusicPageState.MostPlayed, "music")]
@@ -90,10 +86,9 @@ public sealed class MusicSidebarItemsTests
     }
 
     [Fact]
-    public void SettingsLabel_UsesTheShellNavResource()
+    public void SettingsRow_LivesInTheView_BelowTheAiEntry()
     {
-        var items = MusicSidebarItems.Build([]);
-
-        Assert.Equal(CView.Shell.Localization.Tr.R(ShellLang.Nav.Settings), items[^1].Label); // ⚙ 设置(与原齿轮同一文案)
+        // ⚙ 设置不在 NavItems(M159a 定稿):视图侧栏底部固定行,Tag 走同一导航管线
+        Assert.Equal("action:shell:settings", MusicSidebarItems.SettingsAction);
     }
 }

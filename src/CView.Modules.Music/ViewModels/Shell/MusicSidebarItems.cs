@@ -32,8 +32,8 @@ public static class MusicSidebarItems
     /// <summary>在线电台(页面保留;入口在首页快捷卡与标题栏电台搜索)。</summary>
     public const string RadioAction = "action:cat:radio";
 
-    /// <summary>设置(壳层标签页,⚙;原型定稿:侧栏「我的收藏」下侧,标题栏齿轮已移除)。</summary>
-    public const string SettingsAction = "action:shell:settings";
+    /// <summary>设置(壳层标签页,⚙;原型定稿 v2:固定在侧栏底部 AI 助理入口之下,标题栏齿轮已移除)。</summary>
+    public const string SettingsAction = SettingsViewTag;
 
     /// <summary>收藏电台行的键(点击即播)。</summary>
     public static string PlayStationAction(long stationId) => $"action:playstation:{stationId}";
@@ -74,10 +74,15 @@ public static class MusicSidebarItems
     {
         var items = new List<ShellNavItem>
         {
+            Section(Tr.R(MusicLang.Sidebar.MusicSpace)), // 音乐空间(原型定稿 v2)
             new(HomeAction, Tr.R(MusicLang.Home.Title), "Home"),
-            new(RecentAction, Tr.R(MusicLang.Category.RecentlyPlayed), "History"),
+            new(SearchAction, Tr.R(MusicLang.Sidebar.Discover), "Globe"), // 发现音乐(原「在线搜歌」)
+            new(RadioAction, Tr.R(MusicLang.Category.Radio), "Radio"),
+            Section(Tr.R(MusicLang.Sidebar.MyMusicSection)), // 我的音乐
+            new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "LibraryBig"),
+            new(PlaylistsAction, Tr.R(MusicLang.Category.Playlists), "ListMusic"),
             new(FavoritesAction, Tr.R(MusicLang.Category.Favorites), "Heart"),
-            new(SettingsAction, Tr.R(ShellLang.Nav.Settings), "Settings"), // ⚙ 壳层设置(原型:侧栏「我的收藏」下侧)
+            new(RecentAction, Tr.R(MusicLang.Category.RecentlyPlayed), "History"),
         };
 
         // 收藏电台:动态分区,点击即播(收藏是日常听电台的入口)。
@@ -90,6 +95,9 @@ public static class MusicSidebarItems
 
         return items;
     }
+
+    /// <summary>⚙ 设置行不在 NavItems 里:视图把它固定在侧栏底部(AI 助理入口之下,原型 nav-settings)。</summary>
+    public const string SettingsViewTag = "action:shell:settings";
 
     private static ShellNavItem Section(string label) => new("", label, "", isSection: true);
 }

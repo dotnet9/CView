@@ -73,14 +73,14 @@ public sealed class ProductContractTests
     {
         var root = FindRepoRoot();
         var titleBar = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "MainWindow.axaml"));
-        var sidebar = File.ReadAllText(Path.Combine(
-            root, "src", "CView.Modules.Music", "ViewModels", "Shell", "MusicSidebarItems.cs"));
+        var sidebarView = File.ReadAllText(Path.Combine(
+            root, "src", "CView.Modules.Music", "Views", "Shell", "MusicSidebarView.axaml"));
 
-        // 原型定稿:标题栏齿轮已移除,设置入口并入侧栏(⚙ 设置行,Shell Nav.Settings 文案)。
+        // 原型定稿:标题栏齿轮已移除,设置入口固定在侧栏底部(⚙ 设置行,Shell Nav.Settings 文案)。
         Assert.Equal(0, titleBar.Split("Classes=\"titletool\"").Length - 1);
         Assert.DoesNotContain("Kind=\"Settings\"", titleBar);
-        Assert.Contains("SettingsAction", sidebar);
-        Assert.Contains("ShellLang.Nav.Settings", sidebar);
+        Assert.Contains("Tag=\"action:shell:settings\"", sidebarView);
+        Assert.Contains("CView_Shell.Nav.Settings", sidebarView);
         Assert.DoesNotContain("Kind=\"Moon\"", titleBar);
         Assert.DoesNotContain("Kind=\"Sun\"", titleBar);
         Assert.DoesNotContain("Appearance.ToggleCommand", titleBar);

@@ -3,6 +3,7 @@ using Avalonia.VisualTree;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.UiTests.Support;
 using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.ViewModels.Shell;
 using Xunit;
 using Lang = CView.Modules.Music.Localization.Language;
 using ShellLang = CView.Shell.Localization.Language;
@@ -11,13 +12,13 @@ using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Music.UiTests.Shell;
 
 /// <summary>
-/// 侧栏(原型 .sidebar 定稿)在产品壳里的形态:扁平四项(首页 / 最近播放 / 我的收藏 / ⚙ 设置),
-/// 本地曲库 / 我的歌单 / 在线电台入口已撤;点 ⚙ 设置行进设置页。
+/// 侧栏(原型定稿 v2)在产品壳里的形态:两分区——「音乐空间」(首页 / 发现音乐 / 在线电台) +
+/// 「我的音乐」(本地曲库 / 我的歌单 / 我的收藏 / 最近播放)+ 收藏电台;⚙ 设置固定在侧栏底部 AI 入口之下。
 /// </summary>
 public sealed class SidebarUiTests : MusicUiTests
 {
     [Fact]
-    public Task Sidebar_IsFlatFour_AndSettingsRow_OpensSettings() => Ui(async () =>
+    public Task Sidebar_MatchesTheRestructuredPrototype_AndSettingsRow_OpensSettings() => Ui(async () =>
     {
         using var app = new MusicTestApp(productShell: true);
         await app.OpenAsync();
@@ -28,40 +29,47 @@ public sealed class SidebarUiTests : MusicUiTests
 
         Assert.Equal(
         [
-            Tr.R(Lang.Home.Title), // 首页
-            Tr.R(Lang.Category.RecentlyPlayed), // 最近播放
+            Tr.R(Lang.Home.Title), // 首页(音乐空间)
+            Tr.R(Lang.Sidebar.Discover), // 发现音乐
+            Tr.R(Lang.Category.Radio), // 在线电台
+            Tr.R(Lang.Sidebar.LocalMusic), // 本地曲库(我的音乐)
+            Tr.R(Lang.Category.Playlists), // 我的歌单
             Tr.R(Lang.Category.Favorites), // 我的收藏
-            Tr.R(ShellLang.Nav.Settings), // ⚙ 设置(标题栏齿轮已并入)
+            Tr.R(Lang.Category.RecentlyPlayed), // 最近播放
+            Tr.R(ShellLang.Nav.Settings), // ⚙ 设置(侧栏底部固定行,同为导航行样式)
         ], labels);
-        Assert.DoesNotContain(Tr.R(Lang.Sidebar.LocalMusic), labels); // 本地曲库入口已撤
-        Assert.DoesNotContain(Tr.R(Lang.Sidebar.OnlineSearch), labels); // 在线搜歌入口已撤
-        Assert.DoesNotContain(labels, l => l == Tr.R(Lang.Category.Radio)); // 在线电台入口已撤
 
-        await HeadlessUi.ClickAsync(app.Window, rows[^1]); // ⚙ 设置行
+        // ⚙ 设置行:固定在侧栏底部(AI 助理入口之下),不在 NavItems 里
+        var settingsRow = HeadlessUi.Visible<Button>(app.Window)
+            .Single(b => b.Classes.Contains("navrow") && (b.Tag as string) == "action:shell:settings");
+        await HeadlessUi.ClickAsync(app.Window, settingsRow);
         await HeadlessUi.SettleAsync();
 
         Assert.True(app.App.ShowSettings); // 进了设置页
     });
 
     [Fact]
-    public Task SettingsRow_LightsUpWhileOnSettings_AndMusicRow_LightsUpOnHome() => Ui(async () =>
+    public Task SettingsRow_LightsUpWhileOnSettings_AndHomeRow_LightsUpOnHome() => Ui(async () =>
     {
         using var app = new MusicTestApp(productShell: true);
         await app.OpenAsync();
 
         var rows = HeadlessUi.Visible<Button>(app.Window)
             .Where(b => b.Classes.Contains("navrow")).ToList();
-        Assert.True(rows[0].Classes.Contains("navcur")); // 开库落首页:首页行亮(产品高亮类 = 原型 .active 的 navcur)
+        var homeRow = rows.Single(b => (b.Tag as string) == MusicSidebarItems.HomeAction);
+        var settingsRow = HeadlessUi.Visible<Button>(app.Window)
+            .Single(b => b.Classes.Contains("navrow") && (b.Tag as string) == "action:shell:settings");
+        Assert.True(homeRow.Classes.Contains("navcur")); // 开库落首页:首页行亮
 
-        await HeadlessUi.ClickAsync(app.Window, rows[^1]); // ⚙ 设置
+        await HeadlessUi.ClickAsync(app.Window, settingsRow);
         await HeadlessUi.WaitUntilAsync(() => app.App.ShowSettings
-            && rows[^1].Classes.Contains("navcur") // 设置行亮(产品高亮类 = 原型 .active 的 navcur)
-            && !rows[0].Classes.Contains("navcur"));
+            && settingsRow.Classes.Contains("navcur") // 设置行亮
+            && !homeRow.Classes.Contains("navcur"));
 
-        await HeadlessUi.ClickAsync(app.Window, rows[0]); // 回首页
+        await HeadlessUi.ClickAsync(app.Window, homeRow);
         await HeadlessUi.WaitUntilAsync(() => !app.App.ShowSettings
-            && rows[0].Classes.Contains("navcur")
-            && !rows[^1].Classes.Contains("navcur"));
+            && homeRow.Classes.Contains("navcur")
+            && !settingsRow.Classes.Contains("navcur"));
         Assert.Equal(MusicPageState.Home, app.App.MusicModule!.Page.Category);
     });
 }

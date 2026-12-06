@@ -134,15 +134,35 @@ public sealed partial class MusicViewModel : ObservableObject, IDisposable
     /// <summary>按当前分类重载:离开详情先清头图卡,再让认领这一分类的页面装载。</summary>
     public void Reload()
     {
-        var category = Page.Category;
-        if (!Page.IsDetailPage)
+        void Run()
         {
-            Detail.ClearHeader();
+            var category = Page.Category;
+            if (!Page.IsDetailPage)
+            {
+                Detail.ClearHeader();
+            }
+
+            foreach (var page in _pages.Where(p => p.Matches(category)))
+            {
+                page.Load(category);
+            }
         }
 
-        foreach (var page in _pages.Where(p => p.Matches(category)))
+        // 自动重扫等链路可能在后台线程发布重载事件:集合变更必须回到 Avalonia UI 线程,
+        // 否则 ItemsControl 会出现重复实化/视觉树错乱(用户实测空库扫描后快速卡双排)。
+        // 纯单测(Music.Tests)没有 Avalonia 运行时(Application.Current 为 null,UIThread 也不可用):
+        // 就地执行保持 VM 可测性;真应用里后台线程投递回 UI 线程。
+        if (Avalonia.Application.Current is null)
         {
-            page.Load(category);
+            Run();
+        }
+        else if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Run();
+        }
+        else
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(Run);
         }
     }
 
