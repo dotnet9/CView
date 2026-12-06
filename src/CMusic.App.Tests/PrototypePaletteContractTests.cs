@@ -51,7 +51,7 @@ public sealed class PrototypePaletteContractTests
         ("CViewAccentBadgeSoft", "#e8557033"), // .track .thumb .eq 播放中徽标的底(深浅同值)
         ("CViewAccentStroke", "#8d4a58"), // .chip.active 的描边
         ("CViewRowSelectedStroke", "#8d4a58"),
-        ("CViewFocusStroke", "#a04858"), // .search input:focus 的描边
+        ("CViewFocusStroke", "dark:#a04858|light:#c92846"), // .search input:focus 的描边(浅色原型改 var(--accent))
         ("CViewNumFill", "dark:#777f8c|light:--navlabel"), // .track .num(浅色改为变量 navlabel)
         ("CViewLyricMuted", "dark:#717986|light:--navlabel"), // .lyric-muted(浅色改为变量 navlabel)
         ("CViewToastFill", "dark:#ffd7e0|light:#3a1220"), // .toast(浅色反过来)

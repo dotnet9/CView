@@ -62,52 +62,52 @@ public static class CMusicThemePreset
     /// <summary>--warm</summary>
     public const string Warm = "#E8A86B";
 
-    // —— 浅色:原型 body.light ——
+    // —— 浅色:原型 body.light(基线块 + warm-light refinement 块级联后的生效值,2026-12-06 暖调版)——
 
     /// <summary>--bg</summary>
-    public const string LightBackground = "#F5F6FA";
+    public const string LightBackground = "#F7F7F4";
 
     /// <summary>--panel</summary>
-    public const string LightSurface = "#FFFFFF";
+    public const string LightSurface = "#FFFEFA";
 
     /// <summary>--panel2</summary>
-    public const string LightSurfaceRaised = "#F2F5FA";
+    public const string LightSurfaceRaised = "#F3F3EE";
 
     /// <summary>--titlebar</summary>
-    public const string LightSurfaceMuted = "#EEF0F5";
+    public const string LightSurfaceMuted = "#F1F2EC";
 
     /// <summary>--bg-outer</summary>
-    public const string LightBackgroundOuter = "#E9EBF2";
+    public const string LightBackgroundOuter = "#ECEEE9";
 
     /// <summary>--text</summary>
-    public const string LightForeground = "#161920";
+    public const string LightForeground = "#252923";
 
     /// <summary>--muted</summary>
-    public const string LightTextSecondary = "#535B69";
+    public const string LightTextSecondary = "#687067";
 
     /// <summary>--navlabel</summary>
-    public const string LightTextMuted = "#8A93A3";
+    public const string LightTextMuted = "#899184";
 
     /// <summary>--line</summary>
-    public const string LightBorder = "#DCDFE6";
+    public const string LightBorder = "#E3E4DC";
 
     /// <summary>--trackline</summary>
-    public const string LightBorderSubtle = "#E7E9EE";
+    public const string LightBorderSubtle = "#ECEEE7";
 
     /// <summary>--frame-line</summary>
-    public const string LightBorderStrong = "#C9CDD6";
+    public const string LightBorderStrong = "#D4D8CE";
 
-    /// <summary>--accent-text:浅色下强调色的文字形态(白底上加深一档保证可读)。</summary>
+    /// <summary>--accent-text:浅色下强调色的文字形态(白底上加深一档保证可读;两段令牌块都未覆盖,取基线块)。</summary>
     public const string LightAccentText = "#C92846";
 
     /// <summary>浅色 --accent-soft 的不透明度(#c9284614 的 14)。</summary>
     public const string LightAccentSoftAlpha = "14";
 
-    /// <summary>--hover(Avalonia 色序;原型 #0000000a)。</summary>
-    public const string LightHover = "#0A000000";
+    /// <summary>--hover(Avalonia 色序;原型 #222b1a0a)。</summary>
+    public const string LightHover = "#0A222B1A";
 
     /// <summary>--ctrl</summary>
-    public const string LightControlGlyph = "#3D434E";
+    public const string LightControlGlyph = "#454C43";
 
     public static ArcThemePreset Create(string accentHex = AccentHex) => ArcThemePreset.Create("cmusic", b =>
     {

@@ -15,13 +15,25 @@ internal static class PrototypeStyleSheet
     /// <summary>原型 HTML 全文。</summary>
     public static string Markup => Html.Value;
 
-    /// <summary>某选择器块声明的 CSS 变量(变量名 → 色值原文)。</summary>
+    /// <summary>
+    /// 某选择器块声明的 CSS 变量(变量名 → 色值原文)。
+    /// 同名块可能有多个(原型 body.light 有基线令牌与 warm-light refinement 两段):
+    /// 按文档序合并、后者逐键覆盖——与浏览器 CSS 级联一致,取的是实际渲染值。
+    /// </summary>
     public static Dictionary<string, string> VariablesOf(string selector)
     {
-        var block = Regex.Match(Markup, selector + @"\s*\{(?<body>[^}]*)\}", RegexOptions.Singleline);
-        Assert.True(block.Success, $"原型里找不到样式块 {selector}");
-        return Regex.Matches(block.Groups["body"].Value, @"(?<name>--[\w-]+)\s*:\s*(?<value>#[0-9a-fA-F]{3,8})")
-            .ToDictionary(m => m.Groups["name"].Value, m => m.Groups["value"].Value);
+        var blocks = Regex.Matches(Markup, selector + @"\s*\{(?<body>[^}]*)\}", RegexOptions.Singleline);
+        Assert.True(blocks.Count > 0, $"原型里找不到样式块 {selector}");
+        var variables = new Dictionary<string, string>();
+        foreach (Match block in blocks)
+        {
+            foreach (Match m in Regex.Matches(block.Groups["body"].Value, @"(?<name>--[\w-]+)\s*:\s*(?<value>#[0-9a-fA-F]{3,8})"))
+            {
+                variables[m.Groups["name"].Value] = m.Groups["value"].Value;
+            }
+        }
+
+        return variables;
     }
 
     /// <summary>CSS 色值 → Avalonia 色值:8 位色由 #RRGGBBAA 换成 #AARRGGBB,6 位与更短的原样。</summary>

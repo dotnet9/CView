@@ -15,7 +15,7 @@ namespace CView.Modules.Music.UiTests.Player;
 
 /// <summary>
 /// 常驻播放条的三档版式照原型媒体查询,控件吃 Medium / Narrow 两根输入(产品壳把 ShellLayoutState 的档位绑上来,测试直接驱动):
-/// 宽档 = 三栏(工具区在)、内边距 22×10、封面 45、控制排间距 20;
+/// 宽档 = 三栏(工具区在)、内边距 22×10、封面 48、控制排间距 20;
 /// 中档(≤1050)= 工具区收起、内边距 18×10;
 /// 窄档(≤700)= 两行——曲目区一行,控制排 + 进度整行落第二行——封面 38、控制排间距 16、内边距 12×9、行距 10。
 /// 会话用测试壳的假播放(无头真引擎起不来,起播失败会话整个回收,播放条就隐了)。
@@ -48,7 +48,7 @@ public sealed class PlayerBarTierUiTests : MusicUiTests
         Assert.False(bar.Narrow);
         Assert.True(Classed<StackPanel>(bar, "toolsslot").IsEffectivelyVisible); // 工具区在
         Assert.Equal(new Thickness(22, 10), Classed<Border>(bar, "playerbar").Padding);
-        Assert.Equal(45.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1); // .now img 45×45
+        Assert.Equal(48.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1); // .now img 48×48(refinement 定稿)
         Assert.Equal(20.0, Classed<StackPanel>(bar, "controlsrow").Spacing);
 
         // 一行三栏:中区与曲目区同一行(顶对齐在垂直居中的意义上)
@@ -70,7 +70,7 @@ public sealed class PlayerBarTierUiTests : MusicUiTests
 
         Assert.False(Classed<StackPanel>(bar, "toolsslot").IsEffectivelyVisible); // @media 1050:.player-tools{display:none}
         Assert.Equal(new Thickness(18, 10), Classed<Border>(bar, "playerbar").Padding); // .player{padding:10px 18px}
-        Assert.Equal(45.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1); // 封面还是 45
+        Assert.Equal(48.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1); // 封面还是 48(refinement 定稿)
         Assert.True(Classed<StackPanel>(bar, "controlsrow").IsEffectivelyVisible); // 控制排还在
 
         // 一行两栏:中区还与曲目区同一行
@@ -126,7 +126,7 @@ public sealed class PlayerBarTierUiTests : MusicUiTests
 
         Assert.True(Classed<StackPanel>(bar, "toolsslot").IsEffectivelyVisible);
         Assert.Equal(new Thickness(22, 10), Classed<Border>(bar, "playerbar").Padding);
-        Assert.Equal(45.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1);
+        Assert.Equal(48.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1);
     });
 
     /// <summary>产品壳把版式档位绑到播放条的输入上:窄窗里 Narrow=true,宽窗里都 false(此刻没会话,播放条隐着,档位输入照常接上)。</summary>

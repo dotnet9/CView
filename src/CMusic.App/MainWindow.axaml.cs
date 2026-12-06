@@ -18,6 +18,7 @@ public partial class MainWindow : ArcWindow
         KeyDown += OnWindowKeyDown; // 全局键盘控制(M94):输入框聚焦时不抢键
         Opened += (_, _) => RestoreWindowBounds(); // 窗口几何记忆(M102)
         Closing += (_, _) => SaveWindowBounds();
+        FloatingScrollbars.Attach(this); // 滚动条浮出(M162):树上每个 ScrollViewer 滚动/悬停浮出细滑块
     }
 
     /// <summary>恢复上次窗口几何:越出当前可视区域的坐标回落居中默认(QQ 音乐式记忆)。</summary>

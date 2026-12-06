@@ -83,7 +83,7 @@
       <Setter Property="Spacing" Value="16" />
     </Style>
 
-    <!-- 控制排键(.controls button):透明底、单色图标取变量 ctrl,悬停提亮 -->
+    <!-- 控制排键(.controls button):透明底、单色图标取变量 ctrl,悬停提亮 + 放大 1.08(原型 refinement) -->
     <Style Selector="arc|Button.ctrl">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -92,6 +92,14 @@
       <Setter Property="Width" Value="30" />
       <Setter Property="Height" Value="30" />
       <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="arc|Button.ctrl:pointerover">
+      <Setter Property="RenderTransform" Value="scale(1.08)" />
     </Style>
     <Style Selector="arc|Button.ctrl lucide|LucideIcon">
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource ControlGlyph}" />
@@ -245,6 +253,8 @@
           <controls:ThinBar Grid.Column="1" Classes.live="{Binding Session.IsLive}" Minimum="0" Maximum="1000"
                             Value="{Binding Session.SeekValue, Mode=TwoWay}"
                             TrackBrush="{DynamicResource CViewBarTrack}" FillBrush="{DynamicResource CViewModeResource}"
+                            ThumbBrush="{arc:ArcDesignTokenResource Foreground}"
+                            ThumbStrokeBrush="{arc:ArcDesignTokenResource Accent}"
                             DragStarted="OnSeekStarted" DragCompleted="OnSeekCompleted" />
           <TextBlock Grid.Column="2" Classes="ptime" Text="{Binding Session.DurationLabel}" />
         </Grid>

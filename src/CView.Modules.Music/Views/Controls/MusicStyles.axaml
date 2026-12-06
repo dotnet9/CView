@@ -224,10 +224,15 @@
   </Style>
 
   <!-- 卡片 -->
-  <!-- 专辑 / 歌手卡(.album):无边框,悬停上浮 3px -->
+  <!-- 专辑 / 歌手卡(.album):无边框,悬停上浮 3px(.22s 过渡,原型 refinement) -->
   <Style Selector="Button.card">
     <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Button.card:pointerover">
     <Setter Property="RenderTransform" Value="translateY(-3px)" />
@@ -240,6 +245,11 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Padding" Value="12" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Button.quick:pointerover">
     <Setter Property="RenderTransform" Value="translateY(-3px)" />
@@ -253,6 +263,11 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="14" />
     <Setter Property="Padding" Value="12" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Button.playlistcard:pointerover">
     <Setter Property="RenderTransform" Value="translateY(-3px)" />

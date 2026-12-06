@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -28,6 +29,14 @@ public sealed class ThinBar : RangeBase
 
     public static readonly StyledProperty<bool> ShowThumbProperty =
         AvaloniaProperty.Register<ThinBar, bool>(nameof(ShowThumb));
+
+    /// <summary>滑块底色;不设则沿用 <see cref="FillBrush" />(播放进度条用:原型 = 文字色圆点)。</summary>
+    public static readonly StyledProperty<IBrush?> ThumbBrushProperty =
+        AvaloniaProperty.Register<ThinBar, IBrush?>(nameof(ThumbBrush));
+
+    /// <summary>滑块描边色(原型 = 品牌色 2px 环);不设则无描边(音量条同款纯色圆点)。</summary>
+    public static readonly StyledProperty<IBrush?> ThumbStrokeBrushProperty =
+        AvaloniaProperty.Register<ThinBar, IBrush?>(nameof(ThumbStrokeBrush));
 
     public static readonly RoutedEvent<RoutedEventArgs> DragStartedEvent =
         RoutedEvent.Register<ThinBar, RoutedEventArgs>(nameof(DragStarted), RoutingStrategies.Bubble);
@@ -79,13 +88,19 @@ public sealed class ThinBar : RangeBase
         Cursor = new Cursor(StandardCursorType.Hand);
         Focusable = false;
 
+        // 滑块淡入淡出(原型 .bar i:after transition .16s):进度条悬停/拖动浮出,音量条常显。
+        _thumb.Transitions = new Transitions
+        {
+            new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) },
+        };
+
         PropertyChanged += OnPartChanged;
         PointerPressed += OnPressed;
         PointerMoved += OnMoved;
         PointerReleased += OnReleased;
         PointerCaptureLost += (_, _) => EndDrag();
         SyncBrushes();
-        _thumb.IsVisible = ShowThumb;
+        UpdateThumb();
     }
 
     /// <summary>轨道底色(原型 --bar-track)。</summary>
@@ -102,11 +117,25 @@ public sealed class ThinBar : RangeBase
         set => SetValue(FillBrushProperty, value);
     }
 
-    /// <summary>是否显示圆点滑块(音量条显示;播放进度条原型只有色段)。</summary>
+    /// <summary>是否显示圆点滑块(音量条显示;播放进度条原型只有色段,悬停才浮出滑块)。</summary>
     public bool ShowThumb
     {
         get => GetValue(ShowThumbProperty);
         set => SetValue(ShowThumbProperty, value);
+    }
+
+    /// <summary>滑块底色(不设沿用已播段色)。</summary>
+    public IBrush? ThumbBrush
+    {
+        get => GetValue(ThumbBrushProperty);
+        set => SetValue(ThumbBrushProperty, value);
+    }
+
+    /// <summary>滑块描边色(不设无描边)。</summary>
+    public IBrush? ThumbStrokeBrush
+    {
+        get => GetValue(ThumbStrokeBrushProperty);
+        set => SetValue(ThumbStrokeBrushProperty, value);
     }
 
     /// <summary>按下开始拖动(之后写入的值都算用户拖动)。</summary>
@@ -153,11 +182,12 @@ public sealed class ThinBar : RangeBase
     {
         switch (change.Property)
         {
-            case var property when property == TrackBrushProperty || property == FillBrushProperty:
+            case var property when property == TrackBrushProperty || property == FillBrushProperty
+                                 || property == ThumbBrushProperty || property == ThumbStrokeBrushProperty:
                 SyncBrushes();
                 break;
-            case var property when property == ShowThumbProperty:
-                _thumb.IsVisible = change.GetNewValue<bool>();
+            case var property when property == ShowThumbProperty || property == IsPointerOverProperty:
+                UpdateThumb();
                 break;
             case var property when property == ValueProperty || property == MinimumProperty
                                  || property == MaximumProperty:
@@ -170,7 +200,16 @@ public sealed class ThinBar : RangeBase
     {
         _track.Background = TrackBrush;
         _fill.Background = FillBrush;
-        _thumb.Background = FillBrush;
+        _thumb.Background = ThumbBrush ?? FillBrush;
+        _thumb.BorderBrush = ThumbStrokeBrush;
+        _thumb.BorderThickness = ThumbStrokeBrush is null ? new Thickness(0) : new Thickness(2);
+    }
+
+    /// <summary>滑块显隐:音量条(ShowThumb)常显;进度条悬停 / 拖动时淡入,移开淡出(原型 .bar:hover i:after)。</summary>
+    private void UpdateThumb()
+    {
+        _thumb.IsVisible = ShowThumb || IsPointerOver || _dragging;
+        _thumb.Opacity = ShowThumb || IsPointerOver || _dragging ? 1 : 0;
     }
 
     /// <summary>已播段宽度与滑块位置按「值在量程里的比例」铺;量程为 0 时整条不铺色。</summary>
@@ -193,6 +232,7 @@ public sealed class ThinBar : RangeBase
         _dragging = true;
         e.Pointer.Capture(this);
         UpdateFrom(e);
+        UpdateThumb();
         RaiseEvent(new RoutedEventArgs(DragStartedEvent));
         e.Handled = true;
     }
@@ -224,6 +264,7 @@ public sealed class ThinBar : RangeBase
         if (_dragging)
         {
             _dragging = false;
+            UpdateThumb();
             RaiseEvent(new RoutedEventArgs(DragCompletedEvent));
         }
     }
