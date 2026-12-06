@@ -18,18 +18,19 @@ namespace CView.Modules.Music.UiTests.Layout;
 public sealed class InputFrameUiTests : MusicUiTests
 {
     [Fact]
-    public Task TopBarSearch_UsesTheArcFrameWithPrototypeSkin_AndNoOuterBox() => Ui(async () =>
+    public Task TitlebarSearch_UsesTheArcFrameWithPrototypeSkin_AndNoOuterBox() => Ui(async () =>
     {
         using var ui = new MusicUiWindow();
         await HeadlessUi.SettleAsync(); // 等首帧:里层框在「已装载」后才换皮
 
-        var box = InputWithPlaceholder(ui, Tr.R(Lang.View.SearchPlaceholder));
+        var box = ui.Window.GetVisualDescendants().OfType<TKCode.Arc.Input>()
+            .First(b => b.PlaceholderText == Tr.R(Lang.Search.TitlebarMusicPlaceholder)); // 标题栏搜索框(顶栏搜索框已收口)
         var frame = FrameOf(box);
 
         Assert.Equal(new Thickness(1), frame.BorderThickness);
-        Assert.Equal(new CornerRadius(12), frame.CornerRadius);
-        Assert.Equal(Tr.R(Lang.View.SearchPlaceholder), box.PlaceholderText);
-        Assert.IsType<Grid>(box.GetVisualParent()); // 外面没有再包一层框
+        Assert.Equal(new CornerRadius(10), frame.CornerRadius);
+        Assert.Equal(Tr.R(Lang.Search.TitlebarMusicPlaceholder), box.PlaceholderText);
+        Assert.IsType<StackPanel>(box.GetVisualParent()); // 外面没有再包一层框(标题栏簇是横向 StackPanel)
         Assert.Contains(box.GetVisualDescendants().OfType<LucideIcon>(), i => i.Kind == LucideIconKind.Search);
     });
 

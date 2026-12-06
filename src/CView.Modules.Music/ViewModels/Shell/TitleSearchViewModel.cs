@@ -111,7 +111,11 @@ public sealed partial class TitleSearchViewModel : ObservableObject
         RefreshAll();
     }
 
-    partial void OnTextChanged(string value) => RefreshSuggestions();
+    partial void OnTextChanged(string value)
+    {
+        _search.SearchBoxText = value; // 同步搜歌页:assist 显隐与结果页逐字过滤,与旧顶栏同一语义
+        RefreshSuggestions();
+    }
 
     /// <summary>点输入框 / 聚焦:弹层打开并按当下状态重算内容。</summary>
     public void OpenPopup()
@@ -132,6 +136,13 @@ public sealed partial class TitleSearchViewModel : ObservableObject
         var query = (keyword ?? Text).Trim();
         if (query.Length == 0)
         {
+            if (!IsRadioScope)
+            {
+                Text = string.Empty;
+                _search.SearchBoxText = string.Empty;
+                await _search.RunSearchAsync(string.Empty); // 空词回车 = 清空搜索回开屏(与旧顶栏同语义)
+            }
+
             return;
         }
 

@@ -10,42 +10,6 @@
   <!-- 在线搜歌(原型 #searchView):搜索框在内容顶栏(唯一入口);本页 = 来源芯片 + 搜索历史 + 推荐歌手 + 三态结果 -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,12,0,24">
-      <TextBlock Classes="eyebrow" Text="MUSIC DISCOVERY" />
-      <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Search.Title}" />
-      <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Search.Intro}" TextWrapping="Wrap" />
-
-      <ItemsControl Margin="0,16,0,0" ItemsSource="{Binding Sources.Chips}" ItemTemplate="{DynamicResource ChipTemplate}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <WrapPanel Orientation="Horizontal" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-      </ItemsControl>
-
-      <!-- 搜索历史(原型搜索引导区,框里有词即收起):有记录出芯片、右侧清空;没有就一句说明。点词即搜 -->
-      <StackPanel Margin="0,14,0,0" Spacing="10" IsVisible="{Binding ShowSearchAssist}">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center" Text="{codewf:I18n Localization.CView_Music.View.SearchHistory}" />
-          <arc:Button Grid.Column="1" Classes="linkbtn" Content="{codewf:I18n Localization.CView_Music.View.ClearHistory}"
-                      Command="{Binding ClearSearchHistoryCommand}" IsVisible="{Binding History.HasItems}" />
-        </Grid>
-        <ItemsControl ItemsSource="{Binding History.Items}" IsVisible="{Binding History.HasItems}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <arc:Button Classes="chip" Content="{Binding}" Margin="0,0,7,7" CommandParameter="{Binding}"
-                          Command="{Binding $parent[ItemsControl].((pages:MusicSearchViewModel)DataContext).SearchHistoryChipCommand}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Classes="muted" FontSize="11" Text="{codewf:I18n Localization.CView_Music.View.SearchHistoryEmpty}"
-                   IsVisible="{Binding !History.HasItems}" />
-      </StackPanel>
-
       <!-- 推荐歌手(搜索引导区,框里有词即收起) -->
       <StackPanel Margin="0,14,0,0" Spacing="10" IsVisible="{Binding ShowSearchAssist}">
         <TextBlock Classes="muted" FontSize="11" Text="{codewf:I18n Localization.CView_Music.Search.Recommend}" />
@@ -59,8 +23,6 @@
         </ItemsControl>
       </StackPanel>
 
-      <TextBlock Classes="muted" FontSize="11" Margin="0,18,0,0" Text="{Binding SearchNote}"
-                 IsVisible="{Binding HasSearchResults}" />
       <TextBlock Classes="muted" FontSize="11" Margin="0,6,0,0" Text="{Binding SearchFailureNote}"
                  IsVisible="{Binding SearchFailureNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 

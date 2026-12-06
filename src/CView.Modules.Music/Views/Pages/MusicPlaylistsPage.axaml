@@ -20,12 +20,7 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,12,0,24">
       <Grid ColumnDefinitions="*,Auto">
-        <StackPanel>
-          <TextBlock Classes="eyebrow" Text="YOUR PLAYLISTS" />
-          <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Category.Playlists}" />
-          <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Playlists.Intro}" TextWrapping="Wrap" />
-        </StackPanel>
-        <arc:Button Grid.Column="1" Classes="linkbtn" VerticalAlignment="Bottom" Click="OnImportM3U"
+        <arc:Button Grid.Column="1" Classes="linkbtn" Click="OnImportM3U"
                     Content="{codewf:I18n Localization.CView_Music.View.ImportM3U}" />
       </Grid>
 

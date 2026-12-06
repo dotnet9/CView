@@ -91,7 +91,7 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     private string _searchError = string.Empty;
     private int _failedSourceCount;
 
-    /// <summary>本次实际执行的搜索词(空 = 还没搜过;页面只剩历史/推荐芯片)。</summary>
+    /// <summary>本次实际执行的搜索词(空 = 还没搜过)。</summary>
     [ObservableProperty]
     public partial string SearchQuery { get; private set; } = string.Empty;
 
@@ -116,11 +116,6 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     [NotifyPropertyChangedFor(nameof(ShowSearchEmpty))]
     public partial int VisibleSearchCount { get; private set; }
 
-    /// <summary>结果说明行(原型 results-note):有结果报计数,没结果提示来源标签约定。</summary>
-    public string SearchNote => HasSearchResults
-        ? Tr.F(Lang.Search.NoteResultsFormat, SearchResults.Count)
-        : Tr.R(Lang.Search.NoteIdle);
-
     /// <summary>部分在线源失败的说明(全部失败走错误态;有成功的源才在这里提示)。</summary>
     public string SearchFailureNote => _failedSourceCount > 0 && !ShowSearchError
         ? Tr.F(Lang.Search.PartialFailureFormat, _failedSourceCount)
@@ -135,7 +130,6 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         OnPropertyChanged(nameof(ShowSearchWelcome));
         OnPropertyChanged(nameof(ShowSearchEmpty));
         OnPropertyChanged(nameof(HasSearchResults));
-        OnPropertyChanged(nameof(SearchNote));
         OnPropertyChanged(nameof(SearchFailureNote));
     }
 
@@ -356,7 +350,7 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     }
 
     /// <summary>搜索引导区(历史/推荐)可见 = 顶栏搜索框为空:有词即收起让结果成为重点,清空回到开屏入口(原型 2026-12-05 设计变更,同批对齐)。</summary>
-    public bool ShowSearchAssist => SearchBoxText.Trim().Length == 0;
+    public bool ShowSearchAssist => SearchBoxText.Trim().Length == 0; // 标题栏框有词即收起推荐区(开屏自动搜不打扰,与 M155 同款语义)
 
     /// <summary>顶栏搜索框回车:按当前文本真搜(空词 = 清空搜索)。</summary>
     [RelayCommand]

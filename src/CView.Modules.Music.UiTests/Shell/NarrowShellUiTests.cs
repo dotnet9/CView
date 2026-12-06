@@ -14,7 +14,6 @@ using CView.Modules.Music.Views.Player;
 using CView.Modules.Music.Views.Shell;
 using Xunit;
 using ArcButton = TKCode.Arc.Button;
-using ArcInput = TKCode.Arc.Input;
 using LucideIcon = TKCode.Arc.Icons.Lucide.LucideIcon;
 using LucideIconKind = TKCode.Arc.Icons.Lucide.LucideIconKind;
 using ShellLang = CView.Shell.Localization.Language;
@@ -64,9 +63,6 @@ public sealed class NarrowShellUiTests : MusicUiTests
     private static TextBlock CrumbOf(Window window) =>
         HeadlessUi.Visible<MusicTopBar>(window).Single().GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("crumb"));
 
-    private static ArcInput SearchOf(Window window) =>
-        HeadlessUi.Visible<MusicTopBar>(window).Single().GetVisualDescendants().OfType<ArcInput>().Single();
-
     private static List<ArcButton> TabKeys(Window window) =>
         Find<Border>(window, "mobiletabs").GetVisualDescendants().OfType<ArcButton>().Where(b => b.Classes.Contains("mtab")).ToList();
 
@@ -84,8 +80,7 @@ public sealed class NarrowShellUiTests : MusicUiTests
         Assert.Equal(208.0, LeftIn(main, app.Window) - main.Margin.Left, 0); // 主区(扣掉它自己的留白)紧挨侧栏;排版取整到像素
         Assert.Equal(46.24, main.Margin.Left, 2); // 1360 × 3.4vw
         Assert.False(Find<Border>(app.Window, "mobiletabs").IsEffectivelyVisible); // 原型 .mobile-tabs{display:none}
-        Assert.True(CrumbOf(app.Window).IsEffectivelyVisible);
-        Assert.Equal(420.0, SearchOf(app.Window).Bounds.Width, 1);
+        Assert.False(CrumbOf(app.Window).IsEffectivelyVisible); // 原型定稿:首页是内容页,面包屑不显示(搜索框已收口到标题栏)
     });
 
     [Fact]
@@ -102,7 +97,6 @@ public sealed class NarrowShellUiTests : MusicUiTests
         Assert.Equal(190.0, LeftIn(main, app.Window) - main.Margin.Left, 0);
         Assert.Equal(24.0, main.Margin.Left, 1);
         Assert.False(Find<Border>(app.Window, "mobiletabs").IsEffectivelyVisible);
-        Assert.Equal(317.76, SearchOf(app.Window).Bounds.Width, 0); // min(420, (900 − 190 − 48) × 48%),排版取整到像素
     });
 
     [Fact]
@@ -127,7 +121,7 @@ public sealed class NarrowShellUiTests : MusicUiTests
     });
 
     [Fact]
-    public Task NarrowWindow_HidesTheCrumb_AndLetsTheSearchFillTheBar() => Ui(async () =>
+    public Task NarrowWindow_HidesTheCrumb_AndTightensTheBar() => Ui(async () =>
     {
         using var app = await OpenShellAsync();
         var wideMargin = HeadlessUi.Visible<MusicTopBar>(app.Window).Single().GetVisualDescendants().OfType<Grid>()
@@ -138,14 +132,8 @@ public sealed class NarrowShellUiTests : MusicUiTests
 
         var topBar = HeadlessUi.Visible<MusicTopBar>(app.Window).Single();
         var bar = topBar.GetVisualDescendants().OfType<Grid>().First(g => g.Classes.Contains("topbar"));
-        Assert.Equal(new Thickness(0, 18, 0, 20), bar.Margin); // main 上留白 18 + .topbar{margin-bottom:20px}
-        Assert.Equal(12.0, bar.ColumnSpacing, 1); // .topbar{gap:12px}
-        Assert.False(CrumbOf(app.Window).IsEffectivelyVisible); // .crumb{display:none}
-        var search = SearchOf(app.Window);
-        Assert.Equal(HorizontalAlignment.Stretch, search.HorizontalAlignment); // .search{width:auto;flex:1}
-        var searchRight = search.TranslatePoint(new Point(search.Bounds.Width, 0), app.Window)!.Value.X;
-        Assert.Equal(640 - 16, searchRight, 1); // 撑到主区右缘
-        Assert.True(search.Bounds.Width > 500, $"搜索框宽 {search.Bounds.Width}");
+        Assert.Equal(new Thickness(0, 18, 0, 20), bar.Margin); // main 上留白 18 + .topbar{margin-bottom:20px}(单列顶栏,无列间距)
+        Assert.False(CrumbOf(app.Window).IsEffectivelyVisible); // .crumb{display:none}(搜索已收口到标题栏,顶栏无搜索框)
     });
 
     [Fact]
@@ -246,8 +234,7 @@ public sealed class NarrowShellUiTests : MusicUiTests
         Assert.Equal(ShellTier.Wide, app.App.Layout.Tier);
         Assert.Equal(208.0, HeadlessUi.Visible<MusicSidebarView>(app.Window).Single().Bounds.Width, 1);
         Assert.False(Find<Border>(app.Window, "mobiletabs").IsEffectivelyVisible);
-        Assert.True(CrumbOf(app.Window).IsEffectivelyVisible);
-        Assert.Equal(420.0, SearchOf(app.Window).Bounds.Width, 1);
+        Assert.False(CrumbOf(app.Window).IsEffectivelyVisible); // 原型定稿:内容页面包屑不显示
     });
 
     [Fact]

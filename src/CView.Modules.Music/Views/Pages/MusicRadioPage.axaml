@@ -10,8 +10,6 @@
   <!-- 在线电台(原型 #radioView):站名过滤条 + 来源芯片 + 站点卡两列 + 「我的电台源」 -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,12,0,24">
-      <TextBlock Classes="eyebrow" Text="RADIO DISCOVERY" />
-      <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Category.Radio}" />
       <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Radio.Intro}" TextWrapping="Wrap" />
 
       <!-- 过滤条(.radio-toolbar):逐字过滤站名/分组 -->

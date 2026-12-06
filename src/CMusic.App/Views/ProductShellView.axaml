@@ -41,8 +41,8 @@
                 Margin="{Binding Layout.MainPadding, Converter={StaticResource SidePadding}}">
           <Grid RowDefinitions="Auto,*">
 
-            <module:MusicTopBar Crumb="{Binding Crumb}" Search="{Binding MusicModule.Search}"
-                                Compact="{Binding Layout.IsNarrow}" SearchWidth="{Binding Layout.SearchWidth}" />
+            <module:MusicTopBar Crumb="{Binding Crumb}" ShowCrumb="{Binding ShowCrumb}"
+                                Compact="{Binding Layout.IsNarrow}" />
 
             <Panel Grid.Row="1">
           <!-- 播放页(原型 #playerView):播放中心展开时占住内容区,音乐页面整体让位;紧凑档(≤950)经档位级联挂上来 -->

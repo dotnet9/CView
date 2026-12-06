@@ -28,7 +28,6 @@ public sealed class HomePageLayoutUiTests : MusicUiTests
         Assert.Equal(title.FontSize * 1.08, title.LineHeight, 2);
         Assert.Equal(580, title.MaxWidth);
         Assert.Equal(-1.8, title.LetterSpacing);
-        Assert.Equal(510, Tagline(ui).MaxWidth); // 原型 .hero-copy p 的 max-width
 
         ui.Window.Width = 800; // 窄窗:落到下限 34(4vw 在 ≤850px 都低于下限)
         await HeadlessUi.SettleAsync();
@@ -79,6 +78,4 @@ public sealed class HomePageLayoutUiTests : MusicUiTests
         Assert.Equal(1, glyph.Opacity);
     });
 
-    private static TextBlock Tagline(MusicUiWindow ui) =>
-        HeadlessUi.Visible<TextBlock>(ui.Window).Single(t => t.Text == Tr.R(Lang.Home.HeroTagline));
 }

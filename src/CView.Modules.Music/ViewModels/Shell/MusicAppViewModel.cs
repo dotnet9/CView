@@ -19,6 +19,7 @@ using CView.Playback.Engine;
 using CView.Shell.ViewModels;
 using CView.Shell.ViewModels.Ai;
 using CView.Shell.ViewModels.Ai.Cards;
+using System.ComponentModel;
 using CodeWF.Toolkit.EventBus;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,6 +77,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
             OnPropertyChanged(nameof(ShowPlayerPage));
             OnPropertyChanged(nameof(ShowMusicPage));
             OnPropertyChanged(nameof(Crumb));
+            OnPropertyChanged(nameof(ShowCrumb));
             TabBar.Sync(_content.Category, ShowMusicPage, ShowSettings);
             SyncSidebarHighlight();
         };
@@ -86,6 +88,10 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
 
     /// <summary>内容顶栏面包屑(当前视图名:音乐馆 / 正在播放 / 设置 …)。</summary>
     public string Crumb => _content.Crumb;
+
+    /// <summary>面包屑显隐(原型定稿):内容页与设置页不显示;详情页与播放中心保留。</summary>
+    public bool ShowCrumb => ShowPlayerPage
+        || (ShowMusicPage && MusicPageState.IsDetailCategory(_content.Category));
 
     /// <summary>
     /// 外壳版式档位(宽 / 中 / 窄,按窗口宽度分,原型三档媒体查询):侧栏多宽、主区留白多少、AI 浮窗多大贴多高都从它取;
@@ -121,12 +127,13 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
     public bool ShowMusicPage => ShowMusic && !ShowPlayerPage;
 
     /// <summary>模块键变化喂给主区视图状态(基类用分部方法占了 CurrentModule 的变化钩子,这里走通知兜底)。</summary>
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName == nameof(CurrentModule))
         {
             _content.SetModule(CurrentModule);
+            OnPropertyChanged(nameof(ShowCrumb)); // 面包屑显隐随模块切换广播(设置页不显示)
         }
 
         // 壳层建行 / 切模块时按「行 = 当前模块」点亮(通用于三个产品);卡带的行是按页面分的,再按当前页落一次。

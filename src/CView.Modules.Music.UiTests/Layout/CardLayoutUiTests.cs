@@ -6,6 +6,8 @@ using CView.Modules.Music.UiTests.Support;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Radio;
 using TKCode.Arc.Icons.Lucide;
+using Lang = CView.Modules.Music.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
 using Xunit;
 
 namespace CView.Modules.Music.UiTests.Layout;
@@ -103,12 +105,12 @@ public sealed class CardLayoutUiTests : MusicUiTests
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Radio);
 
-        var eyebrow = HeadlessUi.Visible<TextBlock>(ui.Window).Single(t => t.Classes.Contains("eyebrow"));
+        var intro = HeadlessUi.Visible<TextBlock>(ui.Window).Single(t => t.Text == Tr.R(Lang.Radio.Intro)); // 页头三件套已删:与介绍段左对齐
         var search = HeadlessUi.Visible<TKCode.Arc.Button>(ui.Window).Single(b => b.Classes.Contains("primarybtn"));
         var toolbar = search.GetVisualAncestors().OfType<Grid>().First();
 
         var content = (Visual)ui.Window.Content!;
-        Assert.Equal(LeftOf(eyebrow, content), LeftOf(toolbar, content), Tolerance); // 与页头左对齐
+        Assert.Equal(LeftOf(intro, content), LeftOf(toolbar, content), Tolerance); // 与介绍段左对齐
         Assert.True(toolbar.Bounds.Width <= 650.5); // 原型 .radio-toolbar{max-width:650px}
     });
 

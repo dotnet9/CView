@@ -69,14 +69,18 @@ public sealed class ProductContractTests
     }
 
     [Fact]
-    public void TitleBar_ExposesOnlySettingsAction()
+    public void TitleBar_HasNoSettingsGear_SettingsLivesInTheSidebar()
     {
         var root = FindRepoRoot();
         var titleBar = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "MainWindow.axaml"));
+        var sidebar = File.ReadAllText(Path.Combine(
+            root, "src", "CView.Modules.Music", "ViewModels", "Shell", "MusicSidebarItems.cs"));
 
-        Assert.Equal(1, titleBar.Split("Classes=\"titletool\"").Length - 1);
-        Assert.Contains("Kind=\"Settings\"", titleBar);
-        Assert.Contains("CommandParameter=\"settings\"", titleBar);
+        // 原型定稿:标题栏齿轮已移除,设置入口并入侧栏(⚙ 设置行,Shell Nav.Settings 文案)。
+        Assert.Equal(0, titleBar.Split("Classes=\"titletool\"").Length - 1);
+        Assert.DoesNotContain("Kind=\"Settings\"", titleBar);
+        Assert.Contains("SettingsAction", sidebar);
+        Assert.Contains("ShellLang.Nav.Settings", sidebar);
         Assert.DoesNotContain("Kind=\"Moon\"", titleBar);
         Assert.DoesNotContain("Kind=\"Sun\"", titleBar);
         Assert.DoesNotContain("Appearance.ToggleCommand", titleBar);

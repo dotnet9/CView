@@ -1,6 +1,8 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using CView.Modules.Music.Views.Shell;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels;
 using CView.Modules.Music.ViewModels.Pages;
@@ -50,9 +52,10 @@ public sealed class MusicUiWindow : IDisposable
         await HeadlessUi.SettleAsync();
     }
 
-    /// <summary>内容顶栏的搜索框(主区唯一的搜索输入)。</summary>
+    /// <summary>标题栏搜索簇的输入框(主区唯一的搜索输入;Enter 走联想层提交:音乐落搜索页 / 电台落电台页)。</summary>
     public TextBox SearchBox =>
-        HeadlessUi.Visible<TextBox>(Window).Single(b => b.PlaceholderText == Tr.R(Lang.View.SearchPlaceholder));
+        Window.GetVisualDescendants().OfType<MusicTitleSearchView>().First()
+            .GetVisualDescendants().OfType<TextBox>().First();
 
     /// <summary>在顶栏搜索框输入关键词并回车,等这一次搜索收尾(搜索词已落、装载态已退);框里已有文字时全选后输入新词。</summary>
     public async Task SearchAsync(string keyword)
@@ -65,13 +68,13 @@ public sealed class MusicUiWindow : IDisposable
             Module.Search.SearchQuery == keyword && !Module.Search.ShowSearchLoading);
     }
 
-    /// <summary>清空顶栏搜索框(框里有词会收起搜索引导区,清掉它恢复显示;不发搜索)。</summary>
+    /// <summary>清空标题栏搜索框(不发搜索;搜索引导区按「有没有搜过」恢复显示)。</summary>
     public async Task ClearSearchBoxAsync()
     {
         var box = SearchBox;
         box.SelectAll();
         box.Text = string.Empty;
-        await HeadlessUi.WaitUntilAsync(() => Module.Search.ShowSearchAssist);
+        await HeadlessUi.SettleAsync();
     }
 
     public void Dispose()
