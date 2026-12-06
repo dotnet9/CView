@@ -56,6 +56,12 @@
     <Style Selector="Button.navrow:pointerover /template/ Border#RowRoot">
       <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
     </Style>
+    <!-- 激活态(原型 refinement .nav button.active):左缘 2px 品牌色内嵌条 + 品牌渐变底 -->
+    <Style Selector="Button.navrow.navcur /template/ Border#RowRoot">
+      <Setter Property="Background" Value="{DynamicResource CViewRowSelectedFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CViewAccentStroke}" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+    </Style>
     <Style Selector="Button.navrow:pointerover">
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
     </Style>
