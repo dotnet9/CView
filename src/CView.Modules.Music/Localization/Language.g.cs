@@ -195,6 +195,16 @@ public static class Language
         public const string FailedFormat = "Localization.CView_Music.Search.FailedFormat";
         public const string FailedHint = "Localization.CView_Music.Search.FailedHint";
         public const string FailedTitleFormat = "Localization.CView_Music.Search.FailedTitleFormat";
+        public const string GdApple = "Localization.CView_Music.Search.GdApple";
+        public const string GdBilibili = "Localization.CView_Music.Search.GdBilibili";
+        public const string GdEmbeat = "Localization.CView_Music.Search.GdEmbeat";
+        public const string GdJoox = "Localization.CView_Music.Search.GdJoox";
+        public const string GdKuwo = "Localization.CView_Music.Search.GdKuwo";
+        public const string GdNetease = "Localization.CView_Music.Search.GdNetease";
+        public const string GdQobuz = "Localization.CView_Music.Search.GdQobuz";
+        public const string GdTencent = "Localization.CView_Music.Search.GdTencent";
+        public const string GdTidal = "Localization.CView_Music.Search.GdTidal";
+        public const string GdYtmusic = "Localization.CView_Music.Search.GdYtmusic";
         public const string Intro = "Localization.CView_Music.Search.Intro";
         public const string NoteIdle = "Localization.CView_Music.Search.NoteIdle";
         public const string NoteResultsFormat = "Localization.CView_Music.Search.NoteResultsFormat";
@@ -264,6 +274,9 @@ public static class Language
         public const string OpenWelcome = "Localization.CView_Music.Settings.OpenWelcome";
         public const string PlayMode = "Localization.CView_Music.Settings.PlayMode";
         public const string PlayModeHint = "Localization.CView_Music.Settings.PlayModeHint";
+        public const string PlaybackCacheClear = "Localization.CView_Music.Settings.PlaybackCacheClear";
+        public const string PlaybackCacheHintFormat = "Localization.CView_Music.Settings.PlaybackCacheHintFormat";
+        public const string PlaybackCacheRow = "Localization.CView_Music.Settings.PlaybackCacheRow";
         public const string PlaybackSection = "Localization.CView_Music.Settings.PlaybackSection";
         public const string ProbeBadStatus = "Localization.CView_Music.Settings.ProbeBadStatus";
         public const string ProbeButton = "Localization.CView_Music.Settings.ProbeButton";

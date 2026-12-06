@@ -13,7 +13,7 @@ namespace CView.Modules.Music.Infrastructure.Sources;
 /// </summary>
 public sealed class OnlineSongSearch : IOnlineSongSearch
 {
-    public async Task<IReadOnlyList<OnlineSong>> SearchAsync(MusicSource source, string keyword)
+    public async Task<IReadOnlyList<OnlineSong>> SearchAsync(MusicSource source, string keyword, string? gdSource = null)
     {
         var provider = MusicSourceProviders.Resolve(source.Kind);
         if (provider is null)
@@ -27,7 +27,12 @@ public sealed class OnlineSongSearch : IOnlineSongSearch
         }
 
         var config = MusicSourceConfig.FromSource(source);
-        var cacheKey = MusicCacheKeys.Search(config.Kind, config.Url, keyword);
+        if (!string.IsNullOrWhiteSpace(gdSource))
+        {
+            config = config with { SourceId = gdSource }; // 曲库源覆盖:GD 聚合十家,检索/缓存/落库歌曲的 SourceId 都按它走
+        }
+
+        var cacheKey = MusicCacheKeys.Search(config.Kind, config.Url, keyword, config.SourceId);
         if (MemoryStore.Shared.Get<IReadOnlyList<OnlineSong>>(cacheKey) is { } cached)
         {
             return cached;

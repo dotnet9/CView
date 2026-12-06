@@ -32,14 +32,14 @@ public sealed class MusicSearch(
     public IReadOnlyList<MusicSource> SearchSources() =>
         directory.Sources().Where(source => MusicSourceKinds.IsSearchKind(source.Kind)).ToList();
 
-    public async Task<SongSearchResult> SearchAsync(string keyword, string? scope)
+    public async Task<SongSearchResult> SearchAsync(string keyword, string? scope, string? gdSource = null)
     {
         var localHits = scope is null or LocalScope
             ? await Task.Run(() => library.Search(keyword, LocalHitLimit))
             : [];
 
         var pending = SourcesInScope(scope)
-            .Select(source => (Source: source, Task: AnswerAsync(source, keyword)))
+            .Select(source => (Source: source, Task: AnswerAsync(source, keyword, gdSource)))
             .ToList();
         foreach (var entry in pending)
         {
@@ -64,11 +64,11 @@ public sealed class MusicSearch(
     };
 
     /// <summary>单源检索:异常转成带原因的应答,不向外抛。</summary>
-    private async Task<SourceAnswer> AnswerAsync(MusicSource source, string keyword)
+    private async Task<SourceAnswer> AnswerAsync(MusicSource source, string keyword, string? gdSource)
     {
         try
         {
-            return new SourceAnswer(source, await online.SearchAsync(source, keyword), string.Empty);
+            return new SourceAnswer(source, await online.SearchAsync(source, keyword, gdSource), string.Empty);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException
             or MusicSourceException or TaskCanceledException)

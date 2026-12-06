@@ -11,7 +11,7 @@ public sealed class GatedSearch : IMusicSearch
     /// <summary>没有搜歌源(范围芯片只剩全部来源 / 本地曲库)。</summary>
     public IReadOnlyList<MusicSource> SearchSources() => [];
 
-    public Task<SongSearchResult> SearchAsync(string keyword, string? scope)
+    public Task<SongSearchResult> SearchAsync(string keyword, string? scope, string? gdSource = null)
     {
         var answer = new TaskCompletionSource<SongSearchResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending.Add(keyword, answer); // 每个词只搜一次;重复即测试写错了

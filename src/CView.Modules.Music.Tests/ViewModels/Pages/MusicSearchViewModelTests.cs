@@ -1,4 +1,5 @@
 using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Player;
@@ -97,6 +98,28 @@ public sealed class MusicSearchViewModelTests : IDisposable
         Assert.False(_lib.Search.ShowSearchError);
         Assert.Equal(2, _lib.Search.SearchResults.Count);
         Assert.True(stub.Requests >= 4); // 开屏 2 发(503+重试)+ 手动 2 发(503+重试):确有重试而非缓存静默通过
+    }
+
+    [Fact]
+    public async Task GdSource_DefaultsToTencent_AndDrivesSearchAndPlayback()
+    {
+        // 曲库源(原型标题栏搜索的「曲库源」下拉):GD 聚合十家,默认 QQ 音乐(原型定稿);
+        // 选中家进检索请求与落库歌曲的 SourceId(起播解析跟着同一 id 走),换家即带词重搜且不串缓存。
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        Assert.Equal(GdMusicSourceCatalog.Default.Id, _lib.Search.GdSource);
+        Assert.Same(GdMusicSourceCatalog.Options[0], GdMusicSourceCatalog.Default); // 下拉第一位就是默认项
+
+        _lib.Page.Category = MusicPageState.Search;
+        await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2); // 开屏默认搜首位推荐歌手
+
+        var searchPath = stub.Paths.Single(p => p.Contains("types=search"));
+        Assert.Contains("source=tencent", searchPath); // 默认曲库源进了请求(歌曲归谁由上游按行 source 字段定,解析回退另有纯函数用例)
+
+        _lib.Search.GdSource = "kuwo"; // 换曲库源:框里有词(开屏词)即按新家重搜,同词不同家不串缓存
+        await Polling.WaitUntilAsync(() => stub.Paths.Any(p =>
+            p.Contains("types=search") && p.Contains("source=kuwo")));
+        Assert.Equal("周杰伦", _lib.Search.SearchQuery); // 词不变,家换了
     }
 
     [Fact]

@@ -7,8 +7,9 @@ namespace CView.Modules.Music.Infrastructure.Sources;
 /// </summary>
 internal static class MusicCacheKeys
 {
-    public static string Search(string kind, string url, string keyword) =>
-        $"music:search:{kind}|{url}|{keyword.Trim().ToLowerInvariant()}";
+    /// <summary>在线搜索结果键:曲库源覆盖(GD 聚合十家)进键,同词不同家不串缓存。</summary>
+    public static string Search(string kind, string url, string keyword, string? sourceId = null) =>
+        $"music:search:{kind}|{url}|{(string.IsNullOrWhiteSpace(sourceId) ? string.Empty : sourceId + "|")}{keyword.Trim().ToLowerInvariant()}";
 
     public static string CoverUrl(string sourceId, string songId, string picId) =>
         $"music:cover-url:{sourceId}|{songId}|{picId}";

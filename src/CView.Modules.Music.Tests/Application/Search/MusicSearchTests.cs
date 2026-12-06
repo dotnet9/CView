@@ -29,7 +29,7 @@ public sealed class MusicSearchTests : IDisposable
 
         public List<long> Asked { get; } = [];
 
-        public Task<IReadOnlyList<OnlineSong>> SearchAsync(MusicSource source, string keyword)
+        public Task<IReadOnlyList<OnlineSong>> SearchAsync(MusicSource source, string keyword, string? gdSource = null)
         {
             Asked.Add(source.Id);
             return _answer(source);

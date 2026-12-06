@@ -8,5 +8,9 @@ namespace CView.Modules.Music.Domain.Search;
 /// </summary>
 public interface IOnlineSongSearch
 {
-    Task<IReadOnlyList<OnlineSong>> SearchAsync(MusicSource source, string keyword);
+    /// <param name="gdSource">
+    /// 曲库源覆盖(GD 聚合十家,原型标题栏搜索按它选家;默认 QQ 音乐):
+    /// 只对 gdmusic 源生效,空 = 用源配置里落库的 source。
+    /// </param>
+    Task<IReadOnlyList<OnlineSong>> SearchAsync(MusicSource source, string keyword, string? gdSource = null);
 }

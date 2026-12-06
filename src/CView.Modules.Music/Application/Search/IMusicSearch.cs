@@ -9,5 +9,6 @@ public interface IMusicSearch
     IReadOnlyList<MusicSource> SearchSources();
 
     /// <param name="scope">来源范围:null = 全部来源(本地 + 所有搜歌源);"local" = 仅本地曲库;其余 = 该 id 的搜歌源。</param>
-    Task<SongSearchResult> SearchAsync(string keyword, string? scope);
+    /// <param name="gdSource">曲库源覆盖(GD 聚合十家,原型定稿默认 QQ 音乐):只对 gdmusic 源生效,空 = 用落库配置。</param>
+    Task<SongSearchResult> SearchAsync(string keyword, string? scope, string? gdSource = null);
 }

@@ -3,6 +3,7 @@ using CView.Infrastructure.Messaging;
 using CView.Modules.Music.Application.Search;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages.Search;
@@ -59,6 +60,22 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
 
     /// <summary>来源芯片与当前范围(全部来源 / 本地曲库 / 各搜歌源)。</summary>
     public SearchScopeChips Sources { get; } = new();
+
+    /// <summary>曲库源选项(GD 聚合十家;标题栏搜索的「曲库源」下拉数据,M157 接 UI)。</summary>
+    public static IReadOnlyList<GdMusicSourceCatalog.GdSourceOption> GdSourceOptions => GdMusicSourceCatalog.Options;
+
+    /// <summary>当前曲库源(原型定稿:默认 QQ 音乐):gdmusic 检索/落库歌曲的 source 参数按它走。</summary>
+    [ObservableProperty]
+    public partial string GdSource { get; set; } = GdMusicSourceCatalog.Default.Id;
+
+    /// <summary>换曲库源:框里有词就按新家重搜(原型:切换后带词即重搜),空词不动。</summary>
+    partial void OnGdSourceChanged(string value)
+    {
+        if (SearchQuery.Length > 0)
+        {
+            _ = RunSearchAsync(SearchQuery);
+        }
+    }
 
     /// <summary>搜索历史芯片(库内 app_kv;有命中的搜索记一条)。</summary>
     public SearchHistoryList History { get; }
@@ -168,7 +185,7 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         Recommend.SelectByKeyword(keyword);
         NotifySearchState();
 
-        var outcome = await _search.SearchAsync(keyword, Sources.Scope);
+        var outcome = await _search.SearchAsync(keyword, Sources.Scope, GdSource);
         if (epoch != _searchEpoch)
         {
             return; // 期间又发起了新搜索:本次结果作废。

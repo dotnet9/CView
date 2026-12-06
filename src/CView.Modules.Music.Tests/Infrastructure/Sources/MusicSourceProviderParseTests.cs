@@ -45,6 +45,15 @@ public sealed class MusicSourceProviderParseTests
     }
 
     [Fact]
+    public void GdMusic_ParseSongs_RowWithoutSource_FallsBackToTheSelectedCatalogSource()
+    {
+        // 曲库源贯通(原型定稿):选中家进请求;上游没标 source 的歌归入所选家,起播解析跟着同一 id 走。
+        var songs = GdMusicProvider.ParseSongs("""[{"id":"1","url_id":"1u","name":"晴天","artist":["周杰伦"]}]""", "tencent");
+
+        Assert.Equal("tencent", Assert.Single(songs).SourceId);
+    }
+
+    [Fact]
     public void GdMusic_ParseUrl_ExtractsUrlField()
     {
         Assert.Equal("http://s/a.m3u8", GdMusicProvider.ParseUrl("""{"url":"http://s/a.m3u8"}"""));

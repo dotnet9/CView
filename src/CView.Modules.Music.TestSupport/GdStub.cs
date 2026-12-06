@@ -22,6 +22,9 @@ public sealed class GdStub : IDisposable
     /// <summary>已应答的请求数(证明搜索确实打到了假服务,而非缓存静默通过)。</summary>
     public int Requests { get; private set; }
 
+    /// <summary>已应答请求的路径(带查询串;按序追加,断言 source/br 等参数用)。</summary>
+    public System.Collections.Generic.List<string> Paths { get; } = [];
+
     /// <summary>故障注入:>0 时接下来 N 个请求先回 503(测 Provider 的短退避重试),回完恢复正常。</summary>
     public int FailFirst { get; set; }
 
@@ -51,6 +54,7 @@ public sealed class GdStub : IDisposable
                 }
 
                 var path = head.ToString().Split(' ')[1];
+                Paths.Add(path);
                 if (FailFirst > 0)
                 {
                     FailFirst--;
