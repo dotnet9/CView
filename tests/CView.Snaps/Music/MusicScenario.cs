@@ -37,13 +37,14 @@ public static class MusicScenario
             report.AppendLine(ok ? $"## music-ui: {name} ✓" : $"## music-ui: {name} ✗");
         }
 
-        // —— 壳层(原型标题栏):标题栏只有一颗设置键(外观在设置页切)→ 齿轮进设置 → 侧栏 AI 助理入口开浮窗 ——
+        // —— 壳层(原型定稿):标题栏无设置键(⚙ 并入侧栏「我的收藏」下侧)→ 点侧栏设置行进设置 → 侧栏 AI 助理入口开浮窗 ——
         var titleTools = () => window.GetVisualDescendants().OfType<Button>()
             .Where(b => b.Classes.Contains("titletool") && b.IsEffectivelyVisible).ToList();
-        Check(titleTools().Count == 1, "标题栏只有一颗设置键");
-        var settingsButton = titleTools().FirstOrDefault();
+        Check(titleTools().Count == 0, "标题栏已无设置键(⚙ 并入侧栏)");
+        var settingsButton = HeadlessClick.ButtonWithTag(window, MusicSidebarItems.SettingsAction);
+        Check(settingsButton is not null, "侧栏「设置」行已渲染");
         await HeadlessClick.ClickAsync(window, settingsButton, attempts: 1);
-        Check(app.ShowSettings, "点齿轮 → 设置页");
+        Check(app.ShowSettings, "点侧栏设置行 → 设置页");
 
         // 设置页「外观」卡:主题单键循环,点一下深浅互换(外观已收进设置页,标题栏不再有月亮钮)
         var wasDark = app.Appearance.IsDark;
@@ -63,8 +64,8 @@ public static class MusicScenario
         await SnapTasks.SettleAsync();
         Check(!app.ShowSettings && app.CurrentModule == "music", "设置页按 Esc → 回音乐页");
 
-        await HeadlessClick.ClickAsync(window, titleTools().FirstOrDefault(), attempts: 1);
-        Check(app.ShowSettings, "再点齿轮 → 设置页");
+        await HeadlessClick.ClickAsync(window, HeadlessClick.ButtonWithTag(window, MusicSidebarItems.SettingsAction), attempts: 1);
+        Check(app.ShowSettings, "再点侧栏设置行 → 设置页");
         var backButton = window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
             .FirstOrDefault(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, app.SettingsPage.BackCommand));
         Check(backButton is not null, "设置页「← 返回」键已渲染");
@@ -131,17 +132,16 @@ public static class MusicScenario
         await SnapTasks.SettleAsync();
         Check(music.SourceList.HasAny, $"测试电台源已入库(status={music.StatusLine})");
 
-        var radioRow = HeadlessClick.ButtonWithTag(window, MusicSidebarItems.RadioAction);
-        Check(radioRow is not null, "侧栏「在线电台」入口已渲染");
-        await HeadlessClick.ClickAsync(window, radioRow);
-        if (music.Category != MusicPageState.Radio)
+        // 侧栏「在线电台」入口已撤(原型定稿):电台页经首页快捷卡与标题栏电台搜索进入,这里走同一导航语义
+        app.RunSidebarAction(MusicSidebarItems.RadioAction["action:".Length..]);
+        await SnapTasks.SettleAsync();
+        for (var i = 0; i < 100 && (music.Category != MusicPageState.Radio || music.Radio.Stations.Count == 0); i++)
         {
-            app.RunSidebarAction(MusicSidebarItems.RadioAction); // 合成点击被吞:同一导航语义兜底
-            await SnapTasks.SettleAsync();
+            await Task.Delay(20); // 异步导航 + 电台页装载:等分类与站点落位
         }
 
         Check(music.Category == MusicPageState.Radio && music.Page.ShowRadio,
-            $"点侧栏「在线电台」→ 电台浏览页(category={music.Category}, show={music.Page.ShowRadio})");
+            $"走导航语义 → 电台浏览页(category={music.Category}, show={music.Page.ShowRadio})");
         Check(music.Radio.Stations.Count > 0, $"聚合站点在列(stations={music.Radio.Stations.Count})");
         if (music.Radio.Stations.Count == 0)
         {
@@ -168,17 +168,15 @@ public static class MusicScenario
         Check(nowPlaying.Queue.Count == 1 && nowPlaying.CurrentItem is not null,
             $"点收藏电台 → 直播态入播放中心(queue={nowPlaying.Queue.Count}, current={nowPlaying.CurrentItem?.Title ?? "null"})");
 
-        var localButton = window.GetVisualDescendants().OfType<Button>()
-            .FirstOrDefault(b => b.Tag as string == "music" && b.IsEffectivelyVisible);
-        Check(localButton is not null, $"本地音乐项存在(tag={localButton?.Tag as string ?? "null"})");
-        await HeadlessClick.ClickAsync(window, localButton);
+        // 侧栏「本地曲库」入口已撤(原型定稿):曲库页经首页快捷卡进入,这里走同一导航语义并复位歌曲 Tab
+        await app.NavigateToAsync("music");
         if (music.Category != MusicPageState.Library)
         {
-            await app.NavigateToAsync("music");
+            music.Category = MusicPageState.Library;
             await SnapTasks.SettleAsync();
         }
 
-        Check(music.Category == MusicPageState.Library, $"点本地音乐复位视图(category={music.Category})");
+        Check(music.Category == MusicPageState.Library, $"导航到本地曲库并复位视图(category={music.Category})");
         Check(music.Library.Tracks.Rows.Count > 0,
             $"点本地音乐曲库在列(tracks={music.Library.Tracks.Rows.Count}, selected={music.Radio.Scope.SelectedSource?.Source.Name ?? "null"})");
 

@@ -136,10 +136,12 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         }
     }
 
-    /// <summary>侧栏高亮与底部 Tab 同一条规则(原型 .nav button.active 只认当前视图键):当前页对应哪行亮哪行;播放中心页、设置页没有一行亮着。</summary>
+    /// <summary>侧栏高亮与底部 Tab 同一条规则(原型 .nav button.active 只认当前视图键):当前页对应哪行亮哪行;设置页亮 ⚙ 设置行,播放中心页没有一行亮着。</summary>
     private void SyncSidebarHighlight()
     {
-        var action = ShowMusicPage ? MusicSidebarItems.CurrentAction(_content.Category) : null;
+        var action = ShowSettings
+            ? MusicSidebarItems.SettingsAction
+            : ShowMusicPage ? MusicSidebarItems.CurrentAction(_content.Category) : null;
         foreach (var item in NavItems)
         {
             item.IsSelected = item.Module == action;
@@ -193,6 +195,13 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
     /// </summary>
     public override void RunSidebarAction(string action)
     {
+        if (action == "shell:settings") // ⚙ 设置行(ShellNavigation 已剥 action: 前缀;原型定稿:标题栏齿轮并入侧栏)
+        {
+            _ = NavigateToAsync("settings");
+            HighlightNavItem(MusicSidebarItems.SettingsAction);
+            return;
+        }
+
         if (action.StartsWith("cat:", StringComparison.Ordinal))
         {
             _ = OpenCategoryAsync(action["cat:".Length..]);

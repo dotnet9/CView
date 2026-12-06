@@ -3,25 +3,44 @@ using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Shell;
 using Xunit;
 using Lang = CView.Modules.Music.Localization.Language;
+using ShellLang = CView.Shell.Localization.Language;
 
 namespace CView.Modules.Music.Tests.ViewModels.Shell;
 
-/// <summary>侧栏结构对照原型:两个固定区的真实目的地与顺序、「收藏电台」区随收藏出现,不重复放设置页已有的库管理操作。</summary>
+/// <summary>
+/// 侧栏结构对照原型定稿:扁平四项——首页 / 最近播放 / 我的收藏 / 设置(⚙,标题栏齿轮已并入),
+/// 「收藏电台」区随收藏出现;本地曲库 / 我的歌单 / 在线电台三入口已撤(入口在首页快捷卡与标题栏搜索)。
+/// </summary>
 public sealed class MusicSidebarItemsTests
 {
     [Fact]
-    public void WithoutFavorites_BuildsTwoFixedSections_InPrototypeOrder()
+    public void WithoutFavorites_BuildsTheFlatFour_InPrototypeOrder()
     {
         var items = MusicSidebarItems.Build([]);
 
         Assert.Equal(
         [
-            Section(Lang.Sidebar.MusicSection), MusicSidebarItems.HomeAction, MusicSidebarItems.SearchAction,
-            MusicSidebarItems.RecentAction, MusicSidebarItems.FavoritesAction,
-            Section(Lang.Sidebar.LibrarySection), "music", MusicSidebarItems.PlaylistsAction, MusicSidebarItems.RadioAction,
+            MusicSidebarItems.HomeAction,
+            MusicSidebarItems.RecentAction,
+            MusicSidebarItems.FavoritesAction,
+            MusicSidebarItems.SettingsAction, // ⚙ 设置在「我的收藏」下侧
         ], items.Select(Key).ToList());
-        Assert.Equal(2, items.Count(i => i.IsSection));
-        Assert.DoesNotContain(items, i => i.IsSub); // 曲库扫描 / 切换目录 / 添加音源统一从设置页进入
+        Assert.All(items, i => Assert.False(i.IsSection)); // 无分组标签(「音乐」「我的音乐」已撤)
+        Assert.All(items, i => Assert.False(string.IsNullOrEmpty(i.Icon))); // 每行带图标(设置 = ⚙)
+        Assert.Equal("Settings", items[^1].Icon);
+    }
+
+    [Fact]
+    public void RemovedEntries_AreGone_FromTheSidebar()
+    {
+        var items = MusicSidebarItems.Build([]);
+
+        Assert.DoesNotContain(items, i => i.Module == MusicSidebarItems.SearchAction); // 在线搜歌入口已撤
+        Assert.DoesNotContain(items, i => i.Module == "music"); // 本地曲库入口已撤
+        Assert.DoesNotContain(items, i => i.Module == MusicSidebarItems.PlaylistsAction); // 我的歌单入口已撤
+        Assert.DoesNotContain(items, i => i.Module == MusicSidebarItems.RadioAction); // 在线电台入口已撤
+        Assert.DoesNotContain(items, i => i.Label == Tr(Lang.Sidebar.MusicSection)); // 分组标签已撤
+        Assert.DoesNotContain(items, i => i.Label == Tr(Lang.Sidebar.LibrarySection));
     }
 
     [Fact]
@@ -38,22 +57,15 @@ public sealed class MusicSidebarItemsTests
         Assert.Equal("action:playstation:7", tail[1].Module);
         Assert.Equal("action:playstation:9", tail[2].Module);
         Assert.Equal("夜车", tail[1].Label);
-        Assert.All(tail.Skip(1), row => Assert.False(row.IsSub)); // 原型里收藏电台与导航行同级
+        Assert.All(tail.Skip(1), row => Assert.False(row.IsSub));
     }
 
     // 单测里 Tr.R 返回资源键:分区标题按键名比对
     private static string Section(string labelKey) => "§" + labelKey;
 
+    private static string Tr(string labelKey) => CView.Shell.Localization.Tr.R(labelKey);
+
     private static string Key(CView.Shell.ViewModels.ShellNavItem item) => item.IsSection ? "§" + item.Label : item.Module;
-
-    [Fact]
-    public void Rows_CarryIcons_SectionsDoNot()
-    {
-        var items = MusicSidebarItems.Build([]);
-
-        Assert.All(items.Where(i => !i.IsSection), row => Assert.False(string.IsNullOrEmpty(row.Icon)));
-        Assert.All(items.Where(i => i.IsSection), section => Assert.Equal(string.Empty, section.Icon));
-    }
 
     // —— 当前页 → 侧栏哪一行亮(与底部 Tab 同一条规则,原型 .nav button.active 只认当前视图键) ——
 
@@ -63,7 +75,7 @@ public sealed class MusicSidebarItemsTests
     [InlineData(MusicPageState.Recent, MusicSidebarItems.RecentAction)]
     [InlineData(MusicPageState.Favorites, MusicSidebarItems.FavoritesAction)]
     [InlineData(MusicPageState.Radio, MusicSidebarItems.RadioAction)]
-    [InlineData(MusicPageState.Library, "music")] // 曲库页归「本地曲库」
+    [InlineData(MusicPageState.Library, "music")] // 曲库页归「本地曲库」(行已撤:落在该页没有一行亮)
     [InlineData(MusicPageState.Albums, "music")]
     [InlineData(MusicPageState.Artists, "music")]
     [InlineData(MusicPageState.MostPlayed, "music")]
@@ -75,5 +87,13 @@ public sealed class MusicSidebarItemsTests
     public void CurrentAction_MapsThePageToItsSidebarRow(string? category, string? expected)
     {
         Assert.Equal(expected, MusicSidebarItems.CurrentAction(category));
+    }
+
+    [Fact]
+    public void SettingsLabel_UsesTheShellNavResource()
+    {
+        var items = MusicSidebarItems.Build([]);
+
+        Assert.Equal(CView.Shell.Localization.Tr.R(ShellLang.Nav.Settings), items[^1].Label); // ⚙ 设置(与原齿轮同一文案)
     }
 }

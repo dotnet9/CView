@@ -15,7 +15,7 @@
 
   <!--
     标题栏(原型 .window-titlebar):左品牌(应用小图标 + CMusic);中间居中搜索簇(原型 .titlebar-search:
-    「电台/音乐」单选 + 200px 搜索框,点击输入框弹联想层);右侧设置入口(后续随侧栏精简移入侧栏)与系统窗口键。
+    「电台/音乐」单选 + 200px 搜索框,点击输入框弹联想层);右侧只留系统窗口键——设置入口已并入侧栏(⚙ 我的收藏下侧)。
     尺寸走主题预设的 TitleBar 令牌(48 高 / 窗口键 46 宽)。
   -->
   <ArcWindow.TitleBar>
@@ -32,12 +32,7 @@
         <mviews:MusicTitleSearchView HorizontalAlignment="Center" VerticalAlignment="Center" />
       </arc:TitleBar.CenterContent>
       <arc:TitleBar.RightContent>
-        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,10,0">
-          <Button Classes="titletool" Command="{Binding SelectTabCommand}" CommandParameter="settings"
-                  ToolTip.Tip="{codewf:I18n Localization.CView_Shell.Nav.Settings}">
-            <lucide:LucideIcon Kind="Settings" Size="17" />
-          </Button>
-        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,10,0" />
       </arc:TitleBar.RightContent>
     </arc:TitleBar>
   </ArcWindow.TitleBar>
