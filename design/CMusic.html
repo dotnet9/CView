@@ -667,14 +667,14 @@ function renderQueue(){const pane=$("#queuePane");if(!pane)return;
  // 行尾三态:正在播放 / 播放失败(可移除、可重试)/ 可移除
  const stateOf=(name,i)=>i===currentIndex?'<span class="qnow" aria-label="正在播放">正在播放</span>':(failed.has(name)?'<span class="qfail">播放失败</span>':'')+'<span class="queue-row-actions"><button class="qmove" data-qmove="'+i+'" data-dir="-1" title="上移" aria-label="将第 '+(i+1)+' 首上移"'+(i===0?' disabled':'')+'>↑</button><button class="qmove" data-qmove="'+i+'" data-dir="1" title="下移" aria-label="将第 '+(i+1)+' 首下移"'+(i===queue.length-1?' disabled':'')+'>↓</button><button class="qx" data-qx="'+i+'" title="从队列移除" aria-label="移除第 '+(i+1)+' 首">✕</button></span>';
  pane.innerHTML='<div class="queue-head"><span class="queue-count">'+queue.length+' 首 · 第 '+(currentIndex>=0&&currentIndex<queue.length?currentIndex+1:0)+' 位</span><button class="qx" id="clearQueue" title="清空队列(保留正在播放)"'+(queue.length?'':' disabled')+'>清空</button></div>'+queue.map((name,i)=>'<div class="queue-item" draggable="true" data-queue-song="'+esc(name)+'" data-qi="'+i+'"><span>'+String(i+1).padStart(2,"0")+'</span><span class="qk" title="'+(queueKind(name)==="◉"?"电台":queueKind(name)==="☁"?"在线":"本地")+'">'+queueKind(name)+'</span><div><b>'+esc(name)+'</b><small>'+esc(queueArtist(name))+'</small></div>'+stateOf(name,i)+'</div>').join("");
- pane.querySelectorAll("[data-queue-song]").forEach(el=>el.onclick=e=>{if(e.target.closest(".qx"))return;play(el.dataset.queueSong)});
- pane.querySelectorAll("[data-qx]").forEach(el=>el.onclick=e=>{e.stopPropagation();const i=+el.dataset.qx;if(i===currentIndex)return;const removed=queue.splice(i,1)[0];if(!queue.includes(removed))failed.delete(removed);if(i<currentIndex)currentIndex--;renderQueue();toast("已从队列移除")});
+ pane.querySelectorAll("[data-queue-song]").forEach(el=>el.onclick=e=>{if(e.target.closest(".qx,.qmove"))return;play(el.dataset.queueSong,+el.dataset.qi)});
+ pane.querySelectorAll("[data-qx]").forEach(el=>el.onclick=e=>{e.stopPropagation();const i=+el.dataset.qx;if(i===currentIndex)return;const removed=queue.splice(i,1)[0];if(!queue.includes(removed))failed.delete(removed);if(i<currentIndex)currentIndex--;bagLen=-1;shuffleBag=[];renderQueue();toast("已从队列移除")});
  // 键盘/触屏可用的顺序调整,与拖放共用同一套索引规则;按索引而非歌名处理重复曲目
- function moveQueueItem(from,to){if(from<0||to<0||from>=queue.length||to>=queue.length||from===to)return;const item=queue.splice(from,1)[0];queue.splice(to,0,item);if(currentIndex===from)currentIndex=to;else if(from<currentIndex&&to>=currentIndex)currentIndex--;else if(from>currentIndex&&to<=currentIndex)currentIndex++;renderQueue();const target=pane.querySelector('[data-qmove="'+to+'"][data-dir="'+(to>from?"1":"-1")+'"]');if(target)target.focus();toast("已调整队列顺序")}
+ function moveQueueItem(from,to){if(from<0||to<0||from>=queue.length||to>=queue.length||from===to)return;const item=queue.splice(from,1)[0];queue.splice(to,0,item);if(currentIndex===from)currentIndex=to;else if(from<currentIndex&&to>=currentIndex)currentIndex--;else if(from>currentIndex&&to<=currentIndex)currentIndex++;bagLen=-1;shuffleBag=[];renderQueue();const target=pane.querySelector('[data-qmove="'+to+'"][data-dir="'+(to>from?"1":"-1")+'"]');if(target)target.focus();toast("已调整队列顺序")}
  pane.querySelectorAll("[data-qmove]").forEach(el=>el.onclick=e=>{e.stopPropagation();moveQueueItem(+el.dataset.qmove,+el.dataset.qmove+ +el.dataset.dir)});
  // 队列拖动排序:拖起一行放到另一行的位置,正在播放的位置随之重算
- let dragFrom=-1;pane.querySelectorAll(".queue-item").forEach(el=>{el.addEventListener("dragstart",e=>{dragFrom=+el.dataset.qi;el.classList.add("dragging");e.dataTransfer.effectAllowed="move"});el.addEventListener("dragend",()=>{el.classList.remove("dragging");dragFrom=-1});el.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move"});el.addEventListener("drop",e=>{e.preventDefault();const to=+el.dataset.qi;if(dragFrom<0||dragFrom===to)return;const[m]=queue.splice(dragFrom,1);queue.splice(to,0,m);if(currentIndex===dragFrom)currentIndex=to;else if(dragFrom<currentIndex&&to>=currentIndex)currentIndex--;else if(dragFrom>currentIndex&&to<=currentIndex)currentIndex++;renderQueue();toast("已调整队列顺序")})});
- $("#clearQueue").onclick=()=>{if(queue.length===0)return;const keep=currentIndex>=0&&currentIndex<queue.length?queue[currentIndex]:null;const removed=queue.filter((_,i)=>i!==currentIndex);removed.forEach(n=>{if(!queue.includes(n))failed.delete(n)});queue=keep===null?[]:[keep];currentIndex=keep===null?-1:0;renderQueue();toast("已清空队列(保留正在播放)")};
+ let dragFrom=-1;pane.querySelectorAll(".queue-item").forEach(el=>{el.addEventListener("dragstart",e=>{dragFrom=+el.dataset.qi;el.classList.add("dragging");e.dataTransfer.effectAllowed="move"});el.addEventListener("dragend",()=>{el.classList.remove("dragging");dragFrom=-1});el.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move"});el.addEventListener("drop",e=>{e.preventDefault();const to=+el.dataset.qi;if(dragFrom<0||dragFrom===to)return;const[m]=queue.splice(dragFrom,1);queue.splice(to,0,m);if(currentIndex===dragFrom)currentIndex=to;else if(dragFrom<currentIndex&&to>=currentIndex)currentIndex--;else if(dragFrom>currentIndex&&to<=currentIndex)currentIndex++;bagLen=-1;shuffleBag=[];renderQueue();toast("已调整队列顺序")})});
+ $("#clearQueue").onclick=()=>{if(queue.length===0)return;const keep=currentIndex>=0&&currentIndex<queue.length?queue[currentIndex]:null;const removed=queue.filter((_,i)=>i!==currentIndex);removed.forEach(n=>{if(!queue.includes(n))failed.delete(n)});queue=keep===null?[]:[keep];currentIndex=keep===null?-1:0;bagLen=-1;shuffleBag=[];renderQueue();toast("已清空队列(保留正在播放)")};
  const total=queue.length,pos=currentIndex>=0&&currentIndex<queue.length?currentIndex+1:0;const badge=$("#queueCount");if(badge)badge.textContent=total+" 首"+(pos?" · 第 "+pos+" 位":""); // 播放中心「播放队列」标签上的计数
 }
 document.querySelectorAll("[data-player-tab]").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("[data-player-tab]").forEach(t=>t.classList.toggle("active",t===tab));$("#lyricsPane").hidden=tab.dataset.playerTab!=="lyrics";$("#queuePane").hidden=tab.dataset.playerTab!=="queue";if(tab.dataset.playerTab==="queue")renderQueue()});
@@ -807,16 +807,16 @@ $("#modeButton").onclick=()=>{setPlayMode((playMode+1)%3);toast("播放模式：
 // 随机走一条洗牌袋:一轮内不重复,袋空(或队列长度变了)重洗——对齐产品 PlaySequence
 function drawShuffle(){const n=queue.length;if(bagLen!==n||!shuffleBag.length){shuffleBag=queue.map((_,i)=>i).filter(i=>i!==currentIndex).sort(()=>Math.random()-.5);bagLen=n}return shuffleBag.pop()}
 // 起播:失效音源不改变当前曲目——入队列并在行尾标「播放失败」;连播/下一首照常往后走(对齐产品 M147 的失败跳曲管线)
-function tryPlay(song,auto){const info=demoTracks.find(t=>t.title===song);if(info&&!info.dead){play(song);return true}
+function tryPlay(song,auto,queueIndex=-1){const info=demoTracks.find(t=>t.title===song);if(info&&!info.dead){play(song,queueIndex);return true}
  if(!queue.includes(song)){queue.unshift(song);currentIndex=Math.max(0,queue.indexOf(current))}
  failed.add(song);renderQueue();toast("播放失败：「"+song+"」的音源已失效"+(auto?"，已跳到下一首":"（示例错误态），已在队列里标出"));return false}
 // 下一首:列表/单曲循环沿队列环形走(单曲循环只影响播完自动重播,手动下一首照常切歌——产品语义);随机从洗牌袋取
 function stepNext(){const n=queue.length;if(!n)return false;const tries=playMode===2&&n>1?n-1:n;let played=false;
- for(let k=0;k<tries&&!played;k++){const idx=playMode===2&&n>1?drawShuffle():(currentIndex+1+k)%n;played=tryPlay(queue[idx],true)}
+ for(let k=0;k<tries&&!played;k++){const idx=playMode===2&&n>1?drawShuffle():(currentIndex+1+k)%n;played=tryPlay(queue[idx],true,idx)}
  return played}
 function nextTrack(){if(!queue.length)return;if(!stepNext()){setPlaying(false);currentTimeSec=0;updateProgress();toast("队列里没有可播放的曲目，已暂停")}}
 function advanceAtEnd(){if(!queue.length)return;if(playMode===1){currentTimeSec=0;play(current);return}nextTrack()}
-function prevTrack(){if(queue.length===0)return;play(queue[(currentIndex-1+queue.length)%queue.length])}
+function prevTrack(){if(queue.length===0)return;const idx=(currentIndex-1+queue.length)%queue.length;play(queue[idx],idx)}
 $("#prevButton").onclick=prevTrack;
 $("#nextButton").onclick=nextTrack;
 document.querySelector(".bar").onclick=e=>{if(currentTotalSec<=0)return;const r=e.currentTarget.getBoundingClientRect();currentTimeSec=Math.round((e.clientX-r.left)/r.width*currentTotalSec);updateProgress();toast("已跳转："+fmt(currentTimeSec))};
@@ -848,13 +848,13 @@ function qualityOf(song){const info=demoTracks.find(t=>t.title===song);if(!info)
 // 最近播放 = 真实播放记录(最新在前、去重);「最近在听」/「最近播放」/「播放明细」都读这一份
 function rememberPlay(song){recent=[song,...recent.filter(x=>x!==song)];const d=new Date(),clock=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");recentLog=[{time:clock,title:song},...recentLog].slice(0,12);renderHistoryDetail()}
 function renderHistoryDetail(){$("#historyDetails").innerHTML=recentLog.map(e=>{const t=byTitle(e.title);return '<div><time>'+esc(e.time)+'</time><b>'+esc(e.title)+'</b><span>'+esc(t?t.artist:"")+'</span></div>'}).join("")}
-function play(song){
+function play(song,queueIndex=-1){
  const info=demoTracks.find(t=>t.title===song);
  if(info&&info.dead)return tryPlay(song,false); // 失效音源:不改当前曲目,只标记
  failed.delete(song);
  current=song;
- const idx=queue.indexOf(song);
- if(idx>=0)currentIndex=idx;else{queue.unshift(song);currentIndex=0}
+ const idx=Number.isInteger(queueIndex)&&queueIndex>=0&&queueIndex<queue.length&&queue[queueIndex]===song?queueIndex:queue.indexOf(song);
+ if(idx>=0)currentIndex=idx;else{queue.unshift(song);currentIndex=0;bagLen=-1;shuffleBag=[]}
  $("#miniTitle").textContent=song;$("#largeTitle").textContent=song;
  $("#miniArtist").textContent=info?info.artist+" · "+info.album:"电台直播 · 示例内容";
  $("#largeArtist").textContent=$("#miniArtist").textContent;
