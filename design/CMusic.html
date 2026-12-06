@@ -378,6 +378,50 @@ button:disabled{opacity:.45;cursor:not-allowed}
  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+
+/* CMusic refinement · accessibility, warm light palette and compact-window polish */
+body.light{--bg:#f7f7f4;--bg-outer:#eceee9;--panel:#fffefa;--panel2:#f3f3ee;--line:#e3e4dc;--muted:#687067;--text:#252923;--accent-soft:#c9284614;--sidebar:#f8f8f4;--titlebar:#f1f2ec;--titlebar-line:#e2e4dc;--frame-line:#d4d8ce;--hover:#222b1a0a;--chipbg:#25292308;--chipbg2:#f1f2ec;--input:#fffefa;--overlay:#fffefa;--overlay-line:#dfe2d8;--sugg:#f3f4ee;--sugg-line:#e0e3d9;--bubble:#eff1e9;--playerbg:#fffefaf2;--player-line:#e1e3da;--bar-track:#d8dbd1;--ctrl:#454c43;--tool:#626b60;--nav:#596255;--navlabel:#899184;--trackline:#eceee7;--quickbg:#fffefa;--quickline:#e4e6de;--coverbg:#e8ebe3;--coverfg:#596454}
+body.light{background:radial-gradient(ellipse at 70% -10%,#e8c9c7 0,transparent 34%),var(--bg)}
+body.light .window-frame{box-shadow:0 22px 70px #34402b1c,0 0 0 1px #ffffffa0}
+body.light .settings-card,body.light .quick{box-shadow:0 6px 22px #33402a0a}
+.bar{cursor:pointer;touch-action:pan-y}
+.bar:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
+.bar:focus-visible i:after{opacity:1}
+.player{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.now b,.now small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.player-tools button:focus-visible{outline-offset:1px}
+@media(max-width:1150px) and (min-width:701px){
+ .player{grid-template-columns:minmax(125px,.8fr) minmax(210px,1.2fr);gap:12px;padding-left:14px;padding-right:14px}
+ .now b,.now small{max-width:155px}
+ .controls{gap:15px}
+ main{padding-left:24px;padding-right:24px}
+}
+@media(max-width:700px){
+ body{padding:0}
+ .window-frame{width:100vw;height:100dvh;min-height:0;border:0;border-radius:0}
+ .window-titlebar{height:44px;flex-basis:44px;padding-left:12px}
+ .window-brand{min-width:auto}
+ .window-caption{display:none}
+ .titlebar-search{min-width:0;margin:0 8px;flex:1}
+ .window-controls button{width:34px}
+ .player{min-height:88px;padding:8px 12px 9px;gap:6px}
+ .player-center{min-width:0}
+ .player .progress{gap:7px}
+ .player .controls{gap:18px}
+ .player .now{min-width:0}
+ .player .now b,.player .now small{max-width:42vw}
+ .mobile-tabs{padding-bottom:max(6px,env(safe-area-inset-bottom));}
+ main{padding-bottom:154px}
+}
+@media(max-height:700px) and (min-width:701px){
+ .window-frame{height:calc(100vh - 24px);min-height:0}
+ main{overflow-y:auto;min-height:0}
+ .hero{margin-bottom:18px}
+ .feature-art{min-height:175px}
+ .section-head{margin:22px 0 12px}
+ .now-playing-layout{margin-top:12px}
+}
+
 </style>
 </head>
 <body>
@@ -720,7 +764,7 @@ activeView=id;if(id==="player")renderQueue()}
 
 // 播放语义对齐产品播放中心:暂停/继续、进度走动、播完连播、单键三态播放模式、随机乱序
 function setPlaying(v){playing=v;$("#playToggle").textContent=v?"Ⅱ":"▶";const d=$("#vinylDisc");if(d)d.classList.toggle("spin",v)}
-function updateProgress(){const pct=currentTotalSec>0?Math.min(100,currentTimeSec/currentTotalSec*100):0;document.querySelector(".bar i").style.width=pct+"%";$("#timeCur").textContent=fmt(currentTimeSec);$("#timeTotal").textContent=currentTotalSec>0?fmt(currentTotalSec):"--:--";syncLyrics()}
+function updateProgress(){const pct=currentTotalSec>0?Math.min(100,currentTimeSec/currentTotalSec*100):0;document.querySelector(".bar i").style.width=pct+"%";$("#timeCur").textContent=fmt(currentTimeSec);$("#timeTotal").textContent=currentTotalSec>0?fmt(currentTotalSec):"--:--";const seek=document.querySelector(".bar");if(seek){seek.setAttribute("aria-valuemax",String(currentTotalSec));seek.setAttribute("aria-valuenow",String(currentTimeSec));seek.setAttribute("aria-valuetext",fmt(currentTimeSec)+" / "+(currentTotalSec>0?fmt(currentTotalSec):"直播"))}syncLyrics()}
 // 歌词行随进度推进高亮(示例歌词);队列侧的联动是「正在播放」标记跟着当前曲目走
 function syncLyrics(){const pane=$("#lyricsPane");if(!pane)return;const n=pane.children.length;if(!n||currentTotalSec<=0)return;const idx=Math.min(n-1,Math.floor(currentTimeSec/currentTotalSec*n));for(let i=0;i<n;i++)pane.children[i].className=i===idx?"lyric-current":"lyric-muted"}
 function setPlayMode(i){playMode=i;bagLen=-1;const b=$("#modeButton");b.textContent=modeDefs[i][0];b.title=modeDefs[i][1];const s=$("#playModeSetting");if(s)s.textContent=modeDefs[i][1]}
@@ -741,6 +785,27 @@ function prevTrack(){if(queue.length===0)return;play(queue[(currentIndex-1+queue
 $("#prevButton").onclick=prevTrack;
 $("#nextButton").onclick=nextTrack;
 document.querySelector(".bar").onclick=e=>{if(currentTotalSec<=0)return;const r=e.currentTarget.getBoundingClientRect();currentTimeSec=Math.round((e.clientX-r.left)/r.width*currentTotalSec);updateProgress();toast("已跳转："+fmt(currentTimeSec))};
+const seekBar=document.querySelector(".bar");
+seekBar.setAttribute("role","slider");
+seekBar.setAttribute("tabindex","0");
+seekBar.setAttribute("aria-label","播放进度");
+seekBar.setAttribute("aria-valuemin","0");
+seekBar.setAttribute("aria-valuemax",String(currentTotalSec));
+seekBar.setAttribute("aria-valuenow",String(currentTimeSec));
+seekBar.setAttribute("aria-valuetext",fmt(currentTimeSec)+" / "+fmt(currentTotalSec));
+seekBar.addEventListener("keydown",e=>{
+ if(currentTotalSec<=0)return;
+ let next=currentTimeSec;
+ if(e.key==="ArrowRight")next+=5;
+ else if(e.key==="ArrowLeft")next-=5;
+ else if(e.key==="PageUp")next+=15;
+ else if(e.key==="PageDown")next-=15;
+ else if(e.key==="Home")next=0;
+ else if(e.key==="End")next=currentTotalSec;
+ else return;
+ e.preventDefault();currentTimeSec=Math.max(0,Math.min(currentTotalSec,next));updateProgress();
+});
+
 
 // 来源/音质徽标(对齐产品:直播/无损/HQ/标准/本地)
 function qualityOf(song){const info=demoTracks.find(t=>t.title===song);if(!info)return "直播";if(info.dead)return "不可用";return info.source==="本地曲库"||info.source==="M3U 导入"?"本地":info.source==="在线曲库"?"无损":"HQ"}
