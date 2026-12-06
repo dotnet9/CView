@@ -223,7 +223,7 @@
         "SearchNotSupportedFormat": "源「{0}」不支持在线搜歌"
       },
       "Home": {
-        "Title": "音乐馆",
+        "Title": "首页",
         "ShuffleAll": "▶ 随机播放",
         "ShuffleStarted": "随机播放:整库洗牌入队",
         "EmptyHint": "曲库还是空的:左侧「添加本地音乐」选一个有音乐的文件夹,或先去「在线电台」听点声音。",
