@@ -665,14 +665,17 @@ function queueArtist(name){const info=demoTracks.find(t=>t.title===name);if(info
 function queueKind(name){const info=demoTracks.find(t=>t.title===name);if(!info)return "◉";return info.source==="本地曲库"||info.source==="M3U 导入"?"♪":"☁"}
 function renderQueue(){const pane=$("#queuePane");if(!pane)return;
  // 行尾三态:正在播放 / 播放失败(可移除、可重试)/ 可移除
- const stateOf=(name,i)=>name===current?'<span class="qnow">正在播放</span>':failed.has(name)?'<span class="qfail">播放失败</span><button class="qx" data-qx="'+i+'" title="从队列移除">✕</button>':'<button class="qx" data-qx="'+i+'" title="从队列移除">✕</button>';
- pane.innerHTML='<div class="queue-head"><span class="queue-count">'+queue.length+' 首 · 第 '+(queue.indexOf(current)+1)+' 位</span><button class="qx" id="clearQueue" title="清空队列(保留正在播放)"'+(queue.length?'':' disabled')+'>清空</button></div>'+queue.map((name,i)=>'<div class="queue-item" draggable="true" data-queue-song="'+esc(name)+'" data-qi="'+i+'"><span>'+String(i+1).padStart(2,"0")+'</span><span class="qk" title="'+(queueKind(name)==="◉"?"电台":queueKind(name)==="☁"?"在线":"本地")+'">'+queueKind(name)+'</span><div><b>'+esc(name)+'</b><small>'+esc(queueArtist(name))+'</small></div>'+stateOf(name,i)+'</div>').join("");
+ const stateOf=(name,i)=>i===currentIndex?'<span class="qnow" aria-label="正在播放">正在播放</span>':(failed.has(name)?'<span class="qfail">播放失败</span>':'')+'<span class="queue-row-actions"><button class="qmove" data-qmove="'+i+'" data-dir="-1" title="上移" aria-label="将第 '+(i+1)+' 首上移"'+(i===0?' disabled':'')+'>↑</button><button class="qmove" data-qmove="'+i+'" data-dir="1" title="下移" aria-label="将第 '+(i+1)+' 首下移"'+(i===queue.length-1?' disabled':'')+'>↓</button><button class="qx" data-qx="'+i+'" title="从队列移除" aria-label="移除第 '+(i+1)+' 首">✕</button></span>';
+ pane.innerHTML='<div class="queue-head"><span class="queue-count">'+queue.length+' 首 · 第 '+(currentIndex>=0&&currentIndex<queue.length?currentIndex+1:0)+' 位</span><button class="qx" id="clearQueue" title="清空队列(保留正在播放)"'+(queue.length?'':' disabled')+'>清空</button></div>'+queue.map((name,i)=>'<div class="queue-item" draggable="true" data-queue-song="'+esc(name)+'" data-qi="'+i+'"><span>'+String(i+1).padStart(2,"0")+'</span><span class="qk" title="'+(queueKind(name)==="◉"?"电台":queueKind(name)==="☁"?"在线":"本地")+'">'+queueKind(name)+'</span><div><b>'+esc(name)+'</b><small>'+esc(queueArtist(name))+'</small></div>'+stateOf(name,i)+'</div>').join("");
  pane.querySelectorAll("[data-queue-song]").forEach(el=>el.onclick=e=>{if(e.target.closest(".qx"))return;play(el.dataset.queueSong)});
- pane.querySelectorAll("[data-qx]").forEach(el=>el.onclick=e=>{e.stopPropagation();const i=+el.dataset.qx;if(i===currentIndex)return;failed.delete(queue.splice(i,1)[0]);if(i<currentIndex)currentIndex--;renderQueue();toast("已从队列移除")});
+ pane.querySelectorAll("[data-qx]").forEach(el=>el.onclick=e=>{e.stopPropagation();const i=+el.dataset.qx;if(i===currentIndex)return;const removed=queue.splice(i,1)[0];if(!queue.includes(removed))failed.delete(removed);if(i<currentIndex)currentIndex--;renderQueue();toast("已从队列移除")});
+ // 键盘/触屏可用的顺序调整,与拖放共用同一套索引规则;按索引而非歌名处理重复曲目
+ function moveQueueItem(from,to){if(from<0||to<0||from>=queue.length||to>=queue.length||from===to)return;const item=queue.splice(from,1)[0];queue.splice(to,0,item);if(currentIndex===from)currentIndex=to;else if(from<currentIndex&&to>=currentIndex)currentIndex--;else if(from>currentIndex&&to<=currentIndex)currentIndex++;renderQueue();const target=pane.querySelector('[data-qmove="'+to+'"][data-dir="'+(to>from?"1":"-1")+'"]');if(target)target.focus();toast("已调整队列顺序")}
+ pane.querySelectorAll("[data-qmove]").forEach(el=>el.onclick=e=>{e.stopPropagation();moveQueueItem(+el.dataset.qmove,+el.dataset.qmove+ +el.dataset.dir)});
  // 队列拖动排序:拖起一行放到另一行的位置,正在播放的位置随之重算
- let dragFrom=-1;pane.querySelectorAll(".queue-item").forEach(el=>{el.addEventListener("dragstart",e=>{dragFrom=+el.dataset.qi;el.classList.add("dragging");e.dataTransfer.effectAllowed="move"});el.addEventListener("dragend",()=>{el.classList.remove("dragging");dragFrom=-1});el.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move"});el.addEventListener("drop",e=>{e.preventDefault();const to=+el.dataset.qi;if(dragFrom<0||dragFrom===to)return;const[m]=queue.splice(dragFrom,1);queue.splice(to,0,m);currentIndex=queue.indexOf(current);renderQueue();toast("已调整队列顺序")})});
- $("#clearQueue").onclick=()=>{if(queue.length===0)return;queue=queue.filter(n=>{if(n===current)return true;failed.delete(n);return false});currentIndex=Math.max(0,queue.indexOf(current));renderQueue();toast("已清空队列(保留正在播放)")};
- const total=queue.length,pos=queue.indexOf(current)+1;const badge=$("#queueCount");if(badge)badge.textContent=total+" 首"+(pos?" · 第 "+pos+" 位":""); // 播放中心「播放队列」标签上的计数
+ let dragFrom=-1;pane.querySelectorAll(".queue-item").forEach(el=>{el.addEventListener("dragstart",e=>{dragFrom=+el.dataset.qi;el.classList.add("dragging");e.dataTransfer.effectAllowed="move"});el.addEventListener("dragend",()=>{el.classList.remove("dragging");dragFrom=-1});el.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move"});el.addEventListener("drop",e=>{e.preventDefault();const to=+el.dataset.qi;if(dragFrom<0||dragFrom===to)return;const[m]=queue.splice(dragFrom,1);queue.splice(to,0,m);if(currentIndex===dragFrom)currentIndex=to;else if(dragFrom<currentIndex&&to>=currentIndex)currentIndex--;else if(dragFrom>currentIndex&&to<=currentIndex)currentIndex++;renderQueue();toast("已调整队列顺序")})});
+ $("#clearQueue").onclick=()=>{if(queue.length===0)return;const keep=currentIndex>=0&&currentIndex<queue.length?queue[currentIndex]:null;const removed=queue.filter((_,i)=>i!==currentIndex);removed.forEach(n=>{if(!queue.includes(n))failed.delete(n)});queue=keep===null?[]:[keep];currentIndex=keep===null?-1:0;renderQueue();toast("已清空队列(保留正在播放)")};
+ const total=queue.length,pos=currentIndex>=0&&currentIndex<queue.length?currentIndex+1:0;const badge=$("#queueCount");if(badge)badge.textContent=total+" 首"+(pos?" · 第 "+pos+" 位":""); // 播放中心「播放队列」标签上的计数
 }
 document.querySelectorAll("[data-player-tab]").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("[data-player-tab]").forEach(t=>t.classList.toggle("active",t===tab));$("#lyricsPane").hidden=tab.dataset.playerTab!=="lyrics";$("#queuePane").hidden=tab.dataset.playerTab!=="queue";if(tab.dataset.playerTab==="queue")renderQueue()});
 document.querySelectorAll("[data-library-tab]").forEach(tab=>tab.onclick=()=>{document.querySelectorAll("[data-library-tab]").forEach(t=>t.classList.toggle("active",t===tab));renderLibraryTab(tab.dataset.libraryTab)});
@@ -1107,3 +1110,15 @@ setPlayMode(0);syncVolume();syncDeskLyricsUI();setPlaying(true);updateProgress()
 
 </script>
 </body></html>
+
+<style>
+/* 队列操作：鼠标悬停与键盘聚焦均可发现，不挤压曲目标题 */
+.queue-row-actions{display:flex;align-items:center;gap:3px;margin-left:auto;flex:none}
+.queue-item .queue-row-actions .qmove,.queue-item .queue-row-actions .qx{width:25px;height:26px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-size:12px;opacity:0;cursor:pointer}
+.queue-item:hover .queue-row-actions .qmove,.queue-item:hover .queue-row-actions .qx,.queue-row-actions button:focus-visible{opacity:1}
+.queue-item .queue-row-actions button:hover:not(:disabled){background:var(--accent-soft);border-color:var(--line);color:var(--accent-text)}
+.queue-item .queue-row-actions button:disabled{opacity:.22;cursor:not-allowed}
+.queue-row-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:700px){.queue-item .queue-row-actions .qmove,.queue-item .queue-row-actions .qx{opacity:1;width:24px}.queue-item{gap:7px;padding:9px 5px}.queue-item>div{min-width:0;flex:1}.queue-item>div b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.queue-item .queue-row-actions button{transition:none}}
+</style>
