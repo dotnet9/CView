@@ -279,14 +279,14 @@ void RunLocalizationChecks()
     Expect(mgr.GetResource(shell) == "保存设置", "Shell zh-CN 资源命中(默认)");
     CView.Shell.Localization.LangBootstrap.SetCulture("en-US");
     Expect(mgr.GetResource(shell) == "Save Settings", "Shell en-US 切换命中");
-    Expect(mgr.GetResource(CView.Modules.Music.Localization.Language.Settings.Rescan) == "Rescan Library",
+    Expect(mgr.GetResource(CView.Modules.Music.Localization.Language.Settings.AppearanceSection) == "Appearance",
         "Music en-US 资源命中");
     Expect(mgr.GetResource(CView.Modules.Video.Localization.Language.Tv.Play) == "▶ Play",
         "Video en-US 资源命中");
     Expect(mgr.GetResource(CView.Modules.Gallery.Localization.Language.Vm.Health) == "Health",
         "Gallery en-US 资源命中");
     CView.Shell.Localization.LangBootstrap.SetCulture("zh-CN");
-    Expect(mgr.GetResource(CView.Modules.Music.Localization.Language.Settings.Rescan) == "重扫曲库",
+    Expect(mgr.GetResource(CView.Modules.Music.Localization.Language.Settings.AppearanceSection) == "外观",
         "Music 切回 zh-CN");
 }
 

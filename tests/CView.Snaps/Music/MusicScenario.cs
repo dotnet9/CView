@@ -204,8 +204,14 @@ public static class MusicScenario
         music.Category = MusicPageState.Library;
         await SnapTasks.SettleAsync();
 
+        // 播放条工具键已改纯图标(原型定稿):按图标类型找所属按钮
+        static TKCode.Arc.Button IconTool(TopLevel window, TKCode.Arc.Icons.Lucide.LucideIconKind kind) =>
+            window.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(b =>
+                b.Classes.Contains("tool") && b.GetVisualDescendants()
+                    .OfType<TKCode.Arc.Icons.Lucide.LucideIcon>().Any(i => i.Kind == kind));
+
         // 播放页(原型 #playerView):播放条「播放中心」键展开 → 音乐页面让位、面包屑 = 正在播放;「队列」键落队列 Tab,行点击跳播。
-        await HeadlessClick.ClickAsync(window, HeadlessClick.ArcButtonWithText(window, Tr.R(Lang.Player.PlayerCenter)), attempts: 1);
+        await HeadlessClick.ClickAsync(window, IconTool(window, TKCode.Arc.Icons.Lucide.LucideIconKind.Maximize2), attempts: 1);
         if (!nowPlaying.IsExpanded)
         {
             nowPlaying.ToggleExpandCommand.Execute(null); // 合成点击被吞:同一语义兜底
@@ -220,7 +226,7 @@ public static class MusicScenario
             $"唱盘海报卡为正方形({artCard?.Bounds.Width ?? 0:0}×{artCard?.Bounds.Height ?? 0:0})");
         await ctx.SnapAsync("cmusic-nowplaying-1360x860");
 
-        await HeadlessClick.ClickAsync(window, HeadlessClick.ArcButtonWithText(window, Tr.R(Lang.Player.QueueShort)), attempts: 1);
+        await HeadlessClick.ClickAsync(window, IconTool(window, TKCode.Arc.Icons.Lucide.LucideIconKind.ListMusic), attempts: 1);
         Check(nowPlaying.IsExpanded && nowPlaying.IsQueueTab, $"点「队列」→ 播放队列 Tab(tab={nowPlaying.PlayerTab})");
         var queueRows = window.GetVisualDescendants().OfType<Button>()
             .Where(b => b.Classes.Contains("qrow") && b.IsEffectivelyVisible).ToList();

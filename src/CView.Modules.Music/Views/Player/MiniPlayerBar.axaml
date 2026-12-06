@@ -155,10 +155,6 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Foreground" Value="{DynamicResource CViewToolText}" />
     </Style>
-    <Style Selector="TextBlock.ptoollabel">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
   </UserControl.Styles>
 
   <Border Classes="playerbar" Classes.medium="{Binding #Root.Medium}" Classes.narrow="{Binding #Root.Narrow}"
@@ -281,18 +277,12 @@
         <!-- 队列(原型 #queueButton):展开播放页并落「播放队列」Tab -->
         <arc:Button Classes="tool" Command="{Binding OpenQueueCommand}"
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.QueueTitle}">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <lucide:LucideIcon Kind="ListMusic" Size="14" VerticalAlignment="Center" />
-            <TextBlock Classes="ptoollabel" Text="{codewf:I18n Localization.CView_Music.Player.QueueShort}" />
-          </StackPanel>
+          <lucide:LucideIcon Kind="ListMusic" Size="14" />
         </arc:Button>
         <!-- 播放中心(原型 #playerExpand):展开 / 收起播放页 -->
         <arc:Button Classes="tool" Command="{Binding ToggleExpandCommand}"
                     ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.ExpandPlayer}">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <lucide:LucideIcon Kind="Maximize2" Size="14" VerticalAlignment="Center" />
-            <TextBlock Classes="ptoollabel" Text="{codewf:I18n Localization.CView_Music.Player.PlayerCenter}" />
-          </StackPanel>
+          <lucide:LucideIcon Kind="Maximize2" Size="14" />
         </arc:Button>
       </StackPanel>
     </Grid>

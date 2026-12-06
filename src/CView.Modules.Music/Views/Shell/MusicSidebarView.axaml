@@ -124,9 +124,6 @@
             <TextBlock Text="{codewf:I18n Localization.CView_Music.Sidebar.AiAssistant}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <TextBlock Text="{Binding StatusLine}" FontSize="10" Opacity="0.8" Margin="12,0" MaxHeight="38"
-                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
     </Grid>
   </Border>

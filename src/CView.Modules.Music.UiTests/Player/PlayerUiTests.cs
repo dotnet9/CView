@@ -31,7 +31,7 @@ public sealed class PlayerUiTests : MusicUiTests
         await PlayAsync(ui);
         var player = ui.Library.NowPlaying;
 
-        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, Tr.R(Lang.Player.PlayerCenter)));
+        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, TKCode.Arc.Icons.Lucide.LucideIconKind.Maximize2));
 
         Assert.True(player.IsExpanded);
         Assert.True(ui.Shell.ShowPlayerPage);
@@ -39,7 +39,7 @@ public sealed class PlayerUiTests : MusicUiTests
         Assert.Single(HeadlessUi.Visible<NowPlayingView>(ui.Window));
         Assert.Equal(Tr.R(Lang.Player.PlayerCenter), CrumbText(ui));
 
-        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, Tr.R(Lang.Player.PlayerCenter)));
+        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, TKCode.Arc.Icons.Lucide.LucideIconKind.Maximize2));
 
         Assert.False(player.IsExpanded);
         Assert.Single(HeadlessUi.Visible<MusicView>(ui.Window));
@@ -70,7 +70,7 @@ public sealed class PlayerUiTests : MusicUiTests
         await PlayAsync(ui);
         var player = ui.Library.NowPlaying;
 
-        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, Tr.R(Lang.Player.QueueShort)));
+        await HeadlessUi.ClickAsync(ui.Window, ToolButton(ui, TKCode.Arc.Icons.Lucide.LucideIconKind.ListMusic));
 
         Assert.True(player.IsExpanded);
         Assert.True(player.IsQueueTab);
@@ -259,8 +259,10 @@ public sealed class PlayerUiTests : MusicUiTests
     }
 
     /// <summary>播放条工具区里显示指定文字的键(内容里第一个文本块即键名)。</summary>
-    private static ArcButton ToolButton(MusicUiWindow ui, string text) =>
-        HeadlessUi.Visible<ArcButton>(ui.Window).Single(b => HeadlessUi.TextOf(b) == text);
+    /// <summary>播放条工具键已改纯图标(原型定稿):按图标类型找所属按钮。</summary>
+    private static ArcButton ToolButton(MusicUiWindow ui, TKCode.Arc.Icons.Lucide.LucideIconKind kind) =>
+        HeadlessUi.Visible<ArcButton>(ui.Window).Single(b =>
+            b.GetVisualDescendants().OfType<TKCode.Arc.Icons.Lucide.LucideIcon>().Any(i => i.Kind == kind));
 
     /// <summary>内容顶栏的面包屑文字(顶栏里第一个文本块)。</summary>
     private static string? CrumbText(MusicUiWindow ui) =>

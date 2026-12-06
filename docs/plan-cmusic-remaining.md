@@ -40,14 +40,15 @@
 - **M158(本批):侧栏精简与设置迁移(原型定稿:扁平四项)**——`MusicSidebarItems` 重构:组标签「音乐」「我的音乐」与本地曲库/我的歌单/在线电台三入口删除,侧栏只剩 首页/最近播放/我的收藏/**设置(⚙,文案复用 Shell `Nav.Settings`,标题栏齿轮并入)**,「收藏电台」动态区保留;曲库/歌单/电台页保留(入口=首页快捷卡+标题栏搜索),`CurrentAction` 映射不变(落在已撤入口的页面没有一行亮);`RunSidebarAction` 加 `shell:settings` 路由(`ShellNavigation` 剥 `action:` 前缀后为 `shell:settings`);`SyncSidebarHighlight` 设置页亮 ⚙ 行;`MainWindow` 标题栏齿轮删除。**Snaps 对齐新壳**:设置键断言改侧栏 ⚙ 行、电台/曲库入口断言改走导航语义(顺带修既有隐患:`RunSidebarAction` 收剥前缀键,旧断言传全键静默不路由)、异步落位改轮询等待。测试:MusicSidebarItemsTests 重写(扁平四项顺序/图标/设置文案用 Shell 资源/三入口断言已撤/CurrentAction 全表),UiTests +1(SidebarUiTests:产品壳侧栏四行标签与顺序、点 ⚙ 进设置页且设置行亮、回首页首页行亮——高亮断言按最终态 WaitUntil 轮询,规避异步高亮的即时读竞态)。
 - **M159a(本批):内容页与搜索页精简 + 面包屑按页显隐 + 顶栏搜索框收口(原型定稿)**——六内容页:眉题/大标题/介绍段删除(首页另删 tagline 与「快速进入」标题,保留探索更多;最近播放删排序与播放明细键及明细块,列表恒按最近播放(`SortTracks` 固定时间降序,MusicRecentViewModelTests 收口为摘要+装载两用例);曲库删 Tab 行重扫键,统计卡与 Tab 保留;歌单删头三件保留导入 M3U;电台删眉题标题,介绍段保留);搜索页:头三件/来源芯片/搜索历史区/说明行删除,推荐歌手引导区保留,**assist 语义=标题栏框文本为空**(开屏自动搜不打扰,与 M155 同款;`TitleSearchViewModel.OnTextChanged` 同步 `Search.SearchBoxText`,assist 显隐与结果页逐字过滤与旧顶栏完全一致;空词回车=清空搜索回开屏),`MusicSearchViewModel` 补 `ShowSearchAssist` 通知(随 SearchQuery/框文本变化广播,修 UI 绑定停旧值的静默失联);面包屑:`MusicAppViewModel.ShowCrumb`(内容页与设置页不显示,详情页与播放中心保留)+`MusicTopBar` 收口为纯面包屑(搜索框/SearchWidth/回车处理删除,新增 ShowCrumb 属性)。测试:TopBarSearchUiTests 收口为标题栏提交语义(Enter 真搜+记历史;逐字过滤语义由标题栏联想层承接,删顶栏过滤用例),SearchPageUiTests 重写(推荐芯片点击换歌手、VM 态高亮、引导区随搜收起/清框恢复;来源/历史用例删除——语义由标题栏弹层承接),HomePageLayoutUiTests 去 tagline 断言,InputFrameUiTests 改指标题栏输入框(圆角 10),CardLayoutUiTests 电台工具条改与介绍段左对齐(页头三件套已删),NarrowShellUiTests 四用例去顶栏搜索框断言、面包屑断言改内容页不显示,MusicUiShell 加 `TitleSearch`+`ShowCrumb`,MusicUiWindow.SearchBox 迁标题栏输入框,MusicTestShell 挂标题栏搜索簇。
 - **M159b(本批):设置页精简(原型定稿:页头三件删除,卡=外观单选/AI/关于 + 本机模型/MCP)**——`MusicSettingsView`:页头三件(SETTINGS/设置/简介)删除,只剩右上「← 返回」;音乐库/在线音源/播放三张随库卡整体删除(HasLibrary 门控与 AttachLibrary/DisposeLibraryCards 随之删除,`MusicAppViewModel.OnLibraryOpenedAsync` 不再挂卡);本机语言模型卡与 MCP 卡保留(共享层 LocalLlm/McpSection + 保存键);`AppearanceCard` 循环键改**单选 API**(`IsDarkTheme/IsLightTheme/IsChinese/IsEnglish` 键面 + `SetThemeCommand/SetLanguageCommand` 即点即效、同值空操作、Dispose 后不监听),`AppearanceCardView` 两行单选(SettingRow.Action 槽 + rowopt 样式:文字+左侧小圆点,选中染品牌色)。测试:MusicSettingsViewModelTests 收口(外壳级卡恒在+返回目标),AppearanceCardTests 重写为单选语义 9 用例,SettingsPageUiTests 重写(返回/主题单选跟随别的入口/语言单选交给外壳/五卡卡序与两列-单列/行高贴内容;播放模式与桌面歌词键面用例随卡删除),删 LibraryCardTests/SourcesCardTests/SourceAddFormTests/PlaybackCardTests/SourcesCardUiTests 五个随卡测试文件,Snaps 外观段改单选点击、在线音源卡段删除、AI 卡段补进设置页导航。全量:Music.Tests 587/587、UiTests 125/125(并行偶发 Search503 单跑复绿)、CMusic.App.Tests 13/13、Checks 全过、Snaps 退出 0、0 ✗。
+- **M160(本批,定稿迁移收口):i18n 死键清理 + 98% 核对(逐条见下)+ 遗留小差异收口**——①i18n:删除 90 个死键(本轮删掉的 UI 所引用;en-US/zh-CN 同步,gen-loc-keys 再生成,I18nParity 平齐);②**98% 核对表**(原型定稿 3283f2f + 4fe0052 洗牌语义,逐条):标题栏居中搜索簇(双单选+200px 框+CenterContent 居中)✓ / 联想层(曲库源行+最近 4 词+截断 ToolTip+输入即联想)✓ / 点最近词填入即搜、点结果直接播放 ✓ / 曲库源十源默认 QQ 音乐、请求与起播同 id ✓ / 来源列全局移除(6 列)✓ / 侧栏扁平四项+收藏电台 ✓ / 六内容页标签与按钮清理 ✓ / 搜索页只剩推荐引导区与结果三态 ✓ / 设置页页头三件删除+五卡(外观单选/AI/关于/本机模型/MCP)✓ / 面包屑内容页与设置页隐藏、详情与播放中心保留 ✓ / 顶栏无搜索框 ✓ / **洗牌袋语义**(原型 4fe0052:队列替换与插播重置袋子、自动连播保留)= 产品 `PlaySequence` 既有语义(袋长锚定队列长度,任何队列变化即 Rebuild,连播不变长不重洗)✓ 无需改;③遗留小差异收口:侧栏状态行移除(P1 #3 ✓)、播放条队列/播放中心改纯图标(P1 #4 ✓,ToolTip 保留)、迷你曲信息点击展开播放中心核实为已有(P1 #12 ✓);Snaps 对齐(PlayerUiTests/Snaps 改按图标找纯图标工具键、Checks i18n 探针改用 Settings.AppearanceSection)。测试(蓝屏两次中断后改分工程串行跑,避开长时高并行负载):13 工程全绿(Music 587 / UiTests 125 / Shell 56 / Infrastructure 95 / Architecture 33 / CMusic.App 13 / Gallery 13 / 其余 41)+ Checks 全过 + Snaps 0 ✗。剩余已知差异(不属于本定稿):浅色模式视觉层(P3)、滚动条主题化(P1 #5)、本机模型为独立卡 vs 原型 AI 卡内一行(共享层组件形态,记 §四)。
 
 ## 二、产品待对齐原型(下一批里程碑,按优先级)
 
 ### P1 行为闭环
 1. ~~播放失败行内标记~~(M147 已做)。
 2. ~~队列拖动排序~~(M146 已做)。
-3. **侧栏状态行移除**:原型已无状态行(2026-12-04 用户拍板:当前曲目底栏常驻,状态行多余)。产品 `MusicAppViewModel.StatusLine` 仍在,各处 `Lang.Status.*`(PlayingFormat 10 处、FavOn / FavOff、PlayNext、MovedUp / MovedDown、AddedToPlaylist、AlreadyInPlaylist、SourceAdded…)要逐条定去留——动作结果改走提示,与「原型有的 = 实现有」一致。
-4. **播放条队列 / 播放中心改纯图标**:`MiniPlayerBar.axaml` 两颗 `.tool` 仍带 `ptoollabel` 文字(注释写明是照原型 `#queueButton` / `#playerExpand` 做的);原型已改纯图标,产品去掉文字标签、保留 ToolTip。
+3. ~~侧栏状态行移除~~(M160 已做:侧栏底部状态行 UI 移除,原型定稿侧栏底部只有 AI 入口;VM 的 StatusLine 数据面保留供 toast/未来复用)。
+4. ~~播放条队列 / 播放中心改纯图标~~(M160 已做:两颗 `.tool` 只留图标,ToolTip 保留,`ptoollabel` 样式删除)。
 5. **滚动条**:原型默认隐藏、滚动 / 悬停 / 聚焦浮出细滑块;产品各处 ScrollViewer 的滚动条样式待核对统一(深浅两套都要跟主题)。
 
 ### P2 设置与 AI
@@ -59,7 +60,7 @@
 9. 已完成:播放页紧凑档(M141)、窄屏栅格(另一会话)、hero 单列与电台过滤条折行(M148)。
 10. **窗口键**:产品用真窗口,原型的「恢复胶囊」是演示边界,不移植。
 11. **浅色模式视觉层**:原型在既有浅色令牌上追加了页面珊瑚光晕、卡片柔和投影、首页 hero 与播放中心的明亮珊瑚主视觉、珊瑚色聚焦环 / 主键投影、可见的骨架屏。令牌没变(契约测试仍绿),这些是非令牌的视觉层,产品要按原型补。
-12. **迷你曲信息点击展开播放中心**(原型新增;窄档工具区收起后靠它进播放中心)——产品是否已有待核实,没有则补。
+12. ~~迷你曲信息点击展开播放中心~~(M160 核实产品已有:`MiniPlayerBar.OnBarReleased` 曲目区整行热区点击 → `IsExpanded=true`;收藏键独立热区不误触)。
 
 ## 三、已知债与排查项
 
