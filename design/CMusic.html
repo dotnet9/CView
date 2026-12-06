@@ -807,7 +807,7 @@ $("#modeButton").onclick=()=>{setPlayMode((playMode+1)%3);toast("播放模式：
 // 随机走一条洗牌袋:一轮内不重复,袋空(或队列长度变了)重洗——对齐产品 PlaySequence
 function drawShuffle(){const n=queue.length;if(bagLen!==n||!shuffleBag.length){shuffleBag=queue.map((_,i)=>i).filter(i=>i!==currentIndex).sort(()=>Math.random()-.5);bagLen=n}return shuffleBag.pop()}
 // 起播:失效音源不改变当前曲目——入队列并在行尾标「播放失败」;连播/下一首照常往后走(对齐产品 M147 的失败跳曲管线)
-function tryPlay(song,auto,queueIndex=-1){const info=demoTracks.find(t=>t.title===song);if(info&&!info.dead){play(song,queueIndex);return true}
+function tryPlay(song,auto,queueIndex=-1){const info=demoTracks.find(t=>t.title===song);if(info&&!info.dead){play(song,queueIndex,auto&&playMode===2);return true}
  if(!queue.includes(song)){queue.unshift(song);currentIndex=Math.max(0,queue.indexOf(current))}
  failed.add(song);renderQueue();toast("播放失败：「"+song+"」的音源已失效"+(auto?"，已跳到下一首":"（示例错误态），已在队列里标出"));return false}
 // 下一首:列表/单曲循环沿队列环形走(单曲循环只影响播完自动重播,手动下一首照常切歌——产品语义);随机从洗牌袋取
@@ -848,13 +848,14 @@ function qualityOf(song){const info=demoTracks.find(t=>t.title===song);if(!info)
 // 最近播放 = 真实播放记录(最新在前、去重);「最近在听」/「最近播放」/「播放明细」都读这一份
 function rememberPlay(song){recent=[song,...recent.filter(x=>x!==song)];const d=new Date(),clock=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");recentLog=[{time:clock,title:song},...recentLog].slice(0,12);renderHistoryDetail()}
 function renderHistoryDetail(){$("#historyDetails").innerHTML=recentLog.map(e=>{const t=byTitle(e.title);return '<div><time>'+esc(e.time)+'</time><b>'+esc(e.title)+'</b><span>'+esc(t?t.artist:"")+'</span></div>'}).join("")}
-function play(song,queueIndex=-1){
+function play(song,queueIndex=-1,preserveShuffle=false){
  const info=demoTracks.find(t=>t.title===song);
  if(info&&info.dead)return tryPlay(song,false); // 失效音源:不改当前曲目,只标记
  failed.delete(song);
  current=song;
  const idx=Number.isInteger(queueIndex)&&queueIndex>=0&&queueIndex<queue.length&&queue[queueIndex]===song?queueIndex:queue.indexOf(song);
  if(idx>=0)currentIndex=idx;else{queue.unshift(song);currentIndex=0;bagLen=-1;shuffleBag=[]}
+ if(!preserveShuffle){bagLen=-1;shuffleBag=[]}
  $("#miniTitle").textContent=song;$("#largeTitle").textContent=song;
  $("#miniArtist").textContent=info?info.artist+" · "+info.album:"电台直播 · 示例内容";
  $("#largeArtist").textContent=$("#miniArtist").textContent;
