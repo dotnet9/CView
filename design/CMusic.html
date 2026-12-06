@@ -714,10 +714,10 @@ function renderPlaylists(){const grid=document.querySelector(".playlist-grid");i
   const n=card.dataset.pl;
   card.onclick=()=>openDetail("playlist",n,playlists[n].length+' 首歌曲',"",glyphs[names.indexOf(n)%3],playlists[n].map(byTitle).filter(Boolean));
  });
- grid.querySelectorAll("[data-plplay]").forEach(b=>b.onclick=e=>{e.stopPropagation();const tracks=(playlists[b.dataset.plplay]||[]).map(byTitle).filter(Boolean);if(!tracks.length){toast("歌单还是空的，先添加几首吧");return}queue=tracks.map(t=>t.title);currentIndex=0;play(tracks[0].title)});
+ grid.querySelectorAll("[data-plplay]").forEach(b=>b.onclick=e=>{e.stopPropagation();const tracks=(playlists[b.dataset.plplay]||[]).map(byTitle).filter(Boolean);if(!tracks.length){toast("歌单还是空的，先添加几首吧");return}queue=tracks.map(t=>t.title);currentIndex=0;bagLen=-1;shuffleBag=[];play(tracks[0].title)});
 }
 renderPlaylists();
-$("#playFavorites").onclick=()=>{const list=[...favorites];if(!list.length)return;queue=list;currentIndex=0;play(list[0])}; // 「播放全部」= 收藏列表整体入队,与歌单/详情页同一语义
+$("#playFavorites").onclick=()=>{const list=[...favorites];if(!list.length)return;queue=list;currentIndex=0;bagLen=-1;shuffleBag=[];play(list[0])}; // 「播放全部」= 收藏列表整体入队,与歌单/详情页同一语义
 $("#goLibrary").onclick=()=>showView("library");
 
 // 详情视图(专辑/歌手/歌单共用):头图卡 + 批量动作 + 曲目行;卡片点击进详情,悬停播放键直接播
@@ -738,7 +738,7 @@ function openDetail(type,title,subtitle,cover,icon,tracks){
 $("#detailBack").onclick=()=>showView(detailReturn);
 $("#detailTracks").addEventListener("click",e=>{const button=e.target.closest("[data-playlist-remove]");if(!button||detail.type!=="playlist")return;const index=Number(button.dataset.playlistRemove);if(!Number.isInteger(index)||index<0||index>=detail.tracks.length)return;const removed=detail.tracks.splice(index,1)[0];playlists[detail.title]=detail.tracks;$("#detailSubtitle").textContent=detail.tracks.length+" 首歌曲";$("#detailTracks").innerHTML=detail.tracks.length?trackRows(detail.tracks,true):'<div class="playlist-detail-empty">这个歌单还没有歌曲，去曲库或搜索中添加喜欢的音乐吧</div>';renderPlaylists();bindSongButtons();toast("已从歌单移除「"+removed.title+"」")});
 $("#detailRename").onclick=()=>{if(detail.type!=="playlist"||!playlists[detail.title])return;openPlaylistEditor("rename",detail.title,$("#detailRename"))};
-$("#detailPlayAll").onclick=()=>{if(detail.tracks.length===0)return;queue=detail.tracks.map(t=>t.title);currentIndex=0;play(detail.tracks[0].title)};
+$("#detailPlayAll").onclick=()=>{if(detail.tracks.length===0)return;queue=detail.tracks.map(t=>t.title);currentIndex=0;bagLen=-1;shuffleBag=[];play(detail.tracks[0].title)};
 $("#detailFavorite").onclick=()=>{const add=detail.tracks.filter(t=>!favorites.has(t.title));add.forEach(t=>favorites.add(t.title));syncFavorites();toast(add.length?"已收藏「"+detail.title+"」的 "+add.length+" 首(收藏共 "+favorites.size+" 首)":"「"+detail.title+"」的曲目都已在收藏里")}; // 「收藏」整张 = 曲目全部进「我的收藏」(真改数据,计数随之更新)
 $("#detailExport").onclick=()=>{if(!detail.tracks.length){toast("没有可导出的曲目");return}
  // 真导出:拼 M3U 文本并触发浏览器下载
@@ -788,7 +788,7 @@ let ctxReturnFocus=null;
 function openCtxMenu(x,y,items){const m=$("#ctxMenu");ctxReturnFocus=document.activeElement;m.setAttribute("role","menu");m.setAttribute("aria-label","歌曲操作");m.innerHTML=items.map((it,i)=>it.sep?'<div class="sep" role="separator"></div>':it.group?'<div class="group">'+esc(it.label)+'</div>':'<button type="button" role="menuitem" tabindex="-1" data-mi="'+i+'">'+esc(it.label)+'</button>').join("");m.classList.add("open");const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,window.innerWidth-r.width-8))+"px";m.style.top=Math.max(8,Math.min(y,window.innerHeight-r.height-8))+"px";const buttons=[...m.querySelectorAll("[data-mi]")];buttons.forEach(b=>b.onclick=()=>{const it=items[+b.dataset.mi];closeCtxMenu();it.run&&it.run()});if(buttons.length)buttons[0].focus()}
 function closeCtxMenu(){const m=$("#ctxMenu");if(!m.classList.contains("open"))return;m.classList.remove("open");if(ctxReturnFocus&&ctxReturnFocus.isConnected)ctxReturnFocus.focus()}
 $("#ctxMenu").addEventListener("keydown",e=>{const buttons=[...$("#ctxMenu").querySelectorAll("[data-mi]")];if(!buttons.length)return;let i=buttons.indexOf(document.activeElement);if(e.key==="Escape"){e.preventDefault();closeCtxMenu();return}if(e.key==="ArrowDown"||e.key==="ArrowUp"||e.key==="Home"||e.key==="End"){e.preventDefault();i=e.key==="Home"?0:e.key==="End"?buttons.length-1:(i+(e.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;buttons[i].focus()}});
-document.addEventListener("click",e=>{const mb=e.target.closest(".rowmenu");if(mb){e.stopPropagation();const t=demoTracks.find(x=>x.title===mb.dataset.song);if(!t)return;const items=[{label:"下一首播放",run:()=>{queue.splice(currentIndex+1,0,t.title);renderQueue();toast("下一首播放："+t.title)}},{label:"查看专辑",run:()=>openDetail("album",t.album,t.artist+" · "+demoTracks.filter(x=>x.album===t.album).length+" 首",t.img,"♫",demoTracks.filter(x=>x.album===t.album))},{label:"查看歌手",run:()=>openDetail("artist",t.artist,demoTracks.filter(x=>x.artist===t.artist).length+" 首歌曲",null,"🎤",demoTracks.filter(x=>x.artist===t.artist))},{sep:1},{group:1,label:"添加到歌单"}];Object.keys(playlists).forEach(p=>items.push({label:p+"（"+playlists[p].length+" 首）",run:()=>{if(playlists[p].includes(t.title)){toast("「"+p+"」里已有这首，不重复添加");return}playlists[p].push(t.title);renderPlaylists();syncOpenPlaylist(p);toast("已加入歌单「"+p+"」："+t.title+"（现在 "+playlists[p].length+" 首）")}}));items.push({label:"＋ 新建歌单…",run:()=>{showView("playlists");openPlaylistEditor("create","",null,t.title)}});openCtxMenu(e.clientX,e.clientY,items);return}if(!e.target.closest("#ctxMenu"))closeCtxMenu()});
+document.addEventListener("click",e=>{const mb=e.target.closest(".rowmenu");if(mb){e.stopPropagation();const t=demoTracks.find(x=>x.title===mb.dataset.song);if(!t)return;const items=[{label:"下一首播放",run:()=>{queue.splice(currentIndex+1,0,t.title);bagLen=-1;shuffleBag=[];renderQueue();toast("下一首播放："+t.title)}},{label:"查看专辑",run:()=>openDetail("album",t.album,t.artist+" · "+demoTracks.filter(x=>x.album===t.album).length+" 首",t.img,"♫",demoTracks.filter(x=>x.album===t.album))},{label:"查看歌手",run:()=>openDetail("artist",t.artist,demoTracks.filter(x=>x.artist===t.artist).length+" 首歌曲",null,"🎤",demoTracks.filter(x=>x.artist===t.artist))},{sep:1},{group:1,label:"添加到歌单"}];Object.keys(playlists).forEach(p=>items.push({label:p+"（"+playlists[p].length+" 首）",run:()=>{if(playlists[p].includes(t.title)){toast("「"+p+"」里已有这首，不重复添加");return}playlists[p].push(t.title);renderPlaylists();syncOpenPlaylist(p);toast("已加入歌单「"+p+"」："+t.title+"（现在 "+playlists[p].length+" 首）")}}));items.push({label:"＋ 新建歌单…",run:()=>{showView("playlists");openPlaylistEditor("create","",null,t.title)}});openCtxMenu(e.clientX,e.clientY,items);return}if(!e.target.closest("#ctxMenu"))closeCtxMenu()});
 
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),1700)}
 const viewIds={home:"home",search:"searchView",detail:"detailView",player:"playerView",recent:"recentView",favorites:"favoritesView",library:"libraryView",playlists:"playlistsView",radio:"radioView",settings:"settingsView"};
@@ -805,7 +805,7 @@ function syncLyrics(){const pane=$("#lyricsPane");if(!pane)return;const n=pane.c
 function setPlayMode(i){playMode=i;bagLen=-1;const b=$("#modeButton");b.textContent=modeDefs[i][0];b.title=modeDefs[i][1];const s=$("#playModeSetting");if(s)s.textContent=modeDefs[i][1]}
 $("#modeButton").onclick=()=>{setPlayMode((playMode+1)%3);toast("播放模式："+modeDefs[playMode][1])};
 // 随机走一条洗牌袋:一轮内不重复,袋空(或队列长度变了)重洗——对齐产品 PlaySequence
-function drawShuffle(){const n=queue.length;if(bagLen!==n||!shuffleBag.length){shuffleBag=queue.map((_,i)=>i).filter(i=>i!==currentIndex).sort(()=>Math.random()-.5);bagLen=n}return shuffleBag.pop()}
+function drawShuffle(){const n=queue.length;if(bagLen!==n||!shuffleBag.length){shuffleBag=queue.map((_,i)=>i).filter(i=>i!==currentIndex);for(let i=shuffleBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffleBag[i],shuffleBag[j]]=[shuffleBag[j],shuffleBag[i]]}bagLen=n}return shuffleBag.pop()}
 // 起播:失效音源不改变当前曲目——入队列并在行尾标「播放失败」;连播/下一首照常往后走(对齐产品 M147 的失败跳曲管线)
 function tryPlay(song,auto,queueIndex=-1){const info=demoTracks.find(t=>t.title===song);if(info&&!info.dead){play(song,queueIndex,auto&&playMode===2);return true}
  if(!queue.includes(song)){queue.unshift(song);currentIndex=queue.indexOf(current);bagLen=-1;shuffleBag=[]}
@@ -872,7 +872,7 @@ setInterval(()=>{if(playing&&currentTotalSec>0){currentTimeSec++;if(currentTimeS
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
 
 // 「随机播放」= 整库随机播:可播曲目全部入队、切到随机模式、从随机一首起播(对齐产品首页「整库随机播放」)
-$("#heroPlay").onclick=()=>{const pool=demoTracks.filter(t=>!t.dead);queue=pool.map(t=>t.title);currentIndex=Math.floor(Math.random()*queue.length);setPlayMode(2);play(queue[currentIndex])};
+$("#heroPlay").onclick=()=>{const pool=demoTracks.filter(t=>!t.dead);queue=pool.map(t=>t.title);currentIndex=Math.floor(Math.random()*queue.length);bagLen=-1;shuffleBag=[];setPlayMode(2);play(queue[currentIndex])};
 $("#heroSearch").onclick=()=>showView("search");
 
 // 搜索唯一入口 = 标题栏:曲库源下拉 + 搜索框(输入即过滤,回车落在线搜歌带骨架),框右侧是最近搜索词条,点击即搜;
