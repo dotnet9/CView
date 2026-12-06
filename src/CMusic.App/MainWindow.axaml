@@ -4,6 +4,7 @@
           xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
           xmlns:codewf="https://codewf.com"
           xmlns:vm="using:CView.Modules.Music.ViewModels.Shell"
+          xmlns:mviews="using:CView.Modules.Music.Views.Shell"
           xmlns:views="using:CMusic.App.Views"
           x:Class="CMusic.App.MainWindow"
           x:DataType="vm:MusicAppViewModel"
@@ -13,8 +14,9 @@
           WindowStartupLocation="CenterScreen">
 
   <!--
-    标题栏(原型 .window-titlebar):左品牌(应用小图标 + CMusic);右侧只保留设置入口与系统窗口键。主题/语言等低频配置统一进入设置页。
-    搜索框只在内容顶栏一个——原型的标题栏里没有搜索。尺寸走主题预设的 TitleBar 令牌(48 高 / 窗口键 46 宽)。
+    标题栏(原型 .window-titlebar):左品牌(应用小图标 + CMusic);中间居中搜索簇(原型 .titlebar-search:
+    「电台/音乐」单选 + 200px 搜索框,点击输入框弹联想层);右侧设置入口(后续随侧栏精简移入侧栏)与系统窗口键。
+    尺寸走主题预设的 TitleBar 令牌(48 高 / 窗口键 46 宽)。
   -->
   <ArcWindow.TitleBar>
     <arc:TitleBar Title="{Binding Product.Brand}">
@@ -25,6 +27,10 @@
                      Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
         </Border>
       </arc:TitleBar.Icon>
+      <!-- 居中搜索簇(原型 .titlebar-search):标题栏 CenterContent 槽 -->
+      <arc:TitleBar.CenterContent>
+        <mviews:MusicTitleSearchView HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </arc:TitleBar.CenterContent>
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,10,0">
           <Button Classes="titletool" Command="{Binding SelectTabCommand}" CommandParameter="settings"

@@ -190,6 +190,7 @@ public static class Language
     }
     public static class Search
     {
+        public const string CatalogSource = "Localization.CView_Music.Search.CatalogSource";
         public const string EmptyHint = "Localization.CView_Music.Search.EmptyHint";
         public const string EmptyTitle = "Localization.CView_Music.Search.EmptyTitle";
         public const string FailedFormat = "Localization.CView_Music.Search.FailedFormat";
@@ -206,13 +207,19 @@ public static class Language
         public const string GdTidal = "Localization.CView_Music.Search.GdTidal";
         public const string GdYtmusic = "Localization.CView_Music.Search.GdYtmusic";
         public const string Intro = "Localization.CView_Music.Search.Intro";
+        public const string NoSuggestion = "Localization.CView_Music.Search.NoSuggestion";
         public const string NoteIdle = "Localization.CView_Music.Search.NoteIdle";
         public const string NoteResultsFormat = "Localization.CView_Music.Search.NoteResultsFormat";
         public const string PartialFailureFormat = "Localization.CView_Music.Search.PartialFailureFormat";
         public const string Recommend = "Localization.CView_Music.Search.Recommend";
         public const string Retry = "Localization.CView_Music.Search.Retry";
+        public const string ScopeMusic = "Localization.CView_Music.Search.ScopeMusic";
+        public const string ScopeRadio = "Localization.CView_Music.Search.ScopeRadio";
+        public const string Suggestions = "Localization.CView_Music.Search.Suggestions";
         public const string Timeout = "Localization.CView_Music.Search.Timeout";
         public const string Title = "Localization.CView_Music.Search.Title";
+        public const string TitlebarMusicPlaceholder = "Localization.CView_Music.Search.TitlebarMusicPlaceholder";
+        public const string TitlebarRadioPlaceholder = "Localization.CView_Music.Search.TitlebarRadioPlaceholder";
     }
     public static class Settings
     {

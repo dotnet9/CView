@@ -1,0 +1,209 @@
+using CView.Infrastructure.Music;
+using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
+using CView.Modules.Music.TestSupport;
+using CView.Modules.Music.ViewModels.Events;
+using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Radio;
+using CView.Modules.Music.ViewModels.Rows;
+using CView.Modules.Music.ViewModels.Shell;
+using CodeWF.Toolkit.EventBus;
+using Xunit;
+
+namespace CView.Modules.Music.Tests.ViewModels.Shell;
+
+/// <summary>
+/// 标题栏居中搜索(原型 .titlebar-search/.search-pop):双档提交路由、最近 4 词(音乐=搜索历史,电台=会话内)、
+/// 超 4 字截断展示、联想过滤(音乐=上次搜索结果,电台=电台卡)、点结果直接播放(走总线到播放中心)。
+/// </summary>
+public sealed class TitleSearchViewModelTests : IDisposable
+{
+    private readonly MusicTestLibrary _lib = new();
+
+    public TitleSearchViewModelTests() => _lib.SeedThreeTracks();
+
+    public void Dispose() => _lib.Dispose();
+
+    private (TitleSearchViewModel Vm, List<string> Music, List<string> Radio) Make()
+    {
+        var music = new List<string>();
+        var radio = new List<string>();
+        var vm = new TitleSearchViewModel(_lib.Search, _lib.Module.Radio,
+            q => { music.Add(q); return Task.CompletedTask; }, q => radio.Add(q));
+        return (vm, music, radio);
+    }
+
+    private async Task SeedStationAsync(string name, string group, string filter)
+    {
+        var source = _lib.Database.AddSource("测试电台源", "http://127.0.0.1:9/", "m3u");
+        _lib.Database.UpsertStations([(name, "http://127.0.0.1:9/stream", group, source.Id)]);
+        _lib.Module.Radio.StationFilter = filter; // 触发电台页重载
+        await Polling.WaitUntilAsync(() => _lib.Module.Radio.Stations.Count > 0);
+    }
+
+    [Fact]
+    public void Defaults_MusicScope_WithTenCatalogSources()
+    {
+        var (vm, _, _) = Make();
+
+        Assert.Equal(TitleSearchViewModel.ScopeMusic, vm.Scope);
+        Assert.False(vm.IsRadioScope);
+        Assert.Equal(10, GdMusicSourceCatalog.Options.Length);
+        Assert.Same(GdMusicSourceCatalog.Default, GdMusicSourceCatalog.Options[0]); // 默认 QQ 音乐占首位
+        Assert.Equal("tencent", vm.GdSourceDisplays[0].Id); // 下拉显示项首位 = 默认 QQ 音乐
+        Assert.Equal(10, vm.GdSourceDisplays.Count);
+    }
+
+    [Fact]
+    public async Task MusicSubmit_RoutesToHost_FillsTheBox_AndClosesThePopup()
+    {
+        var (vm, music, radio) = Make();
+        vm.OpenPopup();
+
+        await vm.SubmitAsync("Tycho");
+
+        Assert.Equal(["Tycho"], music); // 音乐档提交路由到宿主(壳层落在线搜歌页真搜)
+        Assert.Empty(radio);
+        Assert.Equal("Tycho", vm.Text); // 词回填输入框
+        Assert.False(vm.PopupOpen); // 提交后弹层收起
+    }
+
+    [Fact]
+    public async Task RadioSubmit_SetsStationFilter_SeedsRecent_AndCapsAtFour()
+    {
+        var (vm, _, radio) = Make();
+        vm.Scope = TitleSearchViewModel.ScopeRadio; // 电台档:提交落电台页筛选
+        Assert.Empty(vm.Recent);
+
+        await vm.SubmitAsync("Ambient");
+        Assert.Equal(["Ambient"], radio); // 电台档提交路由到宿主
+        Assert.Equal("Ambient", _lib.Module.Radio.StationFilter); // 站点筛选同步
+        Assert.Single(vm.Recent);
+        Assert.Equal("Ambient", vm.Recent[0].Keyword);
+
+        await vm.SubmitAsync("Indie");
+        await vm.SubmitAsync("Jazz");
+        await vm.SubmitAsync("FIP");
+        await vm.SubmitAsync("KEXP"); // 第 5 条:最旧的 Ambient 出局(原型:最近 4 个)
+        Assert.Equal(4, vm.Recent.Count);
+        Assert.Equal(["KEXP", "FIP", "Jazz", "Indie"], vm.Recent.Select(r => r.Keyword).ToList());
+    }
+
+    [Fact]
+    public void KeywordRow_TruncatesBeyondFourChars_KeepsFullWordForToolTip()
+    {
+        Assert.Equal("Tych...", new TitleSearchKeywordRow("Tycho").Display);
+        Assert.Equal("低苦艾", new TitleSearchKeywordRow("低苦艾").Display); // 4 字以内不截
+    }
+
+    [Fact]
+    public async Task MusicRecent_ComesFromSearchHistory_CappedAtFour()
+    {
+        var (vm, _, _) = Make();
+        await _lib.Search.RunSearchAsync("歌A");
+        await _lib.Search.RunSearchAsync("歌B");
+        await _lib.Search.RunSearchAsync("歌C");
+        await _lib.Search.RunSearchAsync("歌"); // 命中全部(最新的词在最前)
+
+        vm.OpenPopup();
+
+        Assert.True(vm.PopupOpen);
+        Assert.Equal(["歌", "歌C", "歌B", "歌A"], vm.Recent.Select(r => r.Keyword).ToList());
+    }
+
+    [Fact]
+    public async Task KeywordClick_SubmitsByCurrentScope_AndClosesThePopup()
+    {
+        var (vm, music, radio) = Make();
+        await _lib.Search.RunSearchAsync("歌A");
+        vm.OpenPopup();
+
+        await vm.UseKeywordCommand.ExecuteAsync(null); // 空词不动
+        Assert.Empty(music);
+
+        vm.Text = "歌A";
+        await vm.UseKeywordCommand.ExecuteAsync("歌A");
+        Assert.Equal(["歌A"], music); // 音乐档:提交路由到宿主
+        Assert.False(vm.PopupOpen); // 提交后弹层收起
+
+        vm.Scope = TitleSearchViewModel.ScopeRadio;
+        vm.Text = "Jazz";
+        await vm.UseKeywordCommand.ExecuteAsync("Jazz");
+        Assert.Equal(["Jazz"], radio); // 电台档:提交路由到宿主
+    }
+
+    [Fact]
+    public async Task MusicSuggestions_FilterLastResults_AndPlaySuggestionEnqueuesFromThatRow()
+    {
+        await _lib.Search.RunSearchAsync("歌"); // 本地 3 行(种子曲目:歌A/歌B/歌C)
+        var (vm, music, _) = Make();
+        MusicPlayRequestedEvent? played = null;
+        _lib.Bus.Subscribe<MusicPlayRequestedEvent>(e => played = e);
+
+        vm.OpenPopup();
+        vm.Text = "歌A"; // 联想只出一行(标题过滤)
+
+        var row = Assert.IsType<SearchResultRowViewModel>(Assert.Single(vm.Suggestions));
+        Assert.Equal("歌A", row.Title);
+
+        vm.PlaySuggestionCommand.Execute(row);
+        Assert.False(vm.PopupOpen); // 点结果弹层收起
+        Assert.NotNull(played); // 直接播放:整结果列入队、该行起播(与结果页点行同一语义)
+        Assert.Equal(3, played!.Items.Count);
+        Assert.Equal(0, played.StartIndex); // 歌A 在结果列表第 0 位
+        Assert.Equal("歌A", played.Items[0].Title);
+        Assert.Empty(music); // 点结果不是提交
+    }
+
+    [Fact]
+    public async Task RadioSuggestions_FilterStations_AndPlaySuggestionPublishesPlay()
+    {
+        await SeedStationAsync("Paradise FM", "Eclectic", "Paradise");
+        var (vm, _, _) = Make();
+        MusicPlayRequestedEvent? played = null;
+        _lib.Bus.Subscribe<MusicPlayRequestedEvent>(e => played = e);
+        vm.Scope = TitleSearchViewModel.ScopeRadio;
+        vm.OpenPopup();
+        vm.Text = "Paradise";
+
+        var row = Assert.IsType<MusicStationRowViewModel>(Assert.Single(vm.Suggestions));
+        Assert.Equal("Paradise FM", row.Name);
+
+        vm.PlaySuggestionCommand.Execute(row); // 点电台联想 = 直接开播(与电台页点卡同一事件)
+        Assert.False(vm.PopupOpen);
+        Assert.NotNull(played);
+        Assert.Equal("Paradise FM", played!.Items.Single().Title);
+        Assert.Equal(NowPlayingKinds.Station, played.Items.Single().Kind);
+    }
+
+    [Fact]
+    public void Popup_Closed_SuggestionsStayEmpty_OpenShowsNoMatchState()
+    {
+        var (vm, _, _) = Make();
+        vm.Text = "随便什么词";
+        Assert.False(vm.ShowNoSuggestion); // 关着不算
+
+        vm.OpenPopup();
+        Assert.True(vm.ShowNoSuggestion); // 词非空一行不剩 = 没搜到相关内容
+        Assert.False(vm.HasSuggestions);
+        Assert.Empty(vm.Recent); // 还没搜过:最近词区为空
+    }
+
+    [Fact]
+    public async Task ScopeSwitch_RetargetsRecentWords_FromHistoryToRadioRecent()
+    {
+        await _lib.Search.RunSearchAsync("歌A");
+        var (vm, _, radio) = Make();
+        vm.OpenPopup();
+        Assert.Equal(["歌A"], vm.Recent.Select(r => r.Keyword).ToList()); // 音乐档:来自搜索历史
+
+        vm.Scope = TitleSearchViewModel.ScopeRadio; // 切电台档:最近词换成会话内的电台词
+        Assert.Empty(vm.Recent);
+        Assert.True(vm.IsRadioScope);
+
+        await vm.SubmitAsync("Jazz");
+        Assert.Equal(["Jazz"], radio);
+        vm.Scope = TitleSearchViewModel.ScopeMusic; // 切回:音乐档最近词还在
+        Assert.Equal(["歌A"], vm.Recent.Select(r => r.Keyword).ToList());
+    }
+}

@@ -1,0 +1,200 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:codewf="https://codewf.com"
+             xmlns:controls="using:CView.Modules.Music.Views.Controls"
+             xmlns:shell="using:CView.Modules.Music.ViewModels.Shell"
+             xmlns:radio="using:CView.Modules.Music.ViewModels.Radio"
+             xmlns:rows="using:CView.Modules.Music.ViewModels.Rows"
+             x:Class="CView.Modules.Music.Views.Shell.MusicTitleSearchView"
+             x:DataType="shell:TitleSearchViewModel">
+
+  <!-- 标题栏居中搜索簇(原型 .titlebar-search / .search-pop):「电台/音乐」单选 + 200px 搜索框;
+       点击输入框弹联想层——曲库源行(音乐档)+ 最近 4 词(截 4 字「...」,ToolTip 显全词,点击填入即搜)
+       + 输入即联想(音乐=上次搜索结果过滤,点行直接播放;电台=电台卡过滤,点行直接开播)。 -->
+  <Panel x:Name="Root">
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Border Classes="scopeswitch">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <RadioButton Classes="scopeopt" GroupName="titlesearch"
+                       Content="{codewf:I18n Localization.CView_Music.Search.ScopeRadio}"
+                       Command="{Binding SetScopeCommand}" CommandParameter="radio"
+                       IsChecked="{Binding IsRadioScope, Mode=OneWay}" />
+          <RadioButton Classes="scopeopt" GroupName="titlesearch"
+                       Content="{codewf:I18n Localization.CView_Music.Search.ScopeMusic}"
+                       Command="{Binding SetScopeCommand}" CommandParameter="music"
+                       IsChecked="{Binding !IsRadioScope, Mode=OneWay}" />
+        </StackPanel>
+      </Border>
+      <arc:Input x:Name="QueryInput" controls:InputSkin.Apply="True" controls:InputSkin.CornerRadius="10"
+                 Width="200" Height="34" Text="{Binding Text}"
+                 PlaceholderText="{Binding Placeholder}" KeyDown="OnQueryKeyDown">
+        <arc:Input.Prefix>
+          <lucide:LucideIcon Kind="Search" Size="14" VerticalAlignment="Center"
+                             Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+        </arc:Input.Prefix>
+      </arc:Input>
+    </StackPanel>
+
+    <Border Classes="searchpop" IsVisible="{Binding PopupOpen}" Width="320"
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,46,0,0">
+      <StackPanel>
+        <Grid ColumnDefinitions="Auto,*" Margin="4,8,10,8" IsVisible="{Binding !IsRadioScope}">
+          <TextBlock Text="{codewf:I18n Localization.CView_Music.Search.CatalogSource}" Classes="popsrclabel"
+                     VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding GdSourceDisplays}" SelectedValueBinding="{Binding Id}"
+                    SelectedValue="{Binding Search.GdSource}" HorizontalAlignment="Stretch" Height="32">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="shell:GdSourceDisplay">
+                <TextBlock Text="{Binding Title}" FontSize="12" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding Recent}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="shell:TitleSearchKeywordRow">
+              <arc:Button Classes="poprow" ToolTip.Tip="{Binding Keyword}"
+                          Command="{Binding $parent[ItemsControl].((shell:TitleSearchViewModel)DataContext).UseKeywordCommand}"
+                          CommandParameter="{Binding Keyword}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="popico" Text="◷" />
+                  <TextBlock Classes="popmain" Text="{Binding Display}" />
+                </StackPanel>
+              </arc:Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="popcap" Text="{codewf:I18n Localization.CView_Music.Search.Suggestions}"
+                   IsVisible="{Binding HasSuggestions}" />
+        <TextBlock Classes="popempty" Text="{codewf:I18n Localization.CView_Music.Search.NoSuggestion}"
+                   IsVisible="{Binding ShowNoSuggestion}" />
+
+        <ItemsControl ItemsSource="{Binding Suggestions}">
+          <ItemsControl.DataTemplates>
+            <DataTemplate x:DataType="rows:SearchResultRowViewModel">
+              <arc:Button Classes="poprow"
+                          Command="{Binding $parent[ItemsControl].((shell:TitleSearchViewModel)DataContext).PlaySuggestionCommand}"
+                          CommandParameter="{Binding}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="popico" Text="♫" />
+                  <TextBlock Classes="popmain" Text="{Binding Title}" />
+                  <TextBlock Classes="popsub" Text="{Binding Artist}" />
+                </StackPanel>
+              </arc:Button>
+            </DataTemplate>
+            <DataTemplate x:DataType="radio:MusicStationRowViewModel">
+              <arc:Button Classes="poprow"
+                          Command="{Binding $parent[ItemsControl].((shell:TitleSearchViewModel)DataContext).PlaySuggestionCommand}"
+                          CommandParameter="{Binding}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="popico" Text="◉" />
+                  <TextBlock Classes="popmain" Text="{Binding Name}" />
+                  <TextBlock Classes="popsub" Text="{Binding Group}" />
+                </StackPanel>
+              </arc:Button>
+            </DataTemplate>
+          </ItemsControl.DataTemplates>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </Panel>
+
+  <UserControl.Styles>
+    <!-- 档位单选(原型 .scope-switch/.scope-opt):分段小圆角,选中染品牌色 -->
+    <Style Selector="Border.scopeswitch">
+      <Setter Property="Background" Value="{DynamicResource CViewChipFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CViewTitleBarLine}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="2" />
+    </Style>
+    <Style Selector="RadioButton.scopeopt">
+      <Setter Property="Foreground" Value="{DynamicResource CViewNavText}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Padding" Value="8,5" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="OptRoot" CornerRadius="7" Padding="{TemplateBinding Padding}" Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <Ellipse Name="Dot" Width="10" Height="10" VerticalAlignment="Center"
+                       Fill="Transparent" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" />
+              <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.scopeopt /template/ Border#OptRoot">
+      <Setter Property="Background" Value="{DynamicResource CViewChipFill}" />
+    </Style>
+    <Style Selector="RadioButton.scopeopt:checked">
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Accent}" />
+    </Style>
+    <Style Selector="RadioButton.scopeopt:checked /template/ Border#OptRoot">
+      <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+    </Style>
+    <Style Selector="RadioButton.scopeopt:checked /template/ Ellipse#Dot">
+      <Setter Property="Fill" Value="{arc:ArcDesignTokenResource Accent}" />
+    </Style>
+
+    <!-- 联想层(原型 .search-pop):面板浮层 + 行条目 -->
+    <Style Selector="Border.searchpop">
+      <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="BoxShadow" Value="0 16 48 0 #85000000" />
+      <Setter Property="ZIndex" Value="70" />
+    </Style>
+    <Style Selector="TextBlock.popsrclabel">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewMutedText}" />
+      <Setter Property="Margin" Value="6,0,8,0" />
+    </Style>
+    <Style Selector="arc|Button.poprow">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="8,7" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="arc|Button.poprow:pointerover">
+      <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
+    </Style>
+    <Style Selector="TextBlock.popico">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewMutedText}" />
+    </Style>
+    <Style Selector="TextBlock.popmain">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.popsub">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewMutedText}" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="TextBlock.popcap">
+      <Setter Property="FontSize" Value="9" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewMutedText}" />
+      <Setter Property="Margin" Value="10,6,10,2" />
+    </Style>
+    <Style Selector="TextBlock.popempty">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource CViewMutedText}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="10" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

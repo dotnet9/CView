@@ -111,6 +111,9 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
     /// <summary>设置页的数据面(原型 #settingsView:各张设置卡 + 「← 返回」)。</summary>
     public MusicSettingsViewModel SettingsPage { get; }
 
+    /// <summary>标题栏居中搜索(原型 .titlebar-search:「电台/音乐」单选 + 搜索框 + 联想层);开库后可用。</summary>
+    public TitleSearchViewModel? TitleBarSearch { get; private set; }
+
     /// <summary>播放页占住内容区(原型 #playerView 是普通视图,与音乐馆等互斥)。</summary>
     public bool ShowPlayerPage => _content.IsPlayerPage;
 
@@ -307,6 +310,19 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
             session.Music, session.PhotoRoot, NowPlaying, _subscriptions.Bus);
         MusicModule = _musicServices.GetRequiredService<MusicViewModel>();
 
+        // 标题栏居中搜索(原型 .titlebar-search):音乐档回车走壳层搜索路由,电台档落电台页并把词填进筛选
+        TitleBarSearch = new TitleSearchViewModel(
+            MusicModule.Search, MusicModule.Radio,
+            keyword => RouteSearchAsync(keyword),
+            keyword => NavigateToAsync("music").ContinueWith(t =>
+            {
+                if (MusicModule is { } module)
+                {
+                    module.Category = MusicPageState.Radio;
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext()));
+        OnPropertyChanged(nameof(TitleBarSearch));
+
         // 当前曲目收藏(M92):收藏读写统一走应用服务(路径归一在服务里)。
         var favorites = _musicServices.GetRequiredService<IMusicFavorites>();
         NowPlaying.ConfigureTrackFavorites(favorites.IsFavorite, favorites.SetAtFullPath);
@@ -480,6 +496,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         await base.OnLanguageChanged();
         AiModule?.WelcomeCasesApplyLanguage(IsChineseLanguage);
         MusicModule?.RefreshLocalized();
+        TitleBarSearch?.RefreshLocalized();
         _content.RefreshLanguage();
         TabBar.RefreshNames();
     }
