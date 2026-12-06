@@ -158,12 +158,12 @@
         <GradientStop Color="#00FFFFFF" Offset="0.26" />
       </LinearGradientBrush>
       <RadialGradientBrush x:Key="CViewAmbientTopRight" RadiusX="0.55" RadiusY="0.55">
-        <GradientStop Color="#40F3E2E8" Offset="0" />
-        <GradientStop Color="#00F3E2E8" Offset="1" />
+        <GradientStop Color="#FFE6EC" Offset="0" />
+        <GradientStop Color="#00FFE6EC" Offset="0.62" />
       </RadialGradientBrush>
       <RadialGradientBrush x:Key="CViewAmbientBottomLeft" RadiusX="0.6" RadiusY="0.6">
-        <GradientStop Color="#00F3E2E8" Offset="0" />
-        <GradientStop Color="#00F3E2E8" Offset="1" />
+        <GradientStop Color="#E9EDF8" Offset="0" />
+        <GradientStop Color="#00E9EDF8" Offset="0.6" />
       </RadialGradientBrush>
 
       <SolidColorBrush x:Key="CViewRowHover" Color="#0A000000" />

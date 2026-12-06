@@ -27,6 +27,9 @@
   </UserControl.Resources>
 
   <Panel>
+    <!-- 环境光晕(原型 body 的径向渐变;深浅两套画刷随主题切换):右上品牌色一抹 + 左下补充 -->
+    <Border IsHitTestVisible="False" Background="{DynamicResource CViewAmbientTopRight}" />
+    <Border IsHitTestVisible="False" Background="{DynamicResource CViewAmbientBottomLeft}" />
     <Grid RowDefinitions="*,Auto">
 
       <Grid Grid.Row="0" ColumnDefinitions="Auto,*" RowDefinitions="*,Auto">
