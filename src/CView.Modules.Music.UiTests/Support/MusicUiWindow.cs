@@ -65,6 +65,15 @@ public sealed class MusicUiWindow : IDisposable
             Module.Search.SearchQuery == keyword && !Module.Search.ShowSearchLoading);
     }
 
+    /// <summary>清空顶栏搜索框(框里有词会收起搜索引导区,清掉它恢复显示;不发搜索)。</summary>
+    public async Task ClearSearchBoxAsync()
+    {
+        var box = SearchBox;
+        box.SelectAll();
+        box.Text = string.Empty;
+        await HeadlessUi.WaitUntilAsync(() => Module.Search.ShowSearchAssist);
+    }
+
     public void Dispose()
     {
         Window.Close();

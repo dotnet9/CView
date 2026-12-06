@@ -49,7 +49,6 @@ public sealed class MusicSearchViewModelTests : IDisposable
         Assert.Equal(3, _lib.Search.SearchResults.Count);
         Assert.Equal("歌A", _lib.Search.SearchResults[0].Item.Title);
         Assert.Equal(NowPlayingKinds.Local, _lib.Search.SearchResults[0].Item.Kind);
-        Assert.Equal("Localization.CView_Music.Category.LocalLibrary", _lib.Search.SearchResults[0].SourceLabel);
         Assert.True(_lib.Search.HasSearchResults);
         Assert.Equal("歌", Assert.Single(_lib.Service<ISearchHistory>().Recent()));
         Assert.StartsWith("Localization.CView_Music.Status.SearchDoneFormat", _lib.Module.StatusLine);

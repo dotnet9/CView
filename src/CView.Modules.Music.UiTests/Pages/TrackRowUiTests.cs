@@ -19,7 +19,7 @@ using Tr = CView.Shell.Localization.Tr;
 namespace CView.Modules.Music.UiTests.Pages;
 
 /// <summary>
-/// 曲目行(原型 .track)的版式与交互:第 4 列显来源、行尾是 ⋯ 与 ▶(没有 ♡)、播放中的行标题落品牌色且缩略图铺淡底 ♫ 徽标;
+/// 曲目行(原型 .track)的版式与交互:来源列已移除(原型定稿:6 列,列表只显示音乐内容)、行尾是 ⋯ 与 ▶(没有 ♡)、播放中的行标题落品牌色且缩略图铺淡底 ♫ 徽标;
 /// ⋯ 键与右键弹的是 Arc 菜单(应用只挂 Arc 主题,原生 ContextMenu 没有模板画不出来),内容与原型 .ctxmenu 一致;
 /// 首页的行也有 ⋯ 菜单;搜歌结果行播放时是同一套高亮。
 /// </summary>
@@ -29,14 +29,14 @@ public sealed class TrackRowUiTests : MusicUiTests
     private static readonly Color BadgeFill = Color.FromArgb(0x33, 0xE8, 0x55, 0x70); // 原型 .thumb .eq 的 #e8557033
 
     [Fact]
-    public Task TheFourthColumn_ShowsTheSource_WhileTheAlbumStaysInTheSubline() => Ui(async () =>
+    public Task TheSourceColumn_IsGone_WhileTheAlbumStaysInTheSubline() => Ui(async () =>
     {
         using var ui = new MusicUiWindow();
         await ui.GoToAsync(MusicPageState.Library);
         var rows = HeadlessUi.Visible<MusicTrackRow>(ui.Window).ToList();
         var texts = rows.SelectMany(Texts).ToList();
 
-        Assert.Equal(3, texts.Count(t => t == Tr.R(Lang.Category.LocalLibrary))); // 每行一个来源(只在行内数:页面别处也有这个词)
+        Assert.DoesNotContain(Tr.R(Lang.Category.LocalLibrary), texts); // 来源列已移除:行内不再出现「本地曲库」
         Assert.Contains("歌手一 · 专辑一", texts); // 专辑在副行里
         Assert.DoesNotContain("专辑一", texts);   // 不再单占一列
     });

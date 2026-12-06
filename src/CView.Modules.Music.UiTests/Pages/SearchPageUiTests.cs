@@ -59,13 +59,17 @@ public sealed class SearchPageUiTests : MusicUiTests
         var search = ui.Module.Search;
         Assert.Empty(ClearHistoryButton(ui));
 
-        await ui.SearchAsync("歌"); // 本地命中:记入历史
+        await ui.SearchAsync("歌"); // 本地命中:记入历史;框里有词 → 引导区(含清空键)收起
         await ui.SearchAsync("没有这首歌"); // 没命中:不记,结果清空
 
         Assert.True(search.History.HasItems);
         Assert.Equal("没有这首歌", search.SearchQuery);
         Assert.Equal("没有这首歌", ui.SearchBox.Text);
         Assert.True(search.ShowSearchEmpty);
+        Assert.False(search.ShowSearchAssist); // 框里有词:历史芯片与清空键都在引导区里,随行收起
+        Assert.Equal("歌", Assert.Single(ui.Library.Service<ISearchHistory>().Recent()));
+
+        await ui.ClearSearchBoxAsync(); // 清框:引导区恢复,历史芯片与清空键可见
         Assert.Equal("歌", Assert.Single(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand).Select(HeadlessUi.TextOf)));
 
         await HeadlessUi.ClickAsync(ui.Window, HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand, "歌"));
@@ -74,11 +78,12 @@ public sealed class SearchPageUiTests : MusicUiTests
         Assert.Equal(3, search.SearchResults.Count); // 点历史词 = 按该词重搜
         Assert.Equal("歌", ui.SearchBox.Text); // 顶栏输入框同步成这个词
 
+        await ui.ClearSearchBoxAsync(); // 再清框:引导区回来,点清空
         await HeadlessUi.ClickAsync(ui.Window, Assert.Single(ClearHistoryButton(ui)));
 
         Assert.False(search.History.HasItems);
         Assert.Empty(ui.Library.Service<ISearchHistory>().Recent());
-        Assert.Empty(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand)); // 历史芯片连同清空键一起收起(小标题常驻)
+        Assert.Empty(HeadlessUi.ChipRow(ui.Window, search.SearchHistoryChipCommand));
         Assert.Empty(ClearHistoryButton(ui));
         Assert.Equal(3, search.SearchResults.Count); // 清历史不动当前结果
     });
@@ -95,13 +100,15 @@ public sealed class SearchPageUiTests : MusicUiTests
         Assert.Equal(
             RecommendArtistChips.Artists,
             HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand).Select(HeadlessUi.TextOf).ToList());
-        Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "周杰伦"))); // 开屏默认搜的歌手高亮
+        Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "周杰伦"))); // 开屏默认搜的歌手高亮(框为空,引导区在)
 
         await HeadlessUi.ClickAsync(ui.Window, HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "林俊杰"));
         await HeadlessUi.WaitUntilAsync(() => search.SearchQuery == "林俊杰" && !search.ShowSearchLoading);
+
+        Assert.Equal("林俊杰", ui.SearchBox.Text); // 顶栏输入框同步成这个词
+        await ui.ClearSearchBoxAsync(); // 框里有词会收起引导区:清掉再看芯片高亮
         await HeadlessUi.SettleAsync(30);
 
-        Assert.Equal("林俊杰", ui.SearchBox.Text);
         Assert.True(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "林俊杰")));
         Assert.False(HeadlessUi.IsCurrentChip(HeadlessUi.ChipRow(ui.Window, search.ApplyRecommendCommand, "周杰伦")));
     });
@@ -118,7 +125,11 @@ public sealed class SearchPageUiTests : MusicUiTests
         Assert.True(HasText(ui, Tr.R(Lang.View.SearchHistoryEmpty))); // 还没搜过:一句说明
         Assert.Empty(ClearHistoryButton(ui));
 
-        await ui.SearchAsync("歌"); // 本地命中:记入历史
+        await ui.SearchAsync("歌"); // 本地命中:记入历史;框里有词 → 引导区整体收起
+
+        Assert.False(search.ShowSearchAssist);
+
+        await ui.ClearSearchBoxAsync(); // 清框:引导区恢复
 
         Assert.False(HasText(ui, Tr.R(Lang.View.SearchHistoryEmpty)));
         Assert.Single(ClearHistoryButton(ui));

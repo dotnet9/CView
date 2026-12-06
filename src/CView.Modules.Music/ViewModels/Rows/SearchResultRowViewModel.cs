@@ -18,7 +18,7 @@ namespace CView.Modules.Music.ViewModels.Rows;
 
 /// <summary>
 /// 统一搜歌结果行(原型搜索页 .track,与曲库行共用同一个行控件):本地曲库与各在线源的结果同列表呈现,
-/// 来源列区分「本地曲库 / 源名」;本地行带时长,在线行起播时由播放中心解析直链。
+/// 来源列已移除(原型定稿:源在搜索前选定);本地行带时长,在线行起播时由播放中心解析直链。
 /// </summary>
 public sealed partial class SearchResultRowViewModel : ObservableObject, IMusicTrackRowModel
 {
@@ -30,7 +30,7 @@ public sealed partial class SearchResultRowViewModel : ObservableObject, IMusicT
     private readonly IMusicLibraryActions? _library;
 
     /// <param name="library">本地行的菜单动作口(看专辑 / 歌手、加歌单);在线行不传,菜单里只有「下一首播放」。</param>
-    public SearchResultRowViewModel(NowPlayingItem item, int index, string sourceLabel,
+    public SearchResultRowViewModel(NowPlayingItem item, int index,
         Action<SearchResultRowViewModel> play,
         (MusicSourceConfig Config, OnlineSong Song)? online = null, long durationMs = 0,
         Action<SearchResultRowViewModel>? queueNext = null, IMusicLibraryActions? library = null)
@@ -39,7 +39,6 @@ public sealed partial class SearchResultRowViewModel : ObservableObject, IMusicT
         _play = play;
         _queueNext = queueNext;
         _library = library;
-        SourceLabel = sourceLabel;
         Online = online;
         IsLocal = item.Kind == NowPlayingKinds.Local;
         Number = (index + 1).ToString("00");
@@ -75,9 +74,6 @@ public sealed partial class SearchResultRowViewModel : ObservableObject, IMusicT
     /// <summary>副行「歌手 · 专辑」。</summary>
     public string Subline => AlbumText.Length > 0 ? $"{Artist} · {AlbumText}" : Artist;
 
-    /// <summary>来源列(本地曲库 / 在线源名)。</summary>
-    public string SourceLabel { get; }
-
     /// <summary>时长(本地有;在线未知留空)。</summary>
     public string Duration { get; }
 
@@ -95,9 +91,6 @@ public sealed partial class SearchResultRowViewModel : ObservableObject, IMusicT
 
     /// <summary>上次播放时间:搜歌行不显这一行副行。</summary>
     public string LastPlayedText => string.Empty;
-
-    /// <summary>来源列(本地曲库 / 在线源名)。</summary>
-    public string SourceText => SourceLabel;
 
     /// <summary>
     /// 「⋯」菜单(原型 .ctxmenu):下一首播放 · 查看专辑 · 查看歌手 ─ 添加到歌单(各歌单 · ＋ 新歌单);

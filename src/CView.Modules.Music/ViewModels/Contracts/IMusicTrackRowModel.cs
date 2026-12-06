@@ -17,9 +17,6 @@ public interface IMusicTrackRowModel
     /// <summary>副行「歌手 · 专辑」。</summary>
     string Subline { get; }
 
-    /// <summary>来源列(本地曲库 / 在线源名)。</summary>
-    string SourceText { get; }
-
     string Duration { get; }
 
     /// <summary>上次播放的相对时间(最近播放页的副行;没有就空)。</summary>

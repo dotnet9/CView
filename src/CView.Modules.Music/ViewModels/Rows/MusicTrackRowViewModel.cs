@@ -41,9 +41,6 @@ public sealed partial class MusicTrackRowViewModel : ObservableObject, IMusicTra
     /// <summary>专辑名(占位专辑留空;副行用——原型行里没有专辑列)。</summary>
     public string AlbumText => Track.Album == UnknownAlbum ? string.Empty : Track.Album;
 
-    /// <summary>来源列(原型第 4 列显的是来源):本地曲目恒为「本地曲库」,与搜歌结果里的本地行同一个词。</summary>
-    public string SourceText => Tr.R(Lang.Category.LocalLibrary);
-
     /// <summary>副行「歌手 · 专辑」(原型 .track-sub;专辑缺失只显歌手)。</summary>
     public string Subline => AlbumText.Length > 0 ? $"{Artist} · {AlbumText}" : Artist;
 

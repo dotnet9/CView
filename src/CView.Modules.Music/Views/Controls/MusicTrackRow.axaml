@@ -9,9 +9,10 @@
              x:Class="CView.Modules.Music.Views.Controls.MusicTrackRow"
              x:DataType="contracts:IMusicTrackRowModel">
 
-  <!-- 曲目行(原型 .track):num(32) | thumb(34) | 标题/副行(1fr) | 来源(.65fr) | 时长(44) | ⋯ | ▶。
+  <!-- 曲目行(原型 .track):num(32) | thumb(34) | 标题/副行(1fr) | 时长(44) | ⋯ | ▶。
        窄档(原型 .track 的窄屏规则,档位从可视树上的 MusicTiers 继承,列定义在代码后置里换):
-       num(22) | thumb(34) | 标题(1fr) | 来源(40) | 时长收起 | ⋯ | ▶。
+       num(22) | thumb(34) | 标题(1fr) | 时长收起 | ⋯ | ▶。
+       来源列已移除(原型定稿:源在搜索前选定,列表只显示音乐内容)。
        曲库行与搜歌结果行共用这一个控件(行 VM 各实现 IMusicTrackRowModel):点行即播;右键在指针处弹菜单、
        ⋯ 键在键下方弹同一张。菜单有哪些项由行 VM 决定(MenuItems),这里只负责摆成 Arc 菜单行;动作全走行 VM 的命令。 -->
   <Border x:Name="RowRoot" Classes="trackrow" Classes.trackcurrent="{Binding IsCurrent}" IsVisible="{Binding IsVisible}"
@@ -20,7 +21,7 @@
       <arc:MenuSurface x:Name="RowMenu" ItemsSource="{Binding MenuItems, Converter={x:Static menus:TrackMenuRowsConverter.Instance}}"
                        ItemClicked="OnMenuItemClicked" />
     </arc:ContextMenu.Menu>
-    <Grid x:Name="TrackGrid" ColumnDefinitions="32,34,*,.65*,44,26,26" ColumnSpacing="10">
+    <Grid x:Name="TrackGrid" ColumnDefinitions="32,34,*,44,26,26" ColumnSpacing="10">
       <TextBlock Classes="num" Text="{Binding Number}" />
 
       <Border Grid.Column="1" Classes="thumb">
@@ -51,14 +52,12 @@
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
 
-      <TextBlock Grid.Column="3" Text="{Binding SourceText}" FontSize="11" VerticalAlignment="Center"
-                 TextTrimming="CharacterEllipsis" Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-      <TextBlock x:Name="DurationText" Grid.Column="4" Classes="trackdur" Text="{Binding Duration}" FontSize="11" VerticalAlignment="Center"
+      <TextBlock x:Name="DurationText" Grid.Column="3" Classes="trackdur" Text="{Binding Duration}" FontSize="11" VerticalAlignment="Center"
                  Foreground="{DynamicResource CViewNumFill}" />
 
-      <arc:Button Grid.Column="5" Classes="rowtool" Content="⋯" IsVisible="{Binding HasActions}"
+      <arc:Button Grid.Column="4" Classes="rowtool" Content="⋯" IsVisible="{Binding HasActions}"
                   Click="OnMenuClicked" ToolTip.Tip="{codewf:I18n Localization.CView_Music.View.MoreActions}" />
-      <arc:Button Grid.Column="6" Classes="rowtool" Command="{Binding PlayCommand}"
+      <arc:Button Grid.Column="5" Classes="rowtool" Command="{Binding PlayCommand}"
                   ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
         <lucide:LucideIcon Kind="Play" Size="13" />
       </arc:Button>

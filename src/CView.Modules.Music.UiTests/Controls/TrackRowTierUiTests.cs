@@ -11,7 +11,8 @@ using Xunit;
 namespace CView.Modules.Music.UiTests.Controls;
 
 /// <summary>
-/// 曲目行的窄档版式照原型 .track 的窄屏规则:num 32→22、时长列收起(时长列宽归 0,⋯ 与 ▶ 顶上来)、来源列收成 40px。
+/// 曲目行的窄档版式照原型 .track 的窄屏规则:num 32→22、时长列收起(时长列宽归 0,⋯ 与 ▶ 顶上来)。
+/// 来源列已移除(原型定稿:宽窄都是 6 列,列表只显示音乐内容)。
 /// 档位经页面区上的可继承附加属性(MusicTiers)级联到行——行控件不用认识外壳。
 /// </summary>
 public sealed class TrackRowTierUiTests : MusicUiTests
@@ -20,7 +21,7 @@ public sealed class TrackRowTierUiTests : MusicUiTests
         HeadlessUi.Visible<MusicTrackRow>(window).First(); // 曲库页多行:版式断言取第一行即可
 
     private static Grid TrackGridOf(MusicTrackRow row) =>
-        row.GetVisualDescendants().OfType<Grid>().Single(g => g.ColumnDefinitions.Count == 7);
+        row.GetVisualDescendants().OfType<Grid>().Single(g => g.ColumnDefinitions.Count == 6);
 
     private static TextBlock DurationOf(MusicTrackRow row) =>
         row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("trackdur"));
@@ -36,7 +37,7 @@ public sealed class TrackRowTierUiTests : MusicUiTests
     }
 
     [Fact]
-    public Task WideTier_KeepsTheSevenColumnLayout() => Ui(async () =>
+    public Task WideTier_KeepsTheSixColumnLayout() => Ui(async () =>
     {
         using var ui = await OpenLibraryAsync();
         var row = RowOf(ui.Window);
@@ -45,9 +46,10 @@ public sealed class TrackRowTierUiTests : MusicUiTests
         var grid = TrackGridOf(row);
         Assert.Equal(new GridLength(32), grid.ColumnDefinitions[0].Width); // num
         Assert.Equal(new GridLength(1, GridUnitType.Star), grid.ColumnDefinitions[2].Width); // 标题
-        Assert.Equal(new GridLength(0.65, GridUnitType.Star), grid.ColumnDefinitions[3].Width); // 来源
-        Assert.Equal(new GridLength(44), grid.ColumnDefinitions[4].Width); // 时长
+        Assert.Equal(new GridLength(44), grid.ColumnDefinitions[3].Width); // 时长
         Assert.True(DurationOf(row).IsEffectivelyVisible);
+        Assert.Equal(new GridLength(26), grid.ColumnDefinitions[4].Width); // ⋯
+        Assert.Equal(new GridLength(26), grid.ColumnDefinitions[5].Width); // ▶
     });
 
     [Fact]
@@ -62,12 +64,11 @@ public sealed class TrackRowTierUiTests : MusicUiTests
         Assert.False(DurationOf(row).IsEffectivelyVisible); // .track-time{display:none}
         var grid = TrackGridOf(row);
         Assert.Equal(new GridLength(22), grid.ColumnDefinitions[0].Width); // num 22
-        Assert.Equal(new GridLength(40), grid.ColumnDefinitions[3].Width); // 来源 40
-        Assert.Equal(new GridLength(0), grid.ColumnDefinitions[4].Width); // 时长列宽归 0
+        Assert.Equal(new GridLength(0), grid.ColumnDefinitions[3].Width); // 时长列宽归 0
 
         // ⋯ 与 ▶ 照旧是最后两列(等宽键位):列数不变,只换宽
+        Assert.Equal(new GridLength(26), grid.ColumnDefinitions[4].Width);
         Assert.Equal(new GridLength(26), grid.ColumnDefinitions[5].Width);
-        Assert.Equal(new GridLength(26), grid.ColumnDefinitions[6].Width);
     });
 
     [Fact]
@@ -82,7 +83,7 @@ public sealed class TrackRowTierUiTests : MusicUiTests
         await HeadlessUi.SettleAsync();
 
         Assert.True(DurationOf(row).IsEffectivelyVisible);
-        Assert.Equal(new GridLength(44), TrackGridOf(row).ColumnDefinitions[4].Width);
+        Assert.Equal(new GridLength(44), TrackGridOf(row).ColumnDefinitions[3].Width);
     });
 
     /// <summary>产品壳把版式档位挂在页面区上,窄窗里所有行(含后来实化的)自动收列。</summary>
@@ -106,6 +107,6 @@ public sealed class TrackRowTierUiTests : MusicUiTests
         Assert.True(row.GetValue(MusicTiers.IsNarrowProperty)); // 档位从页面区沿可视树继承到了行上
         Assert.False(DurationOf(row).IsEffectivelyVisible);
         Assert.Equal(new GridLength(22), TrackGridOf(row).ColumnDefinitions[0].Width);
-        Assert.Equal(new GridLength(40), TrackGridOf(row).ColumnDefinitions[3].Width);
+        Assert.Equal(new GridLength(0), TrackGridOf(row).ColumnDefinitions[3].Width);
     });
 }

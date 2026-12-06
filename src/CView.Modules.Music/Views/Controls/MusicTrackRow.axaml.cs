@@ -18,10 +18,10 @@ namespace CView.Modules.Music.Views.Controls;
 /// </summary>
 public partial class MusicTrackRow : UserControl
 {
-    /// <summary>窄档的列定义(原型 .track 的窄屏规则:22px 34px 1fr 40px 26px 26px,时长收起——时长列宽归 0 让后面的键顶上来)。</summary>
-    private const string NarrowColumns = "22,34,*,40,0,26,26";
+    /// <summary>窄档的列定义(原型 .track 的窄屏规则:22px 34px 1fr 26px 26px,时长收起——时长列宽归 0 让后面的键顶上来;来源列已移除)。</summary>
+    private const string NarrowColumns = "22,34,*,0,26,26";
 
-    private const string WideColumns = "32,34,*,.65*,44,26,26";
+    private const string WideColumns = "32,34,*,44,26,26";
 
     static MusicTrackRow()
     {

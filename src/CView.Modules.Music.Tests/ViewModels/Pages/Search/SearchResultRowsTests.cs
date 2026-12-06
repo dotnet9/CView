@@ -10,7 +10,6 @@ using CView.Modules.Music.ViewModels.Rows;
 using CView.Modules.Music.ViewModels.Rows.Cards;
 using CView.Modules.Music.ViewModels.Rows.Menu;
 using Lang = CView.Modules.Music.Localization.Language;
-using Tr = CView.Shell.Localization.Tr;
 using Xunit;
 
 namespace CView.Modules.Music.Tests.ViewModels.Pages.Search;
@@ -51,13 +50,11 @@ public sealed class SearchResultRowsTests : IDisposable
             Assert.NotNull(row.Track);
             Assert.Null(row.Online);
             Assert.NotEqual(string.Empty, row.Duration);
-            Assert.Equal(Tr.R(Lang.Category.LocalLibrary), row.SourceLabel);
         });
 
         var online = rows[3];
         Assert.False(online.IsLocal);
         Assert.Null(online.Track);
-        Assert.Equal("GD", online.SourceLabel);
         Assert.Equal("晴天", online.Title);
         Assert.Equal("周杰伦 · 叶惠美", online.Subline);
         Assert.Equal(NowPlayingKinds.Online, online.Item.Kind);

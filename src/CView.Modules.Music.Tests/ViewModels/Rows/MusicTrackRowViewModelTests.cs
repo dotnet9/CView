@@ -9,7 +9,7 @@ using Lang = CView.Modules.Music.Localization.Language;
 
 namespace CView.Modules.Music.Tests.ViewModels.Rows;
 
-/// <summary>曲目行(原型 .track)的展示逻辑:相对时间桶、时长格式、副行、来源列,以及「⋯」菜单有哪些项。</summary>
+/// <summary>曲目行(原型 .track)的展示逻辑:相对时间桶、时长格式、副行,以及「⋯」菜单有哪些项。</summary>
 public sealed class MusicTrackRowViewModelTests
 {
     private static MusicTrackRowViewModel NewRow(MusicTrack track) =>
@@ -65,12 +65,6 @@ public sealed class MusicTrackRowViewModelTests
         Assert.False(row.HasActions);
         Assert.False(row.CanEditPlaylist);
         Assert.Empty(row.PlaylistChoices);
-    }
-
-    [Fact]
-    public void SourceColumn_SaysLocalLibrary_TheSameWordSearchResultsUse()
-    {
-        Assert.Equal(Lang.Category.LocalLibrary, NewRow(Track()).SourceText); // 原型第 4 列显的是来源,专辑在副行里
     }
 
     [Fact]
