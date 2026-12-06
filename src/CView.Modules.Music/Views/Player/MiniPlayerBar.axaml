@@ -57,8 +57,10 @@
 
     <!-- 封面(.now img:宽/中 45,窄档 38) -->
     <Style Selector="Border.coverbox">
-      <Setter Property="Width" Value="45" />
-      <Setter Property="Height" Value="45" />
+      <Setter Property="Width" Value="48" />
+      <Setter Property="Height" Value="48" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="BoxShadow" Value="0 4 12 0 #20000000" />
     </Style>
     <Style Selector="Border.coverbox.narrow">
       <Setter Property="Width" Value="38" />
