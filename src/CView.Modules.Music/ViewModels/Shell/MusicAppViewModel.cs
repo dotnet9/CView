@@ -394,7 +394,6 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
         OnPropertyChanged(nameof(NowPlaying));
         _content.SetPlayer(NowPlaying);
         _content.SetMusicPage(MusicModule.Page);
-        SettingsPage.AttachLibrary(MusicModule, musicRoot, NowPlaying);
     }
 
     /// <summary>收编 PlayerReady 旧路径(AI 工具播歌/电台直开)进常驻播放条,不再弹模态窗。</summary>

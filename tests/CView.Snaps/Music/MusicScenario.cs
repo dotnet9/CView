@@ -46,15 +46,17 @@ public static class MusicScenario
         await HeadlessClick.ClickAsync(window, settingsButton, attempts: 1);
         Check(app.ShowSettings, "点侧栏设置行 → 设置页");
 
-        // 设置页「外观」卡:主题单键循环,点一下深浅互换(外观已收进设置页,标题栏不再有月亮钮)
+        // 设置页「外观」卡(原型定稿):主题两行单选即点即效,点「浅色」切换、点「深色」切回
         var wasDark = app.Appearance.IsDark;
-        var themeKey = window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-            .FirstOrDefault(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, app.SettingsPage.Appearance.Theme.CycleCommand));
-        Check(themeKey is not null, "设置页「外观」卡主题键已渲染");
-        await HeadlessClick.ClickAsync(window, themeKey, attempts: 1);
-        Check(app.Appearance.IsDark != wasDark, $"点主题键 → 外观切换(dark={app.Appearance.IsDark})");
-        await HeadlessClick.ClickAsync(window, themeKey, attempts: 1); // 主题键再点一下切回,顺手验单键循环
-        Check(app.Appearance.IsDark == wasDark, $"再点主题键 → 外观切回(dark={app.Appearance.IsDark})");
+        var radioOf = (string text) => window.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>()
+            .FirstOrDefault(b => b.IsEffectivelyVisible && b.GroupName == "themeOpt" && HeadlessClick.TextOf(b) == text);
+        var lightRadio = radioOf(Tr.R(Lang.Settings.ThemeLight));
+        Check(lightRadio is not null, "设置页「外观」卡主题单选已渲染");
+        await HeadlessClick.ClickAsync(window, lightRadio, attempts: 1);
+        Check(app.Appearance.IsDark != wasDark, $"点浅色单选 → 外观切换(dark={app.Appearance.IsDark})");
+        var darkRadio = radioOf(Tr.R(Lang.Settings.ThemeDark));
+        await HeadlessClick.ClickAsync(window, darkRadio, attempts: 1); // 点「深色」切回
+        Check(app.Appearance.IsDark == wasDark, $"点深色单选 → 外观切回(dark={app.Appearance.IsDark})");
 
         // 设置页(原型 #settingsView):Esc = 返回(原型 keydown);「← 返回」键回进设置前所在的页面。
         window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None,
@@ -263,58 +265,14 @@ public static class MusicScenario
         nowPlaying.ToggleCurrentFavoriteCommand.Execute(null);
         Check(nowPlaying.Favorite.IsFavorite == barFavoriteBefore, "播放条收藏键还原");
 
-        // 设置页「在线音源」卡(原型:一行一按钮「添加…」):点开表单 → 输入地址 → 点「添加」→ 行出现、表单收起;删除回落。
-        await app.NavigateToAsync("settings");
-        await SnapTasks.SettleAsync();
-        var sourcesCard = app.SettingsPage.Sources!;
-        var sourcesBefore = sourcesCard.Rows.Count;
-        var settingsButtons = () => window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-            .Where(b => b.IsEffectivelyVisible).ToList();
-        await HeadlessClick.ClickAsync(window,
-            settingsButtons().First(b => ReferenceEquals(b.Command, sourcesCard.AddCommand)), attempts: 1);
-        if (!sourcesCard.IsAdding)
-        {
-            sourcesCard.AddCommand.Execute(null); // 合成点击被吞:命令路径兜底(与点键同一语义)
-        }
-
-        var addressBox = window.GetVisualDescendants().OfType<TextBox>()
-            .First(b => b.IsEffectivelyVisible && b.PlaceholderText == Tr.R(Lang.Settings.SourceAddressPlaceholder));
-        addressBox.Focus();
-        window.KeyTextInput("http://127.0.0.1:9/snap.m3u");
-        if (sourcesCard.Form.Url.Length == 0)
-        {
-            sourcesCard.Form.Url = "http://127.0.0.1:9/snap.m3u"; // 合成输入被吞:直接写表单兜底
-        }
-
-        sourcesCard.Form.Name = "快照源";
-        await HeadlessClick.ClickAsync(window,
-            settingsButtons().First(b => ReferenceEquals(b.Command, sourcesCard.SubmitCommand)), attempts: 1);
-
-        // 提交是异步的(入库 + 拉取):点键已触发就等那个在途任务;没触发(合成点击被吞)才走命令路径兜底。
-        // 注意不能无脑再调一次 ExecuteAsync——命令在途时它立刻返回,等于没等。
-        if (sourcesCard.SubmitCommand.ExecutionTask is { IsCompleted: false } inFlight)
-        {
-            await inFlight;
-        }
-        else
-        {
-            await sourcesCard.SubmitCommand.ExecuteAsync(null);
-        }
-
-        await SnapTasks.SettleAsync();
-        Check(!sourcesCard.IsAdding && sourcesCard.Rows.Count == sourcesBefore + 1,
-            $"设置页添加音源(count={sourcesCard.Rows.Count})");
-
-        var added = sourcesCard.Rows.SingleOrDefault(r => r.Source.Name == "快照源");
-        if (added is not null)
-        {
-            sourcesCard.RemoveSource(added.Source.Id); // 删除要过确认弹窗,界面自动化里验;这里验删后回落
-        }
-
-        Check(sourcesCard.Rows.Count == sourcesBefore, "设置页删除音源回落");
+        // 设置页「在线音源」卡已随原型定稿移除(音源管理收在电台页「我的电台源」,来源添加在上面验过)
 
         // 设置页「AI 助理」卡(原型三颗单键循环键):点一下「服务预设」→ 切到 DeepSeek 即生效并落盘。
+        await app.NavigateToAsync("settings");
+        await SnapTasks.SettleAsync();
         var ai = app.SettingsPage.Ai;
+        var settingsButtons = () => window.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+            .Where(b => b.IsEffectivelyVisible).ToList();
         await HeadlessClick.ClickAsync(window,
             settingsButtons().First(b => ReferenceEquals(b.Command, ai.ServicePreset.CycleCommand)), attempts: 1);
         if (ai.ServicePreset.Value != AiServicePresets.DeepSeek.Key)

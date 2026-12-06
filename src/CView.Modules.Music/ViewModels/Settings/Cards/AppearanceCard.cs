@@ -1,15 +1,15 @@
+using System.ComponentModel;
 using CView.Shell.Theming;
-using Lang = CView.Modules.Music.Localization.Language;
-using ShellLang = CView.Shell.Localization.Language;
-using Tr = CView.Shell.Localization.Tr;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CView.Modules.Music.ViewModels.Settings.Cards;
 
 /// <summary>
-/// 设置页「外观」卡:主题与语言两颗单键循环键。主题状态由 <see cref="AppearancePreference" /> 统一持有;
-/// 语言切换交给外壳(即时生效并落盘)。
+/// 设置页「外观」卡(原型定稿):主题与语言两行单选(深色/浅色、中文/English),即点即效。
+/// 主题状态由 <see cref="AppearancePreference" /> 统一持有;语言切换交给外壳(即时生效并落盘)。
 /// </summary>
-public sealed class AppearanceCard : IDisposable
+public sealed partial class AppearanceCard : INotifyPropertyChanged, IDisposable
 {
     /// <summary>界面语言的两个取值(与外壳设置文件里的取值一致)。</summary>
     public const string Chinese = "zh-CN";
@@ -17,37 +17,77 @@ public sealed class AppearanceCard : IDisposable
     public const string English = "en-US";
 
     private readonly AppearancePreference _appearance;
+    private readonly Func<string> _currentLanguage;
+    private readonly Action<string> _applyLanguage;
 
     public AppearanceCard(AppearancePreference appearance, Func<string> currentLanguage, Action<string> applyLanguage)
     {
         _appearance = appearance;
-        Theme = new CyclingOption<string>(
-            [ShellAppearance.Dark, ShellAppearance.Light],
-            theme => Tr.R(theme == ShellAppearance.Dark ? Lang.Settings.ThemeDark : Lang.Settings.ThemeLight),
-            () => appearance.IsDark ? ShellAppearance.Dark : ShellAppearance.Light,
-            appearance.Set);
-        Language = new CyclingOption<string>(
-            [Chinese, English],
-            language => Tr.R(language == Chinese ? ShellLang.Settings.LangZh : ShellLang.Settings.LangEn),
-            currentLanguage,
-            applyLanguage);
+        _currentLanguage = currentLanguage;
+        _applyLanguage = applyLanguage;
         _appearance.Changed += OnAppearanceChanged;
     }
 
-    /// <summary>主题键(深色 ⇄ 浅色)。</summary>
-    public CyclingOption<string> Theme { get; }
+    /// <summary>当前是否深色主题(浅色 = 非;单选键面 OneWay 绑定)。</summary>
+    public bool IsDarkTheme => _appearance.IsDark;
 
-    /// <summary>语言键(中文 ⇄ English)。</summary>
-    public CyclingOption<string> Language { get; }
+    /// <summary>当前是否浅色主题。</summary>
+    public bool IsLightTheme => !_appearance.IsDark;
 
-    /// <summary>进设置页时重读键面(主题可能在标题栏切过)。</summary>
-    public void Refresh()
+    /// <summary>当前是否中文界面(English = 非;单选键面 OneWay 绑定)。</summary>
+    public bool IsChinese => _currentLanguage() == Chinese;
+
+    /// <summary>当前是否英文界面。</summary>
+    public bool IsEnglish => !IsChinese;
+
+    /// <summary>选主题(深色 / 浅色;即点即效)。</summary>
+    [RelayCommand]
+    private void SetTheme(string? theme)
     {
-        Theme.Refresh();
-        Language.Refresh();
+        if (theme != ShellAppearance.Dark && theme != ShellAppearance.Light)
+        {
+            return;
+        }
+
+        if ((_appearance.IsDark ? ShellAppearance.Dark : ShellAppearance.Light) != theme)
+        {
+            _appearance.Set(theme);
+        }
+
+        Refresh();
     }
 
-    private void OnAppearanceChanged(object? sender, EventArgs e) => Theme.Refresh();
+    /// <summary>选界面语言(中文 / English;即点即效)。</summary>
+    [RelayCommand]
+    private void SetLanguage(string? culture)
+    {
+        if (culture != Chinese && culture != English)
+        {
+            return;
+        }
+
+        if (_currentLanguage() != culture)
+        {
+            _applyLanguage(culture);
+        }
+
+        Refresh();
+    }
+
+    /// <summary>进设置页时(或语言 / 主题在别处切了)重读键面。</summary>
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
+        OnPropertyChanged(nameof(IsChinese));
+        OnPropertyChanged(nameof(IsEnglish));
+    }
+
+    private void OnAppearanceChanged(object? sender, EventArgs e) => Refresh();
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     public void Dispose() => _appearance.Changed -= OnAppearanceChanged;
 }

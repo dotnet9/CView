@@ -1,12 +1,13 @@
 using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
 
 namespace CView.Modules.Music.Views.Settings.Cards;
 
-/// <summary>设置页「外观」卡:主题与语言两行,全绑 <see cref="ViewModels.Settings.Cards.AppearanceCard" />。</summary>
+/// <summary>设置页「外观」卡(原型定稿):主题 / 语言两行单选,即点即效。</summary>
 public partial class AppearanceCardView : UserControl
 {
     public AppearanceCardView()
     {
-        InitializeComponent();
+        AvaloniaXamlLoader.Load(this);
     }
 }

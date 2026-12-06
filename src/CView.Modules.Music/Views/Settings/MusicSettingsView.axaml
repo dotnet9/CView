@@ -26,13 +26,8 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,12,0,24">
 
-      <!-- .search-head:眉题 / 标题 / 简介 | ← 返回 -->
+      <!-- 页头三件已随原型定稿移除(眉题 / 标题 / 简介);只剩右上「← 返回」 -->
       <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,22">
-        <StackPanel>
-          <TextBlock Classes="eyebrow" Text="SETTINGS" />
-          <TextBlock Classes="pagetitle" Text="{codewf:I18n Localization.CView_Music.Settings.Title}" />
-          <TextBlock Classes="pageintro" Text="{codewf:I18n Localization.CView_Music.Settings.Intro}" TextWrapping="Wrap" />
-        </StackPanel>
         <arc:Button Grid.Column="1" Classes="secondarybtn" VerticalAlignment="Bottom" Command="{Binding BackCommand}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBlock Text="←" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
@@ -45,16 +40,6 @@
       <controls:SettingsGrid Columns="{Binding $parent[Window].Bounds.Width, Converter={StaticResource SettingsColumns}}"
                              Margin="0,6,0,30">
         <cards:AppearanceCardView DataContext="{Binding Appearance}" />
-        <!-- 随库的卡开了库才有:显隐挂在外层 Border 上(卡片自己的 DataContext 已换成卡片 VM) -->
-        <Border IsVisible="{Binding HasLibrary}">
-          <cards:LibraryCardView DataContext="{Binding Library}" />
-        </Border>
-        <Border IsVisible="{Binding HasLibrary}">
-          <cards:SourcesCardView DataContext="{Binding Sources}" />
-        </Border>
-        <Border IsVisible="{Binding HasLibrary}">
-          <cards:PlaybackCardView DataContext="{Binding Playback}" />
-        </Border>
 
         <cards:AiCardView DataContext="{Binding Ai}" />
         <cards:AboutCardView DataContext="{Binding About}" />

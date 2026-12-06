@@ -49,47 +49,11 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
     /// <summary>「← 返回」:回进设置前所在的模块。</summary>
     public ICommand BackCommand { get; }
 
-    /// <summary>「音乐库」卡(开库后才有)。</summary>
-    public LibraryCard? Library { get; private set; }
-
-    /// <summary>「在线音源」卡(开库后才有:音源存在库里)。</summary>
-    public SourcesCard? Sources { get; private set; }
-
-    /// <summary>「播放」卡(开库后才有)。</summary>
-    public PlaybackCard? Playback { get; private set; }
-
-    /// <summary>开了库(随库的卡才在)。</summary>
-    public bool HasLibrary => Library is not null;
-
-    /// <summary>开库 / 换库:挂上随库重建的卡,上一棵的卡销毁(解除它们对旧对象的订阅)。</summary>
-    public void AttachLibrary(MusicViewModel module, string musicFolder, NowPlayingViewModel nowPlaying)
-    {
-        DisposeLibraryCards();
-        Library = new LibraryCard(module.Library.Stats, musicFolder, module.Library,
-            goRescan: () =>
-            {
-                _ = _shell.NavigateToAsync("music");
-                if (_shell.MusicModule is { } music)
-                {
-                    music.Category = MusicPageState.Library;
-                }
-            });
-        Sources = new SourcesCard(module.SourceList);
-        Playback = new PlaybackCard(nowPlaying);
-        OnPropertyChanged(nameof(Library));
-        OnPropertyChanged(nameof(Sources));
-        OnPropertyChanged(nameof(Playback));
-        OnPropertyChanged(nameof(HasLibrary));
-    }
-
     /// <summary>进设置页(或设置页开着时界面语言切了):各卡重读状态。</summary>
     public void Refresh()
     {
         Appearance.Refresh();
         Ai.Refresh();
-        Library?.Refresh();
-        Sources?.Refresh();
-        Playback?.Refresh();
     }
 
     /// <summary>「← 返回」:回进设置前所在的模块。</summary>
@@ -127,13 +91,5 @@ public sealed class MusicSettingsViewModel : ObservableObject, IDisposable
         _shell.LanguageChanged -= OnLanguageChanged;
         Appearance.Dispose();
         Ai.Dispose();
-        DisposeLibraryCards();
-    }
-
-    private void DisposeLibraryCards()
-    {
-        Library?.Dispose();
-        Sources?.Dispose();
-        Playback?.Dispose();
     }
 }
