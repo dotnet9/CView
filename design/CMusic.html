@@ -433,7 +433,7 @@ body.light .settings-card,body.light .quick{box-shadow:0 6px 22px #33402a0a}
         <label class="scope-opt"><input type="radio" name="searchScope" value="radio"><span data-i18n="电台">电台</span></label>
         <label class="scope-opt"><input type="radio" name="searchScope" value="music" checked><span data-i18n="音乐">音乐</span></label>
       </div>
-      <div class="search"><span>⌕</span><input id="globalSearch" placeholder="搜索音乐" /></div>
+      <div class="search"><span aria-hidden="true">⌕</span><input id="globalSearch" placeholder="搜索音乐" aria-label="搜索音乐" aria-controls="searchPopup" aria-expanded="false" autocomplete="off" /></div>
       <div class="search-pop" id="searchPopup" hidden>
         <div class="pop-source" id="popSourceRow"><span data-i18n="曲库源">曲库源</span><select id="onlineSource" data-i18n-tt="曲库源" title="曲库源"><option value="tencent" selected data-i18n="QQ音乐">QQ音乐</option><option value="netease" data-i18n="网易云音乐">网易云音乐</option><option value="kuwo" data-i18n="酷我音乐">酷我音乐</option><option value="tidal" data-i18n="TIDAL">TIDAL</option><option value="qobuz" data-i18n="Qobuz">Qobuz</option><option value="joox" data-i18n="JOOX">JOOX</option><option value="bilibili" data-i18n="哔哩哔哩">哔哩哔哩</option><option value="apple" data-i18n="Apple Music">Apple Music</option><option value="ytmusic" data-i18n="YouTube Music">YouTube Music</option><option value="embeat" data-i18n="Embeat">Embeat</option></select></div>
         <div id="popBody"></div>
@@ -896,8 +896,8 @@ function renderSearchPopup(){
  box.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{closeSearchPopup();play(b.dataset.play)});
  box.querySelectorAll("[data-station]").forEach(b=>b.onclick=()=>{closeSearchPopup();play(b.dataset.station+LIVE)});
 }
-function openSearchPopup(){renderSearchPopup();$("#searchPopup").hidden=false}
-function closeSearchPopup(){$("#searchPopup").hidden=true}
+function openSearchPopup(){renderSearchPopup();$("#searchPopup").hidden=false;$("#globalSearch").setAttribute("aria-expanded","true")}
+function closeSearchPopup(){const wasOpen=!$("#searchPopup").hidden;$("#searchPopup").hidden=true;$("#globalSearch").setAttribute("aria-expanded","false");return wasOpen}
 function syncScopeUI(){
  $("#popSourceRow").hidden=searchScope!=="music"; // 电台档联想层里没有平台下拉
  $("#globalSearch").placeholder=T(searchScope==="radio"?"搜索电台":"搜索音乐");
@@ -931,9 +931,12 @@ const DL_POS="cmusic-proto-desklyrics";let dlX=24,dlY=120;
 const DL_LINES=["♪ 让喜欢的音乐，自然发生","♪ 城市的夜晚，灯还亮着","♪ 收音机里的旧情歌","♪ 风把副歌吹进副驾驶"];
 setInterval(()=>{if(!deskLyricsEnabled)return;$("#dlSong").textContent=current+(playing?" · 正在播放":" · 已暂停");if(playing)$("#dlLine").textContent=DL_LINES[Math.floor(currentTimeSec/8)%DL_LINES.length]},2000);
 
-function openAi(){$("#aiPanel").classList.add("open")}
+let aiReturnFocus=null;
+function openAi(){aiReturnFocus=document.activeElement;$("#aiPanel").classList.add("open");$("#aiPanel").setAttribute("aria-hidden","false");$("#aiInput").focus()}
+function closeAi(){if(!$("#aiPanel").classList.contains("open"))return;$("#aiPanel").classList.remove("open");$("#aiPanel").setAttribute("aria-hidden","true");if(aiReturnFocus&&aiReturnFocus.isConnected)aiReturnFocus.focus()}
 $("#openAi").onclick=openAi;
-$("#closeAi").onclick=()=>$("#aiPanel").classList.remove("open");
+$("#closeAi").onclick=closeAi;
+$("#aiPanel").setAttribute("aria-hidden","true");
 document.querySelectorAll(".suggestions button").forEach(b=>b.onclick=()=>send(b.textContent));
 // AI 执行工具前的审批闸门,与产品 AiPolicy.ShouldAsk 同一规则:只读工具永不审批;写操作——「每次询问」全问,「高危询问」只问高危(添加 / 删除电台源),「自动」都不问
 const TOOL_RISK={play_music:"normal",toggle_favorite_music:"normal",create_playlist:"normal",add_radio_source:"high",remove_radio_source:"high"};
@@ -1077,10 +1080,13 @@ $("#mcpEnabled").onclick=()=>{mcpOn=!mcpOn;$("#mcpEnabled").textContent=mcpOn?"�
 $("#mcpPort").onclick=()=>{mcpPortIdx=(mcpPortIdx+1)%MCP_PORTS.length;$("#mcpPort").textContent=MCP_PORTS[mcpPortIdx];toast("MCP 端口："+MCP_PORTS[mcpPortIdx]+"(重启后生效)")};
 $("#mcpGate").onclick=()=>{mcpGateOn=!mcpGateOn;$("#mcpGate").textContent=mcpGateOn?"开启":"关闭";toast(mcpGateOn?"写操作确认门已开启":"确认门已关闭(原型演示;产品里关闭有二次确认)")};
 $("#mcpAudit").onclick=()=>toast('审计示例:{"ts":"20:41","source":"claude-desktop","tool":"search_music","ok":true}(JSONL,只增不改)');
-$("#mcpConfirmDemo").onclick=()=>{$("#mcpMask").hidden=false};
-$("#mcpClose").onclick=()=>{$("#mcpMask").hidden=true};
-$("#mcpApprove").onclick=()=>{$("#mcpMask").hidden=true;toast("已批准本次 create_album(轨迹已记录)")};
-$("#mcpReject").onclick=()=>{$("#mcpMask").hidden=true;toast("已拒绝:工具调用返回「用户拒绝」")};
+let mcpReturnFocus=null;
+function closeMcpDialog(){if($("#mcpMask").hidden)return;$("#mcpMask").hidden=true;if(mcpReturnFocus&&mcpReturnFocus.isConnected)mcpReturnFocus.focus()}
+$("#mcpConfirmDemo").onclick=()=>{mcpReturnFocus=document.activeElement;$("#mcpMask").hidden=false;$("#mcpMask").setAttribute("role","presentation");$("#mcpMask").querySelector(".mcp-dialog").setAttribute("role","dialog");$("#mcpMask").querySelector(".mcp-dialog").setAttribute("aria-modal","true");$("#mcpApprove").focus()};
+$("#mcpClose").onclick=closeMcpDialog;
+$("#mcpMask").addEventListener("click",e=>{if(e.target===$("#mcpMask"))closeMcpDialog()});
+$("#mcpApprove").onclick=()=>{closeMcpDialog();toast("已批准本次 create_album(轨迹已记录)")};
+$("#mcpReject").onclick=()=>{closeMcpDialog();toast("已拒绝:工具调用返回「用户拒绝」")};
 /* 滚动条浮出/收起由状态类 .sb-show 驱动(样式表末尾):滚动中、鼠标移入、键盘聚焦在内 → 浮出;闲置 0.9 秒且鼠标已移出 → 收起 */
 const SB_BOXES="main,.sidebar,.lyrics-pane,.queue-pane,.ai-body",sbTimers=new WeakMap();
 const sbBox=e=>e.target&&e.target.closest?e.target.closest(SB_BOXES):null;
@@ -1088,7 +1094,7 @@ function sbIdle(el){if(el.matches(":hover")||el.contains(document.activeElement)
 ["scroll","mouseover","focusin"].forEach(type=>document.addEventListener(type,e=>{const el=sbBox(e);if(!el)return;el.classList.add("sb-show");clearTimeout(sbTimers.get(el));sbTimers.set(el,setTimeout(()=>sbIdle(el),900))},type==="scroll")); // 元素的 scroll 事件不冒泡,这一类走捕获
 ["mouseout","focusout"].forEach(type=>document.addEventListener(type,e=>{const el=sbBox(e);if(el&&!el.contains(e.relatedTarget))sbIdle(el)}));
 // Esc 逐层收起:AI 浮窗 → ⋯ 菜单 → 设置页(返回来路)
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("#searchPopup").hidden){closeSearchPopup();return}if($("#aiPanel").classList.contains("open")){$("#aiPanel").classList.remove("open");return}if($("#ctxMenu").classList.contains("open")){closeCtxMenu();return}if(activeView==="settings")showView(settingsReturn)});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("#mcpMask").hidden){closeMcpDialog();return}if(!$("#searchPopup").hidden){closeSearchPopup();return}if($("#aiPanel").classList.contains("open")){closeAi();return}if($("#ctxMenu").classList.contains("open")){closeCtxMenu();return}if(activeView==="settings")showView(settingsReturn)});
 
 loadAiState();updateAiHead();renderSearchPopup();renderCollections();renderHistoryDetail();syncRecentSort();
 renderFavStations();bindPlayButtons();syncFavoriteButtons();renderRadioCurrent();
