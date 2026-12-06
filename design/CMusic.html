@@ -808,7 +808,7 @@ $("#modeButton").onclick=()=>{setPlayMode((playMode+1)%3);toast("播放模式：
 function drawShuffle(){const n=queue.length;if(bagLen!==n||!shuffleBag.length){shuffleBag=queue.map((_,i)=>i).filter(i=>i!==currentIndex).sort(()=>Math.random()-.5);bagLen=n}return shuffleBag.pop()}
 // 起播:失效音源不改变当前曲目——入队列并在行尾标「播放失败」;连播/下一首照常往后走(对齐产品 M147 的失败跳曲管线)
 function tryPlay(song,auto,queueIndex=-1){const info=demoTracks.find(t=>t.title===song);if(info&&!info.dead){play(song,queueIndex,auto&&playMode===2);return true}
- if(!queue.includes(song)){queue.unshift(song);currentIndex=Math.max(0,queue.indexOf(current))}
+ if(!queue.includes(song)){queue.unshift(song);currentIndex=queue.indexOf(current);bagLen=-1;shuffleBag=[]}
  failed.add(song);renderQueue();toast("播放失败：「"+song+"」的音源已失效"+(auto?"，已跳到下一首":"（示例错误态），已在队列里标出"));return false}
 // 下一首:列表/单曲循环沿队列环形走(单曲循环只影响播完自动重播,手动下一首照常切歌——产品语义);随机从洗牌袋取
 function stepNext(){const n=queue.length;if(!n)return false;const tries=playMode===2&&n>1?n-1:n;let played=false;
