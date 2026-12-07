@@ -20,28 +20,28 @@
   <!-- 各页常驻、按分类显隐(同原型 .page.active),保留滚动位置与页内状态;显隐挂在外层 Border 上,
        因为页面自身的 DataContext 已换成页面 VM,再绑 Page.* 会解析到页面 VM。 -->
   <Panel>
-    <Border IsVisible="{Binding Page.ShowHome}">
+    <Border Classes="pageview" IsVisible="{Binding Page.ShowHome}">
       <pages:MusicHomePage DataContext="{Binding Home}" />
     </Border>
-    <Border IsVisible="{Binding Page.ShowSearch}">
+    <Border Classes="pageview" IsVisible="{Binding Page.ShowSearch}">
       <pages:MusicSearchPage DataContext="{Binding Search}" />
     </Border>
-    <Border IsVisible="{Binding Page.ShowLibrary}">
+    <Border Classes="pageview" IsVisible="{Binding Page.ShowLibrary}">
       <pages:MusicLibraryPage />
     </Border>
-    <Border IsVisible="{Binding Page.ShowFavorites}">
+    <Border Classes="pageview" IsVisible="{Binding Page.ShowFavorites}">
       <pages:MusicFavoritesPage DataContext="{Binding Favorites}" />
     </Border>
-    <Border IsVisible="{Binding Page.ShowRecent}">
+    <Border Classes="pageview" IsVisible="{Binding Page.ShowRecent}">
       <pages:MusicRecentPage DataContext="{Binding Recent}" />
     </Border>
-    <Border IsVisible="{Binding Page.ShowPlaylists}">
+    <Border Classes="pageview" IsVisible="{Binding Page.ShowPlaylists}">
       <pages:MusicPlaylistsPage DataContext="{Binding Playlists}" />
     </Border>
-    <Border IsVisible="{Binding Page.ShowRadio}">
+    <Border Classes="pageview" IsVisible="{Binding Page.ShowRadio}">
       <pages:MusicRadioPage DataContext="{Binding Radio}" />
     </Border>
-    <Border IsVisible="{Binding Page.IsDetailPage}">
+    <Border Classes="pageview" IsVisible="{Binding Page.IsDetailPage}">
       <pages:MusicDetailPage DataContext="{Binding Detail}" />
     </Border>
   </Panel>

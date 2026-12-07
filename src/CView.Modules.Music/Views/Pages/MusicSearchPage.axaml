@@ -33,11 +33,11 @@
 
       <!-- 骨架加载(.skeleton) -->
       <StackPanel IsVisible="{Binding ShowSearchLoading}" Spacing="12" Margin="0,10">
-        <Border Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" />
-        <Border Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="40,0" />
-        <Border Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="12,0" />
-        <Border Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="28,0" />
-        <Border Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="8,0" />
+        <Border Classes="skeletonbar" Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" />
+        <Border Classes="skeletonbar" Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="40,0" />
+        <Border Classes="skeletonbar" Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="12,0" />
+        <Border Classes="skeletonbar" Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="28,0" />
+        <Border Classes="skeletonbar" Height="14" CornerRadius="7" Background="{DynamicResource CViewChipFill}" Margin="8,0" />
       </StackPanel>
 
       <!-- 错误态:可重试 -->

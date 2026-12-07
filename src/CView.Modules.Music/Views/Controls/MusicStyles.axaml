@@ -60,6 +60,23 @@
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
   </Style>
+  <!-- 骨架条(原型 .skeleton i:1.1s 呼吸脉冲;Avalonia 无背景位移动画,用透明度呼吸近似) -->
+  <Style Selector="Border.skeletonbar">
+    <Setter Property="Opacity" Value="0.9" />
+    <Style.Animations>
+      <Animation Duration="0:0:1.1" IterationCount="Infinite">
+        <KeyFrame Cue="0%">
+          <Setter Property="Opacity" Value="1" />
+        </KeyFrame>
+        <KeyFrame Cue="50%">
+          <Setter Property="Opacity" Value="0.35" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Opacity" Value="1" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
   <!-- 搜索页标题(.search-head h1:29px、字距 -1) -->
   <Style Selector="TextBlock.searchheadtitle">
     <Setter Property="FontSize" Value="29" />

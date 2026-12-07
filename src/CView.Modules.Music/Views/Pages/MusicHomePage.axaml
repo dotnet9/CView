@@ -113,7 +113,7 @@
         <TextBlock Classes="sectiontitle" Text="{codewf:I18n Localization.CView_Music.Home.OnlineRecs}" />
       </Grid>
       <StackPanel IsVisible="{Binding FetchingRecs}" Spacing="12" Margin="0,4,0,10">
-        <Border Height="14" CornerRadius="7" Width="220" HorizontalAlignment="Left"
+        <Border Classes="skeletonbar" Height="14" CornerRadius="7" Width="220" HorizontalAlignment="Left"
                 Background="{DynamicResource CViewChipFill}" />
         <StackPanel Orientation="Horizontal" Spacing="13">
           <UniformGrid Columns="5">
