@@ -74,11 +74,11 @@ public static class MusicSidebarItems
     {
         var items = new List<ShellNavItem>
         {
-            Section(Tr.R(MusicLang.Sidebar.MusicSpace)), // 音乐空间(原型定稿 v2)
+            Section(Tr.R(MusicLang.Sidebar.MusicSpace), 8), // 音乐空间(首区贴顶 8,原型 .nav-label)
             new(HomeAction, Tr.R(MusicLang.Home.Title), "Home"),
             new(SearchAction, Tr.R(MusicLang.Sidebar.Discover), "Globe"), // 发现音乐(原「在线搜歌」)
             new(RadioAction, Tr.R(MusicLang.Category.Radio), "Radio"),
-            Section(Tr.R(MusicLang.Sidebar.MyMusicSection)), // 我的音乐
+            Section(Tr.R(MusicLang.Sidebar.MyMusicSection)), // 我的音乐(nav-label-spaced:上距 24)
             new("music", Tr.R(MusicLang.Sidebar.LocalMusic), "LibraryBig"),
             new(PlaylistsAction, Tr.R(MusicLang.Category.Playlists), "ListMusic"),
             new(FavoritesAction, Tr.R(MusicLang.Category.Favorites), "Heart"),
@@ -99,5 +99,7 @@ public static class MusicSidebarItems
     /// <summary>⚙ 设置行不在 NavItems 里:视图把它固定在侧栏底部(AI 助理入口之下,原型 nav-settings)。</summary>
     public const string SettingsViewTag = "action:shell:settings";
 
-    private static ShellNavItem Section(string label) => new("", label, "", isSection: true);
+    /// <summary>分区头:首区上距 8、后续区 24(原型 .nav-label / .nav-label-spaced)。</summary>
+    private static ShellNavItem Section(string label, double topSpacing = 24) =>
+        new("", label, "", isSection: true, sectionTopSpacing: topSpacing);
 }

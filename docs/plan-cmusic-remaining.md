@@ -54,17 +54,18 @@
   ⑧**分档投影抽共享样式文件**:`MusicUiApp`(UiTests 宿主)不加载 App.axaml 只挂画刷字典——投影样式抽成 `Themes/ThemedShadows.axaml`,App.axaml 与 MusicUiApp 经 StyleInclude 同挂一份(测试宿主与真实运行同源);顺带修 HomePageLayoutUiTests 封面断言(钉旧紫灰线性渐变,改径向回落新契约:RadialGradientBrush + 深色投影 0 12 28 + 字形 #E0F8DCE4)。
   测试:MusicSourceListViewModelTests +3(确认通过删/拒绝保留/无注入直删);全量回归(串行链):Music.Tests 595/595、UiTests 125/125(首轮红一项即⑧的旧断言,改后复绿)、CMusic.App.Tests 13/13(令牌先行红→绿)、Architecture 33/33、Shell 56、Infrastructure 95、Core 66、Playback 24、Gallery 13、Video 1、Content 12、Viewer.App 2、Video.App 2、Checks 全过、Snaps exit 0 无 ✗。
 
-## 二、产品待对齐原型(下一批里程碑,按优先级)
+## 二、98% 还原战役(M164 起,2026-12-07 用户指令:原型每页 + 交互弹出层逐项对齐到 98%)
 
-(2026-12-07 清理:P1 滚动条已于 M162 第四批收口;P3 浅色视觉层清单已随 M162 四批 + M163 全部落地,本节暂无待办——原型演进随到随对齐,见 §一 最新批次。)
+逐批推进,一批一个完整逻辑 = 实现 + 测试 + 全量链 + commit/push:
 
-### P1 行为闭环(仅剩一项)
-1. ~~**滚动条**~~:M162 第四批收口(8px 细条、无轨道底色、4px 胶囊滑块,FloatingScrollbars 驱动 sb-show,深浅自跟随)。
+- **M164-1(本批,已完成):refinement 视觉规格层·首页与通用**——快捷卡(min-height 76 / padding 14,15 / radius 13 / 图标 42×42 r12)、专辑卡(padding 5,5,5,8 / cover r14 / 标题 13px mt11 / 副行 11 / 悬停 hover 底 + 上浮 2px)、主视觉(230 高 / r22 / 基础投影 0 18 44 / 唱盘 -18° 歪头)、hero(间距 30/30、copy 上距 28、标题 clamp(36,3.8vw,52)/1.12/-1.6)、section-head(32/16、h2 18px -.35)、侧栏(refinement 全面:内边距 18 12 16、分区标题 9px/1.7/750 + 上距 8/24 随分区(ShellNavItem.SectionTopSpacing + TopMarginConverter)、行 min-height 40/padding 12,9/r10/图标 17 op.9/行距 3、激活态左缘条改品牌色 + 渐变底 CViewNavActiveFill、AI 入口渐变底 CViewAiEntryFill + 描边 CViewAiEntryStroke)、浅色卡片悬停投影修值(0 2 4 + 0 16 34 品牌晕,182 行规则特异性高于 481 行静态)。测试:CardLayout/HomePageLayout/SidebarUiTests 断言同步 10/10、Music.Tests 595/595(链内 Search503 并行偶发一例,单跑复绿)、UiTests 125/125、Snaps/Checks 见下。
+- **M164-2(待做):播放条与播放中心规格**——播放条 MinHeight 76、padding 11,24、列距 22、控制排 22、播放键 36、工具键 MinHeight 30/r8 + 悬停 hover 底、时间字 10px;播放中心标题 clamp(30,3vw,42)/1.15、tabs 间距 25/上距 30、歌词/队列面板高 290、当前歌词 20px、海报 r26。
+- **M164-3(待做):设置卡规格**——卡 padding 18,19/r16、h3 11px/字距 1.1/下距 12、行 min-height 44/13px/trackline 上分隔线(首行无)、行键 padding 12,8/r9。
+- **M164-4(待做):页面结构补差**——歌单页:导入 M3U 改左上 secondary 键、**页内歌单编辑表单**(新建 + 重命名:标题/提示/输入 maxlength 32/错误行/取消/创建,替代 PromptWindow 模态,原型 playlist-editor);歌手墙改 .artist-tile 形态(面板卡 + 圆头像 76 + 居中文字);电台页搜索键改纯图标 ⌕;搜索页恢复 h1「找到你想听的。」(29px;定稿批删过头,原型仍在)。
+- **M164-5(待做):动效与浮层核对**——骨架屏渐变脉冲动画(skpulse 1.1s)、页面切换入场动画(view-enter .22s)、AI 浮窗/桌面歌词窗规格逐项核对。
 
-(2026-12-06 清理:已完成的 1–4 号——播放失败行内标记 M147、队列拖动 M146、侧栏状态行移除 M160、播放条纯图标 M160——条目删除,完成记录见 §一。)
-
-### P3 视觉与版式
-2. ~~**浅色模式视觉层**~~:M162 四批 + M163 收口——环境光晕(78579fb)、曲目行定稿(e454551)、侧栏激活态(e454551)、播放条封面投影(cf48531)、浅色令牌暖调 + 滚动条 + 进度条拇指 + 悬停缩放/位移(8029c33)、主题分档投影 + 主视觉 + 封面回落(M163)。
+### P1 行为闭环(历史,已收口)
+- ~~滚动条~~:M162 第四批收口。
 
 ## 三、已知债与排查项
 

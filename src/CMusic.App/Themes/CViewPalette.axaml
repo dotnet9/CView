@@ -87,6 +87,17 @@
         <GradientStop Color="#FF29212A" Offset="1" />
       </RadialGradientBrush>
       <SolidColorBrush x:Key="CViewCoverFallbackGlyph" Color="#E0F8DCE4" />
+      <!-- 侧栏激活渐变(refinement .nav button.active:accent-soft → 透明 92%)与 AI 入口渐变(.ai-side button) -->
+      <LinearGradientBrush x:Key="CViewNavActiveFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#22E85570" Offset="0" />
+        <GradientStop Color="#00E85570" Offset="0.92" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="CViewAiEntryFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#22E85570" Offset="0" />
+        <GradientStop Color="#08FFFFFF" Offset="1" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="CViewAiEntryStroke" Color="#388D4A58" />
+
       <!-- 首页精选唱盘底(原型 .feature-art;浅色换明亮珊瑚四段渐变,M163) -->
       <LinearGradientBrush x:Key="CViewFeatureArt" StartPoint="0,-0.3" EndPoint="1,1.3">
         <GradientStop Color="#FFD98A9C" Offset="0" />
@@ -213,6 +224,17 @@
         <GradientStop Color="#FF8E5263" Offset="1" />
       </RadialGradientBrush>
       <SolidColorBrush x:Key="CViewCoverFallbackGlyph" Color="#E0FFF4F6" />
+      <!-- 侧栏激活渐变 / AI 入口渐变(浅色:原型 body.light .ai-side button #fdf1f5→#fff、描边 #ecd2da) -->
+      <LinearGradientBrush x:Key="CViewNavActiveFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#14C92846" Offset="0" />
+        <GradientStop Color="#00C92846" Offset="0.92" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="CViewAiEntryFill" StartPoint="0,0" EndPoint="0.7,1">
+        <GradientStop Color="#FFFDF1F5" Offset="0" />
+        <GradientStop Color="#FFFFFFFF" Offset="1" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="CViewAiEntryStroke" Color="#FFECD2DA" />
+
       <!-- 首页精选唱盘底(原型 body.light .feature-art:明亮珊瑚四段渐变 + 高光,投影走主题分档样式) -->
       <LinearGradientBrush x:Key="CViewFeatureArt" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#FFFFE5EA" Offset="0" />

@@ -50,13 +50,13 @@
     <Setter Property="BoxShadow" Value="0 1 2 0 #0A2A1F2B,0 7 18 0 #0B2A1F2B" />
   </Style>
   <Style Selector="Window.themelight Button.quick:pointerover > Border">
-    <Setter Property="BoxShadow" Value="0 1 2 0 #0A2A1F2B,0 7 18 0 #0B2A1F2B" />
+    <Setter Property="BoxShadow" Value="0 2 4 0 #0C2A1F2B,0 16 34 0 #21C92846" />
   </Style>
   <Style Selector="Window.themelight Button.playlistcard:pointerover > Border">
-    <Setter Property="BoxShadow" Value="0 1 2 0 #0A2A1F2B,0 7 18 0 #0B2A1F2B" />
+    <Setter Property="BoxShadow" Value="0 2 4 0 #0C2A1F2B,0 16 34 0 #21C92846" />
   </Style>
   <Style Selector="Window.themelight Button.stationcard:pointerover > Border">
-    <Setter Property="BoxShadow" Value="0 1 2 0 #0A2A1F2B,0 7 18 0 #0B2A1F2B" />
+    <Setter Property="BoxShadow" Value="0 2 4 0 #0C2A1F2B,0 16 34 0 #21C92846" />
   </Style>
   <Style Selector="Window.themelight Border.cardcover">
     <Setter Property="BoxShadow" Value="0 10 24 0 #33000000" />
@@ -64,6 +64,10 @@
   <!-- 浅色设置卡:浅色块保留早前 refinement 的投影(body.light .settings-card) -->
   <Style Selector="Window.themelight msettings|SettingsCard > Border">
     <Setter Property="BoxShadow" Value="0 6 22 0 #0A33402A" />
+  </Style>
+  <!-- 主视觉基础投影(refinement .feature-art,深浅通用;浅色被下方品牌晕版覆盖) -->
+  <Style Selector="Border.featureart">
+    <Setter Property="BoxShadow" Value="0 18 44 0 #33000000" />
   </Style>
   <!-- 浅色首页主视觉与播放条(原型 body.light .feature-art / .player) -->
   <Style Selector="Window.themelight Border.featureart">

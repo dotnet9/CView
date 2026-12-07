@@ -32,10 +32,10 @@ public sealed class CardLayoutUiTests : MusicUiTests
         var title = card.GetVisualDescendants().OfType<TextBlock>().Single(t => t.FontSize == 13);
         var layout = card.GetVisualDescendants().OfType<Grid>().First();
 
-        Assert.Equal(13, LeftOf(icon, card), Tolerance); // 原型 .quick{padding:12px} + 1px 描边
-        Assert.Equal((38.0, 38.0), (icon.Bounds.Width, icon.Bounds.Height)); // .quick-icon 38×38
-        Assert.Equal(63, LeftOf(title, card), Tolerance); // 13 + 38 + 12(列间距)
-        Assert.Equal(card.Bounds.Width - 26, layout.Bounds.Width, Tolerance); // 两侧 12 内边距 + 1 描边:内容撑满
+        Assert.Equal(16, LeftOf(icon, card), Tolerance); // 原型 refinement .quick{padding:14px 15px} + 1px 描边
+        Assert.Equal((42.0, 42.0), (icon.Bounds.Width, icon.Bounds.Height)); // .quick-icon 42×42(refinement)
+        Assert.Equal(70, LeftOf(title, card), Tolerance); // 16 + 42 + 12(列间距)
+        Assert.Equal(card.Bounds.Width - 32, layout.Bounds.Width, Tolerance); // 两侧 15 内边距 + 1 描边:内容撑满
     });
 
     [Fact]
@@ -46,9 +46,9 @@ public sealed class CardLayoutUiTests : MusicUiTests
         var card = FirstCard(ui, "card", b => b.DataContext is CView.Modules.Music.ViewModels.Rows.Cards.AlbumCardViewModel);
         var cover = Descendant<Border>(card, "cardcover");
 
-        Assert.Equal(card.Bounds.Width, cover.Bounds.Width, Tolerance); // 封面是正方形,宽度即格子宽度
+        Assert.Equal(card.Bounds.Width - 10, cover.Bounds.Width, Tolerance); // refinement .album{padding:5px 5px 5px 8px}:封面宽 = 格子 - 两侧 5
         Assert.Equal(cover.Bounds.Width, cover.Bounds.Height, Tolerance);
-        Assert.Equal(0, LeftOf(cover, card), Tolerance);
+        Assert.Equal(5, LeftOf(cover, card), Tolerance);
     });
 
     [Fact]

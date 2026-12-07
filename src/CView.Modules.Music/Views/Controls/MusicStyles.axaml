@@ -61,10 +61,10 @@
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
   </Style>
   <Style Selector="TextBlock.sectiontitle">
-    <Setter Property="FontSize" Value="19" />
-    <!-- 原型是 h2(缺省粗体 700) -->
+    <Setter Property="FontSize" Value="18" />
+    <!-- 原型是 h2(缺省粗体;refinement 720 字重、-0.35 字距) -->
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="LetterSpacing" Value="-0.3" />
+    <Setter Property="LetterSpacing" Value="-0.35" />
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
   </Style>
   <Style Selector="TextBlock.num">
@@ -81,9 +81,9 @@
     <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
   </Style>
 
-  <!-- 区块标题行(.section-head):左标题右链接 -->
+  <!-- 区块标题行(.section-head refinement:上下 32 / 16):左标题右链接 -->
   <Style Selector="Grid.sectionhead">
-    <Setter Property="Margin" Value="0,24,0,13" />
+    <Setter Property="Margin" Value="0,32,0,16" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <Style Selector="TextBlock.sectionlink">
@@ -224,10 +224,11 @@
   </Style>
 
   <!-- 卡片 -->
-  <!-- 专辑 / 歌手卡(.album):无边框,悬停上浮 3px(.22s 过渡,原型 refinement) -->
+  <!-- 专辑 / 歌手卡(.album):5 5 5 8 内边距、14 圆角(refinement),悬停 hover 底 + 上浮 2px(.22s 过渡) -->
   <Style Selector="Button.card">
     <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="5,5,5,8" />
     <Setter Property="Transitions">
       <Transitions>
         <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" />
@@ -235,16 +236,18 @@
     </Setter>
   </Style>
   <Style Selector="Button.card:pointerover">
-    <Setter Property="RenderTransform" Value="translateY(-3px)" />
+    <Setter Property="RenderTransform" Value="translateY(-2px)" />
+    <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
   </Style>
-  <!-- 快速入口卡(.quick):quickbg 底 + quickline 描边,12 内边距,12 圆角;悬停上浮 3px + 描边加深 -->
+  <!-- 快速入口卡(.quick refinement):quickbg 底 + quickline 描边,14,15 内边距、13 圆角、最小高 76;悬停上浮 2px + 描边加深 -->
   <Style Selector="Button.quick">
     <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="Background" Value="{DynamicResource CViewQuickFill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewQuickStroke}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Padding" Value="12" />
+    <Setter Property="CornerRadius" Value="13" />
+    <Setter Property="Padding" Value="15,14" />
+    <Setter Property="MinHeight" Value="76" />
     <Setter Property="Transitions">
       <Transitions>
         <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" />
@@ -252,10 +255,10 @@
     </Setter>
   </Style>
   <Style Selector="Button.quick:pointerover">
-    <Setter Property="RenderTransform" Value="translateY(-3px)" />
+    <Setter Property="RenderTransform" Value="translateY(-2px)" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
   </Style>
-  <!-- 歌单卡(.playlist-card):面板底 + line 描边 + 14 圆角 + 12 内边距;悬停上浮 + 描边加深 -->
+  <!-- 歌单卡(.playlist-card):面板底 + line 描边 + 14 圆角 + 12 内边距;悬停上浮 2px + 描边加深 -->
   <Style Selector="Button.playlistcard">
     <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
     <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
@@ -270,13 +273,13 @@
     </Setter>
   </Style>
   <Style Selector="Button.playlistcard:pointerover">
-    <Setter Property="RenderTransform" Value="translateY(-3px)" />
+    <Setter Property="RenderTransform" Value="translateY(-2px)" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
   </Style>
   <Style Selector="Border.quickicon">
-    <Setter Property="Width" Value="38" />
-    <Setter Property="Height" Value="38" />
-    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Width" Value="42" />
+    <Setter Property="Height" Value="42" />
+    <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
   </Style>
   <Style Selector="Border.quickicon lucide|LucideIcon">

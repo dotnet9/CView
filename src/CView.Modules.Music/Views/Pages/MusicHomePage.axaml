@@ -27,13 +27,13 @@
         <TextBlock Classes="statehint" Text="{codewf:I18n Localization.CView_Music.Home.EmptyHint}" TextWrapping="Wrap" />
       </StackPanel>
 
-      <Grid IsVisible="{Binding !IsEmpty}" x:Name="HeroGrid" ColumnDefinitions="1.2*,0.8*" ColumnSpacing="26" Margin="0,0,0,28">
-        <StackPanel x:Name="HeroCopy" VerticalAlignment="Center" Margin="0,22,0,24">
-          <!-- 大标题(原型 .hero h1):clamp(34px, 4vw, 54px) 随窗口宽流式取值;行高 1.08 跟着字号走 -->
+      <Grid IsVisible="{Binding !IsEmpty}" x:Name="HeroGrid" ColumnDefinitions="1.2*,0.8*" ColumnSpacing="30" Margin="0,0,0,30">
+        <StackPanel x:Name="HeroCopy" VerticalAlignment="Center" Margin="0,28,0,24">
+          <!-- 大标题(原型 .hero h1 refinement):clamp(36px, 3.8vw, 52px) 随窗口宽流式取值;行高 1.12 跟着字号走 -->
           <TextBlock x:Name="HeroTitle" MaxWidth="580" Margin="0,12,0,14" TextWrapping="Wrap"
-                     FontSize="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ClampSize}, ConverterParameter='34,0.04,54'}"
-                     LineHeight="{Binding #HeroTitle.FontSize, Converter={StaticResource Ratio}, ConverterParameter=1.08}"
-                     FontWeight="Bold" LetterSpacing="-1.8"
+                     FontSize="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ClampSize}, ConverterParameter='36,0.038,52'}"
+                     LineHeight="{Binding #HeroTitle.FontSize, Converter={StaticResource Ratio}, ConverterParameter=1.12}"
+                     FontWeight="Bold" LetterSpacing="-1.6"
                      Foreground="{arc:ArcDesignTokenResource Foreground}">
             <Run Text="{codewf:I18n Localization.CView_Music.Home.HeroTitle}" /><LineBreak />
             <Run Text="{codewf:I18n Localization.CView_Music.Home.HeroTitleAccent}" Foreground="{DynamicResource CViewModeResource}" />
@@ -52,18 +52,19 @@
           </StackPanel>
         </StackPanel>
 
-        <!-- 精选唱盘(.feature-art):渐变底随主题(深色 130° 暗珊瑚 / 浅色明亮珊瑚,画刷 CViewFeatureArt)
-             + 两圈描边 + 真唱盘纹路 + 角标;浅色另挂柔投影(主题分档样式,App.axaml) -->
-        <Border Grid.Column="1" x:Name="FeatureArt" Classes="featureart" MinHeight="220" CornerRadius="16"
+        <!-- 精选唱盘(.feature-art refinement):230 最小高、22 圆角;渐变底随主题(深色 130° 暗珊瑚 / 浅色明亮珊瑚,
+             画刷 CViewFeatureArt)+ 两圈描边 + 真唱盘纹路(-18° 歪头,原型 .disc)+ 角标;投影走主题分档样式 -->
+        <Border Grid.Column="1" x:Name="FeatureArt" Classes="featureart" MinHeight="230" CornerRadius="22"
                 ClipToBounds="True" Background="{DynamicResource CViewFeatureArt}">
           <Panel>
             <Border Width="250" Height="250" CornerRadius="250" BorderThickness="1" BorderBrush="#35FFFFFF"
                     HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
             <Border Width="190" Height="190" CornerRadius="190" BorderThickness="1" BorderBrush="#35FFFFFF"
                     HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
-            <!-- 唱盘(.disc):180 定宽,纹路从圆心铺到边;封面 82(含 5px 圈边)居中 -->
+            <!-- 唱盘(.disc):180 定宽 rotate(-18°),纹路从圆心铺到边;封面 82(含 5px 圈边)居中 -->
             <Border Width="180" Height="180" CornerRadius="180" Background="{x:Static controls:VinylGrooveBrush.Feature}"
-                    BoxShadow="0 18 40 0 #88000000" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    BoxShadow="0 18 40 0 #88000000" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    RenderTransform="rotate(-18deg)">
               <Border Width="82" Height="82" CornerRadius="82" BorderThickness="5" BorderBrush="#FF171A19" ClipToBounds="True"
                       HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Image Source="{Binding FeatureAlbum.CoverPath}" Stretch="UniformToFill" />
@@ -132,7 +133,7 @@
             <Button Classes="card" Margin="0,0,13,13" Command="{Binding PlayCommand}"
                     ToolTip.Tip="{Binding Artist}">
               <StackPanel Spacing="0">
-                <Border x:Name="Cover" Height="{Binding #Cover.Bounds.Width}" CornerRadius="11" ClipToBounds="True">
+                <Border x:Name="Cover" Height="{Binding #Cover.Bounds.Width}" CornerRadius="14" ClipToBounds="True">
                   <!-- 回落底与字形同专辑卡的主题回落(封面缺失 / 加载失败时可见) -->
                   <Panel Background="{DynamicResource CViewCoverFallback}">
                     <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
@@ -147,7 +148,7 @@
                     </arc:Button>
                   </Panel>
                 </Border>
-                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Margin="0,9,0,0"
+                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Bold" Margin="0,11,0,0"
                            TextTrimming="CharacterEllipsis" Foreground="{arc:ArcDesignTokenResource Foreground}" />
                 <TextBlock Text="{Binding Artist}" FontSize="11" TextTrimming="CharacterEllipsis"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" />

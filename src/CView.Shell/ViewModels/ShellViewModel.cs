@@ -91,7 +91,7 @@ public sealed partial class WizardOption : ObservableObject
 public sealed partial class ShellNavItem : ObservableObject
 {
     public ShellNavItem(string module, string label, string icon,
-        bool isSection = false, bool isSub = false, string? accent = null)
+        bool isSection = false, bool isSub = false, string? accent = null, double sectionTopSpacing = 18)
     {
         Module = module;
         Label = label;
@@ -99,6 +99,7 @@ public sealed partial class ShellNavItem : ObservableObject
         IsSection = isSection;
         IsSub = isSub;
         Accent = accent;
+        SectionTopSpacing = sectionTopSpacing;
     }
 
     /// <summary>模块键(导航 Tag);分区头为空串。</summary>
@@ -116,6 +117,9 @@ public sealed partial class ShellNavItem : ObservableObject
 
     /// <summary>分区头竖胶囊的模式色资源键(如 CViewModeGallery)。</summary>
     public string? Accent { get; }
+
+    /// <summary>分区头标题的上边距(卡带原型 .nav-label:首区 8 / 后续区 24;缺省 18 维持其余产品现状)。</summary>
+    public double SectionTopSpacing { get; }
 
     /// <summary>当前是否高亮(分区头恒 false)。</summary>
     [ObservableProperty]
