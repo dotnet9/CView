@@ -86,6 +86,18 @@ public sealed class ProductContractTests
         Assert.DoesNotContain("Appearance.ToggleCommand", titleBar);
     }
 
+    [Fact]
+    public void MainWindow_HasAMinimumSize_TheTitlebarSearchNeverClips()
+    {
+        // 标题栏中央搜索簇(单选 + 200px 框)在窗口宽度不足时会被右侧窗口键裁掉:
+        // MinWidth=640 保证簇完整(实机:560px 裁、640px 完整);MinHeight 只是常规下限。
+        var root = FindRepoRoot();
+        var titleBar = File.ReadAllText(Path.Combine(root, "src", "CMusic.App", "MainWindow.axaml"));
+
+        Assert.Contains("MinWidth=\"640\"", titleBar);
+        Assert.Contains("MinHeight=\"380\"", titleBar);
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

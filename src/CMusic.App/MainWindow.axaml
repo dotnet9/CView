@@ -10,7 +10,7 @@
           x:DataType="vm:MusicAppViewModel"
           Title="{Binding Title}"
           Icon="/Assets/logo.ico"
-          Width="1280" Height="820"
+          Width="1280" Height="820" MinWidth="640" MinHeight="380"
           WindowStartupLocation="CenterScreen">
 
   <!--
