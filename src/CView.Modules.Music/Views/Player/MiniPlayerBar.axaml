@@ -19,8 +19,8 @@
   <UserControl.Styles>
     <!-- 播放条底(原型 .player 的内边距三档) -->
     <Style Selector="Border.playerbar">
-      <Setter Property="Padding" Value="22,10" />
-      <Setter Property="MinHeight" Value="65" />
+      <Setter Property="Padding" Value="24,11" />
+      <Setter Property="MinHeight" Value="76" />
     </Style>
     <Style Selector="Border.playerbar.medium">
       <Setter Property="Padding" Value="18,10" />
@@ -31,11 +31,11 @@
 
     <!-- 版面(原型 .player 的 grid 三档):宽/中一行三栏(第二行没有内容,Auto 行塌成 0);窄档中区整行落第二行 -->
     <Style Selector="Grid.playerlayout">
-      <Setter Property="ColumnSpacing" Value="20" />
+      <Setter Property="ColumnSpacing" Value="22" />
     </Style>
     <Style Selector="Grid.playerlayout.narrow">
-      <Setter Property="ColumnSpacing" Value="10" />
-      <Setter Property="RowSpacing" Value="10" />
+      <Setter Property="ColumnSpacing" Value="6" />
+      <Setter Property="RowSpacing" Value="6" />
     </Style>
     <Style Selector="Border.nowslot">
       <Setter Property="Grid.Row" Value="0" />
@@ -77,10 +77,10 @@
 
     <!-- 控制排(.controls:间距宽档 20、窄档 16) -->
     <Style Selector="StackPanel.controlsrow">
-      <Setter Property="Spacing" Value="20" />
+      <Setter Property="Spacing" Value="22" />
     </Style>
     <Style Selector="StackPanel.controlsrow.narrow">
-      <Setter Property="Spacing" Value="16" />
+      <Setter Property="Spacing" Value="18" />
     </Style>
 
     <!-- 控制排键(.controls button):透明底、单色图标取变量 ctrl,悬停提亮 + 放大 1.08(原型 refinement) -->
@@ -112,10 +112,14 @@
     <Style Selector="arc|Button.tool">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="arc|Button.tool:pointerover">
+      <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
     </Style>
     <Style Selector="arc|Button.tool TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource CViewToolText}" />
@@ -161,7 +165,7 @@
     </Style>
 
     <Style Selector="TextBlock.ptime">
-      <Setter Property="FontSize" Value="9" />
+      <Setter Property="FontSize" Value="10" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Foreground" Value="{DynamicResource CViewToolText}" />
     </Style>
@@ -227,8 +231,8 @@
                       ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.Previous}">
             <lucide:LucideIcon Kind="SkipBack" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </arc:Button>
-          <!-- 播放 / 暂停:34 圆形品牌色键 -->
-          <arc:Button Width="34" Height="34" MinHeight="0" CornerRadius="999" Padding="0" BorderThickness="0"
+          <!-- 播放 / 暂停:36 圆形品牌色键(refinement) -->
+          <arc:Button Width="36" Height="36" MinHeight="0" CornerRadius="999" Padding="0" BorderThickness="0"
                       Background="{arc:ArcDesignTokenResource Accent}"
                       Command="{Binding ToggleCommand}"
                       ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayPause}">

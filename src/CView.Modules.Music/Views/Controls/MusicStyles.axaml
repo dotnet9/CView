@@ -211,8 +211,8 @@
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0,0,0,2" />
     <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="2,12" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="2,13" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{DynamicResource CViewNumFill}" />
   </Style>
   <Style Selector="arc|Button.tab:pointerover">

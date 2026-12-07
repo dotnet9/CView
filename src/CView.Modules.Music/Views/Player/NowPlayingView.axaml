@@ -76,8 +76,9 @@
       </Setter>
     </Style>
     <Style Selector="TextBlock.lyricline.current">
-      <Setter Property="FontSize" Value="19" />
+      <Setter Property="FontSize" Value="20" />
       <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="0.2" />
       <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
     </Style>
     <!-- 当前行辉光底(text-shadow 的近似):只给当前行挂模糊,控制能耗 -->
@@ -93,8 +94,8 @@
     <Style Selector="Button.qrow">
       <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Padding" Value="10" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="12,11" />
+      <Setter Property="CornerRadius" Value="9" />
     </Style>
     <Style Selector="Button.qrow:pointerover">
       <Setter Property="Background" Value="{DynamicResource CViewRowHover}" />
@@ -104,11 +105,11 @@
       <Setter Property="Foreground" Value="{DynamicResource CViewLyricMuted}" />
     </Style>
     <Style Selector="TextBlock.qtitle">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="13" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="TextBlock.qartist">
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontSize" Value="11" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
     </Style>
@@ -170,11 +171,11 @@
 
       <!-- 两栏间距 clamp(28px,5vw,72px),随窗口宽度 -->
       <Grid Grid.Row="2" x:Name="LayoutGrid" Margin="0,28,0,0"
-            ColumnSpacing="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ClampSize}, ConverterParameter='28,0.05,72'}">
+            ColumnSpacing="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ClampSize}, ConverterParameter='34,0.05,76'}">
 
         <!-- 左:.now-playing-art —— 正方形海报卡(高跟宽走,宽度撑满所在列、上限 480),两圈细描边 + 居中唱盘 + 左下角标 -->
         <Border x:Name="Art" Classes="npart" Grid.Column="0" MaxWidth="480" VerticalAlignment="Center"
-                Height="{Binding #Art.Bounds.Width}" CornerRadius="24" ClipToBounds="True"
+                Height="{Binding #Art.Bounds.Width}" CornerRadius="26" ClipToBounds="True"
                 Background="{StaticResource ArtGradient}">
           <Panel>
             <Ellipse Width="{Binding #Art.Bounds.Width, Converter={StaticResource Ratio}, ConverterParameter=0.9}"
@@ -226,8 +227,9 @@
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
               <TextBlock Classes="eyebrow" Text="CURRENT TRACK" />
-              <TextBlock Classes="npheading" Text="{Binding CurrentItem.Title}"
-                         FontSize="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ClampSize}, ConverterParameter='28,0.03,40'}" />
+              <TextBlock x:Name="NpTitle" Classes="npheading" Text="{Binding CurrentItem.Title}"
+                         FontSize="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ClampSize}, ConverterParameter='30,0.03,42'}"
+                         LineHeight="{Binding #NpTitle.FontSize, Converter={StaticResource Ratio}, ConverterParameter=1.15}" />
               <!-- 副行「歌手 · 专辑」(没有专辑只显歌手) -->
               <TextBlock Classes="muted npartist" Text="{Binding CurrentSubline}" />
             </StackPanel>
@@ -241,9 +243,9 @@
           </Grid>
 
           <!-- .player-tabs:文字 Tab + 底部细线;当前 Tab 品牌色下划线 -->
-          <Border Margin="0,28,0,0" HorizontalAlignment="Left"
+          <Border Margin="0,30,0,0" HorizontalAlignment="Left"
                   BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CViewHairline}">
-            <StackPanel Orientation="Horizontal" Spacing="22">
+            <StackPanel Orientation="Horizontal" Spacing="25">
               <arc:Button Classes="tab" Classes.tabcur="{Binding IsLyricsTab}"
                           Content="{codewf:I18n Localization.CView_Music.Player.LyricsTab}"
                           Command="{Binding ShowLyricsTabCommand}" />
@@ -257,7 +259,7 @@
           </Border>
 
           <!-- 歌词(定高 260,内容少时居中;当前行滚动到中部) -->
-          <ScrollViewer x:Name="LyricsScroller" Height="260" IsVisible="{Binding IsLyricsTab}"
+          <ScrollViewer x:Name="LyricsScroller" Height="290" IsVisible="{Binding IsLyricsTab}"
                         VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <StackPanel x:Name="LyricsStack" Spacing="17" Margin="0,20">
@@ -289,7 +291,7 @@
                         Command="{Binding ClearQueueCommand}"
                         ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.QueueClearedHint}" />
           </StackPanel>
-          <ScrollViewer x:Name="QueueScroller" Height="260" IsVisible="{Binding IsQueueTab}"
+          <ScrollViewer x:Name="QueueScroller" Height="290" IsVisible="{Binding IsQueueTab}"
                         VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="QueueList" ItemsSource="{Binding Queue}" Margin="0,8">
               <ItemsControl.ItemTemplate>

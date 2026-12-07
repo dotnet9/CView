@@ -15,9 +15,9 @@ namespace CView.Modules.Music.UiTests.Player;
 
 /// <summary>
 /// 常驻播放条的三档版式照原型媒体查询,控件吃 Medium / Narrow 两根输入(产品壳把 ShellLayoutState 的档位绑上来,测试直接驱动):
-/// 宽档 = 三栏(工具区在)、内边距 22×10、封面 48、控制排间距 20;
+/// 宽档 = 三栏(工具区在)、内边距 24×11(refinement)、封面 48、控制排间距 22;
 /// 中档(≤1050)= 工具区收起、内边距 18×10;
-/// 窄档(≤700)= 两行——曲目区一行,控制排 + 进度整行落第二行——封面 38、控制排间距 16、内边距 12×9、行距 10。
+/// 窄档(≤700)= 两行——曲目区一行,控制排 + 进度整行落第二行——封面 38、控制排间距 18、内边距 12×9。
 /// 会话用测试壳的假播放(无头真引擎起不来,起播失败会话整个回收,播放条就隐了)。
 /// </summary>
 public sealed class PlayerBarTierUiTests : MusicUiTests
@@ -47,9 +47,9 @@ public sealed class PlayerBarTierUiTests : MusicUiTests
         Assert.False(bar.Medium);
         Assert.False(bar.Narrow);
         Assert.True(Classed<StackPanel>(bar, "toolsslot").IsEffectivelyVisible); // 工具区在
-        Assert.Equal(new Thickness(22, 10), Classed<Border>(bar, "playerbar").Padding);
+        Assert.Equal(new Thickness(24, 11), Classed<Border>(bar, "playerbar").Padding);
         Assert.Equal(48.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1); // .now img 48×48(refinement 定稿)
-        Assert.Equal(20.0, Classed<StackPanel>(bar, "controlsrow").Spacing);
+        Assert.Equal(22.0, Classed<StackPanel>(bar, "controlsrow").Spacing);
 
         // 一行三栏:中区与曲目区同一行(顶对齐在垂直居中的意义上)
         var now = Classed<Border>(bar, "nowslot");
@@ -94,7 +94,7 @@ public sealed class PlayerBarTierUiTests : MusicUiTests
         Assert.False(Classed<StackPanel>(bar, "toolsslot").IsEffectivelyVisible);
         Assert.Equal(new Thickness(12, 9), Classed<Border>(bar, "playerbar").Padding); // .player{padding:9px 12px}
         Assert.Equal(38.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1); // .now img{38px}
-        Assert.Equal(16.0, Classed<StackPanel>(bar, "controlsrow").Spacing); // .controls{gap:16px}
+        Assert.Equal(18.0, Classed<StackPanel>(bar, "controlsrow").Spacing); // refinement .controls{gap:18px}(700 档)
 
         // 两行:控制排 + 进度整行落到曲目区下面(.player-center{grid-column:1/-1;grid-row:2})
         var now = Classed<Border>(bar, "nowslot");
@@ -125,7 +125,7 @@ public sealed class PlayerBarTierUiTests : MusicUiTests
         await HeadlessUi.SettleAsync();
 
         Assert.True(Classed<StackPanel>(bar, "toolsslot").IsEffectivelyVisible);
-        Assert.Equal(new Thickness(22, 10), Classed<Border>(bar, "playerbar").Padding);
+        Assert.Equal(new Thickness(24, 11), Classed<Border>(bar, "playerbar").Padding);
         Assert.Equal(48.0, Classed<Border>(bar, "coverbox").Bounds.Width, 1);
     });
 
