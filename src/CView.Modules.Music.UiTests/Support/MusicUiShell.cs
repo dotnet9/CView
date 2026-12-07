@@ -32,7 +32,8 @@ public sealed class MusicUiShell : INotifyPropertyChanged
             {
                 MusicModule.Page.Category = MusicPageState.Radio;
                 MusicModule.Radio.StationFilter = keyword;
-            });
+            },
+            library.Service<Domain.Search.IRadioSearchHistory>());
         _content.Changed += (_, _) =>
         {
             Raise(nameof(Crumb));

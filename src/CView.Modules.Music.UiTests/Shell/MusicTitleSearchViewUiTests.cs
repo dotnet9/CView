@@ -32,7 +32,8 @@ public sealed class MusicTitleSearchViewUiTests : MusicUiTests
         var ui = new MusicUiWindow();
         var musicSubmitted = new List<string>();
         var vm = new TitleSearchViewModel(ui.Module.Search, ui.Module.Radio, ui.Library.Bus,
-            q => { musicSubmitted.Add(q); return Task.CompletedTask; }, _ => { });
+            q => { musicSubmitted.Add(q); return Task.CompletedTask; }, _ => { },
+            ui.Library.Service<Domain.Search.IRadioSearchHistory>());
         var view = new MusicTitleSearchView { DataContext = vm };
         ui.Window.Content = view;
         await HeadlessUi.SettleAsync();
@@ -138,7 +139,8 @@ public sealed class MusicTitleSearchViewUiTests : MusicUiTests
         library.SeedThreeTracks();
         library.Module.Reload();
         var vm = new TitleSearchViewModel(library.Module.Search, library.Module.Radio, library.Bus,
-            _ => Task.CompletedTask, _ => { });
+            _ => Task.CompletedTask, _ => { },
+            library.Service<Domain.Search.IRadioSearchHistory>());
         var view = new MusicTitleSearchView { DataContext = vm };
         var win = new ArcWindow
         {

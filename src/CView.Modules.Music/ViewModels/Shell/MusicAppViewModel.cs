@@ -5,6 +5,7 @@ using CView.Infrastructure.Music;
 using CView.Infrastructure.Platform;
 using CView.Modules.Music.Domain.Events;
 using CView.Modules.Music.Domain.Favorites;
+using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.ViewModels.Ai.Presenting;
 using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
@@ -336,7 +337,8 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
                 {
                     module.Category = MusicPageState.Radio;
                 }
-            }, TaskScheduler.FromCurrentSynchronizationContext()));
+            }, TaskScheduler.FromCurrentSynchronizationContext()),
+            _musicServices.GetRequiredService<IRadioSearchHistory>());
         OnPropertyChanged(nameof(TitleBarSearch));
 
         // 当前曲目收藏(M92):收藏读写统一走应用服务(路径归一在服务里)。

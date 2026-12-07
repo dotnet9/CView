@@ -33,21 +33,24 @@ public sealed partial class TitleSearchViewModel : ObservableObject
     private readonly MusicSearchViewModel _search;
     private readonly MusicRadioViewModel _radio;
     private readonly IEventBus _eventBus;
+    private readonly IRadioSearchHistory _radioHistory;
     private readonly Func<string, Task> _musicSubmitted;
     private readonly Action<string> _radioSubmitted;
-    private readonly List<string> _radioRecent = []; // 电台档最近词(会话内;原型同款不落盘)
+    private readonly List<string> _radioRecent = []; // 电台档最近词(落库镜像,与音乐最近词同一持久化语义)
     private int _suggestEpoch; // 联想纪元:新输入/关层作废旧在飞的结果,防乱序覆盖
 
     /// <param name="musicSubmitted">音乐档提交(词):宿主落在线搜歌页并真搜。</param>
     /// <param name="radioSubmitted">电台档提交(词):宿主落在线电台页并把词填进站点筛选。</param>
     public TitleSearchViewModel(MusicSearchViewModel search, MusicRadioViewModel radio, IEventBus eventBus,
-        Func<string, Task> musicSubmitted, Action<string> radioSubmitted)
+        Func<string, Task> musicSubmitted, Action<string> radioSubmitted, IRadioSearchHistory radioHistory)
     {
         _search = search;
         _radio = radio;
         _eventBus = eventBus;
+        _radioHistory = radioHistory;
         _musicSubmitted = musicSubmitted;
         _radioSubmitted = radioSubmitted;
+        _radioRecent.AddRange(radioHistory.Recent()); // 电台最近词落库(M165-3):重启保留,与音乐最近词一致
         _search.History.Items.CollectionChanged += (_, _) => RefreshRecent(); // 音乐档最近词跟着搜索历史走
         RefreshLocalized(); // 曲库源显示名首装(语言切换经 RefreshLocalized 重译)
     }
@@ -166,13 +169,8 @@ public sealed partial class TitleSearchViewModel : ObservableObject
         ClosePopup();
         if (IsRadioScope)
         {
-            _radioRecent.Remove(query);
-            _radioRecent.Insert(0, query);
-            if (_radioRecent.Count > RecentLimit)
-            {
-                _radioRecent.RemoveRange(RecentLimit, _radioRecent.Count - RecentLimit);
-            }
-
+            _radioHistory.Add(query); // 电台最近词落库(去重置顶、上限 4),镜像重读
+            ReloadRadioRecent();
             _radio.StationFilter = query;
             RefreshRecent(); // 电台档最近词不在搜索历史里:提交后立即重算
             _radioSubmitted(query);
@@ -236,6 +234,13 @@ public sealed partial class TitleSearchViewModel : ObservableObject
             .Take(RecentLimit)
             .ToList();
         Replace(Recent, words.Select(w => new TitleSearchKeywordRow(w)));
+    }
+
+    /// <summary>从落库端口重读电台最近词(提交/构造之后)。</summary>
+    private void ReloadRadioRecent()
+    {
+        _radioRecent.Clear();
+        _radioRecent.AddRange(_radioHistory.Recent());
     }
 
     /// <summary>电台档站点过滤(同步);音乐档的真检索结果另有管线,这里不动已上屏的行。</summary>

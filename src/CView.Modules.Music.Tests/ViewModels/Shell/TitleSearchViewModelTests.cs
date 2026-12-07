@@ -29,7 +29,8 @@ public sealed class TitleSearchViewModelTests : IDisposable
         var music = new List<string>();
         var radio = new List<string>();
         var vm = new TitleSearchViewModel(_lib.Search, _lib.Module.Radio, _lib.Bus,
-            q => { music.Add(q); return Task.CompletedTask; }, q => radio.Add(q));
+            q => { music.Add(q); return Task.CompletedTask; }, q => radio.Add(q),
+            _lib.Service<CView.Modules.Music.Domain.Search.IRadioSearchHistory>());
         return (vm, music, radio);
     }
 
@@ -105,6 +106,22 @@ public sealed class TitleSearchViewModelTests : IDisposable
         await vm.SubmitAsync("KEXP"); // 第 5 条:最旧的 Ambient 出局(原型:最近 4 个)
         Assert.Equal(4, vm.Recent.Count);
         Assert.Equal(["KEXP", "FIP", "Jazz", "Indie"], vm.Recent.Select(r => r.Keyword).ToList());
+        Assert.Equal(["KEXP", "FIP", "Jazz", "Indie"], _lib.Service<CView.Modules.Music.Domain.Search.IRadioSearchHistory>().Recent()); // 落库镜像一致
+    }
+
+    [Fact]
+    public async Task RadioRecent_PersistsAcrossViewModelInstances()
+    {
+        // M165-3 拍板:电台最近词与音乐最近词同库落盘,重启(重建 VM)仍在。
+        var (vm, _, _) = Make();
+        vm.Scope = TitleSearchViewModel.ScopeRadio;
+        await vm.SubmitAsync("Ambient");
+        await vm.SubmitAsync("FIP");
+
+        var (reborn, _, _) = Make(); // 同库新 VM(模拟重启)
+
+        reborn.Scope = TitleSearchViewModel.ScopeRadio;
+        Assert.Equal(["FIP", "Ambient"], reborn.Recent.Select(r => r.Keyword).ToList()); // 上次会话的词还在
     }
 
     [Fact]
