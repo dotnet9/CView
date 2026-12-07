@@ -19,9 +19,11 @@ public sealed class GdMusicSourceCatalogTests
     }
 
     [Fact]
-    public void Default_IsTencent_AndLeadsTheDropdown()
+    public void Default_IsNetease_ForFirstRun()
     {
-        Assert.Equal("tencent", GdMusicSourceCatalog.Default.Id); // 原型定稿:默认 QQ 音乐
-        Assert.Same(GdMusicSourceCatalog.Options[0], GdMusicSourceCatalog.Default); // 下拉第一位就是默认项
+        // 首装默认网易云(2026-12-07 实测上游已下架 tencent/kuwo/tidal);
+        // 之后默认项 = 上次检索成功的源(ICatalogSourceMemory 落库记忆),下拉顺序仍按原型(QQ 音乐居首)。
+        Assert.Equal("netease", GdMusicSourceCatalog.Default.Id);
+        Assert.Equal("tencent", GdMusicSourceCatalog.Options[0].Id);
     }
 }

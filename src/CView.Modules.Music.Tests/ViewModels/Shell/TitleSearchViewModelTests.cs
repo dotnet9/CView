@@ -49,9 +49,27 @@ public sealed class TitleSearchViewModelTests : IDisposable
         Assert.Equal(TitleSearchViewModel.ScopeMusic, vm.Scope);
         Assert.False(vm.IsRadioScope);
         Assert.Equal(10, GdMusicSourceCatalog.Options.Length);
-        Assert.Same(GdMusicSourceCatalog.Default, GdMusicSourceCatalog.Options[0]); // 默认 QQ 音乐占首位
-        Assert.Equal("tencent", vm.GdSourceDisplays[0].Id); // 下拉显示项首位 = 默认 QQ 音乐
+        Assert.Equal("tencent", vm.GdSourceDisplays[0].Id); // 下拉顺序仍按原型:QQ 音乐居首
+        Assert.Equal("netease", GdMusicSourceCatalog.Default.Id); // 首装默认网易云(上游已下架 tencent/kuwo/tidal)
         Assert.Equal(10, vm.GdSourceDisplays.Count);
+        Assert.Equal("netease", vm.SelectedGdSource?.Id); // 选中桥初值 = 目录默认(首装网易云,记忆为空)
+    }
+
+    [Fact]
+    public void SelectedGdSource_SetterTranslatesToGdSourceId()
+    {
+        var (vm, _, _) = Make();
+        var kuwo = vm.GdSourceDisplays.First(d => d.Id == "kuwo");
+
+        vm.SelectedGdSource = kuwo; // 选别的源:桥写到 Search.GdSource(Id)
+        Assert.Equal("kuwo", _lib.Search.GdSource);
+        Assert.Equal(kuwo, vm.SelectedGdSource);
+
+        vm.SelectedGdSource = kuwo; // 同值重复设:不动(不触发重搜)
+        Assert.Equal("kuwo", _lib.Search.GdSource);
+
+        vm.SelectedGdSource = null; // 清空不落库:选中桥保持现值
+        Assert.Equal("kuwo", vm.SelectedGdSource?.Id);
     }
 
     [Fact]

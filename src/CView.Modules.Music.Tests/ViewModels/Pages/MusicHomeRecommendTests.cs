@@ -21,7 +21,7 @@ public sealed class MusicHomeRecommendTests : IDisposable
     public void Dispose() => _lib.Dispose();
 
     [Fact]
-    public async Task EmptyLibrary_FillsOnlineRecs_FromTheGdSource_DefaultTencent()
+    public async Task EmptyLibrary_FillsOnlineRecs_FromTheDefaultGdSource()
     {
         using var stub = new GdStub();
         stub.AddSource(_lib.Database);
@@ -30,7 +30,7 @@ public sealed class MusicHomeRecommendTests : IDisposable
         await Polling.WaitUntilAsync(() => _lib.Module.Home.OnlineRecs.Count == 2); // 假源回两首推荐
 
         var searchPath = Assert.Single(stub.Paths, p => p.Contains("types=search"));
-        Assert.Contains("source=tencent", searchPath); // 曲库源默认 QQ 音乐
+        Assert.Contains("source=netease", searchPath); // 曲库源首装默认网易云(M165-1:记忆为空回落目录默认)
         Assert.False(_lib.Module.Home.ShowRecsEmpty);
     }
 

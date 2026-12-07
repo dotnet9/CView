@@ -20,7 +20,7 @@ public sealed class MusicSearchTests : IDisposable
 
     public void Dispose() => _lib.Dispose();
 
-    /// <summary>假搜歌端口:记下问过的源,按源给应答(缺省回两首)。</summary>
+    /// <summary>假搜歌端口:记下问过的源与传下去的曲库源覆盖,按源给应答(缺省回两首)。</summary>
     private sealed class FakeOnlineSearch(Func<MusicSource, Task<IReadOnlyList<OnlineSong>>>? answer = null)
         : IOnlineSongSearch
     {
@@ -29,9 +29,12 @@ public sealed class MusicSearchTests : IDisposable
 
         public List<long> Asked { get; } = [];
 
+        public List<string?> AskedGdSources { get; } = [];
+
         public Task<IReadOnlyList<OnlineSong>> SearchAsync(MusicSource source, string keyword, string? gdSource = null)
         {
             Asked.Add(source.Id);
+            AskedGdSources.Add(gdSource);
             return _answer(source);
         }
     }
@@ -100,6 +103,17 @@ public sealed class MusicSearchTests : IDisposable
         Assert.Equal([api.Id], online.Asked);
         Assert.Empty(outcome.Local);
         Assert.Equal(api.Id, Assert.Single(outcome.Online).Source.Id);
+    }
+
+    [Fact]
+    public async Task SearchAsync_PassesSelectedGdSource_DownToTheOnlineAdapter()
+    {
+        _lib.Database.AddSource("GD", "http://gd.example/api.php", MusicSourceKinds.GdMusic);
+        var online = new FakeOnlineSearch();
+
+        await MakeSearch(online).SearchAsync("周杰伦", scope: null, gdSource: "netease");
+
+        Assert.Equal(["netease"], online.AskedGdSources); // 标题栏选的曲库源一路带到适配器(gdmusic 源按它检索)
     }
 
     [Fact]

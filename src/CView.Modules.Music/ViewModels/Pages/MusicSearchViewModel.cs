@@ -9,6 +9,7 @@ using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages.Search;
 using CView.Modules.Music.ViewModels.Pages.Search.Ai;
 using CView.Modules.Music.ViewModels.Player;
+using CView.Modules.Music.ViewModels.Shell;
 using CView.Modules.Music.ViewModels.Rows;
 using CView.Modules.Music.ViewModels.Rows.Cards;
 using CodeWF.Toolkit.EventBus;
@@ -33,9 +34,11 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
     private readonly IEventBus _eventBus;
     private readonly EventBusSubscriptions _subscriptions;
     private readonly KeywordPlay _keywordPlay;
+    private readonly ICatalogSourceMemory _catalogMemory;
+    private readonly HashSet<string> _fallbackNotified = []; // 同一所选源的回退提示只发一次,别每词都弹
 
     public MusicSearchViewModel(MusicLibraryRoot root, IMusicLibraryActions actions, ISearchHistory history,
-        IMusicSearch search, IEventBus eventBus)
+        IMusicSearch search, IEventBus eventBus, ICatalogSourceMemory catalogMemory)
     {
         _root = root;
         _actions = actions;
@@ -44,7 +47,9 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
         _keywordPlay = new KeywordPlay(search, eventBus);
         _subscriptions = new EventBusSubscriptions(eventBus);
         _subscriptions.Add<NowPlayingChangedEvent>(e => Highlight(e.Item));
+        _catalogMemory = catalogMemory;
         History = new SearchHistoryList(history);
+        GdSource = catalogMemory.Last() ?? GdMusicSourceCatalog.Default.Id; // 默认=上次成功的源,首装目录默认(空词不触发重搜)
     }
 
     public bool Matches(string category) => category == MusicPageState.Search;
@@ -66,11 +71,20 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
 
     /// <summary>当前曲库源(原型定稿:默认 QQ 音乐):gdmusic 检索/落库歌曲的 source 参数按它走。</summary>
     [ObservableProperty]
-    public partial string GdSource { get; set; } = GdMusicSourceCatalog.Default.Id;
+    public partial string GdSource { get; set; } = GdMusicSourceCatalog.Default.Id; // 初值在构造器里被记忆覆盖
 
-    /// <summary>换曲库源:框里有词就按新家重搜(原型:切换后带词即重搜),空词不动。</summary>
+    /// <summary>回退后把选中静默同步成实际生效的源:不走带词重搜(那次搜索已经完成)。</summary>
+    private bool _suppressGdSourceAutoSearch;
+
+    /// <summary>换曲库源:框里有词就按新家重搜(原型:切换后带词即重搜),空词不动;回退同步不重搜。</summary>
     partial void OnGdSourceChanged(string value)
     {
+        if (_suppressGdSourceAutoSearch)
+        {
+            _suppressGdSourceAutoSearch = false;
+            return;
+        }
+
         if (SearchQuery.Length > 0)
         {
             _ = RunSearchAsync(SearchQuery);
@@ -201,9 +215,42 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
             }
 
             Post(Tr.F(Lang.Status.SearchDoneFormat, SearchResults.Count), notify: false);
+            SettleGdSource(outcome); // 成功即记「上次成功的源」;上游下架回退时静默跟随实际生效的源并提示一次
         }
 
         NotifySearchState();
+    }
+
+    /// <summary>曲库源成败收尾:GD 源有应答就记住实际生效的源(下次默认用它,首装目录默认);
+    /// 结果全部不来自所选曲库源(上游已下架,Provider 回退了网易云)时,选中静默同步成实际生效的源——
+    /// 下拉与下次检索不再打死源;提示每所源只发一次,不逐词弹。</summary>
+    private void SettleGdSource(SongSearchResult outcome)
+    {
+        if (GdSource.Length == 0)
+        {
+            return;
+        }
+
+        var gdAnswer = outcome.Online.FirstOrDefault(answer =>
+            answer.Source.Kind == MusicSourceKinds.GdMusic && answer.Songs is { Count: > 0 });
+        if (gdAnswer?.Songs is not { Count: > 0 } songs)
+        {
+            return; // GD 源没应答:不动选中、不记成败。
+        }
+
+        var effective = songs[0].SourceId; // 歌曲行自带真实来源(回退时 = 网易云)
+        if (effective != GdSource)
+        {
+            if (_fallbackNotified.Add(GdSource))
+            {
+                Post(Tr.F(Lang.Search.GdSourceFallbackFormat, GdSourceDisplay.TitleOf(GdSource)));
+            }
+
+            _suppressGdSourceAutoSearch = true;
+            GdSource = effective;
+        }
+
+        _catalogMemory.Remember(GdSource); // 成功即落库,下次默认就用它
     }
 
     /// <summary>清空搜索(顶栏清空后回车):回历史/推荐开屏态,结果与错误一并清掉。</summary>

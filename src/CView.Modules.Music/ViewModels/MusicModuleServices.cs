@@ -7,6 +7,7 @@ using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.Domain.Playlists;
 using CView.Modules.Music.Domain.Radio;
 using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.Infrastructure.Networking;
 using CView.Modules.Music.Infrastructure.Persistence;
 using CView.Modules.Music.Infrastructure.Scanning;
@@ -56,6 +57,8 @@ public static class MusicModuleServices
         services.TryAddSingleton<IPlaylistRepository, PlaylistRepository>();
         services.TryAddSingleton<IStationDirectory, StationDirectory>();
         services.TryAddSingleton<ISearchHistory, SearchHistory>();
+        services.TryAddSingleton<IRadioSearchHistory, RadioSearchHistory>();
+        services.TryAddSingleton<ICatalogSourceMemory, CatalogSourceMemory>();
         services.TryAddSingleton<IMusicSourceStatusProbe, MusicSourceStatusProbe>();
         services.TryAddSingleton<IMusicLibraryRescanner, MusicLibraryRescanner>();
         services.TryAddSingleton<IOnlineSongSearch, OnlineSongSearch>();

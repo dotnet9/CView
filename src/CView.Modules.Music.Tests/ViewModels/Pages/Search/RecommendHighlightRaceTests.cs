@@ -1,6 +1,7 @@
 using CView.Modules.Music.Application.Search;
 using CView.Modules.Music.Domain.Library;
 using CView.Modules.Music.Domain.Search;
+using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.TestSupport;
 using CView.Modules.Music.ViewModels.Contracts;
 using CView.Modules.Music.ViewModels.Pages;
@@ -38,5 +39,6 @@ public sealed class RecommendHighlightRaceTests : IDisposable
     }
 
     private MusicSearchViewModel NewViewModel(IMusicSearch search) =>
-        new(_lib.Service<MusicLibraryRoot>(), _lib.Service<IMusicLibraryActions>(), _lib.Service<ISearchHistory>(), search, _lib.Bus);
+        new(_lib.Service<MusicLibraryRoot>(), _lib.Service<IMusicLibraryActions>(), _lib.Service<ISearchHistory>(), search, _lib.Bus,
+            _lib.Service<ICatalogSourceMemory>());
 }

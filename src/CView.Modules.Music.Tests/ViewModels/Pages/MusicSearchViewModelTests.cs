@@ -1,6 +1,7 @@
 using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.Domain.Sources;
 using CView.Modules.Music.TestSupport;
+using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Player;
 using Xunit;
@@ -101,25 +102,66 @@ public sealed class MusicSearchViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task GdSource_DefaultsToTencent_AndDrivesSearchAndPlayback()
+    public async Task GdSource_DefaultsToMemoryOrNetease_AndRemembersSuccess()
     {
-        // 曲库源(原型标题栏搜索的「曲库源」下拉):GD 聚合十家,默认 QQ 音乐(原型定稿);
-        // 选中家进检索请求与落库歌曲的 SourceId(起播解析跟着同一 id 走),换家即带词重搜且不串缓存。
+        // 曲库源(M165-1 拍板):首装默认网易云(上游已下架 tencent/kuwo/tidal),之后默认 = 上次检索成功的源(落库记忆);
+        // 选中家进检索请求,换家即带词重搜且不串缓存。
         using var stub = new GdStub();
         stub.AddSource(_lib.Database);
-        Assert.Equal(GdMusicSourceCatalog.Default.Id, _lib.Search.GdSource);
-        Assert.Same(GdMusicSourceCatalog.Options[0], GdMusicSourceCatalog.Default); // 下拉第一位就是默认项
+        Assert.Equal("netease", _lib.Search.GdSource); // 首装:记忆为空,回落目录默认
 
         _lib.Page.Category = MusicPageState.Search;
         await Polling.WaitUntilAsync(() => _lib.Search.SearchResults.Count == 2); // 开屏默认搜首位推荐歌手
+        Assert.Equal("netease", _lib.Database.GetAppKv("music.gd_source_last")); // 成功即落库
 
-        var searchPath = stub.Paths.Single(p => p.Contains("types=search"));
-        Assert.Contains("source=tencent", searchPath); // 默认曲库源进了请求(歌曲归谁由上游按行 source 字段定,解析回退另有纯函数用例)
-
-        _lib.Search.GdSource = "kuwo"; // 换曲库源:框里有词(开屏词)即按新家重搜,同词不同家不串缓存
+        _lib.Search.GdSource = "tencent"; // 换曲库源:框里有词(开屏词)即按新家重搜,同词不同家不串缓存
         await Polling.WaitUntilAsync(() => stub.Paths.Any(p =>
-            p.Contains("types=search") && p.Contains("source=kuwo")));
+            p.Contains("types=search") && p.Contains("source=tencent")));
         Assert.Equal("周杰伦", _lib.Search.SearchQuery); // 词不变,家换了
+        await Polling.WaitUntilAsync(() => _lib.Database.GetAppKv("music.gd_source_last") == "tencent"); // 成功记住新家
+    }
+
+    [Fact]
+    public async Task RunSearch_SelectedGdSourceDeprecated_FallsBack_FollowsEffective_AndTellsOnce()
+    {
+        // 上游已下架所选曲库源(2026-12 实测:腾讯回 400「source not supported」):
+        // Provider 回退网易云把结果带回来;选中静默跟随实际生效的源(下次不再打死源),
+        // toast/状态行说明「已用网易云搜索」,且同一所选源只说一次,不逐词弹。
+        using var stub = new GdStub { RejectSource = "tencent" };
+        stub.AddSource(_lib.Database);
+        _lib.Search.GdSource = "tencent";
+        _lib.Page.Category = MusicPageState.Search;
+        var toasts = new List<MusicToastEvent>();
+        _lib.Bus.Subscribe<MusicToastEvent>(e => toasts.Add(e)); // 模块状态经总线发 toast(宿主侧收)
+
+        await _lib.Search.RunSearchAsync("黄龄");
+        await Polling.WaitUntilAsync(() => !_lib.Search.ShowSearchLoading, 5000);
+
+        Assert.True(_lib.Search.HasSearchResults); // 回退把结果带回来,不是错误态
+        Assert.False(_lib.Search.ShowSearchError);
+        Assert.Equal("netease", _lib.Search.GdSource); // 选中静默跟随实际生效的源
+        Assert.Equal("netease", _lib.Database.GetAppKv("music.gd_source_last")); // 成功的家落库
+        Assert.Equal(1, toasts.Count(e => e.Text.StartsWith("Localization.CView_Music.Search.GdSourceFallbackFormat")));
+
+        await _lib.Search.RunSearchAsync("七里香"); // 同一所选源再回退:不再重复提示
+        await Polling.WaitUntilAsync(() => !_lib.Search.ShowSearchLoading, 5000);
+        Assert.Equal(1, toasts.Count(e => e.Text.StartsWith("Localization.CView_Music.Search.GdSourceFallbackFormat")));
+    }
+
+    [Fact]
+    public async Task RunSearch_SupportedGdSource_DoesNotClaimFallback()
+    {
+        using var stub = new GdStub(); // 上游正常:行 source 回显请求的 source,不该误报回退
+        stub.AddSource(_lib.Database);
+        _lib.Search.GdSource = "tencent";
+        _lib.Page.Category = MusicPageState.Search;
+
+        await _lib.Search.RunSearchAsync("周杰伦");
+        await Polling.WaitUntilAsync(() => !_lib.Search.ShowSearchLoading, 5000);
+
+        Assert.True(_lib.Search.HasSearchResults);
+        Assert.Equal("tencent", _lib.Search.GdSource); // 所选源成功:选中不动
+        Assert.StartsWith("Localization.CView_Music.Status.SearchDoneFormat", _lib.Module.StatusLine);
     }
 
     [Fact]

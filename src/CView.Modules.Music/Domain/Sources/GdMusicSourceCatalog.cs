@@ -26,6 +26,7 @@ public static class GdMusicSourceCatalog
     public static readonly GdSourceOption[] Options =
         [Tencent, Netease, Kuwo, Tidal, Qobuz, Joox, Bilibili, Apple, Ytmusic, Embeat];
 
-    /// <summary>默认曲库源(原型定稿:QQ 音乐)。</summary>
-    public static readonly GdSourceOption Default = Tencent;
+    /// <summary>默认曲库源(首装默认:网易云——2026-12-07 实测上游已下架 tencent/kuwo/tidal;
+    /// 之后默认项 = 上次检索成功的源,由 <see cref="ICatalogSourceMemory" /> 落库记忆)。</summary>
+    public static readonly GdSourceOption Default = Netease;
 }

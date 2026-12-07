@@ -715,6 +715,68 @@ public sealed class MusicDatabase
         }
     }
 
+    // —— app_kv 通用读写(单曲库源记忆 / 电台搜索历史等小状态;值 = JSON 或裸字符串) ——
+
+    /// <summary>读一个字符串设置;键不存在返回 null。</summary>
+    public string? GetAppKv(string key)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT value FROM app_kv WHERE key = $key";
+            command.Parameters.AddWithValue("$key", key);
+            return command.ExecuteScalar() as string;
+        }
+    }
+
+    /// <summary>写一个字符串设置(不存在则插入,存在则覆盖)。</summary>
+    public void SetAppKv(string key, string value)
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                INSERT INTO app_kv(key, value) VALUES ($key, $value)
+                ON CONFLICT(key) DO UPDATE SET value = $value
+                """;
+            command.Parameters.AddWithValue("$key", key);
+            command.Parameters.AddWithValue("$value", value);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>读一个 JSON 数组设置(坏数据当无值);无此键返回空表。</summary>
+    public IReadOnlyList<string> GetAppKvList(string key)
+    {
+        var raw = GetAppKv(key);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(raw);
+            return document.RootElement.EnumerateArray()
+                .Select(e => e.GetString() ?? string.Empty)
+                .Where(s => s.Length > 0)
+                .ToList();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return []; // 坏数据当无值,下次写入即覆盖。
+        }
+    }
+
+    /// <summary>写一个 JSON 数组设置。</summary>
+    public void SetAppKvList(string key, IReadOnlyList<string> values)
+    {
+        SetAppKv(key, System.Text.Json.JsonSerializer.Serialize(values));
+    }
+
     public (bool Favorite, int Changed) SetTracksFavorite(IReadOnlyList<string> filePaths, bool favorite)
     {
         lock (_gate)

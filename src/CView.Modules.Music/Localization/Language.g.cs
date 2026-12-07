@@ -154,6 +154,7 @@ public static class Language
     public static class Provider
     {
         public const string FetchFailedFormat = "Localization.CView_Music.Provider.FetchFailedFormat";
+        public const string GdSourceUnsupported = "Localization.CView_Music.Provider.GdSourceUnsupported";
         public const string InvalidJson = "Localization.CView_Music.Provider.InvalidJson";
         public const string NoPlayableUrl = "Localization.CView_Music.Provider.NoPlayableUrl";
         public const string ResolveNotSupportedFormat = "Localization.CView_Music.Provider.ResolveNotSupportedFormat";
@@ -189,6 +190,7 @@ public static class Language
         public const string GdKuwo = "Localization.CView_Music.Search.GdKuwo";
         public const string GdNetease = "Localization.CView_Music.Search.GdNetease";
         public const string GdQobuz = "Localization.CView_Music.Search.GdQobuz";
+        public const string GdSourceFallbackFormat = "Localization.CView_Music.Search.GdSourceFallbackFormat";
         public const string GdTencent = "Localization.CView_Music.Search.GdTencent";
         public const string GdTidal = "Localization.CView_Music.Search.GdTidal";
         public const string GdYtmusic = "Localization.CView_Music.Search.GdYtmusic";

@@ -232,7 +232,8 @@
         "InvalidJson": "Source response is not valid JSON",
         "FetchFailedFormat": "Source returned {0}: {1}",
         "ResolveNotSupportedFormat": "Source {0} does not support resolving play URLs",
-        "SearchNotSupportedFormat": "Source {0} does not support online song search"
+        "SearchNotSupportedFormat": "Source {0} does not support online song search",
+        "GdSourceUnsupported": "Upstream no longer supports this catalog source; pick another one"
       },
       "Home": {
         "Title": "Home",
@@ -291,6 +292,7 @@
         "Timeout": "Upstream source timed out",
         "FailedFormat": "{0}; try another source or retry later",
         "Recommend": "Recommended artists",
+        "GdSourceFallbackFormat": "Catalog source \"{0}\" is unavailable upstream; searched with NetEase instead",
         "GdTencent": "QQ Music",
         "GdNetease": "NetEase Cloud Music",
         "GdKuwo": "Kuwo Music",

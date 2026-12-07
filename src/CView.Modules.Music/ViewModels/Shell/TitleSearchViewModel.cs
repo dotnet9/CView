@@ -58,21 +58,6 @@ public sealed partial class TitleSearchViewModel : ObservableObject
     /// <summary>曲库源下拉(GD 聚合十家;仅音乐档显示,默认 QQ 音乐;语言切换后重译)。</summary>
     public ObservableCollection<GdSourceDisplay> GdSourceDisplays { get; } = [];
 
-    /// <summary>曲库源 Id → 显示名键(目录在 Domain 只存 Id,显示名是视图层的事)。</summary>
-    private static readonly Dictionary<string, string> GdSourceTitleKeys = new(StringComparer.Ordinal)
-    {
-        [GdMusicSourceCatalog.Tencent.Id] = Lang.Search.GdTencent,
-        [GdMusicSourceCatalog.Netease.Id] = Lang.Search.GdNetease,
-        [GdMusicSourceCatalog.Kuwo.Id] = Lang.Search.GdKuwo,
-        [GdMusicSourceCatalog.Tidal.Id] = Lang.Search.GdTidal,
-        [GdMusicSourceCatalog.Qobuz.Id] = Lang.Search.GdQobuz,
-        [GdMusicSourceCatalog.Joox.Id] = Lang.Search.GdJoox,
-        [GdMusicSourceCatalog.Bilibili.Id] = Lang.Search.GdBilibili,
-        [GdMusicSourceCatalog.Apple.Id] = Lang.Search.GdApple,
-        [GdMusicSourceCatalog.Ytmusic.Id] = Lang.Search.GdYtmusic,
-        [GdMusicSourceCatalog.Embeat.Id] = Lang.Search.GdEmbeat,
-    };
-
     /// <summary>搜索档(原型双单选):radio=搜电台,music=搜音乐(默认)。</summary>
     [ObservableProperty]
     public partial string Scope { get; set; } = ScopeMusic;
@@ -100,6 +85,21 @@ public sealed partial class TitleSearchViewModel : ObservableObject
 
     /// <summary>是否电台档(单选键面与曲库源行显隐)。</summary>
     public bool IsRadioScope => Scope == ScopeRadio;
+
+    /// <summary>曲库源选中项(视图选择控件 SelectedItem 的桥):读写转译到 Search.GdSource(Id);
+    /// 换源后带词重搜的语义由 Search.OnGdSourceChanged 自己走(原型同款)。</summary>
+    public GdSourceDisplay? SelectedGdSource
+    {
+        get => GdSourceDisplays.FirstOrDefault(d => d.Id == _search.GdSource);
+        set
+        {
+            if (value is { } display && display.Id != _search.GdSource)
+            {
+                _search.GdSource = display.Id;
+                OnPropertyChanged(nameof(SelectedGdSource));
+            }
+        }
+    }
 
     /// <summary>输入框占位随档切换(搜索音乐 / 搜索电台)。</summary>
     public string Placeholder => Tr.R(IsRadioScope ? Lang.Search.TitlebarRadioPlaceholder : Lang.Search.TitlebarMusicPlaceholder);
@@ -196,11 +196,12 @@ public sealed partial class TitleSearchViewModel : ObservableObject
         }
     }
 
-    /// <summary>语言切换后重译(占位词 + 曲库源显示名)。</summary>
+    /// <summary>语言切换后重译(占位词 + 曲库源显示名):显示项整体换血后选中桥跟着重取。</summary>
     public void RefreshLocalized()
     {
         Replace(GdSourceDisplays, GdMusicSourceCatalog.Options
-            .Select(o => new GdSourceDisplay(o.Id, Tr.R(GdSourceTitleKeys.GetValueOrDefault(o.Id, o.Id)))));
+            .Select(o => new GdSourceDisplay(o.Id, GdSourceDisplay.TitleOf(o.Id))));
+        OnPropertyChanged(nameof(SelectedGdSource));
         OnPropertyChanged(nameof(Placeholder));
     }
 

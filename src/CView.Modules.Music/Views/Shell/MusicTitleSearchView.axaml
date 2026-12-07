@@ -12,7 +12,8 @@
 
   <!-- 标题栏居中搜索簇(原型 .titlebar-search / .search-pop):「电台/音乐」单选 + 200px 搜索框;
        点击输入框弹联想层——曲库源行(音乐档)+ 最近 4 词(截 4 字「...」,ToolTip 显全词,点击填入即搜)
-       + 输入即联想(音乐=上次搜索结果过滤,点行直接播放;电台=电台卡过滤,点行直接开播)。 -->
+       + 输入即联想(音乐=上次搜索结果过滤,点行直接播放;电台=电台卡过滤,点行直接开播)。
+       联想层用 Popup(窗口浮层)而非布局内 Border:标题栏按 48px 裁剪,布局内浮层会被整段裁掉。 -->
   <Panel x:Name="Root">
     <StackPanel Orientation="Horizontal" Spacing="10">
       <Border Classes="scopeswitch">
@@ -37,21 +38,24 @@
       </arc:Input>
     </StackPanel>
 
-    <Border Classes="searchpop" IsVisible="{Binding PopupOpen}" Width="320"
-            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,46,0,0">
+    <!-- 原型 .search-pop:水平居中于搜索簇、簇底下方 8px(Placement=Custom 由代码回调摆位);
+         不开 light-dismiss:点外部收起由 TopLevel 按下事件统一管,点输入框重开不与关层打架。 -->
+    <Popup x:Name="SearchPopup" IsOpen="{Binding PopupOpen, Mode=TwoWay}"
+           Placement="Custom" PlacementTarget="{Binding #Root}">
+      <Border Classes="searchpop" Width="320">
       <StackPanel>
-        <Grid ColumnDefinitions="Auto,*" Margin="4,8,10,8" IsVisible="{Binding !IsRadioScope}">
-          <TextBlock Text="{codewf:I18n Localization.CView_Music.Search.CatalogSource}" Classes="popsrclabel"
-                     VerticalAlignment="Center" />
-          <ComboBox Grid.Column="1" ItemsSource="{Binding GdSourceDisplays}" SelectedValueBinding="{Binding Id}"
-                    SelectedValue="{Binding Search.GdSource}" HorizontalAlignment="Stretch" Height="32">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="shell:GdSourceDisplay">
-                <TextBlock Text="{Binding Title}" FontSize="12" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </Grid>
+        <!-- 曲库源选择(原型 .pop-source;显示名 label 按定稿去掉,只留选择器本体占满行) -->
+        <arc:MorphSelect Margin="8,8,8,6" ItemsSource="{Binding GdSourceDisplays}"
+                         SelectedItem="{Binding SelectedGdSource}"
+                         SearchMode="Off"
+                         IsVisible="{Binding !IsRadioScope}"
+                         Height="34" HorizontalAlignment="Stretch">
+          <arc:MorphSelect.ItemTemplate>
+            <DataTemplate x:DataType="shell:GdSourceDisplay">
+              <TextBlock Text="{Binding Title}" FontSize="12" />
+            </DataTemplate>
+          </arc:MorphSelect.ItemTemplate>
+        </arc:MorphSelect>
 
         <ItemsControl ItemsSource="{Binding Recent}">
           <ItemsControl.ItemTemplate>
@@ -100,7 +104,8 @@
           </ItemsControl.DataTemplates>
         </ItemsControl>
       </StackPanel>
-    </Border>
+      </Border>
+    </Popup>
   </Panel>
 
   <UserControl.Styles>
@@ -143,20 +148,14 @@
       <Setter Property="Fill" Value="{arc:ArcDesignTokenResource Accent}" />
     </Style>
 
-    <!-- 联想层(原型 .search-pop):面板浮层 + 行条目 -->
+    <!-- 联想层(原型 .search-pop):Popup 浮层里的面板 + 行条目;
+         不放 BoxShadow:阴影被弹层窗口表面裁切,只在圆角缺口处留灰(原型阴影是浏览器级渲染) -->
     <Style Selector="Border.searchpop">
       <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="6" />
-      <Setter Property="BoxShadow" Value="0 16 48 0 #85000000" />
-      <Setter Property="ZIndex" Value="70" />
-    </Style>
-    <Style Selector="TextBlock.popsrclabel">
-      <Setter Property="FontSize" Value="10" />
-      <Setter Property="Foreground" Value="{DynamicResource CViewMutedText}" />
-      <Setter Property="Margin" Value="6,0,8,0" />
     </Style>
     <Style Selector="arc|Button.poprow">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -164,6 +163,8 @@
       <Setter Property="Padding" Value="8,7" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Cursor" Value="Hand" />

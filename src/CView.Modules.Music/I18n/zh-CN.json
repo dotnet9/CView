@@ -232,7 +232,8 @@
         "InvalidJson": "音源响应不是有效 JSON",
         "FetchFailedFormat": "源返回 {0}:{1}",
         "ResolveNotSupportedFormat": "源 {0} 不支持按歌曲解析播放地址",
-        "SearchNotSupportedFormat": "源「{0}」不支持在线搜歌"
+        "SearchNotSupportedFormat": "源「{0}」不支持在线搜歌",
+        "GdSourceUnsupported": "该曲库源上游暂不支持,换个源试试"
       },
       "Home": {
         "Title": "首页",
@@ -291,6 +292,7 @@
         "Timeout": "上游音源超时",
         "FailedFormat": "{0};换个来源或稍后再试",
         "Recommend": "推荐歌手",
+        "GdSourceFallbackFormat": "曲库源「{0}」上游暂不可用,已用网易云搜索",
         "GdTencent": "QQ音乐",
         "GdNetease": "网易云音乐",
         "GdKuwo": "酷我音乐",
