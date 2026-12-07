@@ -42,19 +42,29 @@
 - **M159b(本批):设置页精简(原型定稿:页头三件删除,卡=外观单选/AI/关于 + 本机模型/MCP)**——`MusicSettingsView`:页头三件(SETTINGS/设置/简介)删除,只剩右上「← 返回」;音乐库/在线音源/播放三张随库卡整体删除(HasLibrary 门控与 AttachLibrary/DisposeLibraryCards 随之删除,`MusicAppViewModel.OnLibraryOpenedAsync` 不再挂卡);本机语言模型卡与 MCP 卡保留(共享层 LocalLlm/McpSection + 保存键);`AppearanceCard` 循环键改**单选 API**(`IsDarkTheme/IsLightTheme/IsChinese/IsEnglish` 键面 + `SetThemeCommand/SetLanguageCommand` 即点即效、同值空操作、Dispose 后不监听),`AppearanceCardView` 两行单选(SettingRow.Action 槽 + rowopt 样式:文字+左侧小圆点,选中染品牌色)。测试:MusicSettingsViewModelTests 收口(外壳级卡恒在+返回目标),AppearanceCardTests 重写为单选语义 9 用例,SettingsPageUiTests 重写(返回/主题单选跟随别的入口/语言单选交给外壳/五卡卡序与两列-单列/行高贴内容;播放模式与桌面歌词键面用例随卡删除),删 LibraryCardTests/SourcesCardTests/SourceAddFormTests/PlaybackCardTests/SourcesCardUiTests 五个随卡测试文件,Snaps 外观段改单选点击、在线音源卡段删除、AI 卡段补进设置页导航。全量:Music.Tests 587/587、UiTests 125/125(并行偶发 Search503 单跑复绿)、CMusic.App.Tests 13/13、Checks 全过、Snaps 退出 0、0 ✗。
 - **M160(本批,定稿迁移收口):i18n 死键清理 + 98% 核对(逐条见下)+ 遗留小差异收口**——①i18n:删除 90 个死键(本轮删掉的 UI 所引用;en-US/zh-CN 同步,gen-loc-keys 再生成,I18nParity 平齐);②**98% 核对表**(原型定稿 3283f2f + 4fe0052 洗牌语义,逐条):标题栏居中搜索簇(双单选+200px 框+CenterContent 居中)✓ / 联想层(曲库源行+最近 4 词+截断 ToolTip+输入即联想)✓ / 点最近词填入即搜、点结果直接播放 ✓ / 曲库源十源默认 QQ 音乐、请求与起播同 id ✓ / 来源列全局移除(6 列)✓ / 侧栏扁平四项+收藏电台 ✓ / 六内容页标签与按钮清理 ✓ / 搜索页只剩推荐引导区与结果三态 ✓ / 设置页页头三件删除+五卡(外观单选/AI/关于/本机模型/MCP)✓ / 面包屑内容页与设置页隐藏、详情与播放中心保留 ✓ / 顶栏无搜索框 ✓ / **洗牌袋语义**(原型 4fe0052:队列替换与插播重置袋子、自动连播保留)= 产品 `PlaySequence` 既有语义(袋长锚定队列长度,任何队列变化即 Rebuild,连播不变长不重洗)✓ 无需改;③遗留小差异收口:侧栏状态行移除(P1 #3 ✓)、播放条队列/播放中心改纯图标(P1 #4 ✓,ToolTip 保留)、迷你曲信息点击展开播放中心核实为已有(P1 #12 ✓);Snaps 对齐(PlayerUiTests/Snaps 改按图标找纯图标工具键、Checks i18n 探针改用 Settings.AppearanceSection)。测试(蓝屏两次中断后改分工程串行跑,避开长时高并行负载):13 工程全绿(Music 587 / UiTests 125 / Shell 56 / Infrastructure 95 / Architecture 33 / CMusic.App 13 / Gallery 13 / 其余 41)+ Checks 全过 + Snaps 0 ✗。剩余已知差异(不属于本定稿):浅色模式视觉层(P3)、滚动条主题化(P1 #5)、本机模型为独立卡 vs 原型 AI 卡内一行(共享层组件形态,记 §四)。
 - **M161(本批):侧栏对齐原型定稿 v2(用户重构版)+ 首页在线推荐**——用户在原型上重构侧栏:恢复「音乐空间 / 我的音乐」两分区(音乐空间=首页 / **发现音乐**(搜歌改名) / 在线电台;我的音乐=本地曲库 / 我的歌单 / 我的收藏 / 最近播放),⚙ 设置移到侧栏底部(AI 助理入口之下,nav-settings 分隔线);移动端 Tab 五枚改四枚(首页 / 曲库 / 电台 / 设置,搜歌 Tab 撤——搜索唯一入口在标题栏);`MusicSidebarItems.Build` 按新结构重建(SearchAction 文案改 `Sidebar.Discover`),`MusicSidebarView` side-bottom 加 nav-settings 设置行(Tag=`action:shell:settings`,走 ShellNavigation 同一管线,补 Click="OnNavClicked"),`MusicMobileTabs` 五改四(Search 移除,CategoryOf/CurrentKey 同步),`ProductShellView` Tab 条 UniformGrid 五列改四列;`MusicHomeViewModel` 落地用户拍板的**在线推荐**(方案 A + GD 曲库源):本地精选不足 5 时按当前曲库源检索默认推荐歌手歌曲,`OnlineRecs` 复用搜歌行(懒加载封面/在线起播/整列入队该卡起播),骨架态 + 失败静默回落空态提示行;并修 **Reload 跨线程集合变更 bug**(自动重扫在后台线程发布重载事件 → ItemsControl 重复实化,即用户截图快速卡双排的根因;按 `Application.Current` 判别运行时:真应用后台线程投递回 UI 线程,纯单测就地执行)。i18n:`Sidebar.MusicSpace/MyMusicSection/Discover`、`Home.OnlineRecs/RecsEmptyHint` 中英两份(gen-loc-keys 再生成)。测试:MusicSidebarItemsTests 重写(两分区顺序/发现音乐文案/CurrentAction 全表/设置行 Tag),MusicMobileTabsTests 与 MusicTabBarViewModelTests 改四枚(Search 移除、曲库页归曲库 Tab),MusicHomeRecommendTests +5(空库拉取默认 QQ 音乐/点卡整列入队该卡起播/本地足够不拉/无源与不可达回落空态),SidebarUiTests 重写(七行新顺序+⚙ 底部行进设置页+行高亮跟随)。全量:Music.Tests 592/592、UiTests 125/125、Checks 全过、Snaps 0 ✗。
-- **M162(进行中,2026-12-06):视觉打磨层**——对齐原型 refinement CSS(263–380 行块)与 accessibility/warm-light 块(382–425 行块)。已提交三批:①曲目行定稿(MinHeight 58、内边距 10,12、缩略图 38×38 圆角 8)+ 侧栏导航激活态(左缘 2px 品牌色内嵌条 + 行选中底色)(e454551);②播放条封面 48×48 圆角 9 + 柔和投影;播放键投影因 Arc Button 无 BoxShadow 属性维持品牌色圆形主键观感(cf48531);③内容区双层径向环境光晕(CViewAmbientTopRight/BottomLeft,IsHitTestVisible=False),浅色画刷对齐原型 body.light window-frame(右上 #FFE6EC 62% 渐隐、左下 #E9EDF8),深色保持弱透明度(78579fb)。本批收口:浅色令牌暖调同步(发现:原型 body.light 双令牌块,产品停在 144 行废弃值,见 §四)+ 契约测试改合并读取、进度条悬停拇指、快捷卡/专辑卡悬停位移、滚动条主题化(P1 #5)。
+- **M162(2026-12-06,已完成):视觉打磨层**——对齐原型 refinement CSS(263–380 行块)与 accessibility/warm-light 块(382–425 行块)。四批:①曲目行定稿(MinHeight 58、内边距 10,12、缩略图 38×38 圆角 8)+ 侧栏导航激活态(左缘 2px 品牌色内嵌条 + 行选中底色)(e454551);②播放条封面 48×48 圆角 9 + 柔和投影;播放键投影因 Arc Button 无 BoxShadow 属性维持品牌色圆形主键观感(cf48531);③内容区双层径向环境光晕(CViewAmbientTopRight/BottomLeft,IsHitTestVisible=False),浅色画刷对齐原型 body.light window-frame(78579fb);④浅色令牌暖调同步(发现:原型 body.light 双令牌块,产品停在 144 行废弃值,见 §四)+ 契约测试改合并读取、进度条悬停拇指、播放控制键悬停缩放、快捷卡/专辑卡悬停位移、滚动条主题化(8029c33)。
+- **M163(本批,2026-12-07):原型当日两批演进落产品(7ac82ac 交互闭环 + 556c315 首页主题精修)**——
+  ①**深色令牌同步**(556c315 改 `:root` 五键,契约测试先行红→同步转绿):`--line` #292d35→#303640、`--muted` #9298a4→#a3aab5、`--navlabel` #707783→#858d99、`--quickbg` #181b20→#1b1f25、`--quickline` #262b33→#303640(CMusicThemePreset 三常量 + CViewPalette 五画刷);浅色旧块两键改值被 383 行暖调块级联覆盖,生效值未变,产品无需动。
+  ②**主题分档投影**(原型「首页主题精修」块):BoxShadow 经 ThemeDictionaries 取不了主题画刷——新增 `ThemeVariantClasses`(CMusic.App;ProductShellView 入树时挂到宿主 TopLevel,ActualThemeVariant 翻转即镜像 themelight/themedark 类;挂在壳视图上,Snaps/UiTests 自建窗口一并覆盖),App.axaml 挂分档样式:深色卡片静投影(顶部 1px 内嵌高光 + 0 8 22)与悬停加深(0 12 28),悬停描边走 CViewCardHoverStroke 随主题换值(深 #76505A / 浅 #E0E3E9——浅色卡片悬停不再变描边,原型 body.light 静态规则覆盖 hover);浅色卡片柔投影(0 1 2 + 0 7 18)、设置卡 0 6 22、封面基准投影、主视觉 0 16 38 品牌晕、播放条上投影 0 -14 34。卡片 Button 的投影落在模板根 Border 上(`>` 直接子级组合器;AVLN2000:BoxShadow 只在 Border 上)。
+  ③**首页主视觉随主题**:FeatureArt 渐变抽成 CViewFeatureArt 画刷——深色原 130° 暗珊瑚三段,浅色明亮珊瑚四段(#FFE5EA→#FFBDCA 34%→#ED8298 68%→#C94A65)。
+  ④**封面回落主题化**(原型 .cover.cover-fallback):cardcover 定死紫灰渐变 → CViewCoverFallback 径向珊瑚渐变(50% 42% 圆心)+ CViewCoverFallbackGlyph 字形(深 #F8DCE4 / 浅 #FFF4F6,0.88);首页在线推荐卡回落同步;封面缺失/加载失败时 ♫ 语义产品本就有(VM 驱动 + 字形常驻底层),本批只换视觉。
+  ⑤**电台源行「×」移除**(原型 .source-remove → remove_radio_source 审批语义的产品形态):SourceRowTemplate 加 × 键(sourceremove 样式:.65 隐约、悬停品牌淡底 + 品牌字);MusicSourceRowViewModel.RemoveCommand → MusicSourceListViewModel.RemoveWithConfirmAsync——`ConfirmRemove` 可注入确认,壳层 ProductShellView 接 ConfirmWindow(「移除电台源」标题 + 确认文案),测试/无头不注入即直删(与旧移除通路一致);`Remove(long)` 原样保留,侧栏与 AI 工具通路不变。i18n `Radio.RemoveSourceTooltip/Title/ConfirmFormat` 中英两份,gen-loc-keys 再生成。
+  ⑥**核对免做三项**:MCP 弹窗示例 create_album→create_playlist 是原型自己借相纸演示文案的修正(产品 McpConfirmationWindow 无示例文案,DescribeTarget 出真实工具调用);工具档「仅演示档位,不改变工具权限」是原型边界声明(产品 `AiPolicy.InCandidates` 真裁工具集,保留产品语义);原型 main padding-bottom 112→136 不适用(产品播放条独占 Auto 行,非覆盖式)。原型 7ac82ac 其余改动(游离样式块搬回 head、移动端 Tab 四列、AI 对话「移除电台源」分支)原型内部自洽或产品已有(M161 四 Tab、AI 真工具)。
+  ⑦**标题栏搜索簇 DataContext 漏绑修复**(用户截图实测发现)——M157 装配缝:`MainWindow` 挂 `MusicTitleSearchView` 时没绑 DataContext,视图继承到窗口的 `MusicAppViewModel` 上全部绑定静默失联(占位空 / 单选不亮 / 联想层死);UiTests 宿主是手工 new VM 挂视图,没走真壳装配线所以没拦住。修复:MainWindow 补 `DataContext="{Binding TitleBarSearch}"`(开库时创建并 OnPropertyChanged,绑定时机安全)。
+  ⑧**分档投影抽共享样式文件**:`MusicUiApp`(UiTests 宿主)不加载 App.axaml 只挂画刷字典——投影样式抽成 `Themes/ThemedShadows.axaml`,App.axaml 与 MusicUiApp 经 StyleInclude 同挂一份(测试宿主与真实运行同源);顺带修 HomePageLayoutUiTests 封面断言(钉旧紫灰线性渐变,改径向回落新契约:RadialGradientBrush + 深色投影 0 12 28 + 字形 #E0F8DCE4)。
+  测试:MusicSourceListViewModelTests +3(确认通过删/拒绝保留/无注入直删);全量回归(串行链):Music.Tests 595/595、UiTests 125/125(首轮红一项即⑧的旧断言,改后复绿)、CMusic.App.Tests 13/13(令牌先行红→绿)、Architecture 33/33、Shell 56、Infrastructure 95、Core 66、Playback 24、Gallery 13、Video 1、Content 12、Viewer.App 2、Video.App 2、Checks 全过、Snaps exit 0 无 ✗。
 
 ## 二、产品待对齐原型(下一批里程碑,按优先级)
 
+(2026-12-07 清理:P1 滚动条已于 M162 第四批收口;P3 浅色视觉层清单已随 M162 四批 + M163 全部落地,本节暂无待办——原型演进随到随对齐,见 §一 最新批次。)
+
 ### P1 行为闭环(仅剩一项)
-1. **滚动条**(P1 最后一项):原型默认隐藏、滚动 / 悬停 / 聚焦浮出细滑块(8px 圆角、无轨道底色,`.sb-show` 状态类由滚动/悬停/聚焦驱动,深色 `--player-line` 浅色 `--bar-track` 悬停加深);产品各处 ScrollViewer 的滚动条样式待核对统一(深浅两套都要跟主题)。
+1. ~~**滚动条**~~:M162 第四批收口(8px 细条、无轨道底色、4px 胶囊滑块,FloatingScrollbars 驱动 sb-show,深浅自跟随)。
 
 (2026-12-06 清理:已完成的 1–4 号——播放失败行内标记 M147、队列拖动 M146、侧栏状态行移除 M160、播放条纯图标 M160——条目删除,完成记录见 §一。)
 
 ### P3 视觉与版式
-2. **浅色模式视觉层(M162,进行中)**:已落——环境光晕(窗口右上粉晕/左下冷调,78579fb)、曲目行定稿尺寸(MinHeight 58/缩略图 38 圆角 8,e454551)、侧栏导航激活态(左缘 2px 品牌色内嵌条,e454551)、播放条封面 48×48 圆角 9 + 投影(cf48531)。待落——
-   - **浅色令牌暖调同步**:原型 `body.light` 现有两段令牌块(144 行旧冷调蓝灰、383 行新暖调绿灰,同特异性后者生效),产品 CMusicThemePreset 与 CViewPalette 浅色全停在 144 行废弃值上;契约测试 `VariablesOf` 只读第一块所以要同步改「按文档序合并所有块(后者逐键覆盖)」,再把两份浅色字典对齐 383 行。
-   - 进度条悬停拇指(原型 `.bar i:after` 10px 圆点悬停浮出)、快捷卡/专辑卡悬停位移(-2px + 投影)、播放键/控制键悬停缩放(1.08)、设置卡浅色投影。
+2. ~~**浅色模式视觉层**~~:M162 四批 + M163 收口——环境光晕(78579fb)、曲目行定稿(e454551)、侧栏激活态(e454551)、播放条封面投影(cf48531)、浅色令牌暖调 + 滚动条 + 进度条拇指 + 悬停缩放/位移(8029c33)、主题分档投影 + 主视觉 + 封面回落(M163)。
 
 ## 三、已知债与排查项
 
@@ -84,7 +94,7 @@
 
 **定稿迁移(M155–M161)遗留微差(2026-12-06 记)**:①本机大模型:原型并入 AI 卡一行,产品为独立卡(共享层 LocalLlmSection 组件形态,三产品共用)——观感等价,保留;②搜索页面包屑文案:原型 viewNames.search=「搜索」,产品沿用注册表名「在线搜歌」;③电台页介绍段:原型定稿保留(与多数内容页删介绍不同,系用户点名保留);④首页在线推荐卡:点卡 = 整列在线歌入队、该卡起播(与搜索结果行同语义),非单卡单播——原型点击行为按此对齐过。
 
-**行为差异(有意为之)**:搜索结果仍来自演示集(原型)/真实源(产品);播放队列拖动=原型、↑↓ 键=产品(同一闭环);窗口键=真窗口(产品)/模拟(原型);「下一首播放」两边都不去重(产品 `InsertNext` 直接 Insert),一致。
+**行为差异(有意为之)**:搜索结果仍来自演示集(原型)/真实源(产品);播放队列拖动=原型、↑↓ 键=产品(同一闭环);窗口键=真窗口(产品)/模拟(原型);「下一首播放」两边都不去重(产品 `InsertNext` 直接 Insert),一致;**电台源移除确认(M163)**——原型「×」走 AI 审批卡(审批档=「自动」时静默删),产品「×」恒经 ConfirmWindow 二次确认(人是操作主体,审批档是 AI 调用侧的概念;删除走同一 `Remove` 链路,AI 工具通路不变)。
 
 ## 五、节奏与验收
 

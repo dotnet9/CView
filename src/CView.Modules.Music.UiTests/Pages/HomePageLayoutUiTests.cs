@@ -68,13 +68,15 @@ public sealed class HomePageLayoutUiTests : MusicUiTests
         await ui.GoToAsync(MusicPageState.Home);
         var cover = HeadlessUi.Visible<Border>(ui.Window).First(b => b.Classes.Contains("cardcover"));
 
-        Assert.IsType<LinearGradientBrush>(cover.Background);
+        // M163 对齐原型 cover-fallback:回落底改主题径向珊瑚渐变(CViewCoverFallback,深浅两套),
+        // 投影随主题分档(深色 0 12 28,App.axaml);字形取 CViewCoverFallbackGlyph(深色 #F8DCE4 @ 0.88)。
+        Assert.IsType<RadialGradientBrush>(cover.Background);
         Assert.False(cover.ClipToBounds); // 投影画在盒外,裁圆角的是里层
-        Assert.NotNull(cover.BoxShadow);
+        Assert.Equal("0 12 28 #55000000", cover.BoxShadow.ToString());
 
         var glyph = cover.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "♫");
         var brush = Assert.IsAssignableFrom<ISolidColorBrush>(glyph.Foreground);
-        Assert.Equal(Color.FromArgb(0xAA, 0xFF, 0xFF, 0xFF), brush.Color);
+        Assert.Equal(Color.FromArgb(0xE0, 0xF8, 0xDC, 0xE4), brush.Color);
         Assert.Equal(1, glyph.Opacity);
     });
 

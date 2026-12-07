@@ -27,9 +27,11 @@
                      Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
         </Border>
       </arc:TitleBar.Icon>
-      <!-- 居中搜索簇(原型 .titlebar-search):标题栏 CenterContent 槽 -->
+      <!-- 居中搜索簇(原型 .titlebar-search):标题栏 CenterContent 槽;DataContext 接壳的标题栏搜索 VM
+           (开库时创建,M163 补:此前漏绑——继承到 MusicAppViewModel 上全部绑定静默失联,占位/单选/联想层全空) -->
       <arc:TitleBar.CenterContent>
-        <mviews:MusicTitleSearchView HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <mviews:MusicTitleSearchView DataContext="{Binding TitleBarSearch}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
       </arc:TitleBar.CenterContent>
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,10,0" />

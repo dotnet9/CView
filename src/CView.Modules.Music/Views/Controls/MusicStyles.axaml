@@ -293,20 +293,13 @@
     <Setter Property="FontSize" Value="10" />
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
   </Style>
-  <!-- 卡片封面(.cover / .playlist-cover):封面缺失时的底与占位字形 -->
+  <!-- 卡片封面(.cover / .playlist-cover):封面缺失时的底与占位字形。
+       M163 对齐原型 cover-fallback:回落底改「50% 42% 径向珊瑚渐变 + ♫」主题画刷(CViewCoverFallback),
+       投影随主题分档(深 0 12 28 / 浅 0 10 24,见 App.axaml);裁圆角交给模板里包的那层(原型 overflow:hidden)。 -->
   <Style Selector="Border.cardcover">
     <Setter Property="CornerRadius" Value="11" />
-    <!-- 原型 .cover 无图时是定死的紫灰渐变底(不随主题)+ 投影 0 10 24px #0003;
-         裁圆角交给模板里包的那层(同原型 overflow:hidden 裁的是子元素,投影在盒外不被裁) -->
-    <Setter Property="Background">
-      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Color="#FF8C5B68" Offset="0" />
-        <GradientStop Color="#FF2A1E24" Offset="1" />
-      </LinearGradientBrush>
-    </Setter>
-    <Setter Property="BoxShadow" Value="0 10 24 0 #33000000" />
-    <!-- 占位字形 #ffffffaa -->
-    <Setter Property="TextElement.Foreground" Value="#AAFFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource CViewCoverFallback}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource CViewCoverFallbackGlyph}" />
   </Style>
   <Style Selector="Border.cardcover:pointerover arc|Button.cardplay">
     <Setter Property="Opacity" Value="1" />
@@ -363,6 +356,25 @@
   <!-- 没连上的源(未知 / 探测中 / 失败):状态点压成弱色(原型里失败那一行的 source-dot 内联改成了 muted 色) -->
   <Style Selector="Ellipse.sourcedot.off">
     <Setter Property="Fill" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <!-- 源行「×」移除键(原型 .source-remove,M163):28×28 透明、默认隐约(.65);悬停 / 聚焦浮出:品牌淡底 + line 描边 + 品牌字 -->
+  <Style Selector="arc|Button.sourceremove">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="Opacity" Value="0.65" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
+  </Style>
+  <Style Selector="arc|Button.sourceremove:pointerover">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource CViewAccentSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="Foreground" Value="{DynamicResource CViewModeResource}" />
   </Style>
 
   <!-- 封面渐变档(歌单三色 / 电台四色,数值同原型) -->

@@ -80,7 +80,7 @@ public sealed partial class MusicSourceListViewModel : ObservableObject
 
     /// <summary>建一行源(状态取本会话已知结果;没探测过为 Unknown)。</summary>
     public MusicSourceRowViewModel CreateRow(MusicSource source, int stationCount = 0) =>
-        new(source, RepullAsync, stationCount)
+        new(source, RepullAsync, RemoveWithConfirmAsync, stationCount)
         {
             Status = _status.GetValueOrDefault(source.Id),
         };
@@ -226,6 +226,23 @@ public sealed partial class MusicSourceListViewModel : ObservableObject
         ReloadRows();
         NotifyChanged();
         Post(Tr.F(Lang.Status.SourceRemovedFormat, name));
+    }
+
+    /// <summary>
+    /// 移除确认(原型 remove_radio_source 高危审批闸门的产品形态):电台页源行「×」先确认再删。
+    /// 由宿主注入确认弹窗;不注入(纯单测 / 无头快照)即直接删,行为与旧移除通路一致。
+    /// </summary>
+    public Func<string, Task<bool>>? ConfirmRemove { get; set; }
+
+    /// <summary>源行「×」移除:确认通过(或未注入确认)后走 <see cref="Remove" /> 同一删除链路。</summary>
+    public async Task RemoveWithConfirmAsync(MusicSourceRowViewModel row)
+    {
+        if (ConfirmRemove is { } confirm && !await confirm(row.Name))
+        {
+            return;
+        }
+
+        Remove(row.Source.Id);
     }
 
     // —— 按地址加源(出厂清单播种之外的命令行式入口) ——

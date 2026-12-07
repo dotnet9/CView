@@ -268,7 +268,10 @@
         "Intro": "探索全球广播,收藏常听的声音;电台可点亮 ♡ 收进侧栏「收藏电台」。",
         "SearchPlaceholder": "搜索电台名称、国家或音乐类型…",
         "Search": "搜索电台",
-        "MySources": "我的电台源"
+        "MySources": "我的电台源",
+        "RemoveSourceTooltip": "移除音源",
+        "RemoveSourceTitle": "移除电台源",
+        "RemoveSourceConfirmFormat": "即将移除电台源「{0}」,它的站点随源一起删除;可随时重新添加。"
       },
       "Recent": {
         "Last7Days": "最近 7 天"

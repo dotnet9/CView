@@ -8,6 +8,7 @@ using CView.Modules.Music.ViewModels.Shell;
 using CView.Modules.Music.Views.Player;
 using CView.Shell.ViewModels;
 using CView.Shell.Views;
+using Tr = CView.Shell.Localization.Tr;
 
 namespace CMusic.App.Views;
 
@@ -31,8 +32,16 @@ public partial class ProductShellView : UserControl
         SizeChanged += (_, e) => FeedLayout(e.NewSize);
 
         // 窗口标题跟播(QQ 音乐任务栏形态):经进程内事件总线订阅播放中心的变化。
+        // 顺带挂主题类镜像(M163):宿主窗口挂 themelight/themedark,分档投影的样式锚点——
+        // 挂在壳视图上,Snaps/UiTests 的自建窗口宿主也一并覆盖。
         AttachedToVisualTree += (_, _) =>
+        {
             _bus.Add<NowPlayingChangedEvent>(OnNowPlayingChangedForTitle);
+            if (TopLevel.GetTopLevel(this) is { } host)
+            {
+                ThemeVariantClasses.Attach(host);
+            }
+        };
         DetachedFromVisualTree += (_, _) => _bus.Dispose();
 
         Loaded += async (_, _) =>
@@ -79,6 +88,15 @@ public partial class ProductShellView : UserControl
                     viewModel.OpenAiDockDraft(prompt);
                 };
                 viewModel.RequestWelcome += (_, _) => ShowWelcome();
+                // 电台页源行「×」移除(M163,原型 remove_radio_source 审批语义的产品形态):
+                // 高危操作先确认再删,确认窗由壳层提供(测试态不注入即直接删)。
+                if (viewModel.MusicModule?.SourceList is { } sources)
+                {
+                    sources.ConfirmRemove = async name => await CView.Shell.Views.ConfirmWindow.ShowAsync(
+                        Tr.R(CView.Modules.Music.Localization.Language.Radio.RemoveSourceTitle),
+                        Tr.F(CView.Modules.Music.Localization.Language.Radio.RemoveSourceConfirmFormat, name),
+                        this);
+                }
                 // 桌面歌词:随播放中心的开关挂/摘悬浮窗(换库重建模块后重新挂钩)。
                 viewModel.PropertyChanged += (_, e) =>
                 {

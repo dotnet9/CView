@@ -14,14 +14,17 @@ namespace CView.Modules.Music.ViewModels.Radio;
 public sealed partial class MusicSourceRowViewModel : ObservableObject
 {
     public MusicSourceRowViewModel(MusicSource source, Func<MusicSourceRowViewModel, Task>? repull = null,
-        int stationCount = 0)
+        Func<MusicSourceRowViewModel, Task>? remove = null, int stationCount = 0)
     {
         Source = source;
         _repull = repull;
+        _remove = remove;
         _stationCount = stationCount;
     }
 
     private readonly Func<MusicSourceRowViewModel, Task>? _repull;
+
+    private readonly Func<MusicSourceRowViewModel, Task>? _remove;
 
     public MusicSource Source { get; }
 
@@ -121,6 +124,17 @@ public sealed partial class MusicSourceRowViewModel : ObservableObject
         if (_repull is { } repull)
         {
             await repull(this);
+        }
+    }
+
+    /// <summary>移除本源(源行「×」,原型 .source-remove):走拥有它的清单的确认 + 删除链路。
+    /// 对齐原型 remove_radio_source 审批语义——确认与删除都在 <see cref="MusicSourceListViewModel" />。</summary>
+    [RelayCommand]
+    private async Task Remove()
+    {
+        if (_remove is { } remove)
+        {
+            await remove(this);
         }
     }
 }

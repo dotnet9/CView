@@ -52,16 +52,10 @@
           </StackPanel>
         </StackPanel>
 
-        <!-- 精选唱盘(.feature-art):130° 渐变底 + 两圈描边 + 真唱盘纹路 + 角标 -->
-        <Border Grid.Column="1" x:Name="FeatureArt" MinHeight="220" CornerRadius="16" ClipToBounds="True">
-          <Border.Background>
-            <!-- 130°:横向走满一格时纵向走 1.6 格(起点终点越界只是为了让方向与原型一致) -->
-            <LinearGradientBrush StartPoint="0%,-30%" EndPoint="100%,130%">
-              <GradientStop Color="#FFD98A9C" Offset="0" />
-              <GradientStop Color="#FF4A2C34" Offset="0.5" />
-              <GradientStop Color="#FF281D21" Offset="1" />
-            </LinearGradientBrush>
-          </Border.Background>
+        <!-- 精选唱盘(.feature-art):渐变底随主题(深色 130° 暗珊瑚 / 浅色明亮珊瑚,画刷 CViewFeatureArt)
+             + 两圈描边 + 真唱盘纹路 + 角标;浅色另挂柔投影(主题分档样式,App.axaml) -->
+        <Border Grid.Column="1" x:Name="FeatureArt" Classes="featureart" MinHeight="220" CornerRadius="16"
+                ClipToBounds="True" Background="{DynamicResource CViewFeatureArt}">
           <Panel>
             <Border Width="250" Height="250" CornerRadius="250" BorderThickness="1" BorderBrush="#35FFFFFF"
                     HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
@@ -139,13 +133,14 @@
                     ToolTip.Tip="{Binding Artist}">
               <StackPanel Spacing="0">
                 <Border x:Name="Cover" Height="{Binding #Cover.Bounds.Width}" CornerRadius="11" ClipToBounds="True">
-                  <Panel Background="{DynamicResource CViewCoverFill}">
+                  <!-- 回落底与字形同专辑卡的主题回落(封面缺失 / 加载失败时可见) -->
+                  <Panel Background="{DynamicResource CViewCoverFallback}">
                     <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
                            IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <Image Source="{Binding CoverPath}" Stretch="UniformToFill"
                            IsVisible="{Binding CoverPath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <TextBlock Text="♫" FontSize="42" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Foreground="{DynamicResource CViewCoverGlyph}" />
+                               Foreground="{DynamicResource CViewCoverFallbackGlyph}" />
                     <arc:Button Classes="cardplay" Command="{Binding PlayCommand}"
                                 ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
                       <lucide:LucideIcon Kind="Play" Size="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />

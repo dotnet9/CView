@@ -268,7 +268,10 @@
         "Intro": "Explore radio worldwide and keep the voices you love; light up ♡ to pin a station to the sidebar.",
         "SearchPlaceholder": "Search stations by name, country or genre…",
         "Search": "Search stations",
-        "MySources": "My station sources"
+        "MySources": "My station sources",
+        "RemoveSourceTooltip": "Remove source",
+        "RemoveSourceTitle": "Remove radio source",
+        "RemoveSourceConfirmFormat": "Remove radio source \"{0}\"? Its stations will be removed with it; you can re-add it anytime."
       },
       "Recent": {
         "Last7Days": "Last 7 days"

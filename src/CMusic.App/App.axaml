@@ -1,7 +1,8 @@
 <Application xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:styling="using:Avalonia.Markup.Xaml.Styling"
                xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="CMusic.App.App"
+                          x:Class="CMusic.App.App"
              RequestedThemeVariant="Dark">
 
   <!-- Arc 主题由 ShellProgram.ConfigureApp 注册(CMusicThemePreset:原型令牌,默认深色);这里挂品牌画刷字典
@@ -105,6 +106,9 @@
     <Style Selector="ScrollBar:pointerover Border.scrollthumb">
       <Setter Property="Opacity" Value="1" />
     </Style>
+
+    <!-- 主题分档投影(M163):共享样式文件,与测试宿主 MusicUiApp 同挂同一份(ThemedShadows.axaml) -->
+    <styling:StyleInclude Source="/Themes/ThemedShadows.axaml" />
   </Application.Styles>
 
 </Application>

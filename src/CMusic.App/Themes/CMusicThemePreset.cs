@@ -33,13 +33,13 @@ public static class CMusicThemePreset
     public const string Foreground = "#F2F3F5";
 
     /// <summary>--muted</summary>
-    public const string TextSecondary = "#9298A4";
+    public const string TextSecondary = "#A3AAB5";
 
     /// <summary>--navlabel</summary>
-    public const string TextMuted = "#707783";
+    public const string TextMuted = "#858D99";
 
     /// <summary>--line</summary>
-    public const string Border = "#292D35";
+    public const string Border = "#303640";
 
     /// <summary>--trackline</summary>
     public const string BorderSubtle = "#252930";

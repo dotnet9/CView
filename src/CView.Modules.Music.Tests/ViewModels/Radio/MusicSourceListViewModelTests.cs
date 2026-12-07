@@ -93,6 +93,52 @@ public sealed class MusicSourceListViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task RowRemove_Confirmed_DropsSourceThroughTheSamePath()
+    {
+        // 源行「×」(原型 .source-remove):确认通过后走 Remove 同一删除链路(站点随删 + toast + 总线)。
+        var source = _lib.Database.AddSource("源", "http://x.example/list.m3u");
+        _lib.SourceList.ReloadRows();
+        var row = _lib.SourceList.StationRows.Single(r => r.Source.Id == source.Id);
+        var asked = new List<string>();
+        _lib.SourceList.ConfirmRemove = name => { asked.Add(name); return Task.FromResult(true); };
+
+        await row.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(["源"], asked);
+        Assert.Empty(_lib.Database.GetSources());
+        Assert.Single(_changes);
+        Assert.StartsWith("Localization.CView_Music.Status.SourceRemovedFormat", _lib.Module.StatusLine);
+    }
+
+    [Fact]
+    public async Task RowRemove_Declined_KeepsSource()
+    {
+        var source = _lib.Database.AddSource("源", "http://x.example/list.m3u");
+        _lib.SourceList.ReloadRows();
+        var row = _lib.SourceList.StationRows.Single(r => r.Source.Id == source.Id);
+        _lib.SourceList.ConfirmRemove = _ => Task.FromResult(false);
+
+        await row.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Single(_lib.Database.GetSources());
+        Assert.Empty(_changes);
+    }
+
+    [Fact]
+    public async Task RowRemove_WithoutConfirmInjection_RemovesDirectly()
+    {
+        // 无头/纯单测态不注入确认 = 直接删(行为与旧移除通路一致)。
+        var source = _lib.Database.AddSource("源", "http://x.example/list.m3u");
+        _lib.SourceList.ReloadRows();
+        var row = _lib.SourceList.StationRows.Single(r => r.Source.Id == source.Id);
+
+        await row.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Empty(_lib.Database.GetSources());
+        Assert.Single(_changes);
+    }
+
+    [Fact]
     public void HasSource_MatchesKindAndUrlOnly()
     {
         _lib.Database.AddSource("GD", "http://gd.example/api.php", "gdmusic");

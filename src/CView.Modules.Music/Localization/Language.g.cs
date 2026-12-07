@@ -165,6 +165,9 @@ public static class Language
         public const string Intro = "Localization.CView_Music.Radio.Intro";
         public const string MySources = "Localization.CView_Music.Radio.MySources";
         public const string OnlineStation = "Localization.CView_Music.Radio.OnlineStation";
+        public const string RemoveSourceConfirmFormat = "Localization.CView_Music.Radio.RemoveSourceConfirmFormat";
+        public const string RemoveSourceTitle = "Localization.CView_Music.Radio.RemoveSourceTitle";
+        public const string RemoveSourceTooltip = "Localization.CView_Music.Radio.RemoveSourceTooltip";
         public const string Search = "Localization.CView_Music.Radio.Search";
         public const string SearchPlaceholder = "Localization.CView_Music.Radio.SearchPlaceholder";
     }
