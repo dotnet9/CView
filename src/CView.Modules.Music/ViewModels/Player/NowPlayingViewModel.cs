@@ -68,6 +68,11 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>播放队列(顺序 = 播放顺序;随机模式下由洗牌序列决定游标)。</summary>
     public ObservableCollection<QueueRowViewModel> Queue { get; } = [];
 
+    /// <summary>队列页签头计数(原型 #queueCount):「N 首 · 第 x 位」;空队列留空。</summary>
+    public string QueueCountLabel =>
+        Queue.Count == 0 ? string.Empty
+        : Tr.F(Lang.Player.QueueCountFormat, Queue.Count, CurrentIndex + 1);
+
     /// <summary>当前会话(进度/歌词/暂停等全部能力面;UI 直接绑定,换歌时整体替换)。</summary>
     [ObservableProperty]
     public partial PlayerViewModel? Session { get; private set; }
@@ -256,6 +261,7 @@ public partial class NowPlayingViewModel : ObservableObject
 
         Favorite.Track = CurrentItem;
         OnPropertyChanged(nameof(CurrentSubline));
+        OnPropertyChanged(nameof(QueueCountLabel)); // 页签头计数(原型 #queueCount)随队/游标刷新
     }
 
     partial void OnSessionChanged(PlayerViewModel? value) => OnPropertyChanged(nameof(HasSession));

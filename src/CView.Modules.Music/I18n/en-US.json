@@ -158,6 +158,7 @@
         "ModeOneLoop": "Repeat one",
         "ModeShuffle": "Shuffle",
         "PlayFailedFormat": "Playback failed, skipped: “{0}”",
+        "QueueCountFormat": "{0} tracks · #{1}",
         "QueueTitle": "Play queue",
         "NowPlayingTitle": "Now Playing",
         "NoLyrics": "No lyrics",

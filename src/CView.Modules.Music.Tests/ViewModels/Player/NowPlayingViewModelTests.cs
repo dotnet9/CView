@@ -408,6 +408,18 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task QueueCountLabel_EmptyUntilQueuePlays()
+    {
+        // 队列页签头计数(原型 #queueCount):空队列留空,有队非空;
+        // 「N 首 · 第 x 位」的数字联动在 PlayerUiTests 断言(单测环境无语言包,Tr 落回键名看不到参数)。
+        var vm = CreateVm(this);
+        Assert.Equal(string.Empty, vm.QueueCountLabel);
+
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        Assert.NotEqual(string.Empty, vm.QueueCountLabel);
+    }
+
+    [Fact]
     public async Task HandleSeekKey_PageHomeEnd_SeeksByTheBook()
     {
         // 进度条聚焦键盘(原型 role=slider):PageUp/Down ±15s,Home=0,End=总时长;未登记的键返回 false。

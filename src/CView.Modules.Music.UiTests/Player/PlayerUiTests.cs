@@ -79,11 +79,15 @@ public sealed class PlayerUiTests : MusicUiTests
         Assert.Equal("01", FirstText(rows[0]));
         Assert.Equal("03", FirstText(rows[2]));
 
+        // 页签头计数(原型 #queueCount):「N 首 · 第 x 位」,游标移位即刷新
+        Assert.Contains(HeadlessUi.Visible<TextBlock>(ui.Window), t => t.Text == "3 首 · 第 1 位");
+
         await HeadlessUi.ClickAsync(ui.Window, rows[2]);
         await HeadlessUi.WaitUntilAsync(() => player.CurrentIndex == 2);
 
         Assert.Equal(2, player.CurrentIndex);
         Assert.True(player.Queue[2].IsCurrent);
+        Assert.Contains(HeadlessUi.Visible<TextBlock>(ui.Window), t => t.Text == "3 首 · 第 3 位");
     });
 
     [Fact]

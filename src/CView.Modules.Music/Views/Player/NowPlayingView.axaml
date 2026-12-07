@@ -252,7 +252,7 @@
               <arc:Button Classes="tab" Classes.tabcur="{Binding IsQueueTab}" Command="{Binding ShowQueueTabCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="5">
                   <TextBlock Text="{codewf:I18n Localization.CView_Music.Player.QueueTitle}" VerticalAlignment="Bottom" />
-                  <TextBlock Text="{Binding Queue.Count}" FontSize="10" VerticalAlignment="Bottom" />
+                  <TextBlock Text="{Binding QueueCountLabel}" FontSize="10" VerticalAlignment="Bottom" />
                 </StackPanel>
               </arc:Button>
             </StackPanel>

@@ -158,6 +158,7 @@
         "ModeOneLoop": "单曲循环",
         "ModeShuffle": "随机播放",
         "PlayFailedFormat": "播放失败,已跳过:「{0}」",
+        "QueueCountFormat": "{0} 首 · 第 {1} 位",
         "QueueTitle": "播放队列",
         "NowPlayingTitle": "正在播放",
         "NoLyrics": "暂无歌词",

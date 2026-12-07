@@ -136,6 +136,7 @@ public static class Language
         public const string QualityTip = "Localization.CView_Music.Player.QualityTip";
         public const string QueueClear = "Localization.CView_Music.Player.QueueClear";
         public const string QueueClearedHint = "Localization.CView_Music.Player.QueueClearedHint";
+        public const string QueueCountFormat = "Localization.CView_Music.Player.QueueCountFormat";
         public const string QueueMoveDown = "Localization.CView_Music.Player.QueueMoveDown";
         public const string QueueMoveUp = "Localization.CView_Music.Player.QueueMoveUp";
         public const string QueueRestoredHint = "Localization.CView_Music.Player.QueueRestoredHint";
