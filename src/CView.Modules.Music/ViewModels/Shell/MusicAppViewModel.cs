@@ -328,7 +328,7 @@ public partial class MusicAppViewModel : ShellViewModel, IDisposable
 
         // 标题栏居中搜索(原型 .titlebar-search):音乐档回车走壳层搜索路由,电台档落电台页并把词填进筛选
         TitleBarSearch = new TitleSearchViewModel(
-            MusicModule.Search, MusicModule.Radio,
+            MusicModule.Search, MusicModule.Radio, _subscriptions.Bus,
             keyword => RouteSearchAsync(keyword),
             keyword => NavigateToAsync("music").ContinueWith(t =>
             {

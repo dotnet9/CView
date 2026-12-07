@@ -28,7 +28,7 @@ public sealed class TitleSearchViewModelTests : IDisposable
     {
         var music = new List<string>();
         var radio = new List<string>();
-        var vm = new TitleSearchViewModel(_lib.Search, _lib.Module.Radio,
+        var vm = new TitleSearchViewModel(_lib.Search, _lib.Module.Radio, _lib.Bus,
             q => { music.Add(q); return Task.CompletedTask; }, q => radio.Add(q));
         return (vm, music, radio);
     }
@@ -151,26 +151,45 @@ public sealed class TitleSearchViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task MusicSuggestions_FilterLastResults_AndPlaySuggestionEnqueuesFromThatRow()
+    public async Task MusicSuggestions_LiveSearch_AndPlayEnqueuesTheSuggestionList()
     {
-        await _lib.Search.RunSearchAsync("歌"); // 本地 3 行(种子曲目:歌A/歌B/歌C)
+        // M165-2 拍板:音乐档输入即联想 = 防抖后真检索所选曲库源(不再只过滤上次结果);
+        // 点行 = 整联想列入队、该行起播(与结果页点行同一语义)。
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
         var (vm, music, _) = Make();
         MusicPlayRequestedEvent? played = null;
         _lib.Bus.Subscribe<MusicPlayRequestedEvent>(e => played = e);
 
         vm.OpenPopup();
-        vm.Text = "歌A"; // 联想只出一行(标题过滤)
+        vm.Text = "黄龄";
 
-        var row = Assert.IsType<SearchResultRowViewModel>(Assert.Single(vm.Suggestions));
-        Assert.Equal("歌A", row.Title);
+        await Polling.WaitUntilAsync(() => vm.Suggestions.Count > 0, 5000);
+        var row = Assert.IsType<SearchResultRowViewModel>(vm.Suggestions[0]);
+        Assert.Equal("晴天", row.Title); // 假源的搜索应答
 
         vm.PlaySuggestionCommand.Execute(row);
         Assert.False(vm.PopupOpen); // 点结果弹层收起
-        Assert.NotNull(played); // 直接播放:整结果列入队、该行起播(与结果页点行同一语义)
-        Assert.Equal(3, played!.Items.Count);
-        Assert.Equal(0, played.StartIndex); // 歌A 在结果列表第 0 位
-        Assert.Equal("歌A", played.Items[0].Title);
+        Assert.NotNull(played);
+        Assert.Equal(2, played!.Items.Count); // 整联想列入队
+        Assert.Equal(0, played.StartIndex); // 从点中的行起播
         Assert.Empty(music); // 点结果不是提交
+    }
+
+    [Fact]
+    public async Task TypingFast_SupersedesTheEarlierSuggest()
+    {
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        var (vm, _, _) = Make();
+        vm.OpenPopup();
+
+        vm.Text = "黄龄";
+        vm.Text = "周杰伦"; // 防抖窗内连打:前一次作废,只发最终词
+
+        await Polling.WaitUntilAsync(() => vm.Suggestions.Count > 0, 5000);
+        var searchPath = Assert.Single(stub.Paths, p => p.Contains("types=search"));
+        Assert.Contains("周杰伦", Uri.UnescapeDataString(searchPath));
     }
 
     [Fact]
@@ -195,14 +214,14 @@ public sealed class TitleSearchViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Popup_Closed_SuggestionsStayEmpty_OpenShowsNoMatchState()
+    public async Task OpenPopup_WithWordButNoSuggestionSource_ShowsNoMatchAfterSuggestReturns()
     {
-        var (vm, _, _) = Make();
+        var (vm, _, _) = Make(); // 没有登记任何搜歌源:联想应答为空
         vm.Text = "随便什么词";
         Assert.False(vm.ShowNoSuggestion); // 关着不算
 
         vm.OpenPopup();
-        Assert.True(vm.ShowNoSuggestion); // 词非空一行不剩 = 没搜到相关内容
+        await Polling.WaitUntilAsync(() => vm.ShowNoSuggestion, 5000); // 防抖 + 空应答后落空态一句
         Assert.False(vm.HasSuggestions);
         Assert.Empty(vm.Recent); // 还没搜过:最近词区为空
     }

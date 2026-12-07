@@ -1,5 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Net.Http;
+using CodeWF.Toolkit.EventBus;
+using CView.Modules.Music.Domain.Search;
 using CView.Modules.Music.Domain.Sources;
+using CView.Modules.Music.ViewModels.Events;
 using CView.Modules.Music.ViewModels.Pages;
 using CView.Modules.Music.ViewModels.Radio;
 using CView.Modules.Music.ViewModels.Rows;
@@ -24,30 +28,27 @@ public sealed partial class TitleSearchViewModel : ObservableObject
 
     private const int RecentLimit = 4;
     private const int SuggestionLimit = 6;
+    private const int SuggestDebounceMs = 400;
 
     private readonly MusicSearchViewModel _search;
     private readonly MusicRadioViewModel _radio;
+    private readonly IEventBus _eventBus;
     private readonly Func<string, Task> _musicSubmitted;
     private readonly Action<string> _radioSubmitted;
     private readonly List<string> _radioRecent = []; // 电台档最近词(会话内;原型同款不落盘)
+    private int _suggestEpoch; // 联想纪元:新输入/关层作废旧在飞的结果,防乱序覆盖
 
     /// <param name="musicSubmitted">音乐档提交(词):宿主落在线搜歌页并真搜。</param>
     /// <param name="radioSubmitted">电台档提交(词):宿主落在线电台页并把词填进站点筛选。</param>
-    public TitleSearchViewModel(MusicSearchViewModel search, MusicRadioViewModel radio,
+    public TitleSearchViewModel(MusicSearchViewModel search, MusicRadioViewModel radio, IEventBus eventBus,
         Func<string, Task> musicSubmitted, Action<string> radioSubmitted)
     {
         _search = search;
         _radio = radio;
+        _eventBus = eventBus;
         _musicSubmitted = musicSubmitted;
         _radioSubmitted = radioSubmitted;
         _search.History.Items.CollectionChanged += (_, _) => RefreshRecent(); // 音乐档最近词跟着搜索历史走
-        _search.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(MusicSearchViewModel.SearchResults))
-            {
-                RefreshSuggestions(); // 新结果上屏,弹层里的联想跟着换血
-            }
-        };
         RefreshLocalized(); // 曲库源显示名首装(语言切换经 RefreshLocalized 重译)
     }
 
@@ -108,13 +109,28 @@ public sealed partial class TitleSearchViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsRadioScope));
         OnPropertyChanged(nameof(Placeholder));
+        if (IsRadioScope)
+        {
+            _suggestEpoch++; // 作废音乐档在飞的联想应答,别落进电台弹层
+        }
+
         RefreshAll();
+        if (!IsRadioScope && Text.Trim().Length > 0 && PopupOpen)
+        {
+            ScheduleSuggest(); // 切回音乐档:按当前词重新联想
+        }
     }
 
     partial void OnTextChanged(string value)
     {
         _search.SearchBoxText = value; // 同步搜歌页:assist 显隐与结果页逐字过滤,与旧顶栏同一语义
-        RefreshSuggestions();
+        if (IsRadioScope)
+        {
+            RefreshSuggestions(); // 电台档:站点卡即时过滤(同步,不发请求)
+            return;
+        }
+
+        ScheduleSuggest(); // 音乐档:真检索(M165-2 拍板),防抖后查所选曲库源
     }
 
     /// <summary>点输入框 / 聚焦:弹层打开并按当下状态重算内容。</summary>
@@ -222,45 +238,115 @@ public sealed partial class TitleSearchViewModel : ObservableObject
         Replace(Recent, words.Select(w => new TitleSearchKeywordRow(w)));
     }
 
+    /// <summary>电台档站点过滤(同步);音乐档的真检索结果另有管线,这里不动已上屏的行。</summary>
     private void RefreshSuggestions()
     {
+        if (!IsRadioScope)
+        {
+            return;
+        }
+
         Suggestions.Clear();
+        ShowNoSuggestion = false;
+        OnPropertyChanged(nameof(HasSuggestions));
         if (!PopupOpen)
         {
-            ShowNoSuggestion = false; // 关着不花功夫:打开时会整算一遍
-            OnPropertyChanged(nameof(HasSuggestions));
             return;
         }
 
         var q = Text.Trim();
         if (q.Length == 0)
         {
-            ShowNoSuggestion = false; // 空词:只有最近词区,没有结果区
-            OnPropertyChanged(nameof(HasSuggestions));
-            return;
+            return; // 空词:只有最近词区,没有结果区
         }
 
-        if (IsRadioScope)
+        foreach (var station in _radio.Stations
+            .Where(s => s.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || s.Group.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .Take(SuggestionLimit))
         {
-            foreach (var station in _radio.Stations
-                .Where(s => s.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || s.Group.Contains(q, StringComparison.OrdinalIgnoreCase))
-                .Take(SuggestionLimit))
-            {
-                Suggestions.Add(station);
-            }
-        }
-        else
-        {
-            foreach (var row in _search.SearchResults
-                .Where(r => r.Matches(q))
-                .Take(SuggestionLimit))
-            {
-                Suggestions.Add(row);
-            }
+            Suggestions.Add(station);
         }
 
         ShowNoSuggestion = Suggestions.Count == 0;
+        OnPropertyChanged(nameof(HasSuggestions));
+    }
+
+    /// <summary>音乐档真检索调度(M165-2):输入即清掉旧行,防抖 400ms 后查所选曲库源;
+    /// 纪元防乱序——新输入/关层/切档作废旧在飞的应答。</summary>
+    private void ScheduleSuggest()
+    {
+        var epoch = ++_suggestEpoch;
+        var keyword = Text.Trim();
+        ClearSuggestions(); // 打字期间不留旧词的行,免得点播到不相干的结果
+        if (keyword.Length == 0)
+        {
+            return;
+        }
+
+        _ = RunSuggestAsync(epoch, keyword);
+    }
+
+    private async Task RunSuggestAsync(int epoch, string keyword)
+    {
+        try
+        {
+            await Task.Delay(SuggestDebounceMs);
+            if (epoch != _suggestEpoch || !PopupOpen)
+            {
+                return;
+            }
+
+            var outcome = await _search.SuggestAsync(keyword);
+            if (epoch != _suggestEpoch || !PopupOpen)
+            {
+                return;
+            }
+
+            ApplySuggestionRows(_search.BuildSuggestionRows(outcome, PlaySuggestionRows));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            or MusicSourceException or TaskCanceledException)
+        {
+            if (epoch != _suggestEpoch || !PopupOpen)
+            {
+                return;
+            }
+
+            ApplySuggestionRows([]); // 源不可达:空态一句,不弹错误打扰
+        }
+    }
+
+    /// <summary>点联想行:整联想列入队、该行起播(与结果页点行同一语义;经行自带的 playFrom 回调到这里)。</summary>
+    private void PlaySuggestionRows(SearchResultRowViewModel row)
+    {
+        var index = Suggestions.IndexOf(row);
+        if (index < 0)
+        {
+            return;
+        }
+
+        _eventBus.Publish(new MusicPlayRequestedEvent(
+            Suggestions.OfType<SearchResultRowViewModel>().Select(r => r.Item).ToList(), index,
+            Tr.F(Lang.Status.PlayingFormat, row.Title, row.Artist)));
+    }
+
+    private void ApplySuggestionRows(IReadOnlyList<SearchResultRowViewModel> rows)
+    {
+        Replace(Suggestions, rows.Take(SuggestionLimit).Cast<object>());
+        ShowNoSuggestion = Suggestions.Count == 0;
+        OnPropertyChanged(nameof(HasSuggestions));
+    }
+
+    private void ClearSuggestions()
+    {
+        if (Suggestions.Count == 0 && !ShowNoSuggestion)
+        {
+            return;
+        }
+
+        Suggestions.Clear();
+        ShowNoSuggestion = false;
         OnPropertyChanged(nameof(HasSuggestions));
     }
 

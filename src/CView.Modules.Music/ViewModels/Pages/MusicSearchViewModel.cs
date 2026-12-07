@@ -372,6 +372,23 @@ public sealed partial class MusicSearchViewModel : ObservableObject, IMusicPage,
             Tr.F(Lang.Status.PlayingFormat, row.Title, row.Artist)));
     }
 
+    /// <summary>标题栏联想层真检索(M165-2 拍板:输入防抖后直接查在线源,不走页面状态/历史/骨架):
+    /// 范围锁定曲库源所在的 GD 源,选中家随检索走;没有 GD 源就空应答。</summary>
+    public async Task<SongSearchResult> SuggestAsync(string keyword)
+    {
+        var gd = _search.SearchSources().FirstOrDefault(source => source.Kind == MusicSourceKinds.GdMusic);
+        return gd is null
+            ? new SongSearchResult([], [])
+            : await _search.SearchAsync(keyword, gd.Id.ToString(), GdSource);
+    }
+
+    /// <summary>联想行工厂(与结果页同一工厂;playFrom 由联想层给:整联想列入队、该行起播)。</summary>
+    public IReadOnlyList<SearchResultRowViewModel> BuildSuggestionRows(
+        SongSearchResult outcome, Action<SearchResultRowViewModel> playFrom) =>
+        SearchResultRows.Build(new SongSearchResult([],
+                outcome.Online.Where(answer => answer.Songs is { Count: > 0 }).ToList()),
+            _root, playFrom, _ => { }, _actions).ToList();
+
     /// <summary>搜索行「下一首播放」:插到当前曲目之后,不打断播放。</summary>
     public void QueueNext(SearchResultRowViewModel row)
     {

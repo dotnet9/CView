@@ -22,7 +22,7 @@ public sealed class MusicUiShell : INotifyPropertyChanged
         _content.SetPlayer(NowPlaying);
         _content.SetMusicPage(MusicModule.Page);
         TitleSearch = new TitleSearchViewModel(
-            MusicModule.Search, MusicModule.Radio,
+            MusicModule.Search, MusicModule.Radio, library.Bus,
             keyword =>
             {
                 MusicModule.Page.Category = MusicPageState.Search;

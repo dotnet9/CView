@@ -31,7 +31,7 @@ public sealed class MusicTitleSearchViewUiTests : MusicUiTests
     {
         var ui = new MusicUiWindow();
         var musicSubmitted = new List<string>();
-        var vm = new TitleSearchViewModel(ui.Module.Search, ui.Module.Radio,
+        var vm = new TitleSearchViewModel(ui.Module.Search, ui.Module.Radio, ui.Library.Bus,
             q => { musicSubmitted.Add(q); return Task.CompletedTask; }, _ => { });
         var view = new MusicTitleSearchView { DataContext = vm };
         ui.Window.Content = view;
@@ -79,21 +79,23 @@ public sealed class MusicTitleSearchViewUiTests : MusicUiTests
     });
 
     [Fact]
-    public Task Typing_ProducesSuggestions_ClickPlaysDirectly() => Ui(async () =>
+    public Task Typing_LiveSuggests_ClickPlaysDirectly() => Ui(async () =>
     {
+        // 联想真检索(M165-2):打字防抖后查所选曲库源(假源回两首),点行 = 整联想列入队该行起播。
         var (ui, vm, musicSubmitted) = await HostAsync();
+        using var stub = new GdStub();
+        stub.AddSource(ui.Library.Database);
         MusicPlayRequestedEvent? played = null;
         ui.Library.Bus.Subscribe<MusicPlayRequestedEvent>(e => played = e);
-        await ui.Module.Search.RunSearchAsync("歌"); // 结果三行入页
 
         var input = InputOf(ui);
-        await HeadlessUi.ClickAsync(ui.Window, input);
-        await HeadlessUi.TypeIntoAsync(ui.Window, input, "歌A");
-        await HeadlessUi.SettleAsync();
+        await HeadlessUi.ClickAsync(ui.Window, input); // 弹层开
+        await HeadlessUi.TypeIntoAsync(ui.Window, input, "黄龄");
+        await HeadlessUi.WaitUntilAsync(() => vm.Suggestions.Count == 2, 5000);
 
-        Assert.Equal("歌A", vm.Text);
-        var row = Assert.Single(vm.Suggestions);
-        Assert.Equal("歌A", ((ViewModels.Rows.SearchResultRowViewModel)row).Title);
+        Assert.Equal("黄龄", vm.Text);
+        var row = Assert.IsType<ViewModels.Rows.SearchResultRowViewModel>(vm.Suggestions[0]);
+        Assert.Equal("晴天", row.Title); // 假源应答首行
 
         var playKey = HeadlessUi.Visible<ArcButton>(ui.Window)
             .Union(PopupVisible<ArcButton>(ui))
@@ -104,7 +106,7 @@ public sealed class MusicTitleSearchViewUiTests : MusicUiTests
 
         Assert.False(vm.PopupOpen);
         Assert.NotNull(played); // 直接播放:走总线到播放中心
-        Assert.Equal(3, played!.Items.Count); // 整结果列入队
+        Assert.Equal(2, played!.Items.Count); // 整联想列入队
         Assert.Equal(0, played.StartIndex); // 从点中的那行(第 0 位)起播
         Assert.Empty(musicSubmitted); // 点结果不是提交
     });
@@ -135,7 +137,7 @@ public sealed class MusicTitleSearchViewUiTests : MusicUiTests
         var library = new MusicTestLibrary();
         library.SeedThreeTracks();
         library.Module.Reload();
-        var vm = new TitleSearchViewModel(library.Module.Search, library.Module.Radio,
+        var vm = new TitleSearchViewModel(library.Module.Search, library.Module.Radio, library.Bus,
             _ => Task.CompletedTask, _ => { });
         var view = new MusicTitleSearchView { DataContext = vm };
         var win = new ArcWindow
