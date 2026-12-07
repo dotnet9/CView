@@ -68,4 +68,13 @@ public partial class MiniPlayerBar : UserControl
     private void OnSeekStarted(object? sender, RoutedEventArgs e) => Vm?.Session?.BeginSeekCommand.Execute(null);
 
     private void OnSeekCompleted(object? sender, RoutedEventArgs e) => Vm?.Session?.EndSeekCommand.Execute(null);
+
+    /// <summary>进度条聚焦时的键盘(原型 role=slider):←→ ±5s、PageUp/Down ±15s、Home/End=0/总时长;标已处理防全局键再跳。</summary>
+    private void OnSeekKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Vm?.Session is { } session && session.HandleSeekKey(e.Key))
+        {
+            e.Handled = true;
+        }
+    }
 }

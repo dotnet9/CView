@@ -259,6 +259,7 @@
                             TrackBrush="{DynamicResource CViewBarTrack}" FillBrush="{DynamicResource CViewModeResource}"
                             ThumbBrush="{arc:ArcDesignTokenResource Foreground}"
                             ThumbStrokeBrush="{arc:ArcDesignTokenResource Accent}"
+                            KeyDown="OnSeekKeyDown"
                             DragStarted="OnSeekStarted" DragCompleted="OnSeekCompleted" />
           <TextBlock Grid.Column="2" Classes="ptime" Text="{Binding Session.DurationLabel}" />
         </Grid>
@@ -288,6 +289,7 @@
         </arc:Button>
         <!-- 音量 0-100(原生 range 的近似:细轨道 + 圆点滑块,品牌色) -->
         <controls:ThinBar Width="74" Minimum="0" Maximum="100" Value="{Binding VolumePercent, Mode=TwoWay}" ShowThumb="True"
+                          Focusable="False"
                           TrackBrush="{DynamicResource CViewBarTrack}" FillBrush="{DynamicResource CViewModeResource}"
                           ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.VolumeTip}" />
         <!-- 队列(原型 #queueButton):展开播放页并落「播放队列」Tab -->

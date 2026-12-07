@@ -323,6 +323,35 @@ public partial class PlayerViewModel : ObservableObject
         EndSeek();
     }
 
+    /// <summary>进度条聚焦时的键盘(原型 role=slider):←/→ ±5s、PageUp/Down ±15s、Home=0、End=总时长;
+    /// 处理了返回 true(调用方把事件标已处理,免得全局快捷键再跳一次)。</summary>
+    public bool HandleSeekKey(Avalonia.Input.Key key)
+    {
+        switch (key)
+        {
+            case Avalonia.Input.Key.Left:
+                NudgeSeek(-5);
+                return true;
+            case Avalonia.Input.Key.Right:
+                NudgeSeek(+5);
+                return true;
+            case Avalonia.Input.Key.PageUp:
+                NudgeSeek(+15);
+                return true;
+            case Avalonia.Input.Key.PageDown:
+                NudgeSeek(-15);
+                return true;
+            case Avalonia.Input.Key.Home:
+                NudgeSeek(int.MinValue); // 大负数:钳到 0
+                return true;
+            case Avalonia.Input.Key.End:
+                NudgeSeek(int.MaxValue); // 大正数:钳到总时长
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>把 SeekValue 的档位落点写进会话并刷新时长文案(拖动结束与键盘共用)。</summary>
     private void CommitSeek()
     {

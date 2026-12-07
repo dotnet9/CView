@@ -408,6 +408,30 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task HandleSeekKey_PageHomeEnd_SeeksByTheBook()
+    {
+        // 进度条聚焦键盘(原型 role=slider):PageUp/Down ±15s,Home=0,End=总时长;未登记的键返回 false。
+        var vm = CreateVm(this); // Fake 会话时长 100 秒
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        var player = vm.Session!;
+
+        Assert.True(player.HandleSeekKey(Avalonia.Input.Key.PageUp));
+        Assert.Equal(15_000, player.Session.TimeMs);
+
+        Assert.True(player.HandleSeekKey(Avalonia.Input.Key.PageDown));
+        Assert.Equal(0, player.Session.TimeMs);
+
+        Assert.True(player.HandleSeekKey(Avalonia.Input.Key.End));
+        Assert.Equal(100_000, player.Session.TimeMs);
+
+        Assert.True(player.HandleSeekKey(Avalonia.Input.Key.Home));
+        Assert.Equal(0, player.Session.TimeMs);
+
+        Assert.False(player.HandleSeekKey(Avalonia.Input.Key.A)); // 不是进度键:不处理、不跳
+        Assert.False(player.IsSeeking);
+    }
+
+    [Fact]
     public async Task NudgeSeek_WithoutALength_IsANoOp()
     {
         var vm = CreateVm(this);

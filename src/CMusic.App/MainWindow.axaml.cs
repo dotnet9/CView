@@ -103,6 +103,11 @@ public partial class MainWindow : ArcWindow
             return;
         }
 
+        if (e.Handled)
+        {
+            return; // 深处已处理(如进度条聚焦时的键盘):全局快捷键不再重复跳
+        }
+
         switch (e.Key)
         {
             case Avalonia.Input.Key.Space:

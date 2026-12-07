@@ -86,7 +86,7 @@ public sealed class ThinBar : RangeBase
         LogicalChildren.Add(_root);
         VisualChildren.Add(_root);
         Cursor = new Cursor(StandardCursorType.Hand);
-        Focusable = false;
+        Focusable = true; // 进度条键盘(原型 role=slider):聚焦后 ←→/PageUp/Down/Home/End 走宿主挂的 KeyDown;音量条显式关掉
 
         // 滑块淡入淡出(原型 .bar i:after transition .16s):进度条悬停/拖动浮出,音量条常显。
         _thumb.Transitions = new Transitions
