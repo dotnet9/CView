@@ -193,6 +193,7 @@ public static class Language
         public const string GdTidal = "Localization.CView_Music.Search.GdTidal";
         public const string GdYtmusic = "Localization.CView_Music.Search.GdYtmusic";
         public const string NoSuggestion = "Localization.CView_Music.Search.NoSuggestion";
+        public const string PageTitle = "Localization.CView_Music.Search.PageTitle";
         public const string PartialFailureFormat = "Localization.CView_Music.Search.PartialFailureFormat";
         public const string Recommend = "Localization.CView_Music.Search.Recommend";
         public const string Retry = "Localization.CView_Music.Search.Retry";
@@ -355,6 +356,15 @@ public static class Language
         public const string PlayNext = "Localization.CView_Music.View.PlayNext";
         public const string PlaylistDeleteConfirmFormat = "Localization.CView_Music.View.PlaylistDeleteConfirmFormat";
         public const string PlaylistDeleteTitle = "Localization.CView_Music.View.PlaylistDeleteTitle";
+        public const string PlaylistEditorErrorDuplicate = "Localization.CView_Music.View.PlaylistEditorErrorDuplicate";
+        public const string PlaylistEditorErrorRequired = "Localization.CView_Music.View.PlaylistEditorErrorRequired";
+        public const string PlaylistEditorErrorTooLong = "Localization.CView_Music.View.PlaylistEditorErrorTooLong";
+        public const string PlaylistEditorHintCreate = "Localization.CView_Music.View.PlaylistEditorHintCreate";
+        public const string PlaylistEditorHintRename = "Localization.CView_Music.View.PlaylistEditorHintRename";
+        public const string PlaylistEditorNamePlaceholder = "Localization.CView_Music.View.PlaylistEditorNamePlaceholder";
+        public const string PlaylistEditorSaveRename = "Localization.CView_Music.View.PlaylistEditorSaveRename";
+        public const string PlaylistEditorTitleCreate = "Localization.CView_Music.View.PlaylistEditorTitleCreate";
+        public const string PlaylistEditorTitleRename = "Localization.CView_Music.View.PlaylistEditorTitleRename";
         public const string RecentEmptyHint = "Localization.CView_Music.View.RecentEmptyHint";
         public const string RemoveFromPlaylistRow = "Localization.CView_Music.View.RemoveFromPlaylistRow";
         public const string RenamePlaylist = "Localization.CView_Music.View.RenamePlaylist";

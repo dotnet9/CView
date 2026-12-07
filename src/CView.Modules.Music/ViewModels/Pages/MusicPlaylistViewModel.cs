@@ -81,10 +81,8 @@ public sealed partial class MusicPlaylistViewModel : ObservableObject, IMusicPag
             Wall.Add(new PlaylistWallItem.Existing(card));
         }
 
-        if (PlaylistCards.Count > 0)
-        {
-            Wall.Add(new PlaylistWallItem.Create());
-        }
+        // 新建卡恒在场(原型 renderPlaylists 末格恒挂;空态提示「点新建歌单」与它同场)。
+        Wall.Add(new PlaylistWallItem.Create());
     }
 
     /// <summary>歌单卡悬停播放:整单从头入队。</summary>
@@ -121,6 +119,81 @@ public sealed partial class MusicPlaylistViewModel : ObservableObject, IMusicPag
         _playlists.All()
             .Select(p => new PlaylistCardViewModel(p.Id, p.Name, p.TrackCount, MusicQueueItems.NullIfEmpty(p.CoverPath)))
             .ToList();
+
+    // —— 页内编辑器(原型 .playlist-editor:在页面里完成建单,不再弹原生 prompt) ——
+
+    /// <summary>歌单名称长度上限(原型输入框 maxlength=32)。</summary>
+    public const int PlaylistNameLimit = 32;
+
+    /// <summary>编辑表单是否展开(新建模式;重命名表单在详情页 VM 上)。</summary>
+    [ObservableProperty]
+    public partial bool ShowEditor { get; set; }
+
+    /// <summary>编辑表单的名称输入(与表单 TwoWay)。</summary>
+    [ObservableProperty]
+    public partial string EditorName { get; set; } = string.Empty;
+
+    /// <summary>校验错误行(空则不显)。</summary>
+    [ObservableProperty]
+    public partial string EditorError { get; set; } = string.Empty;
+
+    /// <summary>全部歌单名(重名与重命名校验取数)。</summary>
+    public IReadOnlyList<string> TakenNames() =>
+        _playlists.All().Select(p => p.Name).ToList();
+
+    /// <summary>歌单名校验(原型 playlist-editor 的三条:空 / 超 32 字 / 重名);通过返回 null,不过返回错误文案。</summary>
+    public static string? ValidatePlaylistName(string name, IReadOnlyList<string> takenNames)
+    {
+        if (name.Length == 0)
+        {
+            return Tr.R(Lang.View.PlaylistEditorErrorRequired);
+        }
+
+        if (name.Length > PlaylistNameLimit)
+        {
+            return Tr.R(Lang.View.PlaylistEditorErrorTooLong);
+        }
+
+        if (takenNames.Contains(name))
+        {
+            return Tr.R(Lang.View.PlaylistEditorErrorDuplicate);
+        }
+
+        return null;
+    }
+
+    /// <summary>展开新建表单(歌单墙「新建歌单」卡)。</summary>
+    [RelayCommand]
+    private void OpenCreateEditor()
+    {
+        EditorName = string.Empty;
+        EditorError = string.Empty;
+        ShowEditor = true;
+    }
+
+    /// <summary>收起表单(取消 / Esc)。</summary>
+    [RelayCommand]
+    private void CancelEditor()
+    {
+        ShowEditor = false;
+        EditorError = string.Empty;
+    }
+
+    /// <summary>表单保存:校验通过即建单收起;不过把错误留在表单里(原型同款)。</summary>
+    [RelayCommand]
+    public async Task ConfirmEditorAsync()
+    {
+        var name = EditorName.Trim();
+        if (ValidatePlaylistName(name, TakenNames()) is { } error)
+        {
+            EditorError = error;
+            return;
+        }
+
+        ShowEditor = false;
+        EditorName = string.Empty;
+        await CreatePlaylistNamedAsync(name);
+    }
 
     // —— 建单 / 改名 / 删单 ——
 

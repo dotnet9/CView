@@ -30,23 +30,10 @@ public partial class MusicDetailPage : UserControl
         }
     }
 
-    /// <summary>「✎ 重命名歌单」:输入新名,头图卡随重载跟随(M94)。</summary>
-    private async void OnRenamePlaylist(object? sender, RoutedEventArgs e)
+    /// <summary>「✎ 重命名歌单」:展开页内重命名表单(原型 .playlist-editor rename 模式;M164-4 起不再弹原生 prompt)。</summary>
+    private void OnRenamePlaylist(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MusicDetailViewModel detail)
-        {
-            return;
-        }
-
-        var name = await CView.Shell.Views.PromptWindow.ShowAsync(
-            Tr.R(Lang.View.RenamePlaylist), detail.PlaylistName, this,
-            okText: Tr.R(Lang.View.CreatePlaylist), cancelText: Tr.R(Lang.View.Cancel));
-        if (name is null)
-        {
-            return;
-        }
-
-        await detail.RenamePlaylistAsync(name);
+        (DataContext as MusicDetailViewModel)?.OpenRenameEditorCommand.Execute(null);
     }
 
     /// <summary>「⬇ 导出 M3U」:当前歌单的曲目写成 M3U(M47;SaveFilePicker 先例对齐 TVView)。</summary>

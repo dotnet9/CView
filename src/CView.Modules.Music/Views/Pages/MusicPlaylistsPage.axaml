@@ -19,10 +19,24 @@
   <!-- 我的歌单(原型 #playlistsView):宽档四列,950px 以下两列;卡悬停播放圆钮直接播,点卡进详情 -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,12,0,24">
-      <Grid ColumnDefinitions="*,Auto">
-        <arc:Button Grid.Column="1" Classes="linkbtn" Click="OnImportM3U"
+      <!-- 工具条(.collection-toolbar):导入 M3U 次键居左(原型) -->
+      <StackPanel Orientation="Horizontal" Margin="0,18,0,12">
+        <arc:Button Classes="secondarybtn" Click="OnImportM3U"
                     Content="{codewf:I18n Localization.CView_Music.View.ImportM3U}" />
-      </Grid>
+      </StackPanel>
+
+      <!-- 页内新建表单(.playlist-editor):展开时占工具条与歌单墙之间;Esc 收起 -->
+      <controls:MusicPlaylistEditorForm Margin="0,0,0,8"
+                                        IsVisible="{Binding ShowEditor}"
+                                        Title="{codewf:I18n Localization.CView_Music.View.PlaylistEditorTitleCreate}"
+                                        Hint="{codewf:I18n Localization.CView_Music.View.PlaylistEditorHintCreate}"
+                                        SaveText="{codewf:I18n Localization.CView_Music.View.CreatePlaylist}"
+                                        CancelText="{codewf:I18n Localization.CView_Music.View.Cancel}"
+                                        Placeholder="{codewf:I18n Localization.CView_Music.View.PlaylistEditorNamePlaceholder}"
+                                        Name="{Binding EditorName}"
+                                        Error="{Binding EditorError}"
+                                        ConfirmCommand="{Binding ConfirmEditorCommand}"
+                                        CancelCommand="{Binding CancelEditorCommand}" />
 
       <ItemsControl Margin="0,24,0,0" ItemsSource="{Binding Wall}">
         <ItemsControl.ItemsPanel>

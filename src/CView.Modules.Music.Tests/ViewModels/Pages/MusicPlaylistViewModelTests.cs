@@ -15,14 +15,16 @@ public sealed class MusicPlaylistViewModelTests : IDisposable
     public void Dispose() => _lib.Dispose();
 
     [Fact]
-    public async Task EmptyWall_ShowsEmptyState_WithoutCreateTile()
+    public async Task EmptyWall_ShowsEmptyState_WithCreateTile()
     {
         _lib.Page.Category = MusicPageState.Playlists;
 
         Assert.True(_lib.Page.ShowPlaylists);
         Assert.True(_lib.Playlists.IsEmpty);
         Assert.Equal(0, _lib.Playlists.CardCount);
-        Assert.Empty(_lib.Playlists.Wall);
+        // 新建卡恒在场(原型 renderPlaylists 末格恒挂),空态提示与它同场
+        Assert.Single(_lib.Playlists.Wall);
+        Assert.IsType<PlaylistWallItem.Create>(_lib.Playlists.Wall[0]);
         Assert.StartsWith("Localization.CView_Music.Status.PlaylistsFormat", _lib.Module.StatusLine);
     }
 
@@ -165,4 +167,69 @@ public sealed class MusicPlaylistViewModelTests : IDisposable
         Assert.Empty(_lib.Database.GetPlaylists());
         Assert.StartsWith("Localization.CView_Music.Status.PlaylistNameRequired", _lib.Module.StatusLine);
     }
+    // —— 页内编辑器(原型 .playlist-editor:M164-4) ——
+
+    [Fact]
+    public async Task CreateEditor_EmptyName_ShowsRequiredError_AndKeepsFormOpen()
+    {
+        _lib.Playlists.OpenCreateEditorCommand.Execute(null);
+        Assert.True(_lib.Playlists.ShowEditor);
+
+        _lib.Playlists.EditorName = "   ";
+        await _lib.Playlists.ConfirmEditorCommand.ExecuteAsync(null);
+
+        Assert.Equal("Localization.CView_Music.View.PlaylistEditorErrorRequired", _lib.Playlists.EditorError);
+        Assert.True(_lib.Playlists.ShowEditor); // 错误留在表单里,不收起
+        Assert.Empty(_lib.Database.GetPlaylists());
+    }
+
+    [Fact]
+    public async Task CreateEditor_DuplicateName_ShowsDuplicateError()
+    {
+        _lib.Database.CreatePlaylist("晨跑");
+        _lib.Playlists.OpenCreateEditorCommand.Execute(null);
+        _lib.Playlists.EditorName = "晨跑";
+
+        await _lib.Playlists.ConfirmEditorCommand.ExecuteAsync(null);
+
+        Assert.Equal("Localization.CView_Music.View.PlaylistEditorErrorDuplicate", _lib.Playlists.EditorError);
+        Assert.True(_lib.Playlists.ShowEditor);
+    }
+
+    [Fact]
+    public async Task CreateEditor_OverlongName_ShowsTooLongError()
+    {
+        _lib.Playlists.OpenCreateEditorCommand.Execute(null);
+        _lib.Playlists.EditorName = new string('长', MusicPlaylistViewModel.PlaylistNameLimit + 1);
+
+        await _lib.Playlists.ConfirmEditorCommand.ExecuteAsync(null);
+
+        Assert.Equal("Localization.CView_Music.View.PlaylistEditorErrorTooLong", _lib.Playlists.EditorError);
+    }
+
+    [Fact]
+    public async Task CreateEditor_ValidName_CreatesAndCloses()
+    {
+        _lib.Playlists.OpenCreateEditorCommand.Execute(null);
+        _lib.Playlists.EditorName = " 深夜开车 ";
+
+        await _lib.Playlists.ConfirmEditorCommand.ExecuteAsync(null);
+
+        Assert.False(_lib.Playlists.ShowEditor);
+        Assert.Equal(string.Empty, _lib.Playlists.EditorName);
+        Assert.Equal("深夜开车", Assert.Single(_lib.Database.GetPlaylists()).Name);
+    }
+
+    [Fact]
+    public void CancelEditor_ClosesAndClearsError()
+    {
+        _lib.Playlists.OpenCreateEditorCommand.Execute(null);
+        _lib.Playlists.EditorError = "占位";
+
+        _lib.Playlists.CancelEditorCommand.Execute(null);
+
+        Assert.False(_lib.Playlists.ShowEditor);
+        Assert.Equal(string.Empty, _lib.Playlists.EditorError);
+    }
+
 }

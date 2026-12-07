@@ -144,6 +144,67 @@ public sealed partial class MusicDetailViewModel : ObservableObject, IMusicPage,
     /// <summary>重命名当前歌单(头图卡随重载跟随)。</summary>
     public Task RenamePlaylistAsync(string name) => _playlists.RenameAsync(_page.PlaylistId ?? -1, name);
 
+    // —— 页内重命名表单(原型 .playlist-editor 的 rename 模式:在详情页里改名,不再弹原生 prompt) ——
+
+    /// <summary>重命名表单是否展开。</summary>
+    [ObservableProperty]
+    public partial bool ShowRenameEditor { get; set; }
+
+    /// <summary>重命名表单的名称输入(展开时预填当前名)。</summary>
+    [ObservableProperty]
+    public partial string RenameEditorName { get; set; } = string.Empty;
+
+    /// <summary>重命名校验错误行。</summary>
+    [ObservableProperty]
+    public partial string RenameEditorError { get; set; } = string.Empty;
+
+    /// <summary>展开重命名表单(✎ 重命名键;预填当前名)。</summary>
+    [RelayCommand]
+    private void OpenRenameEditor()
+    {
+        if (_page.PlaylistId is null)
+        {
+            return;
+        }
+
+        RenameEditorName = PlaylistName;
+        RenameEditorError = string.Empty;
+        ShowRenameEditor = true;
+    }
+
+    /// <summary>收起重命名表单(取消 / Esc)。</summary>
+    [RelayCommand]
+    private void CancelRenameEditor()
+    {
+        ShowRenameEditor = false;
+        RenameEditorError = string.Empty;
+    }
+
+    /// <summary>重命名表单保存:校验(重名排除自身;与当前名相同直接收起)通过即改名收起。</summary>
+    [RelayCommand]
+    public async Task ConfirmRenameEditorAsync()
+    {
+        if (_page.PlaylistId is not { } id)
+        {
+            return;
+        }
+
+        var name = RenameEditorName.Trim();
+        var taken = _playlists.TakenNames().Where(n => n != PlaylistName).ToList();
+        if (MusicPlaylistViewModel.ValidatePlaylistName(name, taken) is { } error)
+        {
+            RenameEditorError = error;
+            return;
+        }
+
+        ShowRenameEditor = false;
+        RenameEditorError = string.Empty;
+        if (name != PlaylistName)
+        {
+            await RenamePlaylistAsync(name);
+        }
+    }
+
     /// <summary>详情「←」返回:回进详情前所在的列表页。</summary>
     [RelayCommand]
     private void DetailBack() => _page.Category = _page.ReturnCategory;

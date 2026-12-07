@@ -60,6 +60,13 @@
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}" />
   </Style>
+  <!-- 搜索页标题(.search-head h1:29px、字距 -1) -->
+  <Style Selector="TextBlock.searchheadtitle">
+    <Setter Property="FontSize" Value="29" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="-1" />
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}" />
+  </Style>
   <Style Selector="TextBlock.sectiontitle">
     <Setter Property="FontSize" Value="18" />
     <!-- 原型是 h2(缺省粗体;refinement 720 字重、-0.35 字距) -->
@@ -272,8 +279,37 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- 新建歌单卡(.create-playlist):虚线边交给模板里的 Rectangle,卡本身不画边 -->
+  <Style Selector="Button.createcard">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.createcard:pointerover">
+    <Setter Property="RenderTransform" Value="translateY(-2px)" />
+  </Style>
+  <Style Selector="Border.createcover">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource CViewCoverFill}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
   <Style Selector="Button.playlistcard:pointerover">
     <Setter Property="RenderTransform" Value="translateY(-2px)" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
+  </Style>
+  <!-- 歌手格(.artist-tile):面板卡 + 居中圆头像;悬停描边加深 -->
+  <Style Selector="Button.artisttile">
+    <Setter Property="Theme" Value="{StaticResource MusicCardButton}" />
+    <Setter Property="Background" Value="{DynamicResource CViewPanelFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CViewHairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="13" />
+    <Setter Property="Padding" Value="10,14" />
+  </Style>
+  <Style Selector="Button.artisttile:pointerover">
     <Setter Property="BorderBrush" Value="{DynamicResource CViewCardHoverStroke}" />
   </Style>
   <Style Selector="Border.quickicon">

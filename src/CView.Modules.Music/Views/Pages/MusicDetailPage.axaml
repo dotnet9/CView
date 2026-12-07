@@ -13,8 +13,8 @@
     <views:LucideKindConverter x:Key="LucideKind" />
   </UserControl.Resources>
 
-  <!-- 详情(原型 #detailView,专辑/歌手/歌单共用):← + 头图卡 + 动作行 + 曲目行 -->
-  <Grid RowDefinitions="Auto,Auto,*" Margin="0,8,0,24">
+  <!-- 详情(原型 #detailView,专辑/歌手/歌单共用):← + 头图卡 + 动作行(+ 页内重命名表单)+ 曲目行 -->
+  <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="0,8,0,24">
     <Grid ColumnDefinitions="Auto,88,*" ColumnSpacing="16">
       <arc:Button Grid.Column="0" Classes="secondarybtn" Padding="12,8" VerticalAlignment="Center"
                   Command="{Binding DetailBackCommand}" ToolTip.Tip="{codewf:I18n Localization.CView_Music.Detail.Back}">
@@ -57,6 +57,18 @@
         <controls:MusicGlyphLabel Glyph="🗑" Text="{codewf:I18n Localization.CView_Music.View.DeletePlaylist}" />
       </arc:Button>
     </StackPanel>
+
+    <!-- 页内重命名表单(.playlist-editor rename 模式):✎ 展开,Esc 收起 -->
+    <controls:MusicPlaylistEditorForm Grid.Row="2" Margin="0,0,0,12"
+                                      IsVisible="{Binding ShowRenameEditor}"
+                                      Title="{codewf:I18n Localization.CView_Music.View.PlaylistEditorTitleRename}"
+                                      Hint="{codewf:I18n Localization.CView_Music.View.PlaylistEditorHintRename}"
+                                      SaveText="{codewf:I18n Localization.CView_Music.View.PlaylistEditorSaveRename}"
+                                      CancelText="{codewf:I18n Localization.CView_Music.View.Cancel}"
+                                      Name="{Binding RenameEditorName}"
+                                      Error="{Binding RenameEditorError}"
+                                      ConfirmCommand="{Binding ConfirmRenameEditorCommand}"
+                                      CancelCommand="{Binding CancelRenameEditorCommand}" />
 
     <Border Grid.Row="2" Classes="tracklist">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
