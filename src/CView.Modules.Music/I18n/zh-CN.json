@@ -309,6 +309,8 @@
         "TitlebarMusicPlaceholder": "搜索音乐",
         "TitlebarRadioPlaceholder": "搜索电台",
         "CatalogSource": "曲库源",
+        "ScopeChangedFormat": "搜索范围：{0}",
+        "CatalogSourceChangedFormat": "曲库源：{0}",
         "NoSuggestion": "没搜到相关内容",
         "Suggestions": "搜索结果",
         "EmptyTitle": "没搜到相关歌曲",

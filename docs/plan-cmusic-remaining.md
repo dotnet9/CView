@@ -73,6 +73,7 @@
 全量盘点(后台代理逐行读原型 1218 行产出 100+ 交互清单,与产品逐项对照):**大面全部对齐**(详情页 ♡ 收藏整单/🗑 删除歌单/行「移出歌单·上移·下移」、专辑卡与歌单卡悬停 ▶、电台来源/类型芯片与当前台角标、最常听页签、队列来源角标 ♪☁◉、清空保留正在播、失败标记、封面兜底、滚动条浮出、来路记录、洗牌袋、AI 审批三档 fail-closed、桌面歌词产品形态、窗口键=真窗口[既有拍板]),只收出 4 个小差口 + 1 个原型 bug,逐个独立提交:
 - **M166-1(已完成,b4b3eea):进度条键盘**——原型 .bar role=slider:聚焦后 ←/→ ±5s、PageUp/Down ±15s、Home=0、End=总时长;产品 ThinBar 原本 Focusable=false 全无键盘。改:ThinBar 可聚焦(音量条 XAML 显式 Focusable=False 不进 Tab 链)、MiniPlayerBar 进度条挂 KeyDown、`PlayerViewModel.HandleSeekKey`(与拖动同一 seeking 闸门,复用 NudgeSeek)、MainWindow 全局键加 `e.Handled` 守卫防双跳。测试:NowPlayingViewModelTests +1(Page/Home/End 落点与未登记键返回 false)3/3,Shell.Tests 56/56。
 - **M166-2(本批,已完成):队列页签头计数**——原型 #queueCount「N 首 · 第 x 位」;产品只显裸数字。改:`NowPlayingViewModel.QueueCountLabel`(SyncQueueRows 收敛点刷新,空队列留空)+ XAML 换绑 + i18n `Player.QueueCountFormat` 中英两份(gen-loc-keys 再生成)。测试:单测空/非空两态(单测环境无语言包,数字联动在 UiTests 断言「3 首 · 第 1 位」→跳播后「3 首 · 第 3 位」),全量 626/626、PlayerUiTests 过。
+- **M166-3(本批,已完成):搜索范围/曲库源切换反馈 + 原型下拉去重**——原型切档 toast「搜索范围:xx」、换源 toast「曲库源:xx」,产品都没有。补:`TitleSearchViewModel.SetScope`(同档空操作)与 `SelectedGdSource` 桥(同值空操作;回退静默同步走搜索 VM 不经这里,不会误弹)各发 `MusicToastEvent`,i18n `Search.ScopeChangedFormat/CatalogSourceChangedFormat` 中英两份。顺带修原型自洽 bug:标题栏曲库源下拉 netease 重复两条(11 项)→ 回 10 项(node --check 过)。测试:TitleSearchViewModelTests +1(各弹一次/同值静默)14/14。
 
 ### P1 行为闭环(历史,已收口)
 - ~~滚动条~~:M162 第四批收口。

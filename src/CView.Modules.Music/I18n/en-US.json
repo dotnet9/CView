@@ -309,6 +309,8 @@
         "TitlebarMusicPlaceholder": "Search music",
         "TitlebarRadioPlaceholder": "Search radio",
         "CatalogSource": "Source",
+        "ScopeChangedFormat": "Search scope: {0}",
+        "CatalogSourceChangedFormat": "Catalog source: {0}",
         "NoSuggestion": "No matches",
         "Suggestions": "Results",
         "EmptyTitle": "No matching songs",

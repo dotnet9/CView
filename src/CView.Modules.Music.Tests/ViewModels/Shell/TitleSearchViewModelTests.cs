@@ -110,6 +110,30 @@ public sealed class TitleSearchViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ScopeAndSourceSwitch_ToastOnce_Each_SameValueSilent()
+    {
+        // 原型:切档 toast「搜索范围:xx」、换曲库源 toast「曲库源:xx」;同值重复操作不弹。
+        var (vm, _, _) = Make();
+        var toasts = new List<string>();
+        _lib.Bus.Subscribe<CView.Modules.Music.ViewModels.Events.MusicToastEvent>(e => toasts.Add(e.Text));
+
+        vm.SetScopeCommand.Execute(TitleSearchViewModel.ScopeRadio);
+        Assert.Contains(toasts, t => t.StartsWith("Localization.CView_Music.Search.ScopeChangedFormat"));
+        var afterScope = toasts.Count;
+
+        vm.SetScopeCommand.Execute(TitleSearchViewModel.ScopeRadio); // 同档重复:不弹
+        Assert.Equal(afterScope, toasts.Count);
+
+        var kuwo = vm.GdSourceDisplays.First(d => d.Id == "kuwo");
+        vm.SelectedGdSource = kuwo; // 换源:弹「曲库源:xx」
+        Assert.Contains(toasts, t => t.StartsWith("Localization.CView_Music.Search.CatalogSourceChangedFormat"));
+        var afterSource = toasts.Count;
+
+        vm.SelectedGdSource = kuwo; // 同源重复:不弹
+        Assert.Equal(afterSource, toasts.Count);
+    }
+
+    [Fact]
     public async Task RadioRecent_PersistsAcrossViewModelInstances()
     {
         // M165-3 拍板:电台最近词与音乐最近词同库落盘,重启(重建 VM)仍在。

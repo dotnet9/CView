@@ -180,6 +180,7 @@ public static class Language
     public static class Search
     {
         public const string CatalogSource = "Localization.CView_Music.Search.CatalogSource";
+        public const string CatalogSourceChangedFormat = "Localization.CView_Music.Search.CatalogSourceChangedFormat";
         public const string EmptyHint = "Localization.CView_Music.Search.EmptyHint";
         public const string EmptyTitle = "Localization.CView_Music.Search.EmptyTitle";
         public const string FailedFormat = "Localization.CView_Music.Search.FailedFormat";
@@ -200,6 +201,7 @@ public static class Language
         public const string PartialFailureFormat = "Localization.CView_Music.Search.PartialFailureFormat";
         public const string Recommend = "Localization.CView_Music.Search.Recommend";
         public const string Retry = "Localization.CView_Music.Search.Retry";
+        public const string ScopeChangedFormat = "Localization.CView_Music.Search.ScopeChangedFormat";
         public const string ScopeMusic = "Localization.CView_Music.Search.ScopeMusic";
         public const string ScopeRadio = "Localization.CView_Music.Search.ScopeRadio";
         public const string Suggestions = "Localization.CView_Music.Search.Suggestions";

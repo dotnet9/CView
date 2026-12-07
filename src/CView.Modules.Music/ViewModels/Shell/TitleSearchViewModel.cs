@@ -101,6 +101,8 @@ public sealed partial class TitleSearchViewModel : ObservableObject
             {
                 _search.GdSource = display.Id;
                 OnPropertyChanged(nameof(SelectedGdSource));
+                _eventBus.Publish(new MusicToastEvent(Tr.F(Lang.Search.CatalogSourceChangedFormat,
+                    display.Title))); // 原型:换源即 toast(带词重搜由 Search.OnGdSourceChanged 走)
             }
         }
     }
@@ -184,9 +186,11 @@ public sealed partial class TitleSearchViewModel : ObservableObject
     [RelayCommand]
     private void SetScope(string? scope)
     {
-        if (!string.IsNullOrWhiteSpace(scope))
+        if (!string.IsNullOrWhiteSpace(scope) && scope != Scope)
         {
             Scope = scope;
+            _eventBus.Publish(new MusicToastEvent(Tr.F(Lang.Search.ScopeChangedFormat,
+                Tr.R(IsRadioScope ? Lang.Search.ScopeRadio : Lang.Search.ScopeMusic)))); // 原型:切档即 toast
         }
     }
 
