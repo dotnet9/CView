@@ -79,27 +79,21 @@
     </Button>
   </DataTemplate>
 
-  <!-- 歌手卡:话筒占位块 + 歌手名/概览;点卡进详情 -->
+  <!-- 歌手卡(原型 .artist-tile):面板卡 + 圆头像 76(话筒占位)+ 居中名字/概览;点卡进详情
+       (原型歌手格无悬停播放键,听歌手走详情页「▶ 播放全部」) -->
   <DataTemplate x:Key="ArtistCardTemplate" x:DataType="cards:ArtistCardViewModel">
-    <Button Classes="card" Margin="0,0,13,13"
+    <Button Classes="artisttile" Margin="0,0,16,16"
                 Command="{ReflectionBinding $parent[ItemsControl].DataContext.Cards.OpenArtistCommand}"
                 CommandParameter="{Binding}">
-      <StackPanel Spacing="0">
-        <Border x:Name="Cover" Classes="cardcover" Height="{Binding #Cover.Bounds.Width}">
-          <Border CornerRadius="14" ClipToBounds="True">
-            <Panel>
-              <lucide:LucideIcon Kind="Mic2" Size="44" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <arc:Button Classes="cardplay"
-                          Command="{ReflectionBinding $parent[ItemsControl].DataContext.PlayArtistCommand}"
-                          CommandParameter="{Binding}" ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.PlayNow}">
-                <lucide:LucideIcon Kind="Play" Size="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              </arc:Button>
-            </Panel>
-          </Border>
+      <StackPanel>
+        <Border Width="76" Height="76" CornerRadius="999" HorizontalAlignment="Center" ClipToBounds="True"
+                Background="{DynamicResource CViewCoverFallback}">
+          <lucide:LucideIcon Kind="Mic2" Size="34" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             Foreground="{DynamicResource CViewCoverFallbackGlyph}" />
         </Border>
-        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" Margin="0,11,0,0"
+        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Bold" Margin="0,8,0,0" TextAlignment="Center"
                    TextTrimming="CharacterEllipsis" Foreground="{arc:ArcDesignTokenResource Foreground}" />
-        <TextBlock Text="{Binding Summary}" FontSize="11" TextTrimming="CharacterEllipsis"
+        <TextBlock Text="{Binding Summary}" FontSize="10" TextAlignment="Center" TextTrimming="CharacterEllipsis"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
       </StackPanel>
     </Button>

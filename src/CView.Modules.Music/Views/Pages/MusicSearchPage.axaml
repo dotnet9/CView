@@ -10,6 +10,11 @@
   <!-- 在线搜歌(原型 #searchView):搜索框在内容顶栏(唯一入口);本页 = 来源芯片 + 搜索历史 + 推荐歌手 + 三态结果 -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,12,0,24">
+      <!-- 页标题(.search-head h1,refinement 29px;定稿批曾误删,原型仍在) -->
+      <TextBlock Classes="searchheadtitle" Margin="0,12,0,22"
+                 Text="{codewf:I18n Localization.CView_Music.Search.PageTitle}"
+                 IsVisible="{Binding ShowSearchAssist}" />
+
       <!-- 推荐歌手(搜索引导区,框里有词即收起) -->
       <StackPanel Margin="0,14,0,0" Spacing="10" IsVisible="{Binding ShowSearchAssist}">
         <TextBlock Classes="muted" FontSize="11" Text="{codewf:I18n Localization.CView_Music.Search.Recommend}" />

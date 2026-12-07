@@ -16,8 +16,11 @@
       <Grid x:Name="FilterBar" ColumnDefinitions="*,Auto" RowDefinitions="Auto" ColumnSpacing="10" MaxWidth="650" HorizontalAlignment="Left" Margin="0,25,0,0">
         <arc:Input controls:InputSkin.Apply="True" Text="{Binding StationFilter, Mode=TwoWay}"
                    PlaceholderText="{codewf:I18n Localization.CView_Music.Radio.SearchPlaceholder}" />
-        <arc:Button Grid.Column="1" Classes="primarybtn" Content="{codewf:I18n Localization.CView_Music.Radio.Search}"
-                    Command="{Binding SearchStationsCommand}" />
+        <!-- 搜索键纯图标(原型「能用图标就不用文字」),ToolTip 承载文字 -->
+        <arc:Button Grid.Column="1" Classes="primarybtn" Padding="12,11"
+                    Content="⌕" FontSize="15"
+                    Command="{Binding SearchStationsCommand}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Music.Radio.Search}" />
       </Grid>
 
       <!-- 来源芯片 + 分组芯片 -->
