@@ -10,17 +10,17 @@
   -->
 
   <Styles.Resources>
-    <!-- .settings-card:面板底 + line 描边 + 14 圆角 + 内边距 14px 16px;h3:10px、字距 1、弱色、粗体,下留 8 -->
+    <!-- .settings-card(refinement):面板底 + line 描边 + 16 圆角 + 内边距 19px 18px;h3:11px、字距 1.1、弱色、粗体,下留 12 -->
     <ControlTheme x:Key="SettingsCardTheme" TargetType="controls:SettingsCard">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="VerticalAlignment" Value="Stretch" />
       <Setter Property="Template">
         <ControlTemplate>
           <Border Background="{DynamicResource CViewPanelFill}" BorderBrush="{DynamicResource CViewHairline}"
-                  BorderThickness="1" CornerRadius="14" Padding="16,14">
+                  BorderThickness="1" CornerRadius="16" Padding="18,19">
             <StackPanel>
-              <TextBlock Text="{TemplateBinding Title}" FontSize="10" FontWeight="Bold" LetterSpacing="1"
-                         Margin="2,0,0,8" TextTrimming="CharacterEllipsis"
+              <TextBlock Text="{TemplateBinding Title}" FontSize="11" FontWeight="Bold" LetterSpacing="1.1"
+                         Margin="2,0,0,12" TextTrimming="CharacterEllipsis"
                          Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
               <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -31,17 +31,20 @@
       </Setter>
     </ControlTheme>
 
-    <!-- .settings-row:左「标题 12px + 小字 10px(上留 2)」,右一颗键,上下各留 8;下方可挂展开后才出现的内容 -->
+    <!-- .settings-row(refinement):行高 44、标题 13px、小字 11px,行顶 trackline 分隔线(卡内首行 ShowTopLine=false 不画);
+         右一颗键;下方可挂展开后才出现的内容 -->
     <ControlTheme x:Key="SettingRowTheme" TargetType="controls:SettingRow">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Template">
         <ControlTemplate>
           <StackPanel>
-            <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+            <Border Height="1" Background="{DynamicResource CViewTrackLine}"
+                    IsVisible="{TemplateBinding ShowTopLine}" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,8" MinHeight="44">
               <StackPanel Margin="0,0,12,0" VerticalAlignment="Center" Spacing="2">
-                <TextBlock Text="{TemplateBinding Title}" FontSize="12" TextWrapping="Wrap"
+                <TextBlock Text="{TemplateBinding Title}" FontSize="13" TextWrapping="Wrap"
                            Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                <TextBlock Text="{TemplateBinding Hint}" FontSize="10" TextWrapping="Wrap"
+                <TextBlock Text="{TemplateBinding Hint}" FontSize="11" TextWrapping="Wrap"
                            IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
               </StackPanel>
@@ -66,13 +69,13 @@
     <Setter Property="Theme" Value="{StaticResource SettingRowTheme}" />
   </Style>
 
-  <!-- .settings-row button:chipbg2 底 + sugg-line 描边 + 8 圆角 + 内边距 10px 7px + 11px;悬停描边与文字取品牌色 -->
+  <!-- .settings-row button(refinement):chipbg2 底 + sugg-line 描边 + 9 圆角 + 内边距 12px 8px + 11px;悬停描边与文字取品牌色 -->
   <Style Selector="arc|Button.setbtn">
     <Setter Property="Background" Value="{DynamicResource CViewChipFill2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CViewSuggestStroke}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="12,8" />
     <Setter Property="MinHeight" Value="0" /> <!-- Arc 按钮缺省最小高 44,会顶破原型的小键 -->
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="Normal" />

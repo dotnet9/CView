@@ -34,7 +34,7 @@
 
   <controls:SettingsCard Title="{codewf:I18n Localization.CView_Music.Settings.AppearanceSection}">
     <StackPanel>
-      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.Theme}">
+      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.Theme}" ShowTopLine="False">
         <controls:SettingRow.Action>
           <StackPanel Orientation="Horizontal" Spacing="14">
             <RadioButton Classes="rowopt" GroupName="themeOpt"

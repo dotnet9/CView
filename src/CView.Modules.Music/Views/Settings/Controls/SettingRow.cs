@@ -26,6 +26,17 @@ public class SettingRow : ContentControl
     public static readonly StyledProperty<object?> ActionProperty =
         AvaloniaProperty.Register<SettingRow, object?>(nameof(Action));
 
+    /// <summary>是否画行顶分隔线(原型 .settings-row{border-top};卡内首行 .settings-row:first-of-type 不画,置 false)。</summary>
+    public static readonly StyledProperty<bool> ShowTopLineProperty =
+        AvaloniaProperty.Register<SettingRow, bool>(nameof(ShowTopLine), true);
+
+    /// <summary>行顶分隔线开关(卡内首行置 false)。</summary>
+    public bool ShowTopLine
+    {
+        get => GetValue(ShowTopLineProperty);
+        set => SetValue(ShowTopLineProperty, value);
+    }
+
     /// <summary>行标题。</summary>
     public string Title
     {

@@ -8,6 +8,6 @@
 
   <!-- 设置页「关于」卡(原型 .settings-card):产品名 + 一行定位与版本号 -->
   <controls:SettingsCard Title="{codewf:I18n Localization.CView_Music.Settings.AboutSection}">
-    <controls:SettingRow Title="{Binding ProductLine}" Hint="{Binding Summary}" />
+    <controls:SettingRow Title="{Binding ProductLine}" Hint="{Binding Summary}" ShowTopLine="False" />
   </controls:SettingsCard>
 </UserControl>

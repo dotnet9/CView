@@ -15,7 +15,7 @@
     <StackPanel>
 
       <!-- 三颗单键循环键:键面显示当前档,点一下换下一档 -->
-      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.AiPresetRow}"
+      <controls:SettingRow Title="{codewf:I18n Localization.CView_Music.Settings.AiPresetRow}" ShowTopLine="False"
                            Hint="{codewf:I18n Localization.CView_Music.Settings.AiPresetHint}"
                            ButtonText="{Binding ServicePreset.Label}"
                            ButtonCommand="{Binding ServicePreset.CycleCommand}" />
