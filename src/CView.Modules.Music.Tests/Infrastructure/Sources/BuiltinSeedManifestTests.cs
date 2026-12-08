@@ -96,18 +96,36 @@ public sealed class BuiltinSeedManifestTests
     }
 
     [Fact]
-    public void ToConfig_DisabledSeedIsSkipped()
+    public void Manifest_LocalMusicApiSeedIsOptedOut()
+    {
+        var root = FindRepoRoot();
+        using var manifest = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(root, "Resources", "Sources", "music-radio.json")));
+        var entry = manifest.RootElement.GetProperty("sources").EnumerateArray()
+            .Single(s => s.GetProperty("kind").GetString() == "musicapi");
+
+        Assert.Equal("http://127.0.0.1:8802", entry.GetProperty("url").GetString());
+        Assert.False(entry.GetProperty("enabled").GetBoolean());
+        Assert.Null(BuiltinSeedManifest.ToConfig(entry, "zh"));
+    }
+
+    [Fact]
+    public void ToConfig_ExplicitlyEnabledSeedIsIncluded()
     {
         var entry = Entry("""
         {
-          "name": "自建聚合音源(Music-Api)",
+          "name": "本机服务",
           "kind": "musicapi",
           "url": "http://127.0.0.1:8802",
-          "enabled": false
+          "enabled": true
         }
         """);
 
-        Assert.Null(BuiltinSeedManifest.ToConfig(entry, "zh"));
+        var config = BuiltinSeedManifest.ToConfig(entry, "zh");
+
+        Assert.NotNull(config);
+        Assert.Equal("本机服务", config!.Name);
+        Assert.Equal("http://127.0.0.1:8802", config.Url);
     }
 
     [Fact]
