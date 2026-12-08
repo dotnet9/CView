@@ -14,6 +14,14 @@ public static class BuiltinSeedManifest
     /// <summary>解析一条清单条目;URL 缺失返回 null(调用方跳过)。</summary>
     public static MusicSourceConfig? ToConfig(JsonElement source, string lang)
     {
+        // 出厂清单可显式关闭条目:例如本机自建服务,未部署时不应制造一个默认失败源。
+        // 用户仍可通过「添加在线音源」手动配置该服务。
+        if (source.TryGetProperty("enabled", out var enabled)
+            && enabled.ValueKind == JsonValueKind.False)
+        {
+            return null;
+        }
+
         var (name, url) = ResolveByLang(source, lang);
         if (string.IsNullOrWhiteSpace(url))
         {

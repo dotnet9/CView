@@ -121,9 +121,10 @@
       "name": "自建聚合音源(Music-Api)",
       "kind": "musicapi",
       "url": "http://127.0.0.1:8802",
+      "enabled": false,
       "origin": "cmusic",
       "quality": "standard",
-      "note": "自建 Music-Api 实例(Docker/Node)聚合网易云/QQ/酷狗/百度;URL 指向自部署地址",
+      "note": "可选的自建 Music-Api 实例(Docker/Node);默认不播种,部署后可在设置中手动添加",
       "nameByLang": {
         "zh": "自建聚合音源(Music-Api)",
         "en": "Self-hosted Music-Api"

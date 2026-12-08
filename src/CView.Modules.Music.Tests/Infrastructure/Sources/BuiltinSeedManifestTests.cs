@@ -96,6 +96,21 @@ public sealed class BuiltinSeedManifestTests
     }
 
     [Fact]
+    public void ToConfig_DisabledSeedIsSkipped()
+    {
+        var entry = Entry("""
+        {
+          "name": "自建聚合音源(Music-Api)",
+          "kind": "musicapi",
+          "url": "http://127.0.0.1:8802",
+          "enabled": false
+        }
+        """);
+
+        Assert.Null(BuiltinSeedManifest.ToConfig(entry, "zh"));
+    }
+
+    [Fact]
     public void ToConfig_MissingUrlReturnsNull()
     {
         var entry = Entry("""{ "name": "broken" }""");
