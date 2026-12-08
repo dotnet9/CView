@@ -43,6 +43,29 @@ public sealed class DeskLyricsFeedTests
     });
 
     [Fact]
+    public void BeforeFirstTimestamp_AndSeekingBackBeforeIt_ClearsCurrentHighlight() => OnUiThread(() =>
+    {
+        var session = new FakePlaybackSession(lengthMs: 60_000);
+        var player = NewPlayer(session, Lyrics);
+        var feed = new DeskLyricsFeed();
+        feed.Attach(player);
+
+        SeekTo(player, session, 500);
+        Assert.Equal(-1, player.LyricCurrentIndex);
+        Assert.Equal(string.Empty, feed.Line);
+        Assert.All(player.LyricLines, line => Assert.False(line.IsCurrent));
+
+        SeekTo(player, session, 1_500);
+        Assert.Equal(0, player.LyricCurrentIndex);
+        Assert.Equal("第一行", feed.Line);
+
+        SeekTo(player, session, 500);
+        Assert.Equal(-1, player.LyricCurrentIndex);
+        Assert.Equal(string.Empty, feed.Line);
+        Assert.All(player.LyricLines, line => Assert.False(line.IsCurrent));
+    });
+
+    [Fact]
     public void LastLine_HasNoNextLine() => OnUiThread(() =>
     {
         var session = new FakePlaybackSession(lengthMs: 60_000);

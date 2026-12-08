@@ -671,16 +671,22 @@ public partial class PlayerViewModel : ObservableObject
 
         if (_lyricTimes is not null && LyricLines.Count > 0 && _lyricTimes.Count == LyricLines.Count)
         {
-            var index = 0;
-            for (var i = 0; i < _lyricTimes.Count; i++)
+            // 二分查找当前时间之前的最后一条歌词。首个时间戳尚未到达(或回退到它之前)时,
+            // 不应提前高亮第一行;这也让拖动进度条回到歌曲开头时状态能正确清空。
+            var low = 0;
+            var high = _lyricTimes.Count - 1;
+            var index = -1;
+            while (low <= high)
             {
-                if (_lyricTimes[i] <= timeMs)
+                var middle = low + (high - low) / 2;
+                if (_lyricTimes[middle] <= timeMs)
                 {
-                    index = i;
+                    index = middle;
+                    low = middle + 1;
                 }
                 else
                 {
-                    break;
+                    high = middle - 1;
                 }
             }
 
@@ -691,7 +697,11 @@ public partial class PlayerViewModel : ObservableObject
                     LyricLines[LyricCurrentIndex].IsCurrent = false;
                 }
 
-                LyricLines[index].IsCurrent = true;
+                if (index >= 0)
+                {
+                    LyricLines[index].IsCurrent = true;
+                }
+
                 LyricCurrentIndex = index;
             }
         }
