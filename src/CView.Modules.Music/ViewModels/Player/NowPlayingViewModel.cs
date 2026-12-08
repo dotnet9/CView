@@ -35,7 +35,7 @@ public partial class NowPlayingViewModel : ObservableObject
     private readonly IEventBus _eventBus;
 
     private int _consecutiveFailures;
-    private bool _advancing;
+    private int _playRequestId;
     private int _coverRequest;
     private int _eqPreset; // 音效预置(M104;随设置持久化,换歌恢复)
 
@@ -546,68 +546,73 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>起播指定条目:停旧 → 打开 → 挂连播;失败自动跳下一首。</summary>
     private async Task StartAtAsync(int index, bool resetFailures)
     {
-        if (index < 0 || index >= Queue.Count || _advancing)
-        {
-            return;
-        }
+        if (index < 0 || index >= Queue.Count) return;
 
-        _advancing = true;
+        // 最新切歌请求优先;在线解析慢时不再丢弃用户后续选择。
+        var requestId = Interlocked.Increment(ref _playRequestId);
+        var row = Queue[index];
+        if (resetFailures) _consecutiveFailures = 0;
+
+        CurrentIndex = index;
+        OnPropertyChanged(nameof(CurrentItem));
+        var item = row.Item;
+        _host.Stop();
+
         try
         {
-            if (resetFailures)
-            {
-                _consecutiveFailures = 0;
-            }
-
-            CurrentIndex = index;
-            OnPropertyChanged(nameof(CurrentItem));
-            var item = Queue[index].Item;
             if (item.OnlineRef is { } song && item.OnlineSource is { } config
                 && (item.CoverUrl is null || item.LyricsText is null))
             {
-                // 详情补全:封面与歌词按歌曲 id 拉取,回写队列(失败不阻塞播放)。
-                item = await OnlineItemEnricher.EnrichAsync(item, config, song);
-                Queue[index].Enrich(item);
-                OnPropertyChanged(nameof(CurrentItem));
+                var enriched = await OnlineItemEnricher.EnrichAsync(item, config, song);
+                if (!IsCurrentPlayRequest(requestId, row)) return;
+                item = enriched;
+                row.Enrich(item);
             }
 
-            _host.Stop();
-            try
-            {
-                var player = await _opener.OpenAsync(
-                    item, Volume,
-                    Mode == MusicPlayMode.OneLoop ? item.Title : PeekNextTitle(+1),
-                    () => Mode == MusicPlayMode.OneLoop
-                        ? StartAtAsync(CurrentIndex, resetFailures: true)
-                        : NextAsync());
-                Hint = string.Empty;
-                if (index < Queue.Count && Queue[index].IsFailed)
-                {
-                    Queue[index].IsFailed = false; // 重试成功:失败小字摘掉
-                }
+            var currentIndex = Queue.IndexOf(row);
+            if (currentIndex < 0 || requestId != Volatile.Read(ref _playRequestId)) return;
+            CurrentIndex = currentIndex;
 
-                SetSession(player);
-                _ = LoadCoverAsync(item, index);
-            }
-            catch (Exception ex)
+            var player = await _opener.OpenAsync(
+                item, Volume,
+                Mode == MusicPlayMode.OneLoop ? item.Title : PeekNextTitle(+1),
+                () => Mode == MusicPlayMode.OneLoop
+                    ? StartAtAsync(Queue.IndexOf(row), resetFailures: true)
+                    : NextAsync());
+
+            if (!IsCurrentPlayRequest(requestId, row))
             {
-                // 失败链:先放锁再递进下一首(await 链,整圈全失败才停)。
-                // 兜底放宽为全量捕获:直链串异常(UriFormat/NotSupported)、HTTP 超时(TaskCanceled)、
-                // libvlc 初始化失败等任何单条目错误都按跳下一首走,绝不逃出 fire-and-forget 任务
-                // 让点击静默无反应。本路径全程 CancellationToken.None,无真实取消源。
-                _advancing = false;
-                HandleFailure(item, ex);
-                if (_consecutiveFailures < Queue.Count && Queue.Count > 0)
-                {
-                    await StartAtAsync(NextIndex(+1), resetFailures: false);
-                }
+                player.Session.Stop();
+                player.Session.Dispose();
+                return;
             }
+
+            currentIndex = Queue.IndexOf(row);
+            if (currentIndex < 0)
+            {
+                player.Session.Stop();
+                player.Session.Dispose();
+                return;
+            }
+
+            CurrentIndex = currentIndex;
+            Hint = string.Empty;
+            row.IsFailed = false;
+            SetSession(player);
+            _ = LoadCoverAsync(item, currentIndex);
         }
-        finally
+        catch (Exception ex)
         {
-            _advancing = false;
+            // 过期请求的失败不污染当前曲目的失败提示、失败计数或自动跳曲。
+            if (!IsCurrentPlayRequest(requestId, row)) return;
+            HandleFailure(item, ex);
+            if (_consecutiveFailures < Queue.Count && Queue.Count > 0)
+                await StartAtAsync(NextIndex(+1), resetFailures: false);
         }
     }
+
+    private bool IsCurrentPlayRequest(int requestId, QueueRowViewModel row) =>
+        requestId == Volatile.Read(ref _playRequestId) && Queue.Contains(row);
 
     /// <summary>单条起播失败:计数与提示(递进由调用方 await 链继续)。</summary>
     private void HandleFailure(NowPlayingItem item, Exception ex)

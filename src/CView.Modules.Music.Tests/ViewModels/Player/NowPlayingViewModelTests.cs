@@ -142,6 +142,51 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task NewPlayRequest_WinsWhenPreviousOnlineResolutionCompletesLate()
+    {
+        var delayed = new TaskCompletionSource<PlayerViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new NowPlayingViewModel((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => item.Title == "歌一"
+                ? delayed.Task
+                : Task.FromResult(new PlayerViewModel(
+                    new FakePlaybackSession(lengthMs: 100_000), item.Title, uri, isLive: isLive)));
+
+        var firstRequest = vm.PlayQueueAsync(ThreeItems(), 0);
+        await vm.PlayAtAsync(2);
+        Assert.Equal("歌三", vm.Session!.Title);
+        Assert.Equal("歌三", vm.CurrentItem!.Title);
+
+        delayed.SetResult(new PlayerViewModel(
+            new FakePlaybackSession(lengthMs: 100_000), "歌一", new Uri("http://test/1.mp3")));
+        await firstRequest;
+
+        Assert.Equal("歌三", vm.Session!.Title);
+        Assert.Equal("歌三", vm.CurrentItem!.Title);
+        Assert.Equal(2, vm.CurrentIndex);
+    }
+
+    [Fact]
+    public async Task PlayRequest_FollowsItsQueueRowWhenRowsMoveDuringResolution()
+    {
+        var delayed = new TaskCompletionSource<PlayerViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new NowPlayingViewModel((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => item.Title == "歌一"
+                ? delayed.Task
+                : Task.FromResult(new PlayerViewModel(
+                    new FakePlaybackSession(lengthMs: 100_000), item.Title, uri, isLive: isLive)));
+
+        var request = vm.PlayQueueAsync(ThreeItems(), 0);
+        vm.MoveAt(0, 2);
+        delayed.SetResult(new PlayerViewModel(
+            new FakePlaybackSession(lengthMs: 100_000), "歌一", new Uri("http://test/1.mp3")));
+        await request;
+
+        Assert.Equal("歌一", vm.Session!.Title);
+        Assert.Equal("歌一", vm.CurrentItem!.Title);
+        Assert.Equal(2, vm.CurrentIndex);
+    }
+
+    [Fact]
     public async Task NextAsync_LoopsAroundInLoopMode()
     {
         var vm = CreateVm(this);
