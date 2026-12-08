@@ -1,5 +1,8 @@
 # 卡带(CMusic)剩余开发计划
 
+- **解决方案文件夹英文规范(本批)**——`CView.slnx`、`CMusic.slnx`、`CVideo.slnx`、`CViewer.slnx` 的 Solution Folder 名称统一为 `Shared`、`Modules`、`Products`、`Tests`；全仓库测试工程组使用 `Test Projects`。仅调整 IDE 解决方案视图分组，不移动工程、不改项目路径、引用或构建逻辑。
+
+
 > 2026-12-04 深夜快照(当晚已迭代至 M148;另有一批「原型自洽修复」只动 `design/`,见 §一末条)。基线:`main` @ M148(d6c0014)+ 原型自洽修复批(工作区,待提交)。
 > 权威原型:`design/CMusic.html`(2026-12-04 自洽修复版)+ `design/CMusic.md`。
 > 验收三件套:`dotnet test CView.slnx`(13 工程)+ `dotnet run --project tests/CView.Checks` + `dotnet run --project tests/CView.Snaps`。

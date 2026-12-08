@@ -21,7 +21,7 @@
   </Folder>
 
   <!-- 共享层:算法/播放/内容契约/基础设施/壳层 -->
-  <Folder Name="/共享层/">
+  <Folder Name="/Shared/">
     <Project Path="src/CView.Core/CView.Core.csproj" />
     <Project Path="src/CView.Playback/CView.Playback.csproj" />
     <Project Path="src/CView.Content/CView.Content.csproj" />
@@ -30,17 +30,17 @@
   </Folder>
 
   <!-- 功能层:相纸的模块 -->
-  <Folder Name="/功能层/">
+  <Folder Name="/Modules/">
     <Project Path="src/CView.Modules.Gallery/CView.Modules.Gallery.csproj" />
   </Folder>
 
   <!-- 产品薄壳 -->
-  <Folder Name="/产品/">
+  <Folder Name="/Products/">
     <Project Path="src/CViewer.App/CViewer.App.csproj" />
   </Folder>
 
   <!-- 测试:共享层的单测 + 本产品的单测 -->
-  <Folder Name="/测试/">
+  <Folder Name="/Tests/">
     <Project Path="src/CView.Core.Tests/CView.Core.Tests.csproj" />
     <Project Path="src/CView.Playback.Tests/CView.Playback.Tests.csproj" />
     <Project Path="src/CView.Content.Tests/CView.Content.Tests.csproj" />

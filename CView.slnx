@@ -29,7 +29,7 @@
   </Folder>
 
   <!-- 共享层:算法/播放/内容契约/基础设施/壳层 -->
-  <Folder Name="/共享层/">
+  <Folder Name="/Shared/">
     <Project Path="src/CView.Core/CView.Core.csproj" />
     <Project Path="src/CView.Playback/CView.Playback.csproj" />
     <Project Path="src/CView.Content/CView.Content.csproj" />
@@ -38,12 +38,12 @@
   </Folder>
 
   <!-- 功能层:按产品模块划分 -->
-  <Folder Name="/功能层/">
+  <Folder Name="/Modules/">
     <Project Path="src/CView.Modules.Gallery/CView.Modules.Gallery.csproj" />
     <Project Path="src/CView.Modules.Video/CView.Modules.Video.csproj" />
     <Project Path="src/CView.Modules.Music/CView.Modules.Music.csproj" />
   </Folder>
-  <Folder Name="/src/">
+  <Folder Name="/Test Projects/">
     <Project Path="src/CMusic.App.Tests/CMusic.App.Tests.csproj" />
     <Project Path="src/CVideo.App.Tests/CVideo.App.Tests.csproj" />
     <Project Path="src/CView.Content.Tests/CView.Content.Tests.csproj" />
@@ -60,14 +60,14 @@
   </Folder>
 
   <!-- 产品薄壳:三产品各自 exe -->
-  <Folder Name="/产品/">
+  <Folder Name="/Products/">
     <Project Path="src/CViewer.App/CViewer.App.csproj" />
     <Project Path="src/CVideo.App/CVideo.App.csproj" />
     <Project Path="src/CMusic.App/CMusic.App.csproj" />
   </Folder>
 
   <!-- 测试:逻辑断言 / 界面快照 / 架构守门(标准 xunit,dotnet test 可筛可单跑) -->
-  <Folder Name="/测试/">
+  <Folder Name="/Tests/">
     <Project Path="tests/CView.Checks/CView.Checks.csproj" />
     <Project Path="tests/CView.Snaps/CView.Snaps.csproj" />
     <Project Path="tests/CView.Architecture.Tests/CView.Architecture.Tests.csproj" />
