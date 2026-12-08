@@ -342,6 +342,7 @@ public partial class NowPlayingViewModel : ObservableObject
         CurrentIndex = Math.Clamp(startIndex, 0, items.Count - 1);
         _sequence.Rebuild(Queue.Count, CurrentIndex);
         SyncQueueRows();
+        PublishNowPlayingChanged(); // 索引可能仍为 0;队列替换后仍需广播新的当前曲目。
         await StartAtAsync(CurrentIndex, resetFailures: true);
     }
 
@@ -354,9 +355,11 @@ public partial class NowPlayingViewModel : ObservableObject
             new NowPlayingItem(player.Title, Kind: NowPlayingKinds.Station,
                 PlayTarget: player.Source.ToString()), RemoveRow, MoveRow));
         CurrentIndex = 0;
+        _sequence.Rebuild(Queue.Count, CurrentIndex);
         SyncQueueRows();
         _consecutiveFailures = 0;
         Hint = string.Empty;
+        PublishNowPlayingChanged(); // 收编时索引可能没变化,显式同步任务栏/曲库高亮。
         SetSession(player);
         return Task.CompletedTask;
     }
@@ -397,6 +400,7 @@ public partial class NowPlayingViewModel : ObservableObject
         }
 
         Queue.Insert(CurrentIndex + 1, new QueueRowViewModel(item, RemoveRow, MoveRow));
+        _sequence.Rebuild(Queue.Count, CurrentIndex); // 队列长度变化后随机袋必须重建,否则会退化为顺序循环。
         SyncQueueRows();
     }
 

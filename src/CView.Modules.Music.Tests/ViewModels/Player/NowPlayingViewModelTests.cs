@@ -80,6 +80,68 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task PlayQueueAsync_ReplacingQueueAtSameIndex_PublishesTheNewCurrentTrack()
+    {
+        var bus = new EventBus();
+        var published = new List<string?>();
+        bus.Subscribe<NowPlayingChangedEvent>(e => published.Add(e.Item?.Title));
+        var vm = new NowPlayingViewModel((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => Task.FromResult(
+                new PlayerViewModel(new FakePlaybackSession(lengthMs: 100_000), item.Title, uri, isLive: isLive)),
+            eventBus: bus);
+
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        await vm.PlayQueueAsync([new NowPlayingItem("新歌", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/new.mp3")], 0);
+
+        Assert.Equal(new string?[] { "歌一", "新歌" }, published);
+        Assert.Equal("新歌", vm.CurrentItem!.Title);
+    }
+
+    [Fact]
+    public async Task InsertNext_RebuildsShuffleSequenceAfterQueueLengthChanges()
+    {
+        var random = new Random(7);
+        var expected = new CView.Modules.Music.Domain.Playback.PlaySequence(new Random(7));
+        var vm = CreateVm(this, random);
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        expected.Rebuild(3, 0); // PlayQueueAsync
+        vm.Mode = MusicPlayMode.Shuffle;
+        expected.Rebuild(3, 0); // 切换随机模式
+        vm.InsertNext(new NowPlayingItem("插播", Kind: NowPlayingKinds.Local, PlayTarget: "http://test/insert.mp3"));
+        expected.Rebuild(4, 0); // 插播改变队列长度
+
+        var expectedIndex = expected.Next(MusicPlayMode.Shuffle, 4, 0, +1);
+        await vm.NextAsync();
+
+        Assert.Equal(expectedIndex, vm.CurrentIndex);
+        Assert.Equal(vm.Queue[expectedIndex].Title, vm.CurrentItem!.Title);
+    }
+
+    [Fact]
+    public async Task AdoptAsync_RebuildsSequenceAndPublishesEvenWhenIndexStaysZero()
+    {
+        var bus = new EventBus();
+        var published = new List<string?>();
+        bus.Subscribe<NowPlayingChangedEvent>(e => published.Add(e.Item?.Title));
+        var vm = new NowPlayingViewModel((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => Task.FromResult(
+                new PlayerViewModel(new FakePlaybackSession(lengthMs: 100_000), item.Title, uri, isLive: isLive)),
+            eventBus: bus);
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        vm.Mode = MusicPlayMode.Shuffle;
+        var foreign = new PlayerViewModel(new FakePlaybackSession(lengthMs: 5_000), "外部电台",
+            new Uri("http://test/radio"), isLive: true);
+        foreign.Open(foreign.Source);
+
+        await vm.AdoptAsync(foreign);
+        await vm.NextAsync();
+
+        Assert.Single(vm.Queue);
+        Assert.Equal("外部电台", vm.CurrentItem!.Title);
+        Assert.Equal("外部电台", published[^1]);
+    }
+
+    [Fact]
     public async Task NextAsync_LoopsAroundInLoopMode()
     {
         var vm = CreateVm(this);
