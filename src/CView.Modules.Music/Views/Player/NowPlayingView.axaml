@@ -340,6 +340,8 @@
                         ToolTip.Tip="{codewf:I18n Localization.CView_Music.Player.EqTip}" />
             <TextBlock Classes="nphint" Text="{codewf:I18n Localization.CView_Music.Player.PageHint}" />
             <!-- 动作反馈(收藏结果 / 连播失败):有内容才占位 -->
+            <TextBlock Classes="nphint" Text="LOADING…"
+                       IsVisible="{Binding IsLoading}" />
             <TextBlock Classes="nphint" Text="{Binding Hint}"
                        IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>

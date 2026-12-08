@@ -142,6 +142,35 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task StartingAnotherTrack_DetachesTheDisposedSessionAndExposesLoadingState()
+    {
+        var delayed = new TaskCompletionSource<PlayerViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new NowPlayingViewModel((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => item.Title == "歌一"
+                ? Task.FromResult(new PlayerViewModel(
+                    new FakePlaybackSession(lengthMs: 100_000), item.Title, uri, isLive: isLive))
+                : delayed.Task);
+
+        await vm.PlayQueueAsync(ThreeItems(), 0);
+        var previous = vm.Session;
+        Assert.NotNull(previous);
+
+        var pending = vm.PlayAtAsync(1);
+        Assert.True(vm.IsLoading);
+        Assert.Null(vm.Session); // 已释放的旧 PlayerViewModel 不再被界面绑定
+        Assert.Equal(string.Empty, vm.DeskLyrics.Line);
+        Assert.Equal(string.Empty, vm.DeskLyrics.NextLine);
+        Assert.Null(vm.CoverImage);
+
+        delayed.SetResult(new PlayerViewModel(
+            new FakePlaybackSession(lengthMs: 100_000), "歌二", new Uri("http://test/2.mp3")));
+        await pending;
+
+        Assert.False(vm.IsLoading);
+        Assert.Equal("歌二", vm.Session!.Title);
+    }
+
+    [Fact]
     public async Task NewPlayRequest_WinsWhenPreviousOnlineResolutionCompletesLate()
     {
         var delayed = new TaskCompletionSource<PlayerViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);

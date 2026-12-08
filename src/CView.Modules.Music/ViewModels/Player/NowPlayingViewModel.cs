@@ -77,6 +77,10 @@ public partial class NowPlayingViewModel : ObservableObject
     [ObservableProperty]
     public partial PlayerViewModel? Session { get; private set; }
 
+    /// <summary>当前曲目正在解析/打开音源;旧会话已解绑,界面可展示准备状态。</summary>
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
     /// <summary>播放页展开态(点底部条「播放中心」向上展开;任何页面导航自动收起)。</summary>
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
@@ -351,6 +355,7 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         Interlocked.Increment(ref _playRequestId); // 外部会话接管后,此前尚未完成的切歌结果必须失效。
         _host.Stop();
+        IsLoading = false;
         Queue.Clear();
         Queue.Add(new QueueRowViewModel(
             new NowPlayingItem(player.Title, Kind: NowPlayingKinds.Station,
@@ -558,6 +563,10 @@ public partial class NowPlayingViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentItem));
         var item = row.Item;
         _host.Stop();
+        Session = null; // 旧会话已停止并释放,不能在解析新曲目期间继续暴露给 UI。
+        DeskLyrics.Attach(null);
+        CoverImage = null;
+        IsLoading = true;
 
         try
         {
@@ -609,6 +618,14 @@ public partial class NowPlayingViewModel : ObservableObject
             HandleFailure(item, ex);
             if (_consecutiveFailures < Queue.Count && Queue.Count > 0)
                 await StartAtAsync(NextIndex(+1), resetFailures: false);
+        }
+        finally
+        {
+            // 旧请求的 finally 不能提前关闭新请求的加载态。
+            if (requestId == Volatile.Read(ref _playRequestId))
+            {
+                IsLoading = false;
+            }
         }
     }
 
