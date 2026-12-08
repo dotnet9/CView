@@ -35,6 +35,9 @@ public sealed class GdStub : IDisposable
     /// <summary>上游下架模拟:凡带该 source 参数的请求回 400「source not supported」(2026-12 上游实测语义)。</summary>
     public string? RejectSource { get; set; }
 
+    /// <summary>响应延迟:用于稳定覆盖首页骨架态等加载中 UI。</summary>
+    public TimeSpan ResponseDelay { get; set; }
+
     /// <summary>响应体覆盖(默认 search 回两首、其余回 {"url":null}):测歌词/封面接口的解析。</summary>
     public string? BodyOverride { get; set; }
 
@@ -69,6 +72,10 @@ public sealed class GdStub : IDisposable
 
                 var path = head.ToString().Split(' ')[1];
                 Paths.Add(path);
+                if (ResponseDelay > TimeSpan.Zero)
+                {
+                    await Task.Delay(ResponseDelay);
+                }
                 if (RejectSource is { } rejected && path.Contains($"source={rejected}", StringComparison.Ordinal))
                 {
                     Requests++;

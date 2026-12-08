@@ -115,13 +115,20 @@
       <StackPanel IsVisible="{Binding FetchingRecs}" Spacing="12" Margin="0,4,0,10">
         <Border Classes="skeletonbar" Height="14" CornerRadius="7" Width="220" HorizontalAlignment="Left"
                 Background="{DynamicResource CViewChipFill}" />
-        <StackPanel Orientation="Horizontal" Spacing="13">
-          <UniformGrid Columns="5">
-            <Border Height="150" Width="205" CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
-            <Border Height="150" Width="205" CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
-            <Border Height="150" Width="205" CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
-          </UniformGrid>
-        </StackPanel>
+        <!-- 骨架卡与真实推荐卡使用同一断点(5/3/2 列),封面始终按单元格宽度保持正方形。 -->
+        <UniformGrid x:Name="OnlineRecsSkeletonGrid"
+                     Columns="{Binding $parent[Window].Bounds.Width, Converter={StaticResource ResponsiveColumns}, ConverterParameter='5,3,2|1050,700'}">
+          <Border x:Name="OnlineRecSkeleton1" Height="{Binding #OnlineRecSkeleton1.Bounds.Width}"
+                  CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
+          <Border x:Name="OnlineRecSkeleton2" Height="{Binding #OnlineRecSkeleton2.Bounds.Width}"
+                  CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
+          <Border x:Name="OnlineRecSkeleton3" Height="{Binding #OnlineRecSkeleton3.Bounds.Width}"
+                  CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
+          <Border x:Name="OnlineRecSkeleton4" Height="{Binding #OnlineRecSkeleton4.Bounds.Width}"
+                  CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
+          <Border x:Name="OnlineRecSkeleton5" Height="{Binding #OnlineRecSkeleton5.Bounds.Width}"
+                  CornerRadius="11" Margin="0,0,13,13" Background="{DynamicResource CViewChipFill}" />
+        </UniformGrid>
       </StackPanel>
       <TextBlock Classes="muted" FontSize="11" Margin="0,6,0,10"
                  Text="{codewf:I18n Localization.CView_Music.Home.RecsEmptyHint}"
