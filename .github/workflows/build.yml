@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -25,8 +26,8 @@ jobs:
       - name: Restore and build
         run: dotnet build CView.slnx -c Release
 
-      - name: Architecture guards (xunit)
-        run: dotnet test tests/CView.Architecture.Tests -c Release --no-build
+      - name: Full automated tests
+        run: dotnet test CView.slnx -c Release --no-build
 
       - name: Logic checks
         run: dotnet run --project tests/CView.Checks -c Release

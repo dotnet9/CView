@@ -80,4 +80,59 @@ public sealed class HomePageLayoutUiTests : MusicUiTests
         Assert.Equal(1, glyph.Opacity);
     });
 
+    [Fact]
+    public Task OnlineRecommendationSkeleton_FollowsResponsiveCardGrid() => Ui(async () =>
+    {
+        // 延迟假源响应,稳定观察加载骨架,不依赖外网或时间竞态。
+        using var stub = new CView.Modules.Music.TestSupport.GdStub
+        {
+            ResponseDelay = TimeSpan.FromSeconds(5),
+        };
+        using var ui = new MusicUiWindow();
+        await ui.GoToAsync(MusicPageState.Search); // 先离开构造时的首页,确保加入假源后重新装载
+        stub.AddSource(ui.Library.Database);
+        await ui.GoToAsync(MusicPageState.Home);
+        await HeadlessUi.WaitUntilAsync(() => ui.Module.Home.FetchingRecs);
+
+        var grid = HeadlessUi.Visible<UniformGrid>(ui.Window)
+            .Single(g => g.Name == "OnlineRecsSkeletonGrid");
+        var cards = grid.Children.OfType<Border>().ToList();
+        Assert.Equal(5, cards.Count);
+
+        foreach (var (width, columns) in new[] { (1360d, 5), (800d, 3), (640d, 2) })
+        {
+            ui.Window.Width = width;
+            await HeadlessUi.SettleAsync();
+            await HeadlessUi.WaitUntilAsync(() =>
+                cards.All(card => card.Bounds.Width > 0 && card.Bounds.Height > 0));
+
+            Assert.Equal(columns, grid.Columns);
+            foreach (var card in cards)
+            {
+                Assert.Equal(card.Bounds.Width, card.Bounds.Height, 1.0);
+            }
+        }
+    });
+
+    [Fact]
+    public Task FeatureArt_CoverWithoutArtwork_UsesThemedFallback() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await ui.GoToAsync(MusicPageState.Home);
+
+        var art = HeadlessUi.Visible<Border>(ui.Window).Single(b => b.Name == "FeatureArt");
+        var disc = art.GetVisualDescendants().OfType<Border>()
+            .Single(b => ReferenceEquals(b.Background, VinylGrooveBrush.Feature));
+        var cover = Assert.IsType<Border>(disc.Child);
+
+        Assert.Equal(82, cover.Width);
+        Assert.Equal(5, cover.BorderThickness.Left);
+        Assert.True(cover.ClipToBounds);
+        Assert.IsType<RadialGradientBrush>(cover.Background);
+
+        var glyph = cover.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "♫");
+        Assert.Equal(28, glyph.FontSize);
+        Assert.IsAssignableFrom<ISolidColorBrush>(glyph.Foreground);
+    });
+
 }
