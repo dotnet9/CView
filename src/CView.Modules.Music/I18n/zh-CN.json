@@ -7,7 +7,7 @@
       "Settings": {
         "Repull": "重拉",
         "Back": "返回",
-        "AppearanceSection": "外观",
+                "AppearanceSection": "外观",
         "Theme": "主题",
         "ThemeDark": "深色",
         "ThemeLight": "浅色",
@@ -324,6 +324,7 @@
       },
       "Detail": {
         "Back": "返回",
+        "EmptyHint": "这个歌单还没有歌曲,去曲库或搜索中添加喜欢的音乐吧。",
         "Favorite": "收藏"
       },
       "Ai": {

@@ -63,4 +63,28 @@ public sealed class DetailPageUiTests : MusicUiTests
             .Where(b => b.Content is MusicGlyphLabel)
             .Select(b => string.Join(" ", b.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)))
             .ToList();
+    [Fact]
+    public Task PlaylistDetail_Empty_ShowsDashedEmptyState_Tracks_HidesIt() => Ui(async () =>
+    {
+        var ui = new MusicUiWindow();
+        var playlist = ui.Library.Database.CreatePlaylist("空空如也");
+        ui.Page.Category = $"{MusicPageState.PlaylistDetailPrefix}{playlist.Id}";
+        await HeadlessUi.SettleAsync();
+
+        // 空歌单:虚线空态框在场(提示文案),曲目列表不在
+        Assert.Contains(HeadlessUi.Visible<TextBlock>(ui.Window),
+            t => t.Text == Tr.R(Lang.Detail.EmptyHint));
+
+        // 加歌后:空态框退场,曲目行在场
+        var track = ui.Library.SeedThreeTracks().First();
+        ui.Library.Database.AddTracksToPlaylist(playlist.Id, [track.FilePath]);
+        ui.Page.Category = MusicPageState.Playlists;
+        ui.Page.Category = $"{MusicPageState.PlaylistDetailPrefix}{playlist.Id}";
+        await HeadlessUi.SettleAsync();
+
+        Assert.DoesNotContain(HeadlessUi.Visible<TextBlock>(ui.Window),
+            t => t.Text == Tr.R(Lang.Detail.EmptyHint));
+        Assert.Contains(HeadlessUi.Visible<TextBlock>(ui.Window), t => t.Text == track.Title);
+    });
+
 }

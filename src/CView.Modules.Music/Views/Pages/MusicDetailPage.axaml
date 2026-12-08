@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:shapes="using:Avalonia.Controls.Shapes"
              xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
              xmlns:codewf="https://codewf.com"
              xmlns:views="using:CView.Shell.Views"
@@ -70,7 +71,17 @@
                                       ConfirmCommand="{Binding ConfirmRenameEditorCommand}"
                                       CancelCommand="{Binding CancelRenameEditorCommand}" />
 
-    <Border Grid.Row="2" Classes="tracklist">
+    <!-- 空态框(原型 .playlist-detail-empty):整单无曲时占住曲目区;虚线边交给 Rectangle(Border 无虚线能力) -->
+    <Grid Grid.Row="3" IsVisible="{Binding Tracks.IsEmpty}" MaxWidth="560">
+      <shapes:Rectangle Stroke="{DynamicResource CViewHairline}" StrokeThickness="1" StrokeDashArray="3,2.5"
+                 RadiusX="12" RadiusY="12" IsHitTestVisible="False" />
+      <!-- shapes:Rectangle -->
+      <TextBlock Text="{codewf:I18n Localization.CView_Music.Detail.EmptyHint}" FontSize="12" TextWrapping="Wrap"
+                 TextAlignment="Center" VerticalAlignment="Center" Margin="18,34"
+                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+    </Grid>
+
+    <Border Grid.Row="3" Classes="tracklist" IsVisible="{Binding !Tracks.IsEmpty}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding Tracks.Rows}" ItemTemplate="{DynamicResource TrackRowTemplate}" />
       </ScrollViewer>

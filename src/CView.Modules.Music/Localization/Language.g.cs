@@ -56,6 +56,7 @@ public static class Language
     public static class Detail
     {
         public const string Back = "Localization.CView_Music.Detail.Back";
+        public const string EmptyHint = "Localization.CView_Music.Detail.EmptyHint";
         public const string Favorite = "Localization.CView_Music.Detail.Favorite";
     }
     public static class Favorites

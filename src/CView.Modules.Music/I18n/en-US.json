@@ -7,7 +7,7 @@
       "Settings": {
         "Repull": "Repull",
         "Back": "Back",
-        "AppearanceSection": "Appearance",
+                "AppearanceSection": "Appearance",
         "Theme": "Theme",
         "ThemeDark": "Dark",
         "ThemeLight": "Light",
@@ -324,6 +324,7 @@
       },
       "Detail": {
         "Back": "Back",
+        "EmptyHint": "This playlist is empty — add songs from the library or search.",
         "Favorite": "Favorite"
       },
       "Ai": {
