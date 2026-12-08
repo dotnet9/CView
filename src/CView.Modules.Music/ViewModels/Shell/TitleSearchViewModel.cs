@@ -143,6 +143,10 @@ public sealed partial class TitleSearchViewModel : ObservableObject
     {
         PopupOpen = true;
         RefreshAll();
+        if (!IsRadioScope && Text.Trim().Length > 0)
+        {
+            ScheduleSuggest(); // 弹层关闭期间输入/防抖已结束:重新为当前词发起联想
+        }
     }
 
     public void ClosePopup() => PopupOpen = false;

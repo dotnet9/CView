@@ -234,6 +234,26 @@ public sealed class TitleSearchViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenPopup_AfterClosedInputDebounce_RunsSuggestionForCurrentText()
+    {
+        // 关键词在弹层关闭时已输入,防抖窗口也已结束;重新打开必须为当前词补发联想检索。
+        using var stub = new GdStub();
+        stub.AddSource(_lib.Database);
+        var (vm, _, _) = Make();
+        vm.Text = "黄龄";
+        await Task.Delay(TitleSearchDebounceWait()); // 确保关闭期间的防抖任务已经退出
+
+        vm.OpenPopup();
+
+        await Polling.WaitUntilAsync(() => vm.Suggestions.Count == 2, 5000);
+        Assert.Contains(stub.Paths, p => p.Contains("types=search")
+            && Uri.UnescapeDataString(p).Contains("黄龄", StringComparison.Ordinal));
+        Assert.Equal("晴天", Assert.IsType<SearchResultRowViewModel>(vm.Suggestions[0]).Title);
+    }
+
+    private static int TitleSearchDebounceWait() => 500;
+
+    [Fact]
     public async Task RadioSuggestions_FilterStations_AndPlaySuggestionPublishesPlay()
     {
         await SeedStationAsync("Paradise FM", "Eclectic", "Paradise");
