@@ -66,8 +66,14 @@
                     BoxShadow="0 18 40 0 #88000000" HorizontalAlignment="Center" VerticalAlignment="Center"
                     RenderTransform="rotate(-18deg)">
               <Border Width="82" Height="82" CornerRadius="82" BorderThickness="5" BorderBrush="#FF171A19" ClipToBounds="True"
+                      Background="{DynamicResource CViewCoverFallback}"
                       HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Image Source="{Binding FeatureAlbum.CoverPath}" Stretch="UniformToFill" />
+                <Panel>
+                  <!-- 本地专辑没有封面或图片解码失败时,保留与专辑卡一致的主题化符号兜底。 -->
+                  <TextBlock Text="♫" FontSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             Foreground="{DynamicResource CViewCoverFallbackGlyph}" />
+                  <Image Source="{Binding FeatureAlbum.CoverPath}" Stretch="UniformToFill" />
+                </Panel>
               </Border>
             </Border>
             <TextBlock Text="EDITOR'S PICK · 01" FontSize="10" LetterSpacing="1.6" Foreground="#FFF6E9EE"

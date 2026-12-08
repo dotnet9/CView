@@ -114,4 +114,25 @@ public sealed class HomePageLayoutUiTests : MusicUiTests
         }
     });
 
+    [Fact]
+    public Task FeatureArt_CoverWithoutArtwork_UsesThemedFallback() => Ui(async () =>
+    {
+        using var ui = new MusicUiWindow();
+        await ui.GoToAsync(MusicPageState.Home);
+
+        var art = HeadlessUi.Visible<Border>(ui.Window).Single(b => b.Name == "FeatureArt");
+        var disc = art.GetVisualDescendants().OfType<Border>()
+            .Single(b => ReferenceEquals(b.Background, VinylGrooveBrush.Feature));
+        var cover = Assert.IsType<Border>(disc.Child);
+
+        Assert.Equal(82, cover.Width);
+        Assert.Equal(5, cover.BorderThickness.Left);
+        Assert.True(cover.ClipToBounds);
+        Assert.IsType<RadialGradientBrush>(cover.Background);
+
+        var glyph = cover.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "♫");
+        Assert.Equal(28, glyph.FontSize);
+        Assert.IsAssignableFrom<ISolidColorBrush>(glyph.Foreground);
+    });
+
 }
