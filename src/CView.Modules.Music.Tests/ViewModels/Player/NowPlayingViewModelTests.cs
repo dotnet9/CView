@@ -187,6 +187,29 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AdoptAsync_InvalidatesAnOlderPendingPlayRequest()
+    {
+        var delayed = new TaskCompletionSource<PlayerViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new NowPlayingViewModel((() => null!), _settings, _playback,
+            opener: (item, uri, isLive) => delayed.Task);
+
+        var pending = vm.PlayQueueAsync(ThreeItems(), 0);
+        var foreign = new PlayerViewModel(
+            new FakePlaybackSession(lengthMs: 5_000), "外部电台",
+            new Uri("http://test/radio"), isLive: true);
+        foreign.Open(foreign.Source);
+        await vm.AdoptAsync(foreign);
+
+        delayed.SetResult(new PlayerViewModel(
+            new FakePlaybackSession(lengthMs: 100_000), "歌一", new Uri("http://test/1.mp3")));
+        await pending;
+
+        Assert.Equal("外部电台", vm.Session!.Title);
+        Assert.Equal("外部电台", vm.CurrentItem!.Title);
+        Assert.Single(vm.Queue);
+    }
+
+    [Fact]
     public async Task NextAsync_LoopsAroundInLoopMode()
     {
         var vm = CreateVm(this);

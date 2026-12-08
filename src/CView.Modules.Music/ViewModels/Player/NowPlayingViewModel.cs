@@ -349,6 +349,7 @@ public partial class NowPlayingViewModel : ObservableObject
     /// <summary>收编 PlayerReady 旧路径(AI 工具/Shell 直播)的会话进常驻条;单条占位,无连播语义。</summary>
     public Task AdoptAsync(PlayerViewModel player)
     {
+        Interlocked.Increment(ref _playRequestId); // 外部会话接管后,此前尚未完成的切歌结果必须失效。
         _host.Stop();
         Queue.Clear();
         Queue.Add(new QueueRowViewModel(
