@@ -1,10 +1,9 @@
-# 三产品打包:发布单目录应用 + 随包资产(ffmpeg / SigLIP2 模型)→ 每产品一个 zip。
-# 用法:pwsh build.ps1                      # 三包全打
-#       pwsh build.ps1 -Products CViewer,CVideo   # 只打指定产品
-#       pwsh build.ps1 -FetchFfmpeg         # 先自动补 ffmpeg 再打包
+# 相纸(CViewer)打包:发布单目录应用 + 随包资产(ffmpeg / SigLIP2 模型)→ 一个 zip。
+# 用法:pwsh build.ps1                # 打包
+#       pwsh build.ps1 -FetchFfmpeg   # 先自动补 ffmpeg 再打包
 param(
     [switch]$FetchFfmpeg,
-    [string]$Products = "CViewer,CVideo,CMusic"
+    [string]$Products = "CViewer"
 )
 
 $ErrorActionPreference = "Stop"
@@ -14,7 +13,7 @@ if ($FetchFfmpeg -and -not (Test-Path "Vendor/ffmpeg/ffmpeg.exe")) {
     pwsh tools/fetch-ffmpeg.ps1
 }
 
-# SigLIP2 视觉模型:有就随包,没有也能跑(智能功能自动降级)。仅 CViewer 用到。
+# SigLIP2 视觉模型:有就随包,没有也能跑(智能功能自动降级)。相纸用到。
 $visionModel = "Vendor/models/siglip2/vision_model_fp16.onnx"
 if (-not (Test-Path $visionModel)) {
     Write-Host "提示:未找到视觉模型,CViewer 智能标签功能将不可用。可用 hf-mirror 断点续传:"
@@ -38,13 +37,13 @@ foreach ($product in $productList) {
     # 应用本体(排除不再需要的 pdb)
     Copy-Item "build/publish-$product/*" $stage -Exclude "*.pdb" -Recurse
 
-    # 随包 ffmpeg(播放与转封装;三产品播放内核共用)
+    # 随包 ffmpeg(播放与转封装)
     if (Test-Path "Vendor/ffmpeg/ffmpeg.exe") {
         New-Item -ItemType Directory -Force -Path "$stage/Vendor/ffmpeg" | Out-Null
         Copy-Item "Vendor/ffmpeg/*.exe" "$stage/Vendor/ffmpeg/"
     }
 
-    # 随包视觉模型(仅 CViewer 端侧智能)
+    # 随包视觉模型(相纸端侧智能)
     if ($product -eq "CViewer" -and (Test-Path $visionModel)) {
         New-Item -ItemType Directory -Force -Path "$stage/Vendor/models/siglip2" | Out-Null
         Copy-Item $visionModel "$stage/Vendor/models/siglip2/"

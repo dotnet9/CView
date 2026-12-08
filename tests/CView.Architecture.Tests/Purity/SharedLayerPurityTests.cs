@@ -7,7 +7,7 @@ namespace CView.Architecture.Tests.Purity;
 /// </summary>
 public sealed class SharedLayerPurityTests
 {
-    private static readonly string[] Products = ["CViewer", "CVideo", "CMusic"];
+    private static readonly string[] Products = ["CViewer"];
 
     private static readonly string[] SharedLayers =
     [
@@ -16,7 +16,7 @@ public sealed class SharedLayerPurityTests
 
     private static readonly string[] Modules =
     [
-        "CView.Modules.Gallery", "CView.Modules.Video", "CView.Modules.Music",
+        "CView.Modules.Gallery",
     ];
 
     private static readonly ProjectGraph Graph = ProjectGraph.Load(RepoRoot.Locate());
@@ -54,23 +54,6 @@ public sealed class SharedLayerPurityTests
                     .Select(product => $"{Path.GetFileName(project)} 提到 {product}({file}:{index + 1})"));
             }
         }
-
-        Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
-    }
-
-    [Theory]
-    [InlineData("CView.Modules.Gallery", "CView.Modules.Video")]
-    [InlineData("CView.Modules.Gallery", "CView.Modules.Music")]
-    [InlineData("CView.Modules.Video", "CView.Modules.Gallery")]
-    [InlineData("CView.Modules.Video", "CView.Modules.Music")]
-    [InlineData("CView.Modules.Music", "CView.Modules.Gallery")]
-    [InlineData("CView.Modules.Music", "CView.Modules.Video")]
-    public void Modules_NeverReferenceEachOther(string module, string other)
-    {
-        var offenders = SourceFiles(module, ".cs")
-            .Where(file => File.ReadAllText(file).Contains(other))
-            .Select(file => $"{module} 提到 {other}({Path.GetRelativePath(RepoRoot.Locate(), file)})")
-            .ToList();
 
         Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
     }

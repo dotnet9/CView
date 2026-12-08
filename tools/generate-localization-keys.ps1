@@ -7,9 +7,7 @@ $ErrorActionPreference = "Stop"
 
 $projects = @(
     "src/CView.Shell/Localization/Language.tt",
-    "src/CView.Modules.Gallery/Localization/Language.tt",
-    "src/CView.Modules.Video/Localization/Language.tt",
-    "src/CView.Modules.Music/Localization/Language.tt"
+    "src/CView.Modules.Gallery/Localization/Language.tt"
 )
 
 # 找 T4 转换器:优先 dotnet-t4(全局工具),其次 VS TextTransform.exe

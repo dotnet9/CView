@@ -11,8 +11,6 @@ public sealed class I18nParityTests
     {
         { "CView.Shell", "CView_Shell" },
         { "CView.Modules.Gallery", "CView_Gallery" },
-        { "CView.Modules.Video", "CView_Video" },
-        { "CView.Modules.Music", "CView_Music" },
     };
 
     [Theory]

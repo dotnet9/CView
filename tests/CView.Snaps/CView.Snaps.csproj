@@ -17,11 +17,5 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CView.Shell\CView.Shell.csproj" />
     <ProjectReference Include="..\..\src\CView.Modules.Gallery\CView.Modules.Gallery.csproj" />
-    <ProjectReference Include="..\..\src\CView.Modules.Video\CView.Modules.Video.csproj" />
-    <ProjectReference Include="..\..\src\CView.Modules.Music\CView.Modules.Music.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\CMusic.App\CMusic.App.csproj" />
   </ItemGroup>
 </Project>

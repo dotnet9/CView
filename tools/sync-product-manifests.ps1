@@ -4,10 +4,10 @@
 #   3) iOS Info.plist 的 CFBundleDisplayName
 # 改名只动 product.json(运行时窗口/欢迎页/配色/模块/端口本就由它驱动,ShellProductFileLoader
 # 加载、用户目录可覆盖),再跑一遍本脚本,平台清单零手改。
-# 用法:pwsh tools/sync-product-manifests.ps1                # 三产品全盖
+# 用法:pwsh tools/sync-product-manifests.ps1                # 全盖(本仓仅 cviewer)
 #       pwsh tools/sync-product-manifests.ps1 -Products cviewer
 param(
-    [string]$Products = "cviewer,cvideo,cmusic"
+    [string]$Products = "cviewer"
 )
 
 $ErrorActionPreference = "Stop"

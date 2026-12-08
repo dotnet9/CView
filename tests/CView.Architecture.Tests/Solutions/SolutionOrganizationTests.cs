@@ -5,7 +5,7 @@ namespace CView.Architecture.Tests.Solutions;
 
 /// <summary>
 /// 解决方案组织:全仓库解决方案 CView.slnx 装着 src/ 与 tests/ 下的每一个工程;
-/// 三个单产品解决方案(CViewer / CVideo / CMusic .slnx)各自装着、且只装着
+/// 单产品解决方案(CViewer.slnx)装着、且只装着
 /// 「自家产品的引用闭包 + 依赖自家模块的测试与测试支撑件 + 只引用共享层的单测」。
 /// 期望集从各 csproj 的 ProjectReference 现算:新增工程漏归、或把别家产品带进单产品解决方案,这里直接红。
 /// </summary>
@@ -32,8 +32,6 @@ public sealed class SolutionOrganizationTests
 
     [Theory]
     [InlineData("CViewer", "CView.Modules.Gallery")]
-    [InlineData("CVideo", "CView.Modules.Video")]
-    [InlineData("CMusic", "CView.Modules.Music")]
     public void ProductSolution_ContainsExactlyItsOwnProjects(string product, string module)
     {
         var expected = new HashSet<string>(Graph.Reach(product + ".App"), StringComparer.OrdinalIgnoreCase);

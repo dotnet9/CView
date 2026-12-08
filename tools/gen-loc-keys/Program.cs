@@ -12,8 +12,6 @@ var projects = new[]
 {
     "src/CView.Shell/Localization",
     "src/CView.Modules.Gallery/Localization",
-    "src/CView.Modules.Video/Localization",
-    "src/CView.Modules.Music/Localization",
 };
 
 foreach (var dir in projects)

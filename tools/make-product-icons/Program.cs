@@ -6,8 +6,6 @@ using SkiaSharp;
 var products = new Dictionary<string, (string[] Gradient, string Glyph)>
 {
     ["cviewer"] = (["#17A88F", "#4FE3C4"], "frame"),
-    ["cvideo"] = (["#6A48E8", "#A88CFF"], "play"),
-    ["cmusic"] = (["#E85570", "#FF98A8"], "bars"),
 };
 
 var sizes = new[] { 1024, 512, 256, 128, 64, 48, 32, 16 };

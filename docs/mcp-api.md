@@ -1,6 +1,6 @@
-# CView MCP 服务接口
+# 相纸 CViewer MCP 服务接口
 
-CView 内置 MCP(Model Context Protocol)服务端,把图库助手工具开放给本机 AI 客户端
+相纸内置 MCP(Model Context Protocol)服务端,把图库助手工具开放给本机 AI 客户端
 (Claude Desktop、Cursor 等)。与 Vex 同构:进程内 Kestrel 承载官方 SDK
 (`ModelContextProtocol.AspNetCore` 2.4.0)的 **Streamable HTTP** 传输,
 Bearer 令牌鉴权,只监听本机回环地址。
@@ -12,11 +12,11 @@ Bearer 令牌鉴权,只监听本机回环地址。
 | 项 | 说明 | 默认 |
 | --- | --- | --- |
 | 启用 | 开关;保存后即(重)启服务 | 关 |
-| 端口 | 1024–65535 | CViewer=17900 / CVideo=17910 / CMusic=17920(三产品可并行,不撞端口) |
+| 端口 | 1024–65535 | 17900 |
 | 令牌 | 64 位 hex;「重新生成令牌」换新 | 首次启动自动生成 |
 | 写操作弹窗确认 | 收藏/删除/播放等写操作先弹窗问用户 | 开 |
 
-配置持久化在 `%LOCALAPPDATA%\CView\settings.json` 的
+配置持久化在 `%LOCALAPPDATA%\CView\settings.cviewer.json` 的
 `McpEnabled / McpPort / McpToken / McpRequireConfirmation` 字段。
 
 ## 端点
@@ -38,7 +38,7 @@ http://127.0.0.1:<端口>/mcp/
 {
   "mcpServers": {
     "cview": {
-      "url": "http://127.0.0.1:17900/mcp/ (CVideo=17910,CMusic=17920)",
+      "url": "http://127.0.0.1:17900/mcp/",
       "headers": { "Authorization": "Bearer <你的令牌>" }
     }
   }

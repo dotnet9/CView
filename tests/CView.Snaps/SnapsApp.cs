@@ -27,7 +27,7 @@ public class SnapsApp : Avalonia.Application
     }
 }
 
-/// <summary>Snaps 用的三个 ShellProduct(与产品宿主 App.axaml.cs 里的定义一致)。</summary>
+/// <summary>Snaps 用的 ShellProduct(与产品宿主 App.axaml.cs 里的定义一致)。</summary>
 public static class SnapsProducts
 {
     public static readonly ShellProduct CViewer = new(
@@ -40,39 +40,5 @@ public static class SnapsProducts
     {
         WizardLabels = [],
         RecommendedModelId = "cview-qwen3vl:4b",
-    };
-
-    public static readonly ShellProduct CVideo = new(
-        Id: "cvideo", Brand: "CVideo", WindowTitle: "本地优先的影视库",
-        WelcomeTagline: "本地优先的影视库", WelcomeOpenLabel: "📁 打开媒体库",
-        WelcomeCreateLabel: "✨ 新建媒体库", WelcomeHint: "选择一个影片根目录。",
-        WizardHeadline: "这个媒体库想拾起哪些能力?",
-        DefaultModule: "cinema", AlwaysModules: ["cinema", "netcinema"], OptionalModules: ["tv", "resources", "ai"],
-        DefaultMcpPort: 17910,
-        AuditPath: null,
-        AssetAssembly: null)
-    {
-        WizardLabels =
-        [
-            ("tv", "📺 网络电视"),
-            ("resources", "🌐 网络资源"),
-            ("ai", "✨ AI 助手"),
-        ],
-        RecommendedModelId = "cview-qwen2.5vl:3b",
-    };
-
-    public static readonly ShellProduct CMusic = new(
-        Id: "cmusic", Brand: "CMusic", WindowTitle: "本地优先的音乐库",
-        WelcomeTagline: "本地优先的音乐库", WelcomeOpenLabel: "📁 打开音乐库",
-        WelcomeCreateLabel: "✨ 新建音乐库", WelcomeHint: "选择一个音乐文件夹扫描入库。",
-        WizardHeadline: "这个音乐库想拾起哪些能力?",
-        DefaultModule: "music", AlwaysModules: ["music", "ai"], OptionalModules: [],
-        DefaultMcpPort: 17920, AssetAssembly: null)
-    {
-        WizardLabels = [],
-        RecommendedModelId = "cview-qwen2.5:1.5b",
-        // 与 brand/cmusic/product.json 一致:珊瑚种子 + 原型默认的深色。
-        AccentHex = "#E85570",
-        DefaultAppearance = "dark",
     };
 }

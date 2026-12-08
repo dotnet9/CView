@@ -16,11 +16,7 @@ public sealed class DependencyMatrixTests
     [InlineData("CView.Infrastructure", new[] { "CView.Core", "CView.Playback", "CView.Content" })]
     [InlineData("CView.Shell", new[] { "CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure" })]
     [InlineData("CView.Modules.Gallery", new[] { "CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure", "CView.Shell" })]
-    [InlineData("CView.Modules.Video", new[] { "CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure", "CView.Shell" })]
-    [InlineData("CView.Modules.Music", new[] { "CView.Core", "CView.Playback", "CView.Content", "CView.Infrastructure", "CView.Shell" })]
     [InlineData("CViewer.App", new[] { "CView.Shell", "CView.Modules.Gallery" })]
-    [InlineData("CVideo.App", new[] { "CView.Shell", "CView.Modules.Video" })]
-    [InlineData("CMusic.App", new[] { "CView.Shell", "CView.Modules.Music" })]
     public void Project_OnlyReferencesWhatTheMatrixAllows(string project, string[] allowed)
     {
         Assert.True(Graph.Projects.ContainsKey(project), $"仓库里缺少工程 {project}");
