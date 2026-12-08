@@ -26,7 +26,7 @@
       </StackPanel>
 
       <!-- 页内新建表单(.playlist-editor):展开时占工具条与歌单墙之间;Esc 收起 -->
-      <controls:MusicPlaylistEditorForm Margin="0,0,0,8"
+      <controls:MusicPlaylistEditorForm x:Name="EditorForm" Margin="0,0,0,8"
                                         IsVisible="{Binding ShowEditor}"
                                         Title="{codewf:I18n Localization.CView_Music.View.PlaylistEditorTitleCreate}"
                                         Hint="{codewf:I18n Localization.CView_Music.View.PlaylistEditorHintCreate}"

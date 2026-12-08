@@ -21,7 +21,7 @@
                   Command="{Binding DetailBackCommand}" ToolTip.Tip="{codewf:I18n Localization.CView_Music.Detail.Back}">
         <TextBlock Text="←" FontSize="14" FontWeight="Bold" />
       </arc:Button>
-      <Border Grid.Column="1" Width="88" Height="88" CornerRadius="12" ClipToBounds="True" VerticalAlignment="Center"
+      <Border x:Name="DetailCover" Grid.Column="1" Width="88" Height="88" CornerRadius="12" ClipToBounds="True" VerticalAlignment="Center"
               Background="{DynamicResource CViewCoverFill}">
         <Panel>
           <Image Source="{Binding ContextCoverPath}" Stretch="UniformToFill"
@@ -60,7 +60,7 @@
     </StackPanel>
 
     <!-- 页内重命名表单(.playlist-editor rename 模式):✎ 展开,Esc 收起 -->
-    <controls:MusicPlaylistEditorForm Grid.Row="2" Margin="0,0,0,12"
+    <controls:MusicPlaylistEditorForm x:Name="RenameForm" Grid.Row="2" Margin="0,0,0,12"
                                       IsVisible="{Binding ShowRenameEditor}"
                                       Title="{codewf:I18n Localization.CView_Music.View.PlaylistEditorTitleRename}"
                                       Hint="{codewf:I18n Localization.CView_Music.View.PlaylistEditorHintRename}"

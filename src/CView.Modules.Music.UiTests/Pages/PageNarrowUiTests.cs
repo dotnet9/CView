@@ -44,12 +44,23 @@ public sealed class PageNarrowUiTests : MusicUiTests
         await ui.GoToAsync(MusicPageState.Radio);
         var radioPage = ui.Window.GetVisualDescendants().OfType<MusicRadioPage>().Single();
         MusicTiers.SetIsNarrow(radioPage, true);
-        await HeadlessUi.SettleAsync(200);
-        var bar = radioPage.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "FilterBar");
-        var input = bar.GetVisualDescendants().OfType<TextBox>().First();
-        var search = bar.GetVisualDescendants().OfType<ArcButton>().First(b => b.Classes.Contains("primarybtn"));
-        var inputBottom = input.TranslatePoint(new Point(0, input.Bounds.Height), ui.Window)!.Value.Y;
-        var searchTop = search.TranslatePoint(new Point(0, 0), ui.Window)!.Value.Y;
-        Assert.True(searchTop >= inputBottom, "窄档:搜索键垫在输入框下面");
+        // 电台格改单列后整页重排变重:轮询等布局真正反映窄档(固定 200ms 会量到旧位置)
+        await HeadlessUi.WaitUntilAsync(() =>
+        {
+            var bar = radioPage.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "FilterBar");
+            var input = bar.GetVisualDescendants().OfType<TextBox>().First();
+            var search = bar.GetVisualDescendants().OfType<ArcButton>().First(b => b.Classes.Contains("primarybtn"));
+            var inputBottom = input.TranslatePoint(new Point(0, input.Bounds.Height), ui.Window)!.Value.Y;
+            var searchTop = search.TranslatePoint(new Point(0, 0), ui.Window)!.Value.Y;
+            return searchTop >= inputBottom;
+        });
+        var narrowBar = radioPage.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "FilterBar");
+        var narrowInput = narrowBar.GetVisualDescendants().OfType<TextBox>().First();
+        var narrowSearch = narrowBar.GetVisualDescendants().OfType<ArcButton>().First(b => b.Classes.Contains("primarybtn"));
+        var narrowInputBottom = narrowInput.TranslatePoint(new Point(0, narrowInput.Bounds.Height), ui.Window)!.Value.Y;
+        var narrowSearchTop = narrowSearch.TranslatePoint(new Point(0, 0), ui.Window)!.Value.Y;
+                Assert.True(narrowSearchTop >= narrowInputBottom,
+            $"窄档:搜索键垫在输入框下面 searchTop={narrowSearchTop} inputBottom={narrowInputBottom} " +
+            $"row={Grid.GetRow(narrowSearch)} col={Grid.GetColumn(narrowSearch)} cols={narrowBar.ColumnDefinitions.Count} rows={narrowBar.RowDefinitions.Count}");
     });
 }

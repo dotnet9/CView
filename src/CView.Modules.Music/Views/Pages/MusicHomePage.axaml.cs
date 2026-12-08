@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using CView.Modules.Music.Views.Controls;
+using Avalonia.VisualTree;
 
 namespace CView.Modules.Music.Views.Pages;
 
@@ -28,6 +29,11 @@ public partial class MusicHomePage : UserControl
     /// <summary>窄档:hero 收单列(文案在上、唱盘垫底);宽档恢复两栏。</summary>
     private void ApplyTier()
     {
+        if (HeroGrid is null || FeatureArt is null)
+        {
+            return;
+        }
+
         var narrow = GetValue(MusicTiers.IsNarrowProperty);
         HeroGrid.ColumnDefinitions = new ColumnDefinitions(narrow ? NarrowHeroColumns : WideHeroColumns);
         HeroGrid.RowDefinitions = new RowDefinitions(narrow ? "Auto,Auto" : "Auto");
@@ -35,6 +41,19 @@ public partial class MusicHomePage : UserControl
         Grid.SetColumn(HeroCopy, 0);
         Grid.SetRow(FeatureArt, narrow ? 1 : 0);
         Grid.SetColumn(FeatureArt, narrow ? 0 : 1);
-        FeatureArt.MinHeight = narrow ? 180 : 220;
+        FeatureArt.MinHeight = narrow ? 180 : 230; // refinement 基线 230(原型 .feature-art)
+
+        // 快捷卡窄档(原型 ≤700:.quick{padding:12px 10px;gap:9px} .quick-icon 38)
+        foreach (var quick in this.GetVisualDescendants().OfType<Avalonia.Controls.Button>()
+                     .Where(b => b.Classes.Contains("quick")))
+        {
+            quick.Padding = narrow ? new Avalonia.Thickness(10, 12) : new Avalonia.Thickness(15, 14);
+            var icon = quick.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
+                .FirstOrDefault(b => b.Classes.Contains("quickicon"));
+            if (icon is { })
+            {
+                icon.Width = icon.Height = narrow ? 38 : 42;
+            }
+        }
     }
 }

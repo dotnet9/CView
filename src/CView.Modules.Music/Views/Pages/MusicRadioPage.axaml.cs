@@ -1,6 +1,10 @@
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using ArcButton = TKCode.Arc.Button;
 using Avalonia.Interactivity;
 using CView.Modules.Music.Views.Controls;
@@ -29,8 +33,20 @@ public partial class MusicRadioPage : UserControl
     /// <summary>窄档:过滤条收单列,搜索键换行垫底;宽档恢复同行。</summary>
     private void ApplyTier()
     {
+        // XAML 填充中途 FilterBar 可能还没赋值:空则等构造尾的再一次调用
+        if (FilterBar is null)
+        {
+            return;
+        }
+
         var narrow = GetValue(MusicTiers.IsNarrowProperty);
         FilterBar.ColumnDefinitions = new ColumnDefinitions(narrow ? NarrowFilterColumns : WideFilterColumns);
+        // 原型 ≤950:.radio-grid 单列(面板在 ItemsPanelTemplate 里,从可视树找)
+        var stationPanel = StationList.GetVisualDescendants().OfType<UniformGrid>().FirstOrDefault();
+        if (stationPanel is { })
+        {
+            stationPanel.Columns = narrow ? 1 : 2;
+        }
         FilterBar.RowDefinitions = new RowDefinitions(narrow ? "Auto,Auto" : "Auto");
         var search = FilterBar.Children.OfType<ArcButton>().FirstOrDefault(b => b.Classes.Contains("primarybtn"));
         if (search is { } button)

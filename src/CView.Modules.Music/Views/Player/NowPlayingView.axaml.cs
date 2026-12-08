@@ -23,7 +23,7 @@ public partial class NowPlayingView : UserControl
 
     private const double WideArtWidth = 480;
 
-    private const double WidePaneHeight = 260;
+    private const double WidePaneHeight = 290;
 
     /// <summary>紧凑档(原型 @media(max-width:950px) 折进档位级联):单列、版心 620、海报 300、面板 210、行距 20。</summary>
     private const string CompactColumns = "*";
@@ -32,7 +32,7 @@ public partial class NowPlayingView : UserControl
 
     private const double CompactArtWidth = 300;
 
-    private const double CompactPaneHeight = 210;
+    private const double CompactPaneHeight = 220;
 
     private PlayerViewModel? _hookedSession;
 

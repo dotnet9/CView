@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.Views.Controls;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
@@ -13,7 +15,22 @@ public partial class MusicPlaylistsPage : UserControl
     public MusicPlaylistsPage()
     {
         InitializeComponent();
+        // 窄档:编辑表单堆叠(原型 ≤700 .playlist-editor 单列)
+        MusicTiers.IsNarrowProperty.Changed.AddClassHandler<MusicPlaylistsPage>((page, _) => page.ApplyTier());
+        AttachedToVisualTree += (_, _) => ApplyTier();
     }
+
+    /// <summary>窄档喂给编辑表单(XAML 填充中途具名字段未就绪时跳过,构造尾会再调)。</summary>
+    private void ApplyTier()
+    {
+        if (EditorForm is null)
+        {
+            return;
+        }
+
+        EditorForm.Narrow = GetValue(MusicTiers.IsNarrowProperty);
+    }
+
 
     /// <summary>「⬆ 导入 M3U」(M108):选文件 → 解析 → 只收库内文件入新歌单。</summary>
     private async void OnImportM3U(object? sender, RoutedEventArgs e)

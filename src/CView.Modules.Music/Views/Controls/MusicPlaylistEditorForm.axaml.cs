@@ -35,15 +35,42 @@ public partial class MusicPlaylistEditorForm : UserControl
     public static readonly StyledProperty<string> CancelTextProperty =
         AvaloniaProperty.Register<MusicPlaylistEditorForm, string>(nameof(CancelText), string.Empty);
 
+    public static readonly StyledProperty<bool> NarrowProperty =
+        AvaloniaProperty.Register<MusicPlaylistEditorForm, bool>(nameof(Narrow));
+
     public static readonly StyledProperty<ICommand?> ConfirmCommandProperty =
         AvaloniaProperty.Register<MusicPlaylistEditorForm, ICommand?>(nameof(ConfirmCommand));
 
     public static readonly StyledProperty<ICommand?> CancelCommandProperty =
         AvaloniaProperty.Register<MusicPlaylistEditorForm, ICommand?>(nameof(CancelCommand));
 
+    static MusicPlaylistEditorForm()
+    {
+        NarrowProperty.Changed.AddClassHandler<MusicPlaylistEditorForm>((form, _) => form.ApplyNarrow());
+    }
+
     public MusicPlaylistEditorForm()
     {
         InitializeComponent();
+    }
+
+    /// <summary>窄档版面(原型 ≤700 .playlist-editor 单列):三段竖排、动作键右对齐;宽档三列。</summary>
+    private void ApplyNarrow()
+    {
+        var narrow = Narrow;
+        EditorGrid.ColumnDefinitions = new global::Avalonia.Controls.ColumnDefinitions(narrow ? "*" : ".8*,1.2*,Auto");
+        EditorGrid.RowDefinitions = new global::Avalonia.Controls.RowDefinitions(narrow ? "Auto,Auto,Auto" : "Auto");
+        EditorGrid.ColumnSpacing = narrow ? 0 : 10;
+        EditorGrid.RowSpacing = narrow ? 8 : 0;
+
+        Grid.SetRow(EdCopy, 0);
+        Grid.SetColumn(EdCopy, 0);
+        EdCopy.Margin = narrow ? default : new global::Avalonia.Thickness(0, 0, 6, 0);
+        Grid.SetRow(EdInput, narrow ? 1 : 0);
+        Grid.SetColumn(EdInput, narrow ? 0 : 1);
+        Grid.SetRow(EdActions, narrow ? 2 : 0);
+        Grid.SetColumn(EdActions, narrow ? 0 : 2);
+        EdActions.HorizontalAlignment = narrow ? global::Avalonia.Layout.HorizontalAlignment.Right : global::Avalonia.Layout.HorizontalAlignment.Stretch;
     }
 
     /// <summary>表单标题(「新建歌单」/「重命名歌单」随模式)。</summary>
@@ -93,6 +120,13 @@ public partial class MusicPlaylistEditorForm : UserControl
     {
         get => GetValue(CancelTextProperty);
         set => SetValue(CancelTextProperty, value);
+    }
+
+    /// <summary>窄档堆叠(原型 ≤700 .playlist-editor 单列;宿主页档位接进来)。</summary>
+    public bool Narrow
+    {
+        get => GetValue(NarrowProperty);
+        set => SetValue(NarrowProperty, value);
     }
 
     /// <summary>保存(宿主 VM 校验 + 落库)。</summary>

@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CView.Modules.Music.ViewModels.Pages;
+using CView.Modules.Music.Views.Controls;
 using Lang = CView.Modules.Music.Localization.Language;
 using Tr = CView.Shell.Localization.Tr;
 
@@ -13,6 +15,22 @@ public partial class MusicDetailPage : UserControl
     public MusicDetailPage()
     {
         InitializeComponent();
+        // 窄档(原型 ≤700):详情封面 62、重命名表单堆叠
+        MusicTiers.IsNarrowProperty.Changed.AddClassHandler<MusicDetailPage>((page, _) => page.ApplyTier());
+        AttachedToVisualTree += (_, _) => ApplyTier();
+    }
+
+    /// <summary>窄档喂给封面与重命名表单。</summary>
+    private void ApplyTier()
+    {
+        if (DetailCover is null || RenameForm is null)
+        {
+            return;
+        }
+
+        var narrow = GetValue(MusicTiers.IsNarrowProperty);
+        DetailCover.Width = DetailCover.Height = narrow ? 62 : 88;
+        RenameForm.Narrow = narrow;
     }
 
     /// <summary>「🗑 删除歌单」:二次确认后删(收录关系清理,音频文件不动)。</summary>

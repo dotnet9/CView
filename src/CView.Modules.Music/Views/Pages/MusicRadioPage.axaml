@@ -41,7 +41,8 @@
       </ItemsControl>
 
       <!-- 站点卡两列(.radio-grid):点卡即播 -->
-      <ItemsControl Margin="0,20,0,0" ItemsSource="{Binding Stations}" ItemTemplate="{DynamicResource StationCardTemplate}">
+      <!-- 站点格(原型 .radio-grid ≤950 单列):面板在 ItemsPanelTemplate 里不进页面命名域,档位经 StationList 从可视树找 -->
+      <ItemsControl x:Name="StationList" Margin="0,20,0,0" ItemsSource="{Binding Stations}" ItemTemplate="{DynamicResource StationCardTemplate}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid Columns="2" />
