@@ -305,6 +305,49 @@ public sealed class NowPlayingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task RestoreQueueSnapshot_RestoresOrderAndCursorWithoutAutoPlaying()
+    {
+        var source = CreateVm(this);
+        await source.PlayQueueAsync(ThreeItems(), 1);
+        source.MoveAt(2, 0); // ["歌三", "歌一", "歌二"], current remains "歌二"
+        source.SaveQueueSnapshot();
+
+        var restored = CreateVm(this);
+        Assert.True(restored.RestoreQueueSnapshot());
+
+        Assert.Equal(new[] { "歌三", "歌一", "歌二" }, restored.Queue.Select(row => row.Title));
+        Assert.Equal(2, restored.CurrentIndex);
+        Assert.Equal("歌二", restored.CurrentItem!.Title);
+        Assert.False(restored.HasSession); // 恢复队列不等于自动开播
+        Assert.True(restored.Queue[2].IsCurrent);
+
+        restored.ToggleCommand.Execute(null); // 播放键从保存的游标续播
+        for (var attempt = 0; attempt < 100 && !restored.HasSession; attempt++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.True(restored.HasSession);
+        Assert.Equal("歌二", restored.Session!.Title);
+    }
+
+    [Theory]
+    [InlineData(-10, 0)]
+    [InlineData(99, 2)]
+    public void RestoreQueueSnapshot_ClampsAnOutOfRangeCursor(int savedIndex, int expectedIndex)
+    {
+        new CView.Modules.Music.ViewModels.Player.Playback.QueueSnapshotStore(_settings)
+            .Save(savedIndex, ThreeItems());
+        var vm = CreateVm(this);
+
+        Assert.True(vm.RestoreQueueSnapshot());
+
+        Assert.Equal(expectedIndex, vm.CurrentIndex);
+        Assert.Equal(ThreeItems()[expectedIndex].Title, vm.CurrentItem!.Title);
+        Assert.False(vm.HasSession);
+    }
+
+    [Fact]
     public async Task PlayAtAsync_JumpsToIndex()
     {
         var vm = CreateVm(this);
