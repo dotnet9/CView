@@ -30,18 +30,25 @@
                           VerticalAlignment="Center" />
         <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.Timeline}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !IsTimelineMode}" Click="OnTimelineClicked" />
-            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.PeopleChip}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !InPeopleMode}" Click="OnPeopleClicked" />
-            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.SceneChip}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !InSceneMode}" Click="OnScenesClicked" />
-            <arc:Button Classes="tab" Content="{Binding HealthLabel}" Variant="Secondary" Size="Small"
-                        Classes.chipdim="{Binding !InHealthMode}" Click="OnHealthScanClicked" />
+            <!-- 筛选芯片(对齐原型 .toolbar):全部 / 照片 / 视频 / 收藏 / 旗标 -->
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.FilterAll}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !IsFilterAllActive}" Click="OnFilterChipClicked" Tag="all" />
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.FilterImages}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !IsFilterPhotosActive}" Click="OnFilterChipClicked" Tag="image" />
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.FilterVideos}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !IsFilterVideosActive}" Click="OnFilterChipClicked" Tag="video" />
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.FilterFavorites}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !IsFilterFavoritesActive}" Click="OnFilterChipClicked" Tag="favorite" />
+            <arc:Button Classes="tab" Content="{codewf:I18n Localization.CView_Gallery.Main.FilterFlagged}" Variant="Secondary" Size="Small"
+                        Classes.chipdim="{Binding !IsFilterFlaggedActive}" Click="OnFilterChipClicked" Tag="flag" />
             <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
-            <arc:Button Classes="tab" Content="🎬 {codewf:I18n Localization.CView_Gallery.Main.MemoryRun}"
-                        Variant="Secondary" Size="Small" Click="OnMemoryMovieClicked"
-                        IsVisible="{Binding ShowPhotoGrid}" />
+            <arc:Button Classes="tab" Variant="Secondary" Size="Small" Click="OnMemoryMovieClicked"
+                        IsVisible="{Binding ShowPhotoGrid}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Text="🎬" />
+                <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.MemoryRun}" />
+              </StackPanel>
+            </arc:Button>
             <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" />
             <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.ViewMenu}" Side="Bottom"
                               ItemClicked="OnViewMenuClicked">
@@ -212,6 +219,11 @@
                       Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
           <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HideSelected}" Variant="Secondary" Size="Small"
                       VerticalAlignment="Center" Click="OnHideSelectedClicked" IsVisible="{Binding !IsTrashMode}" />
+          <!-- 回收站态:恢复 / 永久删除(确认弹窗在 code-behind) -->
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.TrashRestoreSelected}" Variant="Secondary" Size="Small"
+                      VerticalAlignment="Center" Click="OnRestoreSelectedClicked" IsVisible="{Binding IsTrashMode}" />
+          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.TrashPurgeSelected}" Variant="Secondary" Size="Small"
+                      VerticalAlignment="Center" Command="{Binding RequestPurgeSelectedCommand}" IsVisible="{Binding IsTrashMode}" />
           <Rectangle Width="1" Height="16" Fill="{DynamicResource CViewHairline}" Margin="2,0" VerticalAlignment="Center" />
           <arc:Button Content="{Binding UndoLabel}" Variant="Ghost" Size="Small" VerticalAlignment="Center"
                       Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
@@ -244,6 +256,8 @@
           <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuLabelClear}" Command="{Binding LabelClearSelectedMenuCommand}" />
           <arc:MenuEntrySeparator />
           <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuRestoreFromTrash}" Command="{Binding RestoreSelectedMenuCommand}"
+                        IsVisible="{Binding IsTrashMode}" />
+          <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.TrashPurgeSelected}" Command="{Binding RequestPurgeSelectedCommand}"
                         IsVisible="{Binding IsTrashMode}" />
           <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuDeleteSelected}" Command="{Binding DeleteSelectedMenuCommand}"
                         IsVisible="{Binding !IsTrashMode}" />
@@ -356,6 +370,152 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+        </Grid>
+      </Border>
+      <!-- 保险库覆盖层(对齐原型「保险库」页):说明 + 备份/校验 + 结果报告;原件不动 -->
+      <Border IsVisible="{Binding InVaultMode}" Padding="16"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
+        <StackPanel MaxWidth="560" Spacing="12"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <lucide:LucideIcon Kind="Lock" Size="26" VerticalAlignment="Center"
+                               Foreground="{DynamicResource CViewModeGallery}" />
+            <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.VaultNav}" FontSize="17"
+                       FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+          </StackPanel>
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.VaultIntro}"
+                     FontSize="12" TextWrapping="Wrap" LineHeight="20"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.VaultBackupHere}" Click="OnVaultBackupClicked"
+                        Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.VaultVerifyHere}" Variant="Secondary"
+                        Click="OnVaultVerifyClicked" />
+            <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.VaultExit}" Variant="Ghost"
+                        Click="OnCloseVaultClicked" />
+          </StackPanel>
+          <Border Padding="12,10" CornerRadius="10" BorderThickness="1"
+                  Background="{DynamicResource CViewGlassFill}"
+                  BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}">
+            <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.VaultIdle}"
+                       FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
+                       Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          </Border>
+          <TextBlock Text="{Binding VaultReportText}" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
+                     IsVisible="{Binding VaultReportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        </StackPanel>
+      </Border>
+      <!-- 相簿总览页(对齐原型「相簿」页):封面卡片网格,点卡片进相簿 -->
+      <Border IsVisible="{Binding InAlbumsMode}" Padding="16"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
+        <Grid RowDefinitions="Auto,Auto,*" MaxWidth="1060" HorizontalAlignment="Center">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4">
+            <TextBlock Grid.Column="0" Text="{codewf:I18n Localization.CView_Gallery.Main.AlbumsNav}" FontSize="17"
+                       FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.AlbumNew}" Variant="Secondary" Size="Small"
+                          Command="{Binding RequestCreateAlbumCommand}" />
+              <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Scene.Exit}" Variant="Ghost"
+                          Click="OnCloseAlbumsClicked" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Grid.Row="1" Text="{codewf:I18n Localization.CView_Gallery.Main.AlbumsPageHint}"
+                     FontSize="11" Opacity="0.75" Margin="0,0,0,10"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.AlbumsEmpty}" FontSize="12" Margin="2,20,0,0"
+                         IsVisible="{Binding !HasAlbumCards}"
+                         Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+              <!-- !Count 绑定:Count 为 0 时面板可见(空态);Cards 用 WrapPanel 平铺 -->
+              <ItemsControl ItemsSource="{Binding AlbumCards}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AlbumCardViewModel">
+                    <Border Width="236" Margin="0,0,14,14" CornerRadius="11" ClipToBounds="True"
+                            BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                            Background="{DynamicResource CViewGlassFill}" Cursor="Hand"
+                            Tapped="OnAlbumCardTapped">
+                      <StackPanel>
+                        <Border Height="150" Background="#22FFFFFF">
+                          <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                        </Border>
+                        <StackPanel Margin="12,10" Spacing="2">
+                          <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                          <TextBlock Text="{Binding CountLabel}" FontSize="10.5"
+                                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <!-- 体检汇总页(对齐原型「图库体检」页):结果卡片,点卡片进组浏览,清理前由用户确认 -->
+      <Border IsVisible="{Binding InHealthSummary}" Padding="16"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
+        <Grid RowDefinitions="Auto,Auto,Auto,*" MaxWidth="1060" HorizontalAlignment="Center">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4">
+            <TextBlock Grid.Column="0" Text="{codewf:I18n Localization.CView_Gallery.Main.HealthPageTitle}" FontSize="17"
+                       FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{arc:ArcDesignTokenResource Foreground}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HealthRun}" Variant="Secondary" Size="Small"
+                          Command="{Binding RunHealthScanCommand}" />
+              <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Scene.Exit}" Variant="Ghost"
+                          Click="OnCloseHealthSummaryClicked" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Grid.Row="1" Text="{codewf:I18n Localization.CView_Gallery.Main.HealthPageHint}"
+                     FontSize="11" Opacity="0.75" Margin="0,0,0,10"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <TextBlock Grid.Row="2" Text="{codewf:I18n Localization.CView_Gallery.Main.HealthPageEmpty}" FontSize="12"
+                     Margin="2,10,0,0"
+                     IsVisible="{Binding !HasHealthGroups}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding HealthGroups}" Margin="0,4,0,0"
+                          IsVisible="{Binding HasHealthGroups}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HealthGroupViewModel">
+                  <Border Width="248" Margin="0,0,14,14" Padding="14" CornerRadius="11"
+                          BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                          Background="{DynamicResource CViewGlassFill}">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                      <TextBlock Text="{Binding LiveCount}" FontSize="24" FontWeight="Bold"
+                                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                      <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HealthBrowseGroup}"
+                              HorizontalAlignment="Left" Click="OnBrowseHealthGroupClicked"
+                              Background="{arc:ArcDesignTokenResource Accent}"
+                              Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
         </Grid>
       </Border>
       <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"

@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CView.Core.Media;
 
 namespace CView.Modules.Gallery.ViewModels;
 
@@ -84,8 +85,44 @@ public partial class PersonGroupViewModel : ObservableObject
     }
 }
 
-/// <summary>场景·时段页一个场景组:标签(即关键词)+ 张数。</summary>
-public sealed record SceneGroupViewModel(string Tag, int Count);
+/// <summary>
+/// 场景·时段页一个场景组:标签(即关键词)+ 张数 + 代表封面(该标签首张,对齐原型 .scene 卡)。
+/// 封面与时间轴样张同款 Tiny 懒渲染;页面关闭时 Unload。
+/// </summary>
+public sealed partial class SceneGroupViewModel : ObservableObject
+{
+    private readonly TimelineSampleViewModel? _coverSample;
+
+    public SceneGroupViewModel(string tag, int count, AssetRecord? coverAsset = null)
+    {
+        Tag = tag;
+        Count = count;
+        if (coverAsset is not null)
+        {
+            _coverSample = new TimelineSampleViewModel(coverAsset);
+            // 缩略图异步就绪转发:Cover 依赖样张 Thumbnail,不转发则图永远空。
+            _coverSample.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(TimelineSampleViewModel.Thumbnail))
+                {
+                    OnPropertyChanged(nameof(Cover));
+                }
+            };
+        }
+    }
+
+    public string Tag { get; }
+
+    public int Count { get; }
+
+    public IImage? Cover => _coverSample?.Thumbnail;
+
+    /// <summary>由宿主触发封面渲染。</summary>
+    public void LoadCover(CView.Infrastructure.Imaging.ThumbnailService thumbnails)
+        => _coverSample?.LoadThumbnail(thumbnails);
+
+    public void UnloadCover() => _coverSample?.Unload();
+}
 
 /// <summary>场景·时段页一个时段:日期区间文案 + 张数与起止。</summary>
 public sealed record TripGroupViewModel(string Label, int Count, long StartMs, long EndMs);

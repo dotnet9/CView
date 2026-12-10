@@ -91,7 +91,8 @@ public sealed partial class WizardOption : ObservableObject
 public sealed partial class ShellNavItem : ObservableObject
 {
     public ShellNavItem(string module, string label, string icon,
-        bool isSection = false, bool isSub = false, string? accent = null, double sectionTopSpacing = 18)
+        bool isSection = false, bool isSub = false, string? accent = null, double sectionTopSpacing = 18,
+        string? count = null)
     {
         Module = module;
         Label = label;
@@ -100,6 +101,7 @@ public sealed partial class ShellNavItem : ObservableObject
         IsSub = isSub;
         Accent = accent;
         SectionTopSpacing = sectionTopSpacing;
+        Count = count;
     }
 
     /// <summary>模块键(导航 Tag);分区头为空串。</summary>
@@ -120,6 +122,9 @@ public sealed partial class ShellNavItem : ObservableObject
 
     /// <summary>分区头标题的上边距(卡带原型 .nav-label:首区 8 / 后续区 24;缺省 18 维持其余产品现状)。</summary>
     public double SectionTopSpacing { get; }
+
+    /// <summary>行右侧数量徽标(如「全部照片 12」);null/空 = 不显示。</summary>
+    public string? Count { get; }
 
     /// <summary>当前是否高亮(分区头恒 false)。</summary>
     [ObservableProperty]
@@ -405,6 +410,16 @@ public partial class ShellViewModel : ObservableObject
     public string LibraryStatusLine => string.IsNullOrWhiteSpace(LibraryPath)
         ? Localization.Tr.R(Localization.Language.Settings.LibraryNone)
         : Localization.Tr.F(Localization.Language.Settings.LibraryCurrent, LibraryPath);
+
+    // —— 侧栏底部隐私卡(产品可选:null = 不显示;文案由产品本地化) ——
+
+    /// <summary>隐私卡标题(如「本地优先」)。</summary>
+    public virtual string? SidebarPrivacyTitle => null;
+
+    /// <summary>隐私卡正文(如「照片保留在你的设备…」)。</summary>
+    public virtual string? SidebarPrivacyNote => null;
+
+    public bool HasSidebarPrivacy => !string.IsNullOrEmpty(SidebarPrivacyNote);
 
     partial void OnCurrentModuleChanged(string value)
     {

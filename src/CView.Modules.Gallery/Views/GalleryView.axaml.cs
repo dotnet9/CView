@@ -137,6 +137,8 @@ public partial class GalleryView : UserControl
                 viewModel.SmartAlbumSaveRequested += async (_, _) =>
                     await PromptNameAsync(Tr.R(Lang.Dialog.SmartAlbumTitle), Tr.R(Lang.Dialog.SmartAlbumLabel),
                         viewModel.ConfirmSaveSmartAlbumAsync);
+                // 回收站「永久删除」:先确认再执行(删原文件不可撤销)。
+                viewModel.PurgeRequested += OnPurgeRequested;
             }
         };
     }
@@ -292,7 +294,14 @@ public partial class GalleryView : UserControl
 
     private void OnUnhideSelectedClicked(object? sender, RoutedEventArgs e) => _ = Vm.UnhideSelectedAsync();
 
-    private void OnTimelineClicked(object? sender, RoutedEventArgs e) => _ = Vm.EnterTimelineAsync();
+    /// <summary>筛选芯片(全部/照片/视频/收藏/旗标):Tag 携带筛选键。</summary>
+    private void OnFilterChipClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button { Tag: string filter })
+        {
+            _ = Vm.ApplyQuickFilterAsync(filter);
+        }
+    }
 
     /// <summary>时间轴卡片下钻:Tag 形如 "year:2024"/"month:2024-05"/"day:2024-05-12"。</summary>
     private void OnTimelineCardTapped(object? sender, RoutedEventArgs e)
@@ -433,17 +442,85 @@ public partial class GalleryView : UserControl
 
     private async void OnCycleMonthClicked(object? sender, RoutedEventArgs e) => await Vm.CycleMonthAsync();
 
-    private async void OnHealthScanClicked(object? sender, RoutedEventArgs e) => await Vm.RunHealthScanCommand.ExecuteAsync(null);
-
     private async void OnExitHealthClicked(object? sender, RoutedEventArgs e) => await Vm.OpenHealthGroupAsync(null);
 
-    /// <summary>打开人物覆盖层(或刷新分组)。</summary>
-    private async void OnPeopleClicked(object? sender, RoutedEventArgs e) => await Vm.OpenPeopleCommand.ExecuteAsync(null);
-
-    /// <summary>打开场景·时段覆盖层。</summary>
-    private async void OnScenesClicked(object? sender, RoutedEventArgs e) => await Vm.OpenScenesCommand.ExecuteAsync(null);
-
     private void OnCloseScenesClicked(object? sender, RoutedEventArgs e) => Vm.CloseScenes();
+
+    /// <summary>保险库:选目录并增量备份,结果写进覆盖层报告。</summary>
+    private async void OnVaultBackupClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = Tr.R(Lang.SettingsDialog.VaultBackupPickerTitle),
+            AllowMultiple = false,
+        });
+        if (folders.Count > 0)
+        {
+            await Vm.RunVaultBackupAsync(folders[0].Path.LocalPath);
+        }
+    }
+
+    /// <summary>保险库:选备份目录校验完整性,结果写进覆盖层报告。</summary>
+    private async void OnVaultVerifyClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = Tr.R(Lang.SettingsDialog.VaultVerifyPickerTitle),
+            AllowMultiple = false,
+        });
+        if (folders.Count > 0)
+        {
+            await Vm.RunVaultVerifyAsync(folders[0].Path.LocalPath);
+        }
+    }
+
+    private void OnCloseVaultClicked(object? sender, RoutedEventArgs e) => Vm.CloseVault();
+
+    private void OnCloseAlbumsClicked(object? sender, RoutedEventArgs e) => Vm.CloseAlbums();
+
+    /// <summary>相簿卡片点击:关总览页进相簿。</summary>
+    private void OnAlbumCardTapped(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Border { DataContext: AlbumCardViewModel card })
+        {
+            _ = Vm.OpenAlbumFromCardAsync(card);
+        }
+    }
+
+    private void OnCloseHealthSummaryClicked(object? sender, RoutedEventArgs e) => Vm.CloseHealthSummary();
+
+    /// <summary>体检结果卡「进入浏览」:关汇总页进该组浏览墙。</summary>
+    private async void OnBrowseHealthGroupClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button { DataContext: HealthGroupViewModel group })
+        {
+            await Vm.BrowseHealthGroupAsync(group);
+        }
+    }
+
+    /// <summary>永久删除确认弹窗:确认后执行(删盘上原文件 + 清库,不可撤销)。</summary>
+    private async void OnPurgeRequested(object? sender, EventArgs e)
+    {
+        var count = Vm.SelectionCount;
+        var ok = await CView.Shell.Views.ConfirmWindow.ShowAsync(
+            Tr.R(Lang.Main.TrashPurgeConfirmTitle),
+            Tr.F(Lang.Main.TrashPurgeConfirmFormat, count),
+            this);
+        if (ok)
+        {
+            await Vm.PurgeSelectedAsync();
+        }
+    }
 
     /// <summary>点场景组:按该标签进关键词墙。</summary>
     private void OnSceneGroupClicked(object? sender, RoutedEventArgs e)

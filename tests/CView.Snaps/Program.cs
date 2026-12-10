@@ -91,6 +91,13 @@ static async Task<int> SnapAllAsync(string outDir)
         await galleryVm.CreateAlbumAsync();
     }
 
+    // 给「旅行」灌满成员:相簿总览页封面卡才有真实封面可看。
+    galleryVm.SelectAll();
+    var travelAlbum = galleryVm.Albums.First(a => a.Name == "旅行");
+    await galleryVm.OpenAlbumAsync(travelAlbum.Id);
+    await galleryVm.AddSelectedToAlbumAsync();
+    await galleryVm.OpenAlbumAsync(null);
+
     await galleryVm.OpenAlbumAsync(null);
     galleryVm.NewSmartAlbumName = "全部收藏";
     await galleryVm.SaveSmartAlbumCommand.ExecuteAsync(null);
@@ -136,6 +143,24 @@ static async Task<int> SnapAllAsync(string outDir)
     clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-scenes-1360x860", outDir, 1360, 860, report);
     galleryVm.CloseScenes();
 
+    // 保险库覆盖层(侧栏「保险库」入口):说明 + 备份/校验入口 + 报告。
+    await galleryVm.OpenVaultAsync();
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-vault-1360x860", outDir, 1360, 860, report);
+    galleryVm.CloseVault();
+
+    // 相簿总览页(侧栏「相簿」入口):封面卡片网格(库里已有 8 个相簿)。
+    await galleryVm.OpenAlbumsAsync();
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-albums-1360x860", outDir, 1360, 860, report);
+    galleryVm.CloseAlbums();
+
+    // 体检汇总页:结果卡片,点卡片进组浏览。
+    await galleryVm.OpenHealthSummaryAsync();
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-health-1360x860", outDir, 1360, 860, report);
+    galleryVm.CloseHealthSummary();
+
     // 深色外观各来一张主视图。
     // 注意:外观切换必须走 ArcThemeManager(ThemeSwitcher 的正路)——直接设 Application 的
     // RequestedThemeVariant 只会翻 x:ThemeDictionaries 字典,Arc 令牌不会重算,两半各亮各的。
@@ -172,6 +197,13 @@ static async Task<int> SnapAllAsync(string outDir)
 
         report.AppendLine(ok ? $"## gallery-ui: {name} ✓" : $"## gallery-ui: {name} ✗");
     }
+
+    // 相簿总览页封面就绪(通知链 Thumbnail → Cover;「旅行」灌了全部成员)。
+    await galleryVm.OpenAlbumsAsync();
+    await SnapTasks.SettleAsync();
+    GalleryCheck(galleryVm.AlbumCards.FirstOrDefault(c => c.Name == "旅行")?.Cover is not null,
+        "相簿封面卡缩略图就绪(旅行)");
+    galleryVm.CloseAlbums();
 
     galleryVm.Keyword = "0";
     await galleryVm.ApplyFiltersCommand.ExecuteAsync(null);

@@ -83,24 +83,76 @@ public partial class GalleryAppViewModel : ShellViewModel
     new HashSet<CView.Infrastructure.Intelligence.AiToolModule>
         { CView.Infrastructure.Intelligence.AiToolModule.Gallery };
 
-    /// <summary>CViewer 侧栏:媒体(图库)分区 + 更多。</summary>
+    /// <summary>侧栏「全部照片」行的数量徽标(在库总数;扫描/增删后刷新)。</summary>
+    private string? _navGalleryCount;
+
+    /// <summary>「全部照片」徽标 = 在库资产总数;扫描/增删/语言切换后经 RebuildNavItems 刷新。</summary>
+    private void RefreshNavCount()
+    {
+        _navGalleryCount = _session is null ? null : _session.Store.CountVisibleAssets().ToString();
+        RebuildNavItems();
+    }
+
+    /// <summary>侧栏隐私卡(CViewer 原型 .privacy):本地优先说明。</summary>
+    public override string? SidebarPrivacyTitle => Tr.R(Lang.Main.PrivacyTitle);
+
+    public override string? SidebarPrivacyNote => Tr.R(Lang.Main.PrivacyNote);
+
+    /// <summary>
+    /// CViewer 侧栏(对齐 CViewer.html 原型信息架构):
+    /// 媒体区(全部照片/欢迎页/重扫)→ 照片浏览(时间轴/人物/场景/相簿/收藏)→ 整理与保护(体检/保险库/回收站)。
+    /// </summary>
     protected override List<ShellNavItem> BuildNavItems() =>
     [
         new("", ShellTr.R(ShellLang.Nav.SectionMedia), "", isSection: true, accent: "CViewModeGallery"),
-        new("gallery", ShellTr.R(ShellLang.Nav.Gallery), "Images"),
+        new("gallery", ShellTr.R(ShellLang.Nav.Gallery), "Images", count: _navGalleryCount),
         new("welcome", ShellTr.R(ShellLang.Nav.Welcome), "DoorOpen", isSub: true),
         new("rescan", ShellTr.R(ShellLang.Nav.Rescan), "RefreshCw", isSub: true),
         new("", Tr.R(Lang.Main.SidebarBrowse), "", isSection: true, accent: "CViewModeGallery"),
-        new("action:sidebar-timeline", Tr.R(Lang.Main.Timeline), "Images", isSub: true),
+        new("action:sidebar-timeline", Tr.R(Lang.Main.Timeline), "Clock", isSub: true),
         new("action:sidebar-people", Tr.R(Lang.Main.PeopleChip), "Users", isSub: true),
         new("action:sidebar-scenes", Tr.R(Lang.Main.SceneChip), "LayoutGrid", isSub: true),
+        new("action:sidebar-albums", Tr.R(Lang.Main.AlbumsNav), "FolderOpen", isSub: true),
+        new("action:sidebar-favorites", Tr.R(Lang.Main.FilterFavorites), "Heart", isSub: true),
+        new("", Tr.R(Lang.Main.SidebarProtect), "", isSection: true, accent: "CViewModeGallery"),
         new("action:sidebar-checkup", Tr.R(Lang.Main.HealthLabel), "HeartPulse", isSub: true),
+        new("action:sidebar-vault", Tr.R(Lang.Main.VaultNav), "Lock", isSub: true),
         new("action:sidebar-trash", Tr.R(Lang.Main.FilterTrash), "Trash2", isSub: true),
-        ..Albums.Select(a => new ShellNavItem($"action:album:{a.Id}", a.Name, "Folder", isSub: true)),
         ..base.BuildNavItems(),
     ];
 
-    /// <summary>侧栏动作:浏览轴切换 / 相簿直达 / 回收站。</summary>
+    /// <summary>退出全部浏览型覆盖层(时间轴/人物/场景/相簿/体检/保险库),回常规网格。</summary>
+    private void ExitBrowseModes()
+    {
+        if (InPeopleMode)
+        {
+            ExitPeople();
+        }
+
+        if (InSceneMode)
+        {
+            CloseScenes();
+        }
+
+        if (InAlbumsMode)
+        {
+            CloseAlbums();
+        }
+
+        if (InHealthSummary)
+        {
+            CloseHealthSummary();
+        }
+
+        if (IsTimelineMode)
+        {
+            _ = CloseTimelineAsync();
+        }
+
+        CloseVault();
+    }
+
+    /// <summary>侧栏动作:浏览轴切换 / 相簿 / 收藏 / 保险库 / 回收站。</summary>
     public override void RunSidebarAction(string action)
     {
         if (_session is null)
@@ -112,36 +164,34 @@ public partial class GalleryAppViewModel : ShellViewModel
         switch (action)
         {
             case "sidebar-timeline":
-                if (InPeopleMode)
-                {
-                    ExitPeople();
-                }
-
-                if (InSceneMode)
-                {
-                    CloseScenes();
-                }
-
+                ExitBrowseModes();
                 _ = EnterTimelineAsync();
                 break;
             case "sidebar-people":
+                ExitBrowseModes();
                 _ = OpenPeopleAsync();
                 break;
             case "sidebar-scenes":
+                ExitBrowseModes();
                 _ = OpenScenesAsync();
                 break;
+            case "sidebar-albums":
+                _ = OpenAlbumsAsync();
+                break;
+            case "sidebar-favorites":
+                ExitBrowseModes();
+                _ = SetFilterAsync(null, favorite: true, trash: false);
+                break;
             case "sidebar-checkup":
-                _ = RunHealthScanAsync();
+                _ = OpenHealthSummaryAsync();
+                break;
+            case "sidebar-vault":
+                ExitBrowseModes();
+                _ = OpenVaultAsync();
                 break;
             case "sidebar-trash":
+                ExitBrowseModes();
                 _ = SetFilterAsync(null, null, trash: true);
-                break;
-            default:
-                if (action.StartsWith("album:", StringComparison.Ordinal))
-                {
-                    _ = OpenAlbumAsync(action["album:".Length..]);
-                }
-
                 break;
         }
     }
@@ -284,6 +334,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _totalVisible = _trashMode
             ? _session.Store.CountDeleted()
             : _session.Store.CountVisibleAssets();
+        RefreshNavCount();
         StatusLine = Tr.F(_trashMode ? Lang.Vm.CountInTrashFormat : Lang.Vm.CountFormat, _totalVisible);
     }
 
@@ -1078,12 +1129,30 @@ public partial class GalleryAppViewModel : ShellViewModel
     [ObservableProperty]
     public partial bool InSceneMode { get; set; }
 
-    /// <summary>照片网格可见:人物/场景覆盖层激活时隐藏,避免月份表头透过覆盖层文字重叠。</summary>
-    public bool ShowPhotoGrid => !(InPeopleMode || InSceneMode);
+    /// <summary>保险库覆盖层开关(备份/校验入口,对齐原型「保险库」页)。</summary>
+    [ObservableProperty]
+    public partial bool InVaultMode { get; set; }
+
+    /// <summary>相簿总览页开关(封面卡片网格,对齐原型「相簿」页)。</summary>
+    [ObservableProperty]
+    public partial bool InAlbumsMode { get; set; }
+
+    /// <summary>体检汇总页开关(结果卡片,对齐原型「图库体检」页)。</summary>
+    [ObservableProperty]
+    public partial bool InHealthSummary { get; set; }
+
+    /// <summary>照片网格可见:任一覆盖层激活时隐藏,避免月份表头透过覆盖层文字重叠。</summary>
+    public bool ShowPhotoGrid => !(InPeopleMode || InSceneMode || InVaultMode || InAlbumsMode || InHealthSummary);
 
     partial void OnInPeopleModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
 
     partial void OnInSceneModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+
+    partial void OnInVaultModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+
+    partial void OnInAlbumsModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+
+    partial void OnInHealthSummaryChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
 
     public ObservableCollection<SceneGroupViewModel> SceneGroups { get; } = new();
 
@@ -1101,6 +1170,11 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         InSceneMode = true;
+        foreach (var group in SceneGroups)
+        {
+            group.UnloadCover();
+        }
+
         SceneGroups.Clear();
         TripGroups.Clear();
 
@@ -1110,9 +1184,18 @@ public partial class GalleryAppViewModel : ShellViewModel
             .GroupBy(a => a.AssetId)
             .Select(group => (group.Key, group.OrderByDescending(x => x.Score).First().TagId))
             .ToList();
+        // 每个标签取首张作代表封面(对齐原型 .scene 卡)。
+        var coverByTag = tops
+            .GroupBy(t => t.TagId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Key, StringComparer.OrdinalIgnoreCase);
         foreach (var (tag, count) in CView.Core.Media.GalleryGrouping.SceneClusters(tops))
         {
-            SceneGroups.Add(new SceneGroupViewModel(tag, count));
+            AssetRecord? cover = coverByTag.TryGetValue(tag, out var coverId)
+                ? session.Store.GetAssetsByIds([coverId]).FirstOrDefault()
+                : null;
+            var group = new SceneGroupViewModel(tag, count, cover);
+            group.LoadCover(session.Thumbnails);
+            SceneGroups.Add(group);
         }
 
         var captured = session.Store.GetVisibleAssets()
@@ -1136,13 +1219,83 @@ public partial class GalleryAppViewModel : ShellViewModel
     /// <summary>点场景组:退出覆盖层,按该标签进关键词墙。</summary>
     public void OpenSceneGroup(string tag)
     {
-        InSceneMode = false;
+        var count = SceneGroups.FirstOrDefault(g => g.Tag == tag)?.Count;
+        CloseScenes();
         Keyword = tag;
         ApplyFiltersCommand.Execute(null);
-        StatusLine = Tr.F(Lang.Vm.SceneEnteredFormat, tag, SceneGroups.FirstOrDefault(g => g.Tag == tag)?.Count);
+        StatusLine = Tr.F(Lang.Vm.SceneEnteredFormat, tag, count);
     }
 
-    public void CloseScenes() => InSceneMode = false;
+    public void CloseScenes()
+    {
+        InSceneMode = false;
+        foreach (var group in SceneGroups)
+        {
+            group.UnloadCover();
+        }
+
+        SceneGroups.Clear();
+    }
+
+    /// <summary>保险库页最近一次备份/校验结果(覆盖层内展示;空 = 未操作)。</summary>
+    [ObservableProperty]
+    public partial string VaultReportText { get; set; } = string.Empty;
+
+    /// <summary>打开保险库页(侧栏「保险库」):退出其他覆盖层,展示备份/校验入口。</summary>
+    [RelayCommand]
+    public Task OpenVaultAsync()
+    {
+        if (_session is null)
+        {
+            StatusLine = Tr.R(Lang.Main.NeedLibrary);
+            return Task.CompletedTask;
+        }
+
+        ExitPeople();
+        CloseScenes();
+        if (IsTimelineMode)
+        {
+            _ = CloseTimelineAsync();
+        }
+
+        InVaultMode = true;
+        VaultReportText = string.Empty;
+        return Task.CompletedTask;
+    }
+
+    public void CloseVault() => InVaultMode = false;
+
+    /// <summary>备份到所选目录并把结果写进保险库页报告(异常不打断页面)。</summary>
+    public async Task RunVaultBackupAsync(string backupRoot)
+    {
+        try
+        {
+            var (copied, total) = await BackupVaultAsync(backupRoot);
+            VaultReportText = Tr.F(Lang.Main.VaultDoneFormat, copied, total, backupRoot);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException
+            or UnauthorizedAccessException)
+        {
+            VaultReportText = Tr.F(Lang.SettingsDialog.VaultBackupFailedFormat, ex.Message);
+        }
+    }
+
+    /// <summary>校验所选备份目录并把结果写进保险库页报告。</summary>
+    public async Task RunVaultVerifyAsync(string backupRoot)
+    {
+        try
+        {
+            var report = await VerifyVaultAsync(backupRoot);
+            VaultReportText = report.Missing == 0 && report.SizeMismatch == 0
+                ? Tr.F(Lang.Main.VaultOkFormat, report.Total)
+                : Tr.F(Lang.Main.VaultIssueFormat, report.Total, report.Missing, report.SizeMismatch);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException
+            or UnauthorizedAccessException)
+        {
+            VaultReportText = Tr.F(Lang.SettingsDialog.VaultVerifyFailedFormat, ex.Message);
+        }
+    }
 
     /// <summary>备份到目录(增量:同路径同 SHA 跳过);返回(本次拷贝数,清单条数)。</summary>
     public async Task<(int Copied, int Total)> BackupVaultAsync(string backupRoot)
@@ -1208,6 +1361,7 @@ public partial class GalleryAppViewModel : ShellViewModel
     protected override async Task OnLibraryOpenedAsync()
     {
         await ScanAsync();
+        RefreshNavCount();
         await LoadNextPageAsync();
     }
 
@@ -1222,6 +1376,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         try
         {
             await ScanAsync();
+            RefreshNavCount();
             ResetWindow();
             await LoadNextPageAsync();
         }
@@ -1560,6 +1715,8 @@ public partial class GalleryAppViewModel : ShellViewModel
     protected override async Task OnLanguageChanged()
     {
         await base.OnLanguageChanged();
+        OnPropertyChanged(nameof(SidebarPrivacyTitle)); // 侧栏隐私卡重译
+        OnPropertyChanged(nameof(SidebarPrivacyNote));
         AiModule?.WelcomeCasesApplyLanguage(IsChineseLanguage);
         await ApplySortAsync(_sort); // 排序标签 + ReloadAsync(月份头/计数行随载重译)
         MonthLabel = _activeMonth is null
@@ -1830,6 +1987,96 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
     }
 
+    // —— 永久删除(对齐原型回收站「永久删除」):删盘上原文件 + 清库,不可撤销;确认弹窗由视图层先做 ——
+
+    /// <summary>请求永久删除所选(右键菜单/按钮):VM 发事件,视图弹确认后回调 <see cref="PurgeSelectedAsync" />。</summary>
+    public event EventHandler? PurgeRequested;
+
+    [RelayCommand]
+    private void RequestPurgeSelected() => PurgeRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>永久删除回收站所选:先删盘上原文件(防重扫回灌),文件被占用则整项跳过留待重试。</summary>
+    public async Task PurgeSelectedAsync()
+    {
+        var session = _session;
+        var ids = GetSelectedIds().ToList();
+        if (session is null || ids.Count == 0 || !_trashMode)
+        {
+            StatusLine = ids.Count == 0 ? Tr.R(Lang.Vm.RestoreSelectFirst) : string.Empty;
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var records = await Task.Run(() => session.Store.GetAssetsByIds(ids, includeDeleted: true));
+            var purgable = new List<string>(records.Count);
+            var failed = 0;
+            foreach (var asset in records)
+            {
+                var file = Path.Combine(session.PhotoRoot, asset.Id);
+                if (!File.Exists(file))
+                {
+                    purgable.Add(asset.Id);
+                    continue;
+                }
+
+                // Windows 上缩略图渲染/杀软可能短暂占用文件:短重试几次再放弃。
+                var removed = false;
+                for (var attempt = 0; attempt < 5 && !removed; attempt++)
+                {
+                    try
+                    {
+                        File.Delete(file);
+                        removed = true;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                        or System.NotSupportedException)
+                    {
+                        if (attempt == 4)
+                        {
+                            failed++; // 仍占用:文件与库行都保留,回收站里可重试。
+                        }
+                        else
+                        {
+                            await Task.Delay(60);
+                        }
+                    }
+                }
+
+                if (removed)
+                {
+                    purgable.Add(asset.Id);
+                }
+            }
+
+            var purged = await Task.Run(() => session.Store.PurgeDeleted(purgable));
+            foreach (var id in purgable)
+            {
+                session.Thumbnails.Evict(id);
+            }
+
+            ClearSelection();
+            _totalVisible = session.Store.CountDeleted();
+            RefreshNavCount();
+            StatusLine = Tr.F(Lang.Main.TrashPurgeDoneFormat, purged, _totalVisible)
+                + (failed > 0 ? " " + Tr.F(Lang.Main.TrashPurgeFailedFormat, failed) : string.Empty);
+            if (_activeHealthIds is not null)
+            {
+                await LoadHealthWindowAsync();
+            }
+            else
+            {
+                ResetWindow();
+                await LoadNextPageAsync();
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     /// <summary>选中项隐藏:退出默认浏览与体检,「已隐藏」筛选可找回;可撤销(M39e)。</summary>
     public async Task HideSelectedAsync()
     {
@@ -1934,6 +2181,58 @@ public partial class GalleryAppViewModel : ShellViewModel
         await ReloadAsync();
     }
 
+    // —— 工具条筛选芯片(对齐原型 .toolbar):全部 / 照片 / 视频 / 收藏 / 旗标 ——
+
+    /// <summary>当前点亮的筛选芯片(all/image/video/favorite/flag;回收站/隐藏等特殊态无芯片)。</summary>
+    [ObservableProperty]
+    public partial string ActiveFilterChip { get; set; } = "all";
+
+    public bool IsFilterAllActive => ActiveFilterChip == "all";
+
+    public bool IsFilterPhotosActive => ActiveFilterChip == "image";
+
+    public bool IsFilterVideosActive => ActiveFilterChip == "video";
+
+    public bool IsFilterFavoritesActive => ActiveFilterChip == "favorite";
+
+    public bool IsFilterFlaggedActive => ActiveFilterChip == "flag";
+
+    partial void OnActiveFilterChipChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsFilterAllActive));
+        OnPropertyChanged(nameof(IsFilterPhotosActive));
+        OnPropertyChanged(nameof(IsFilterVideosActive));
+        OnPropertyChanged(nameof(IsFilterFavoritesActive));
+        OnPropertyChanged(nameof(IsFilterFlaggedActive));
+    }
+
+    /// <summary>按生效筛选状态推导芯片高亮(回收站/已隐藏不点亮任何芯片)。</summary>
+    private void RefreshFilterChip()
+    {
+        ActiveFilterChip = _trashMode || _hiddenMode
+            ? string.Empty
+            : _favoriteFilter == true
+                ? "favorite"
+                : _flagFilter == 1
+                    ? "flag"
+                    : _kindFilter switch
+                    {
+                        AssetKind.Image => "image",
+                        AssetKind.Video => "video",
+                        _ => "all",
+                    };
+    }
+
+    /// <summary>工具条筛选芯片直达(全部/照片/视频/收藏/旗标)。</summary>
+    public Task ApplyQuickFilterAsync(string filter) => filter switch
+    {
+        "image" => SetFilterAsync(AssetKind.Image, null, trash: false),
+        "video" => SetFilterAsync(AssetKind.Video, null, trash: false),
+        "favorite" => SetFilterAsync(null, favorite: true, trash: false),
+        "flag" => SetFilterAsync(null, null, trash: false, flag: 1),
+        _ => SetFilterAsync(null, null, trash: false),
+    };
+
     /// <summary>直达筛选(顶栏菜单用):状态 = 类型 + 收藏 + 回收站(+ 已隐藏)。</summary>
     public async Task SetFilterAsync(AssetKind? kind, bool? favorite, bool trash,
         int? ratingMin = null, int? flag = null, string? label = null, bool hidden = false)
@@ -1951,6 +2250,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         IsTrashMode = trash;
         IsHiddenMode = hidden;
         FilterLabel = ComposeFilterLabel();
+        RefreshFilterChip();
         await ReloadAsync();
     }
 
@@ -2052,6 +2352,7 @@ public partial class GalleryAppViewModel : ShellViewModel
 
         IsTrashMode = _trashMode;
         FilterLabel = ComposeFilterLabel();
+        RefreshFilterChip();
         await ReloadAsync();
     }
 
@@ -2297,6 +2598,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _flagFilter = rule.Flag;
         _labelFilter = rule.Label;
         FilterLabel = ComposeFilterLabel();
+        RefreshFilterChip();
         SelectedAlbumId = null;
         AlbumLabel = Tr.F(Lang.Vm.AlbumSmartFormat, rule.Name);
         MarkCurrentAlbum(null, rule.Id);
@@ -2413,6 +2715,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             RefreshMonths();
             ResetWindow();
             await LoadNextPageAsync();
+            RefreshNavCount();
             if (beforeVisible != _totalVisible || beforeDeleted != afterDeleted)
             {
                 StatusLine = Tr.F(Lang.Vm.AutoSyncFormat, report.Upserted, afterDeleted - beforeDeleted, _totalVisible);
@@ -2446,6 +2749,36 @@ public partial class GalleryAppViewModel : ShellViewModel
     /// <summary>当前浏览的体检分组(null = 正常浏览);体检组里删除会实时刷新张数。</summary>
     private IReadOnlyList<string>? _activeHealthIds;
     private string? _activeHealthKind;
+
+    // —— 体检汇总页(对齐原型「图库体检」页):结果卡片,点卡片进组浏览 ——
+
+    /// <summary>打开体检汇总页(侧栏「图库体检」):没有结果先跑一遍。</summary>
+    [RelayCommand]
+    public async Task OpenHealthSummaryAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstHealth);
+            return;
+        }
+
+        ExitBrowseModes();
+        InHealthSummary = true;
+        if (HealthGroups.Count == 0)
+        {
+            await RunHealthScanAsync();
+        }
+    }
+
+    public void CloseHealthSummary() => InHealthSummary = false;
+
+    /// <summary>点结果卡:关汇总页进该组浏览墙(组内可一键保留/删除)。</summary>
+    public async Task BrowseHealthGroupAsync(HealthGroupViewModel group)
+    {
+        InHealthSummary = false;
+        await OpenHealthGroupAsync(group);
+    }
 
     /// <summary>跑一遍体检;结果落在芯片行,不自动切走当前视图。</summary>
     [RelayCommand]
@@ -2917,6 +3250,79 @@ public partial class GalleryAppViewModel : ShellViewModel
             cell.Asset.Id, _sort, _kindFilter, _favoriteFilter,
             NullIfEmpty(_activeKeyword), _activeMonth, NullIfEmpty(_activeAlbumId)));
         ViewerReady?.Invoke(this, new ViewerViewModel(session, index));
+    }
+
+    // —— 相簿总览页(对齐原型「相簿」页):封面卡片网格,点卡片进相簿 ——
+
+    /// <summary>相簿总览页卡片。</summary>
+    public ObservableCollection<AlbumCardViewModel> AlbumCards { get; } = new();
+
+    /// <summary>有相簿可展示(空态文案切换)。</summary>
+    public bool HasAlbumCards => AlbumCards.Count > 0;
+
+    /// <summary>打开相簿总览页(侧栏「相簿」):列出全部相簿封面卡。</summary>
+    [RelayCommand]
+    public Task OpenAlbumsAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            StatusLine = Tr.R(Lang.Main.NeedLibrary);
+            return Task.CompletedTask;
+        }
+
+        ExitBrowseModes();
+        InAlbumsMode = true;
+        UnloadAlbumCards();
+        foreach (var (id, name, count, coverAssetId) in session.Store.GetAlbums())
+        {
+            var cover = ResolveAlbumCover(session, id, coverAssetId);
+            var card = new AlbumCardViewModel(id, name, count, cover, c => _ = OpenAlbumFromCardAsync(c));
+            card.LoadCover(session.Thumbnails);
+            AlbumCards.Add(card);
+        }
+
+        StatusLine = AlbumCards.Count == 0
+            ? Tr.R(Lang.Main.AlbumsEmpty)
+            : Tr.F(Lang.Main.AlbumPhotosFormat, AlbumCards.Sum(c => c.Count));
+        OnPropertyChanged(nameof(HasAlbumCards));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>点卡片:关总览页进相簿(卡片 Tapped / Open 命令共用)。</summary>
+    public async Task OpenAlbumFromCardAsync(AlbumCardViewModel card)
+    {
+        InAlbumsMode = false;
+        UnloadAlbumCards();
+        await OpenAlbumAsync(card.Id);
+    }
+
+    public void CloseAlbums()
+    {
+        InAlbumsMode = false;
+        UnloadAlbumCards();
+    }
+
+    private void UnloadAlbumCards()
+    {
+        foreach (var card in AlbumCards)
+        {
+            card.Unload();
+        }
+
+        AlbumCards.Clear();
+        OnPropertyChanged(nameof(HasAlbumCards));
+    }
+
+    /// <summary>相簿封面:指定封面资产;未指定取首个成员。</summary>
+    private static AssetRecord? ResolveAlbumCover(ILibrarySession session, string albumId, string? coverAssetId)
+    {
+        if (coverAssetId is not null)
+        {
+            return session.Store.GetAssetsByIds([coverAssetId]).FirstOrDefault();
+        }
+
+        return session.Store.GetAlbumAssets(albumId).FirstOrDefault();
     }
 
     /// <summary>打开相簿(null = 全部)。</summary>

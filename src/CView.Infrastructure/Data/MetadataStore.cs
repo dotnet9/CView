@@ -1213,6 +1213,47 @@ public sealed class MetadataStore
         transaction.Commit();
     }
 
+    /// <summary>
+    /// 永久删除回收站资产:清主表行 + 旁表(分析/相簿成员,库无外键级联,手动清);
+    /// 人脸/OCR/条码在旁库,由各自扫描流程按可见集自净。盘上原文件由调用方先行删除,防止重扫回灌。
+    /// </summary>
+    public int PurgeDeleted(IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return 0;
+        }
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var assetCommand = connection.CreateCommand();
+        assetCommand.Transaction = transaction;
+        assetCommand.CommandText = "DELETE FROM assets WHERE id = $id AND deleted_at IS NOT NULL";
+        var id = assetCommand.Parameters.Add("$id", SqliteType.Text);
+        using var analysisCommand = connection.CreateCommand();
+        analysisCommand.Transaction = transaction;
+        analysisCommand.CommandText = "DELETE FROM asset_analysis WHERE asset_id = $id";
+        var analysisId = analysisCommand.Parameters.Add("$id", SqliteType.Text);
+        using var memberCommand = connection.CreateCommand();
+        memberCommand.Transaction = transaction;
+        memberCommand.CommandText =
+            "DELETE FROM album_assets WHERE asset_id = $id";
+        var memberId = memberCommand.Parameters.Add("$id", SqliteType.Text);
+        var purged = 0;
+        foreach (var assetId in ids)
+        {
+            id.Value = assetId;
+            analysisId.Value = assetId;
+            memberId.Value = assetId;
+            purged += assetCommand.ExecuteNonQuery();
+            analysisCommand.ExecuteNonQuery();
+            memberCommand.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        return purged;
+    }
+
     /// <summary>回收站张数。</summary>
     public int CountDeleted()
     {
@@ -1268,7 +1309,7 @@ public sealed class MetadataStore
     }
 
     /// <summary>按 ID 集合取资产,保持调用方顺序(体检分组浏览按结论排序);已删除的跳过。</summary>
-    public IReadOnlyList<AssetRecord> GetAssetsByIds(IReadOnlyList<string> ids)
+    public IReadOnlyList<AssetRecord> GetAssetsByIds(IReadOnlyList<string> ids, bool includeDeleted = false)
     {
         if (ids.Count == 0)
         {
@@ -1278,10 +1319,11 @@ public sealed class MetadataStore
         using var connection = Open();
         using var command = connection.CreateCommand();
         var names = string.Join(',', ids.Select((_, i) => $"$id{i}"));
+        var filter = includeDeleted ? string.Empty : "deleted_at IS NULL AND ";
         command.CommandText =
             $"""
             SELECT id, filename, captured_at, added_at, pixel_width, pixel_height, file_size, kind, deleted_at, favorite, sha256
-            FROM assets WHERE deleted_at IS NULL AND id IN ({names})
+            FROM assets WHERE {filter}id IN ({names})
             """;
         for (var i = 0; i < ids.Count; i++)
         {
