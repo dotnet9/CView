@@ -1,6 +1,8 @@
 <ArcWindow xmlns="https://github.com/avaloniaui"
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
           xmlns:vm="using:CView.Shell.ViewModels"
+          xmlns:galleryvm="using:CView.Modules.Gallery.ViewModels"
+          xmlns:data="using:CView.Infrastructure.Data"
           xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
           xmlns:codewf="https://codewf.com"
           xmlns:views="using:CViewer.App.Views"
@@ -17,6 +19,58 @@
       <arc:TitleBar.Icon>
         <Image Source="/Assets/logo.png" />
       </arc:TitleBar.Icon>
+      <!-- 菜单栏(对齐原型 .desktop-titlebar .menu):命令绑定在产品外壳 VM 上 -->
+      <arc:TitleBar.LeftContent>
+        <StackPanel x:DataType="galleryvm:GalleryAppViewModel" Orientation="Horizontal" Spacing="2" Margin="14,0,0,0">
+          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Menu.File}" Side="Bottom">
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.Menu.OpenLibrary}" Command="{Binding OpenWelcomeCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.Menu.ImportFolder}" Command="{Binding ImportFolderMenuCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Shell.Nav.Rescan}" Command="{Binding RescanMenuCommand}" />
+            <arc:MenuEntrySeparator />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.Menu.Exit}" Command="{Binding ExitMenuCommand}" />
+          </arc:DropdownMenu>
+          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Menu.Edit}" Side="Bottom">
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.Undo}" Command="{Binding UndoCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.Redo}" Command="{Binding RedoCommand}" />
+          </arc:DropdownMenu>
+          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Menu.View}" Side="Bottom" ItemClicked="OnMenuViewClicked">
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridSquare}" CommandParameter="{x:Static galleryvm:GridMode.Square}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridAspect}" CommandParameter="{x:Static galleryvm:GridMode.Aspect}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridWaterfall}" CommandParameter="{x:Static galleryvm:GridMode.Waterfall}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.GridList}" CommandParameter="{x:Static galleryvm:GridMode.List}" />
+            <arc:MenuEntrySeparator />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortCapturedDesc}" CommandParameter="{x:Static data:PhotoSort.CapturedDesc}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortCapturedAsc}" CommandParameter="{x:Static data:PhotoSort.CapturedAsc}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortTitleAsc}" CommandParameter="{x:Static data:PhotoSort.TitleAsc}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortTitleDesc}" CommandParameter="{x:Static data:PhotoSort.TitleDesc}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortSizeDesc}" CommandParameter="{x:Static data:PhotoSort.SizeDesc}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SortSizeAsc}" CommandParameter="{x:Static data:PhotoSort.SizeAsc}" />
+            <arc:MenuEntrySeparator />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MonthBar}" CommandParameter="month" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.DensityCycle}" CommandParameter="density" />
+          </arc:DropdownMenu>
+          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Menu.Photos}" Side="Bottom">
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuOpen}" Command="{Binding OpenSelectedMenuCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuFavorite}" Command="{Binding FavoriteSelectedMenuCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuAddToAlbum}" Command="{Binding AddSelectedToAlbumCommand}" />
+            <arc:MenuEntrySeparator />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MenuDeleteSelected}" Command="{Binding DeleteSelectedMenuCommand}" />
+          </arc:DropdownMenu>
+          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Menu.Tools}" Side="Bottom">
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.HealthPageTitle}" Command="{Binding OpenHealthSummaryCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.VaultNav}" Command="{Binding OpenVaultCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.AlbumsNav}" Command="{Binding OpenAlbumsCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.PeopleChip}" Command="{Binding OpenPeopleCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.SceneChip}" Command="{Binding OpenScenesCommand}" />
+            <arc:MenuEntrySeparator />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.MemoryRun}" Command="{Binding GenerateMemoryMovieCommand}" />
+          </arc:DropdownMenu>
+          <arc:DropdownMenu Label="{codewf:I18n Localization.CView_Gallery.Main.Menu.Help}" Side="Bottom">
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Shell.Settings.OpenWelcome}" Command="{Binding OpenWelcomeCommand}" />
+            <arc:MenuEntry Header="{codewf:I18n Localization.CView_Gallery.Main.Menu.Settings}" Command="{Binding SettingsMenuCommand}" />
+          </arc:DropdownMenu>
+        </StackPanel>
+      </arc:TitleBar.LeftContent>
       <arc:TitleBar.RightContent>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
           <arc:Input Width="220" Height="28" PlaceholderText="{codewf:I18n Localization.CView_Shell.Search.Placeholder}"

@@ -2015,6 +2015,26 @@ public partial class GalleryAppViewModel : ShellViewModel
     [RelayCommand]
     private void RequestPurgeSelected() => PurgeRequested?.Invoke(this, EventArgs.Empty);
 
+    // —— 标题栏菜单(对齐原型 .desktop-titlebar):要窗口/选择器的动作发事件由宿主接管 ——
+
+    /// <summary>「文件 → 导入文件夹」:宿主弹目录选择器后回调 <see cref="ImportFolderFromPickerAsync" />。</summary>
+    public event EventHandler? ImportFolderRequested;
+
+    [RelayCommand]
+    private void ImportFolderMenu() => ImportFolderRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>「文件 → 退出」:宿主关窗。</summary>
+    public event EventHandler? ExitRequested;
+
+    [RelayCommand]
+    private void ExitMenu() => ExitRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private Task RescanMenu() => RescanAsync();
+
+    [RelayCommand]
+    private Task SettingsMenu() => NavigateToAsync("settings");
+
     /// <summary>回收站单行恢复(列表行按钮,可撤销)。</summary>
     public async Task RestoreOneAsync(string assetId)
     {
@@ -2353,7 +2373,7 @@ public partial class GalleryAppViewModel : ShellViewModel
 
         if (InHealthSummary || InHealthMode)
         {
-            return (Tr.R(Lang.Main.HeadTitleHealth), Tr.R(Lang.Main.HealthPageHint));
+            return (Tr.R(Lang.Main.HeadTitleHealth), Tr.R(Lang.Main.HeadDescHealth));
         }
 
         if (IsTimelineMode)

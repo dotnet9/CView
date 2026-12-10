@@ -68,6 +68,7 @@ public static class Language
         public const string GridWaterfall = "Localization.CView_Gallery.Main.GridWaterfall";
         public const string HeadDescFavorites = "Localization.CView_Gallery.Main.HeadDescFavorites";
         public const string HeadDescGallery = "Localization.CView_Gallery.Main.HeadDescGallery";
+        public const string HeadDescHealth = "Localization.CView_Gallery.Main.HeadDescHealth";
         public const string HeadDescHidden = "Localization.CView_Gallery.Main.HeadDescHidden";
         public const string HeadDescPeople = "Localization.CView_Gallery.Main.HeadDescPeople";
         public const string HeadDescScenes = "Localization.CView_Gallery.Main.HeadDescScenes";
@@ -105,6 +106,19 @@ public static class Language
         public const string MemoryRun = "Localization.CView_Gallery.Main.MemoryRun";
         public const string MemoryRunning = "Localization.CView_Gallery.Main.MemoryRunning";
         public const string MemoryTitle = "Localization.CView_Gallery.Main.MemoryTitle";
+        public static class Menu
+        {
+            public const string Edit = "Localization.CView_Gallery.Main.Menu.Edit";
+            public const string Exit = "Localization.CView_Gallery.Main.Menu.Exit";
+            public const string File = "Localization.CView_Gallery.Main.Menu.File";
+            public const string Help = "Localization.CView_Gallery.Main.Menu.Help";
+            public const string ImportFolder = "Localization.CView_Gallery.Main.Menu.ImportFolder";
+            public const string OpenLibrary = "Localization.CView_Gallery.Main.Menu.OpenLibrary";
+            public const string Photos = "Localization.CView_Gallery.Main.Menu.Photos";
+            public const string Settings = "Localization.CView_Gallery.Main.Menu.Settings";
+            public const string Tools = "Localization.CView_Gallery.Main.Menu.Tools";
+            public const string View = "Localization.CView_Gallery.Main.Menu.View";
+        }
         public const string MenuAddToAlbum = "Localization.CView_Gallery.Main.MenuAddToAlbum";
         public const string MenuClearRating = "Localization.CView_Gallery.Main.MenuClearRating";
         public const string MenuDeleteSelected = "Localization.CView_Gallery.Main.MenuDeleteSelected";
