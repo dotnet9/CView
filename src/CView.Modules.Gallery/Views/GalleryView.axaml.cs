@@ -130,7 +130,18 @@ public partial class GalleryView : UserControl
         {
             if (DataContext is GalleryAppViewModel viewModel)
             {
-                viewModel.ViewerReady += (_, viewer) => _ = AppDialogs.ShowModalAsync(this, new ViewerWindow(viewer));
+                viewModel.ViewerReady += (_, viewer) =>
+                {
+                    var window = new ViewerWindow(viewer);
+                    // 查看器「AI 分析」:关查看器,AI 面板预填提问就位(对齐原型交互)。
+                    viewer.AiAnalysisRequested += (_, prompt) =>
+                    {
+                        window.Close();
+                        viewModel.AiModule?.Input = prompt;
+                        viewModel.OpenAiDockCommand.Execute(null);
+                    };
+                    _ = AppDialogs.ShowModalAsync(this, window);
+                };
                 // 收纳菜单触发的命名对话框:新建相簿 / 存为智能相簿。
                 viewModel.AlbumCreateRequested += async (_, _) =>
                     await PromptNameAsync(Tr.R(Lang.Dialog.NewAlbumTitle), Tr.R(Lang.Dialog.NewAlbumLabel), viewModel.ConfirmCreateAlbumAsync);
@@ -485,6 +496,28 @@ public partial class GalleryView : UserControl
     }
 
     private void OnCloseVaultClicked(object? sender, RoutedEventArgs e) => Vm.CloseVault();
+
+    /// <summary>页头「扫描图库」。</summary>
+    private void OnScanClicked(object? sender, RoutedEventArgs e) => _ = Vm.RescanAsync();
+
+    /// <summary>页头「添加文件夹」:选目录,里面受支持的媒体复制导入(自动查重)。</summary>
+    private async void OnAddFolderClicked(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel)
+        {
+            return;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = Tr.R(Lang.Main.ImportFolderPickerTitle),
+            AllowMultiple = false,
+        });
+        if (folders.Count > 0)
+        {
+            await Vm.ImportFolderFromPickerAsync(folders[0].Path.LocalPath);
+        }
+    }
 
     private void OnCloseAlbumsClicked(object? sender, RoutedEventArgs e) => Vm.CloseAlbums();
 

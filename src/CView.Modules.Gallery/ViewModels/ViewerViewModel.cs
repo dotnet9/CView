@@ -48,6 +48,19 @@ public partial class ViewerViewModel : ObservableObject
 
     public event EventHandler? RequestClose;
 
+    /// <summary>请求 AI 分析当前照片(携带预填提示词);由宿主接管:关窗 → AI 面板就位。</summary>
+    public event EventHandler<string>? AiAnalysisRequested;
+
+    /// <summary>查看器「AI 分析」按钮(对齐原型 .detail-ai):预填提问并请求切到 AI 面板。</summary>
+    [RelayCommand]
+    private void AiAnalyze()
+    {
+        if (Current is { } asset)
+        {
+            AiAnalysisRequested?.Invoke(this, Tr.F(Lang.Main.AiAnalyzePromptFormat, asset.FileName));
+        }
+    }
+
     public string PositionLabel => Total == 0 ? string.Empty : $"{Index + 1} / {Total}";
 
     // —— 胶片条:底部缩略图快速跳转(M39b),建项即渲染 Tiny 档,点击换 Index ——

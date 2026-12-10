@@ -142,6 +142,10 @@
         <arc:Button Content="{Binding SlideshowLabel}" Width="84" Command="{Binding ToggleSlideshowCommand}" />
         <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Viewer.Info}" Width="52" Command="{Binding ToggleInfoCommand}" />
         <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Viewer.Edit}" Width="72" Click="OnEditClicked" />
+        <!-- AI 分析(对齐原型 .detail-ai):预填提问,关窗后由主窗 AI 面板接管 -->
+        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.ViewerAiButton}" Width="86" Click="OnAiAnalyzeClicked"
+                    Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}"
+                    ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Main.AiAnalyzePromptFormat}" />
         <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Viewer.Close}" Command="{Binding CloseCommand}" />
       </StackPanel>
     </Border>

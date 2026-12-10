@@ -16,9 +16,29 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,Auto,Auto,*">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+    <!-- 主区页头(对齐原型 .head):eyebrow + 标题/描述随状态切换;右侧扫描/添加文件夹 -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="16,12,16,2">
+      <StackPanel Grid.Column="0" Spacing="1">
+        <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.HeadEyebrow}" FontSize="9.5"
+                   FontWeight="SemiBold" LetterSpacing="1.6"
+                   Foreground="{DynamicResource CViewModeGallery}" />
+        <TextBlock Text="{Binding HeadTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,3,0,2"
+                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+        <TextBlock Text="{Binding HeadDesc}" FontSize="11"
+                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.ScanLibrary}" Variant="Secondary"
+                    Click="OnScanClicked" />
+        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.AddFolder}" ToolTip.Tip="{codewf:I18n Localization.CView_Gallery.Main.AddFolderTooltip}"
+                    Click="OnAddFolderClicked"
+                    Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+      </StackPanel>
+    </Grid>
+
     <!-- 工具行:搜索/忙碌环固定最右,其余按钮在剩余空间内横向滚动(任何宽度不裁切) -->
-    <Border Grid.Row="0" Height="46" Padding="10,0"
+    <Border Grid.Row="1" Height="46" Padding="10,0"
             BorderThickness="0,0,1,0"
             BorderBrush="{DynamicResource CViewHairline}">
       <DockPanel LastChildFill="True">
@@ -90,7 +110,7 @@
     </Border>
 
     <!-- 相簿行:芯片区横向滚动,管理动作收进「管理」菜单,任何宽度不裁切 -->
-    <Border Grid.Row="1" Height="40" Padding="10,0"
+    <Border Grid.Row="2" Height="40" Padding="10,0"
             BorderThickness="0,0,1,0"
             BorderBrush="{DynamicResource CViewHairline}">
       <Grid ColumnDefinitions="Auto,*,Auto">
@@ -156,7 +176,7 @@
     </Border>
 
     <!-- 体检 / 关键词 / 撤销行:体检芯片滚动,固定操作靠右 -->
-    <Border Grid.Row="2" Height="40" Padding="10,0"
+    <Border Grid.Row="3" Height="40" Padding="10,0"
             BorderThickness="0,0,1,0"
             BorderBrush="{DynamicResource CViewHairline}"
             IsVisible="{Binding ShowContextStrip}">
@@ -195,7 +215,7 @@
       </Grid>
     </Border>
 
-    <Panel Grid.Row="3" DragDrop.AllowDrop="True"
+    <Panel Grid.Row="4" DragDrop.AllowDrop="True"
            DragDrop.DragOver="OnGalleryDragOver" DragDrop.Drop="OnGalleryDrop"
            PointerPressed="OnGalleryPointerPressed"
            PointerMoved="OnGalleryPointerMoved"

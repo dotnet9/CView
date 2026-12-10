@@ -1144,15 +1144,35 @@ public partial class GalleryAppViewModel : ShellViewModel
     /// <summary>照片网格可见:任一覆盖层激活时隐藏,避免月份表头透过覆盖层文字重叠。</summary>
     public bool ShowPhotoGrid => !(InPeopleMode || InSceneMode || InVaultMode || InAlbumsMode || InHealthSummary);
 
-    partial void OnInPeopleModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+    partial void OnInPeopleModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowPhotoGrid));
+        UpdateHead();
+    }
 
-    partial void OnInSceneModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+    partial void OnInSceneModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowPhotoGrid));
+        UpdateHead();
+    }
 
-    partial void OnInVaultModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+    partial void OnInVaultModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowPhotoGrid));
+        UpdateHead();
+    }
 
-    partial void OnInAlbumsModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+    partial void OnInAlbumsModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowPhotoGrid));
+        UpdateHead();
+    }
 
-    partial void OnInHealthSummaryChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGrid));
+    partial void OnInHealthSummaryChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowPhotoGrid));
+        UpdateHead();
+    }
 
     public ObservableCollection<SceneGroupViewModel> SceneGroups { get; } = new();
 
@@ -1717,6 +1737,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         await base.OnLanguageChanged();
         OnPropertyChanged(nameof(SidebarPrivacyTitle)); // 侧栏隐私卡重译
         OnPropertyChanged(nameof(SidebarPrivacyNote));
+        UpdateHead(); // 页头标题/描述重译
         AiModule?.WelcomeCasesApplyLanguage(IsChineseLanguage);
         await ApplySortAsync(_sort); // 排序标签 + ReloadAsync(月份头/计数行随载重译)
         MonthLabel = _activeMonth is null
@@ -2221,6 +2242,7 @@ public partial class GalleryAppViewModel : ShellViewModel
                         AssetKind.Video => "video",
                         _ => "all",
                     };
+        UpdateHead();
     }
 
     /// <summary>工具条筛选芯片直达(全部/照片/视频/收藏/旗标)。</summary>
@@ -2232,6 +2254,97 @@ public partial class GalleryAppViewModel : ShellViewModel
         "flag" => SetFilterAsync(null, null, trash: false, flag: 1),
         _ => SetFilterAsync(null, null, trash: false),
     };
+
+    // —— 主区页头(对齐原型 .head):eyebrow 静态,标题/描述随浏览状态切换 ——
+
+    /// <summary>页头大标题(随当前浏览状态)。</summary>
+    [ObservableProperty]
+    public partial string HeadTitle { get; set; } = Tr.R(Lang.Main.HeadTitleGallery);
+
+    /// <summary>页头描述行(随当前浏览状态)。</summary>
+    [ObservableProperty]
+    public partial string HeadDesc { get; set; } = Tr.R(Lang.Main.HeadDescGallery);
+
+    /// <summary>按生效状态推导页头文案;切状态/切语言后调 <see cref="UpdateHead" />。</summary>
+    private (string Title, string Desc) ComputeHead()
+    {
+        if (InVaultMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitleVault), Tr.R(Lang.Main.HeadDescVault));
+        }
+
+        if (InAlbumsMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitleAlbums), Tr.R(Lang.Main.AlbumsPageHint));
+        }
+
+        if (InHealthSummary || InHealthMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitleHealth), Tr.R(Lang.Main.HealthPageHint));
+        }
+
+        if (IsTimelineMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitleTimeline), Tr.R(Lang.Main.HeadDescTimeline));
+        }
+
+        if (InPeopleMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitlePeople), Tr.R(Lang.Main.HeadDescPeople));
+        }
+
+        if (InSceneMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitleScenes), Tr.R(Lang.Main.HeadDescScenes));
+        }
+
+        if (IsTrashMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitleTrash), Tr.R(Lang.Main.HeadDescTrash));
+        }
+
+        if (IsHiddenMode)
+        {
+            return (Tr.R(Lang.Main.HeadTitleHidden), Tr.R(Lang.Main.HeadDescHidden));
+        }
+
+        if (_favoriteFilter == true)
+        {
+            return (Tr.R(Lang.Main.HeadTitleFavorites), Tr.R(Lang.Main.HeadDescFavorites));
+        }
+
+        return (Tr.R(Lang.Main.HeadTitleGallery), Tr.R(Lang.Main.HeadDescGallery));
+    }
+
+    /// <summary>刷新页头(状态切换与语言切换后调用)。</summary>
+    private void UpdateHead()
+    {
+        var (title, desc) = ComputeHead();
+        HeadTitle = title;
+        HeadDesc = desc;
+    }
+
+    /// <summary>「＋ 添加文件夹」导入:递归枚举受支持的媒体文件,复制导入(自动查重)。</summary>
+    public async Task ImportFolderFromPickerAsync(string folder)
+    {
+        if (_session is null)
+        {
+            StatusLine = Tr.R(Lang.Vm.OpenGalleryFirstDrop);
+            return;
+        }
+
+        var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Where(file => CView.Core.Media.AssetKindExtensions.FromExtension(Path.GetExtension(file)) is not null)
+            .Take(2000)
+            .ToList();
+        if (files.Count == 0)
+        {
+            StatusLine = Tr.R(Lang.Main.AddFolderEmpty);
+            return;
+        }
+
+        await ImportFilesAsync(files);
+    }
 
     /// <summary>直达筛选(顶栏菜单用):状态 = 类型 + 收藏 + 回收站(+ 已隐藏)。</summary>
     public async Task SetFilterAsync(AssetKind? kind, bool? favorite, bool trash,
@@ -2843,6 +2956,8 @@ public partial class GalleryAppViewModel : ShellViewModel
     [ObservableProperty]
     public partial bool IsTimelineMode { get; private set; }
 
+    partial void OnIsTimelineModeChanged(bool value) => UpdateHead();
+
     /// <summary>时间轴当前层:双 null = 年层;仅年 = 月层;年+月 = 日层。</summary>
     [ObservableProperty]
     public partial string? TimelineYear { get; private set; }
@@ -3020,6 +3135,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             _activeHealthIds = null;
             _activeHealthKind = null;
             HealthLabel = Tr.R(Lang.Vm.Health);
+            UpdateHead();
             await ReloadAsync();
             return;
         }
@@ -3028,6 +3144,7 @@ public partial class GalleryAppViewModel : ShellViewModel
         _activeHealthKind = group.Kind;
         OnPropertyChanged(nameof(CanKeepHealthRecommended));
         OnPropertyChanged(nameof(HealthKeepLabel));
+        UpdateHead();
         await LoadHealthWindowAsync();
     }
 

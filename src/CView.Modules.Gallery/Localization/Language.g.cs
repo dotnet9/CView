@@ -30,6 +30,10 @@ public static class Language
     }
     public static class Main
     {
+        public const string AddFolder = "Localization.CView_Gallery.Main.AddFolder";
+        public const string AddFolderEmpty = "Localization.CView_Gallery.Main.AddFolderEmpty";
+        public const string AddFolderTooltip = "Localization.CView_Gallery.Main.AddFolderTooltip";
+        public const string AiAnalyzePromptFormat = "Localization.CView_Gallery.Main.AiAnalyzePromptFormat";
         public const string AlbumAddSelected = "Localization.CView_Gallery.Main.AlbumAddSelected";
         public const string AlbumAll = "Localization.CView_Gallery.Main.AlbumAll";
         public const string AlbumDeleteCurrent = "Localization.CView_Gallery.Main.AlbumDeleteCurrent";
@@ -62,6 +66,25 @@ public static class Language
         public const string GridList = "Localization.CView_Gallery.Main.GridList";
         public const string GridSquare = "Localization.CView_Gallery.Main.GridSquare";
         public const string GridWaterfall = "Localization.CView_Gallery.Main.GridWaterfall";
+        public const string HeadDescFavorites = "Localization.CView_Gallery.Main.HeadDescFavorites";
+        public const string HeadDescGallery = "Localization.CView_Gallery.Main.HeadDescGallery";
+        public const string HeadDescHidden = "Localization.CView_Gallery.Main.HeadDescHidden";
+        public const string HeadDescPeople = "Localization.CView_Gallery.Main.HeadDescPeople";
+        public const string HeadDescScenes = "Localization.CView_Gallery.Main.HeadDescScenes";
+        public const string HeadDescTimeline = "Localization.CView_Gallery.Main.HeadDescTimeline";
+        public const string HeadDescTrash = "Localization.CView_Gallery.Main.HeadDescTrash";
+        public const string HeadDescVault = "Localization.CView_Gallery.Main.HeadDescVault";
+        public const string HeadEyebrow = "Localization.CView_Gallery.Main.HeadEyebrow";
+        public const string HeadTitleAlbums = "Localization.CView_Gallery.Main.HeadTitleAlbums";
+        public const string HeadTitleFavorites = "Localization.CView_Gallery.Main.HeadTitleFavorites";
+        public const string HeadTitleGallery = "Localization.CView_Gallery.Main.HeadTitleGallery";
+        public const string HeadTitleHealth = "Localization.CView_Gallery.Main.HeadTitleHealth";
+        public const string HeadTitleHidden = "Localization.CView_Gallery.Main.HeadTitleHidden";
+        public const string HeadTitlePeople = "Localization.CView_Gallery.Main.HeadTitlePeople";
+        public const string HeadTitleScenes = "Localization.CView_Gallery.Main.HeadTitleScenes";
+        public const string HeadTitleTimeline = "Localization.CView_Gallery.Main.HeadTitleTimeline";
+        public const string HeadTitleTrash = "Localization.CView_Gallery.Main.HeadTitleTrash";
+        public const string HeadTitleVault = "Localization.CView_Gallery.Main.HeadTitleVault";
         public const string HealthBrowseGroup = "Localization.CView_Gallery.Main.HealthBrowseGroup";
         public const string HealthExit = "Localization.CView_Gallery.Main.HealthExit";
         public const string HealthKeepTooltip = "Localization.CView_Gallery.Main.HealthKeepTooltip";
@@ -71,6 +94,7 @@ public static class Language
         public const string HealthPageTitle = "Localization.CView_Gallery.Main.HealthPageTitle";
         public const string HealthRun = "Localization.CView_Gallery.Main.HealthRun";
         public const string HideSelected = "Localization.CView_Gallery.Main.HideSelected";
+        public const string ImportFolderPickerTitle = "Localization.CView_Gallery.Main.ImportFolderPickerTitle";
         public const string KeywordAddSelected = "Localization.CView_Gallery.Main.KeywordAddSelected";
         public const string KeywordPlaceholder = "Localization.CView_Gallery.Main.KeywordPlaceholder";
         public const string Manage = "Localization.CView_Gallery.Main.Manage";
@@ -104,6 +128,7 @@ public static class Language
         public const string PeopleChip = "Localization.CView_Gallery.Main.PeopleChip";
         public const string PrivacyNote = "Localization.CView_Gallery.Main.PrivacyNote";
         public const string PrivacyTitle = "Localization.CView_Gallery.Main.PrivacyTitle";
+        public const string ScanLibrary = "Localization.CView_Gallery.Main.ScanLibrary";
         public const string SceneChip = "Localization.CView_Gallery.Main.SceneChip";
         public const string SearchPlaceholder = "Localization.CView_Gallery.Main.SearchPlaceholder";
         public const string SelectionCountFormat = "Localization.CView_Gallery.Main.SelectionCountFormat";
@@ -135,6 +160,7 @@ public static class Language
         public const string VaultOkFormat = "Localization.CView_Gallery.Main.VaultOkFormat";
         public const string VaultVerifyHere = "Localization.CView_Gallery.Main.VaultVerifyHere";
         public const string ViewMenu = "Localization.CView_Gallery.Main.ViewMenu";
+        public const string ViewerAiButton = "Localization.CView_Gallery.Main.ViewerAiButton";
     }
     public static class People
     {

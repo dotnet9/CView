@@ -141,6 +141,9 @@ public partial class ViewerWindow : Window
         }
     }
 
+    /// <summary>AI 分析(对齐原型 .detail-ai):发事件给宿主,关窗后主窗 AI 面板预填提问。</summary>
+    private void OnAiAnalyzeClicked(object? sender, RoutedEventArgs e) => _vm.AiAnalyzeCommand.Execute(null);
+
     private void ResetPan()
     {
         _pan.X = 0;

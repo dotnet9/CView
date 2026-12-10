@@ -97,6 +97,7 @@ static async Task<int> SnapAllAsync(string outDir)
     await galleryVm.OpenAlbumAsync(travelAlbum.Id);
     await galleryVm.AddSelectedToAlbumAsync();
     await galleryVm.OpenAlbumAsync(null);
+    galleryVm.ClearSelection();
 
     await galleryVm.OpenAlbumAsync(null);
     galleryVm.NewSmartAlbumName = "全部收藏";

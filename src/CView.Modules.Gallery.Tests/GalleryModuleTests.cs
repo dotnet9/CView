@@ -194,6 +194,66 @@ public sealed class GalleryModuleTests
         Assert.False(vm.InSceneMode);
     }
 
+    [Fact]
+    public async Task HeadTitle_TracksBrowseState()
+    {
+        using var workspace = new TestLibrary();
+        var vm = workspace.CreateVm();
+        await vm.OpenLibraryAsync(workspace.PhotoRoot);
+
+        var galleryTitle = vm.HeadTitle;
+
+        vm.RunSidebarAction("sidebar-vault");
+        Assert.NotEqual(galleryTitle, vm.HeadTitle);
+
+        vm.CloseVault();
+        Assert.Equal(galleryTitle, vm.HeadTitle);
+
+        // 回收站态标题切换(SetFilterAsync → RefreshFilterChip → UpdateHead)。
+        await vm.SetFilterAsync(null, null, trash: true);
+        Assert.NotEqual(galleryTitle, vm.HeadTitle);
+        await vm.SetFilterAsync(null, null, trash: false);
+        Assert.Equal(galleryTitle, vm.HeadTitle);
+    }
+
+    [Fact]
+    public async Task ImportFolder_CopiesSupportedMedia_AndSkipsOthers()
+    {
+        using var workspace = new TestLibrary();
+        var vm = workspace.CreateVm();
+        await vm.OpenLibraryAsync(workspace.PhotoRoot);
+
+        var source = Directory.CreateTempSubdirectory("cview-import-src");
+        try
+        {
+            using (var bitmap = new SkiaSharp.SKBitmap(200, 150))
+            {
+                bitmap.Erase(new SkiaSharp.SKColor(12, 34, 56));
+                using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+                using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+                File.WriteAllBytes(Path.Combine(source.FullName, "new_photo.jpg"), data.ToArray());
+            }
+
+            File.WriteAllText(Path.Combine(source.FullName, "notes.txt"), "不是媒体");
+            Directory.CreateDirectory(Path.Combine(source.FullName, "nested"));
+            File.WriteAllText(Path.Combine(source.FullName, "nested", "song.mp3"), "不在支持列表");
+
+            await vm.ImportFolderFromPickerAsync(source.FullName);
+
+            Assert.Equal(4, vm.Session!.Store.CountVisibleAssets());
+        }
+        finally
+        {
+            try
+            {
+                source.Delete(recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
     /// <summary>临时图库:两张真 JPEG + 数据目录;CreateVm 装配与 Snaps 同参。</summary>
     private sealed class TestLibrary : IDisposable
     {
