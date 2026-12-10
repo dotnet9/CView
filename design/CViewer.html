@@ -75,9 +75,19 @@ body{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;ba
 @media(max-width:850px){.app{grid-template-columns:190px minmax(0,1fr)}.main{padding-inline:17px}.top{margin-inline:-17px;padding-inline:17px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.viewer{padding:10px}.viewer-shell{grid-template-columns:minmax(0,1fr) 260px}}
 @media(max-width:620px){.app{display:block}.side{padding:8px 10px}.main{padding:0 12px 24px}.top{margin-inline:-12px;padding-inline:12px}.head{padding:19px 0 14px}.head h1{font-size:21px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.photo{aspect-ratio:1.16}.person img,.scene img,.album-card img{height:120px}.viewer{padding:0}.viewer-shell{border-radius:0;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:100%;max-height:none}.viewer-main{grid-template-rows:minmax(0,1fr) 58px}.stage{padding:34px 30px}.filmstrip{justify-content:flex-start}.filmstrip button{width:44px;height:44px;flex-basis:44px}.details{max-height:220px;padding:12px 15px}.ai-panel{top:62px;bottom:8px;right:8px;width:calc(100vw - 16px)}}
 
+
+/* Desktop application frame: fixed workbench, not a responsive web page. */
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#dfe5e1;overflow:auto}
+.desktop-titlebar{width:min(1560px,calc(100vw - 48px));min-width:960px;height:42px;flex:0 0 42px;display:flex;align-items:center;gap:18px;padding:0 10px 0 14px;background:#f8faf8;border:1px solid #d7dfda;border-bottom:0;border-radius:11px 11px 0 0;color:#34443b;box-shadow:0 18px 48px #263a3012;user-select:none}
+.desktop-titlebar .app-mark{width:22px;height:22px;object-fit:contain}.desktop-titlebar strong{font-size:12px;font-weight:650}.desktop-titlebar .menu{display:flex;gap:3px;margin-left:12px}.desktop-titlebar .menu span{font-size:11px;color:#66756c;padding:5px 9px;border-radius:5px}.desktop-titlebar .window-actions{display:flex;height:100%;margin-left:auto;align-items:stretch}.desktop-titlebar .window-actions span{width:42px;display:grid;place-items:center;color:#718078;font-size:13px}.desktop-titlebar .window-actions span:last-child{border-radius:0 9px 0 0}.desktop-titlebar .window-actions span:last-child:hover{background:#c94f55;color:white}
+.app{width:min(1560px,calc(100vw - 48px));min-width:960px;height:min(920px,calc(100vh - 90px));min-height:620px;flex:0 0 auto;overflow:hidden;border:1px solid #d7dfda;border-top:0;border-radius:0 0 11px 11px;box-shadow:0 18px 48px #263a3012;grid-template-columns:238px minmax(0,1fr)}
+.side{height:auto;min-height:0;position:relative;top:auto}.main{height:100%;overflow:auto}.top{position:relative;top:auto;backdrop-filter:none;background:#f7f9f8}
+@media(max-width:1000px){body{align-items:flex-start;justify-content:flex-start}.desktop-titlebar,.app{margin-left:0}}
+
 </style>
 </head>
 <body>
+<div class="desktop-titlebar"><img class="app-mark" src="../brand/cviewer/logo.svg" alt=""><strong>相纸 CViewer</strong><div class="menu"><span>文件</span><span>编辑</span><span>查看</span><span>照片</span><span>工具</span><span>帮助</span></div><div class="window-actions"><span>—</span><span>□</span><span>×</span></div></div>
 <div class="app">
 <aside class="side">
  <div class="brand"><img src="../brand/cviewer/logo.svg" alt=""><div><b>相纸 CViewer</b><small>照片，像印在纸上一样留着</small></div></div>
