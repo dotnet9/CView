@@ -84,6 +84,9 @@ body{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .side{height:auto;min-height:0;position:relative;top:auto}.main{height:100%;overflow:auto}.top{position:relative;top:auto;backdrop-filter:none;background:#f7f9f8}
 @media(max-width:1000px){body{align-items:flex-start;justify-content:flex-start}.desktop-titlebar,.app{margin-left:0}}
 
+
+/* Keep desktop layout even when the preview browser is narrow. */
+.side{display:flex;padding:24px 15px 18px}.library{display:block}.nav-label,.side-foot{display:block}.nav{display:grid;overflow:visible}.nav button{white-space:normal}.main{padding:0 34px 48px}.top{height:66px;margin:0 -34px;padding:0 34px}
 </style>
 </head>
 <body>
