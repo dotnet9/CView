@@ -555,12 +555,12 @@ public partial class GalleryView : UserControl
         }
     }
 
-    /// <summary>点场景组:按该标签进关键词墙。</summary>
-    private void OnSceneGroupClicked(object? sender, RoutedEventArgs e)
+    /// <summary>点场景封面卡:按该标签进关键词墙。</summary>
+    private void OnSceneCardTapped(object? sender, RoutedEventArgs e)
     {
-        if (sender is Avalonia.Controls.Button { DataContext: SceneGroupViewModel group })
+        if (sender is Avalonia.Controls.Border { Tag: string tag })
         {
-            Vm.OpenSceneGroup(group.Tag);
+            Vm.OpenSceneGroup(tag);
         }
     }
 

@@ -362,19 +362,37 @@
           </DockPanel>
           <TextBlock Grid.Row="1" Text="{codewf:I18n Localization.CView_Gallery.Scene.SceneHint}" FontSize="11" Opacity="0.7"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
-          <ItemsControl Grid.Row="2" ItemsSource="{Binding SceneGroups}" Margin="0,6,0,14">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <WrapPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:SceneGroupViewModel">
-                <arc:Button Content="{Binding Tag}" Margin="0,0,6,6"
-                            Click="OnSceneGroupClicked" arc:Tooltip.Tip="{Binding Count}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <ScrollViewer Grid.Row="2" MaxHeight="430" HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto" Margin="0,6,0,14">
+            <ItemsControl ItemsSource="{Binding SceneGroups}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <!-- 场景封面卡(对齐原型 .scene):封面 + 标签 + 张数,点卡按标签进关键词墙 -->
+                <DataTemplate x:DataType="vm:SceneGroupViewModel">
+                  <Border Width="236" Margin="0,0,14,14" CornerRadius="11" ClipToBounds="True"
+                          BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                          Background="{DynamicResource CViewGlassFill}" Cursor="Hand"
+                          Tapped="OnSceneCardTapped" Tag="{Binding Tag}">
+                    <StackPanel>
+                      <Border Height="150" Background="#22FFFFFF">
+                        <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                      </Border>
+                      <StackPanel Margin="12,10" Spacing="2">
+                        <TextBlock Text="{Binding Tag}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                        <TextBlock Text="{Binding CountLabel}" FontSize="10.5"
+                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
           <TextBlock Grid.Row="3" Text="{codewf:I18n Localization.CView_Gallery.Scene.TripHint}" FontSize="11" Opacity="0.7"
                      Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
           <ItemsControl Grid.Row="4" ItemsSource="{Binding TripGroups}" Margin="0,6,0,0">

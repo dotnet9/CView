@@ -5,6 +5,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CView.Core.Media;
 
+using Lang = CView.Modules.Gallery.Localization.Language;
+using Tr = CView.Shell.Localization.Tr;
+
 namespace CView.Modules.Gallery.ViewModels;
 
 /// <summary>人物页缩略脸:对齐小图与所属照片。</summary>
@@ -114,6 +117,9 @@ public sealed partial class SceneGroupViewModel : ObservableObject
     public string Tag { get; }
 
     public int Count { get; }
+
+    /// <summary>张数文案(本地化,卡片副标题)。</summary>
+    public string CountLabel => Tr.F(Lang.Main.AlbumPhotosFormat, Count);
 
     public IImage? Cover => _coverSample?.Thumbnail;
 
