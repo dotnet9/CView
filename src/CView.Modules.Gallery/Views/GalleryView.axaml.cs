@@ -555,6 +555,33 @@ public partial class GalleryView : UserControl
         }
     }
 
+    /// <summary>回收站列表行「恢复」。</summary>
+    private async void OnTrashRestoreRowClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Button { Tag: string id })
+        {
+            await Vm.RestoreOneAsync(id);
+        }
+    }
+
+    /// <summary>回收站列表行「永久删除」:确认后删盘上原件 + 清库。</summary>
+    private async void OnTrashPurgeRowClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Avalonia.Controls.Button { Tag: string id })
+        {
+            return;
+        }
+
+        var ok = await CView.Shell.Views.ConfirmWindow.ShowAsync(
+            Tr.R(Lang.Main.TrashPurgeConfirmTitle),
+            Tr.F(Lang.Main.TrashPurgeConfirmFormat, 1),
+            this);
+        if (ok)
+        {
+            await Vm.PurgeOneAsync(id);
+        }
+    }
+
     /// <summary>点场景封面卡:按该标签进关键词墙。</summary>
     private void OnSceneCardTapped(object? sender, RoutedEventArgs e)
     {

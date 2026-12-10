@@ -106,6 +106,14 @@ static async Task<int> SnapAllAsync(string outDir)
     var report = new StringBuilder();
     var clippedTotal = 0;
 
+    // 快照宿主不走 ShellProgram.UseArc().WithTheme,accent 会落 Arc 默认金;
+    // 这里显式套真机品牌 accent(brand/cviewer/product.json 晨青),快照色值即真机。
+    TKCode.Arc.ArcThemeManager.Current.Apply(t => t
+        .Appearance(TKCode.Arc.ArcAppearance.Light)
+        .Accent(Avalonia.Media.Color.Parse("#17A88F"))
+        .Preset(CView.Shell.Themes.CViewThemePreset.Create("#17A88F")));
+    await SnapTasks.SettleAsync();
+
     var galleryWindow = SnapsWindow.Create(galleryVm);
     galleryWindow.Show();
     await Task.Delay(2500);
@@ -161,6 +169,15 @@ static async Task<int> SnapAllAsync(string outDir)
     await SnapTasks.SettleAsync();
     clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-health-1360x860", outDir, 1360, 860, report);
     galleryVm.CloseHealthSummary();
+
+    // 回收站列表(对齐原型 issue-list):逐项恢复/永久删除;截后恢复原状。
+    var trashedAsset = galleryVm.Session!.Store.GetVisibleAssets()[0].Id;
+    galleryVm.Session.Store.MarkDeleted([trashedAsset]);
+    await galleryVm.SetFilterAsync(null, null, trash: true);
+    await SnapTasks.SettleAsync();
+    clippedTotal += await SnapTasks.SnapAsync(galleryWindow, "gallery-trash-1360x860", outDir, 1360, 860, report);
+    await galleryVm.RestoreOneAsync(trashedAsset);
+    await galleryVm.SetFilterAsync(null, null, trash: false);
 
     // 深色外观各来一张主视图。
     // 注意:外观切换必须走 ArcThemeManager(ThemeSwitcher 的正路)——直接设 Application 的

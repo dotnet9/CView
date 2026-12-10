@@ -36,7 +36,7 @@
                       IsVisible="{Binding IsLoading}" />
 
     <!-- 右侧信息面板(M39a):元数据行 + 评分/旗标/收藏就地编辑;空行自动隐藏 -->
-    <Border Tag="InfoPanel" HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="272"
+    <Border Tag="InfoPanel" HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="300"
             Margin="0,56,12,160" Padding="16,14" CornerRadius="12" Background="#D91C1C1E"
             IsVisible="{Binding IsInfoOpen}">
       <ScrollViewer VerticalScrollBarVisibility="Auto">

@@ -143,11 +143,15 @@ public static class Language
         public const string SortTitleAsc = "Localization.CView_Gallery.Main.SortTitleAsc";
         public const string SortTitleDesc = "Localization.CView_Gallery.Main.SortTitleDesc";
         public const string Timeline = "Localization.CView_Gallery.Main.Timeline";
+        public const string TrashEmpty = "Localization.CView_Gallery.Main.TrashEmpty";
+        public const string TrashItemHint = "Localization.CView_Gallery.Main.TrashItemHint";
         public const string TrashPurgeConfirmFormat = "Localization.CView_Gallery.Main.TrashPurgeConfirmFormat";
         public const string TrashPurgeConfirmTitle = "Localization.CView_Gallery.Main.TrashPurgeConfirmTitle";
         public const string TrashPurgeDoneFormat = "Localization.CView_Gallery.Main.TrashPurgeDoneFormat";
         public const string TrashPurgeFailedFormat = "Localization.CView_Gallery.Main.TrashPurgeFailedFormat";
+        public const string TrashPurgeOne = "Localization.CView_Gallery.Main.TrashPurgeOne";
         public const string TrashPurgeSelected = "Localization.CView_Gallery.Main.TrashPurgeSelected";
+        public const string TrashRestoreOne = "Localization.CView_Gallery.Main.TrashRestoreOne";
         public const string TrashRestoreSelected = "Localization.CView_Gallery.Main.TrashRestoreSelected";
         public const string UnhideSelected = "Localization.CView_Gallery.Main.UnhideSelected";
         public const string VaultBackupHere = "Localization.CView_Gallery.Main.VaultBackupHere";
@@ -164,6 +168,7 @@ public static class Language
     }
     public static class People
     {
+        public const string CountFormat = "Localization.CView_Gallery.People.CountFormat";
         public const string Exit = "Localization.CView_Gallery.People.Exit";
         public const string Hint = "Localization.CView_Gallery.People.Hint";
         public const string IgnoreBtn = "Localization.CView_Gallery.People.IgnoreBtn";

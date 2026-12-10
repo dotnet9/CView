@@ -56,6 +56,9 @@ public partial class PersonGroupViewModel : ObservableObject
 
     public int Count { get; }
 
+    /// <summary>张数文案(本地化,卡片副标题)。</summary>
+    public string CountLabel => Tr.F(Lang.People.CountFormat, Count);
+
     public ObservableCollection<FaceCropItemViewModel> Faces { get; } = new();
 
     /// <summary>组封面:第一张脸(分组填充后访问)。</summary>

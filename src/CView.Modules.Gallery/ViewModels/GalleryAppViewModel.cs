@@ -198,6 +198,23 @@ public partial class GalleryAppViewModel : ShellViewModel
 
     public ObservableCollection<PhotoRowViewModel> Rows { get; } = new();
 
+    /// <summary>回收站列表行(网格单元镜像,原型 .issue-list 逐项恢复/永久删除)。</summary>
+    public ObservableCollection<PhotoCellViewModel> TrashListItems { get; } = new();
+
+    /// <summary>回收站有内容(空态文案切换)。</summary>
+    public bool HasTrashItems => TrashListItems.Count > 0;
+
+    /// <summary>常规网格可见:回收站态改用列表浏览,不再显示网格。</summary>
+    public bool ShowPhotoGridNormal => ShowPhotoGrid && !IsTrashMode;
+
+    /// <summary>ShowPhotoGrid 的衍生值,状态切换时一并通知。</summary>
+    private void NotifyGridVisibility()
+    {
+        OnPropertyChanged(nameof(ShowPhotoGrid));
+        OnPropertyChanged(nameof(ShowPhotoGridNormal));
+        UpdateHead();
+    }
+
     /// <summary>查看会话就绪;视图据此弹出查看器窗口。</summary>
     public event EventHandler<ViewerViewModel>? ViewerReady;
 
@@ -230,6 +247,8 @@ public partial class GalleryAppViewModel : ShellViewModel
 
     [ObservableProperty]
     public partial bool IsTrashMode { get; set; }
+
+    partial void OnIsTrashModeChanged(bool value) => OnPropertyChanged(nameof(ShowPhotoGridNormal));
 
     /// <summary>正浏览「已隐藏」筛选(M39e)。</summary>
     [ObservableProperty]
@@ -349,7 +368,7 @@ public partial class GalleryAppViewModel : ShellViewModel
             GridMode.Aspect => 4,
             GridMode.Waterfall => 4,
             GridMode.List => 1,
-            _ => 6,
+            _ => 4, // 方形网格默认 4 列(原型 .grid 舒适密度;紧凑/宽松经密度循环 ±2)
         }) + (mode == GridMode.List ? 0 : densityOffset));
 
     private static int ColumnsFor(GridMode mode) => ColumnsFor(mode, 0);
@@ -1144,35 +1163,15 @@ public partial class GalleryAppViewModel : ShellViewModel
     /// <summary>照片网格可见:任一覆盖层激活时隐藏,避免月份表头透过覆盖层文字重叠。</summary>
     public bool ShowPhotoGrid => !(InPeopleMode || InSceneMode || InVaultMode || InAlbumsMode || InHealthSummary);
 
-    partial void OnInPeopleModeChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowPhotoGrid));
-        UpdateHead();
-    }
+    partial void OnInPeopleModeChanged(bool value) => NotifyGridVisibility();
 
-    partial void OnInSceneModeChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowPhotoGrid));
-        UpdateHead();
-    }
+    partial void OnInSceneModeChanged(bool value) => NotifyGridVisibility();
 
-    partial void OnInVaultModeChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowPhotoGrid));
-        UpdateHead();
-    }
+    partial void OnInVaultModeChanged(bool value) => NotifyGridVisibility();
 
-    partial void OnInAlbumsModeChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowPhotoGrid));
-        UpdateHead();
-    }
+    partial void OnInAlbumsModeChanged(bool value) => NotifyGridVisibility();
 
-    partial void OnInHealthSummaryChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowPhotoGrid));
-        UpdateHead();
-    }
+    partial void OnInHealthSummaryChanged(bool value) => NotifyGridVisibility();
 
     public ObservableCollection<SceneGroupViewModel> SceneGroups { get; } = new();
 
@@ -2015,6 +2014,80 @@ public partial class GalleryAppViewModel : ShellViewModel
 
     [RelayCommand]
     private void RequestPurgeSelected() => PurgeRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>回收站单行恢复(列表行按钮,可撤销)。</summary>
+    public async Task RestoreOneAsync(string assetId)
+    {
+        var session = _session;
+        if (session is null || !_trashMode)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await Task.Run(() => session.Store.RestoreDeleted([assetId]));
+            session.Thumbnails.Evict(assetId);
+            PushUndo(new UndoEntry(
+                Tr.F(Lang.Vm.RestoreEntryFormat, 1),
+                () => session.Store.MarkDeleted([assetId]),
+                () => session.Store.RestoreDeleted([assetId])));
+            _totalVisible = session.Store.CountDeleted();
+            StatusLine = Tr.F(Lang.Vm.RestoredFormat, 1, _totalVisible);
+            await ReloadAfterMutationAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>回收站单行永久删除(列表行按钮;确认弹窗由视图层先做)。</summary>
+    public async Task PurgeOneAsync(string assetId)
+    {
+        var session = _session;
+        if (session is null || !_trashMode)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var asset = session.Store.GetAssetsByIds([assetId], includeDeleted: true).FirstOrDefault();
+            if (asset is null)
+            {
+                return;
+            }
+
+            var file = Path.Combine(session.PhotoRoot, asset.Id);
+            try
+            {
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                or System.NotSupportedException)
+            {
+                StatusLine = Tr.F(Lang.Main.TrashPurgeFailedFormat, 1);
+                return;
+            }
+
+            await Task.Run(() => session.Store.PurgeDeleted([assetId]));
+            session.Thumbnails.Evict(assetId);
+            _totalVisible = session.Store.CountDeleted();
+            RefreshNavCount();
+            StatusLine = Tr.F(Lang.Main.TrashPurgeDoneFormat, 1, _totalVisible);
+            await ReloadAfterMutationAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     /// <summary>永久删除回收站所选:先删盘上原文件(防重扫回灌),文件被占用则整项跳过留待重试。</summary>
     public async Task PurgeSelectedAsync()
@@ -2919,13 +2992,28 @@ public partial class GalleryAppViewModel : ShellViewModel
                 () => scanner.Run(progress: progress),
                 CancellationToken.None);
 
+            foreach (var group in HealthGroups)
+            {
+                group.UnloadThumbs();
+            }
+
             HealthGroups.Clear();
             foreach (var group in report.Groups)
             {
                 var item = new HealthGroupViewModel(group.Kind, group.Title, group.AssetIds,
                     g => _ = OpenHealthGroupAsync(g), group.KeepId);
-                item.UpdateLive(session.Store.GetAssetsByIds(group.AssetIds).Count);
+                var records = session.Store.GetAssetsByIds(group.AssetIds);
+                item.UpdateLive(records.Count);
+                item.SetThumbs(records.Take(3).ToList());
                 HealthGroups.Add(item);
+            }
+
+            // 占比条按最大组归一;样张统一 Tiny 渲染。
+            var maxCount = HealthGroups.Count == 0 ? 0 : HealthGroups.Max(g => g.LiveCount);
+            foreach (var group in HealthGroups)
+            {
+                group.SetBar(group.LiveCount, maxCount);
+                group.LoadThumbs(session.Thumbnails);
             }
 
             OnPropertyChanged(nameof(HasHealthGroups));
@@ -3320,6 +3408,11 @@ public partial class GalleryAppViewModel : ShellViewModel
 
             var cell = new PhotoCellViewModel(asset);
             AppendCell(cell);
+            if (_trashMode)
+            {
+                TrashListItems.Add(cell); // 回收站列表镜像(逐项恢复/永久删除)
+                OnPropertyChanged(nameof(HasTrashItems));
+            }
         }
 
         _lastHeaderMonth = monthMode ? lastMonth : _lastHeaderMonth;
@@ -3456,12 +3549,18 @@ public partial class GalleryAppViewModel : ShellViewModel
         await ReloadAsync();
     }
 
-    /// <summary>刷新相簿芯片(保留当前选中高亮依据 ID)。</summary>
+    /// <summary>刷新相簿芯片(保留当前选中高亮依据 ID);芯片带封面(原型 .album-cover)。</summary>
     private void RefreshAlbums()
     {
         var selected = SelectedAlbumId;
+        foreach (var album in Albums)
+        {
+            album.UnloadCover();
+        }
+
         Albums.Clear();
-        foreach (var (id, name, count, _) in _session?.Store.GetAlbums() ?? [])
+        var session = _session;
+        foreach (var (id, name, count, coverAssetId) in session?.Store.GetAlbums() ?? [])
         {
             var item = new AlbumItemViewModel(id, name, count,
                 a => _ = OpenAlbumAsync(a.Id),
@@ -3469,6 +3568,12 @@ public partial class GalleryAppViewModel : ShellViewModel
             {
                 IsCurrent = id == selected,
             };
+            if (session is not null)
+            {
+                item.AttachCover(ResolveAlbumCover(session, id, coverAssetId));
+                item.LoadCover(session.Thumbnails);
+            }
+
             Albums.Add(item);
         }
 
@@ -3610,6 +3715,8 @@ public partial class GalleryAppViewModel : ShellViewModel
         }
 
         Rows.Clear();
+        TrashListItems.Clear(); // 与 Rows 同生命周期(单元实例共用,位图只释放一次)
+        OnPropertyChanged(nameof(HasTrashItems));
         _offset = 0;
         _totalVisible = 0;
         _lastHeaderMonth = null;

@@ -11,7 +11,7 @@
 
   <!-- CViewer 壳 = 数据驱动侧栏 + 本产品模块面板(常驻,按导航切可见)。 -->
   <Grid>
-    <Grid ColumnDefinitions="248,*">
+    <Grid ColumnDefinitions="238,*">
 
     <shell:ShellSidebarView Grid.Column="0" />
 

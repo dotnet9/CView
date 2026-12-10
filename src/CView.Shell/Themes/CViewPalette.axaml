@@ -20,8 +20,8 @@
       <Color x:Key="CViewViolet">#A88CFF</Color>
       <Color x:Key="CViewPink">#FF7AC7</Color>
 
-      <!-- 模式色:图库=amber 云盘=cyan 影院=violet 资源=pink 电视=mint -->
-      <SolidColorBrush x:Key="CViewModeGallery" Color="#FFC46B" />
+      <!-- 模式色:图库=晨青(brand accentHex,原型 .eyebrow/.nav 同源) 云盘=cyan 影院=violet 资源=pink -->
+      <SolidColorBrush x:Key="CViewModeGallery" Color="#17A88F" />
       <SolidColorBrush x:Key="CViewModeCinema" Color="#A88CFF" />
       <SolidColorBrush x:Key="CViewModeResource" Color="#FF7AC7" />
       <SolidColorBrush x:Key="CViewModeTv" Color="#7DF7BF" />
@@ -101,7 +101,7 @@
       <Color x:Key="CViewViolet">#6F55D6</Color>
       <Color x:Key="CViewPink">#D63384</Color>
 
-      <SolidColorBrush x:Key="CViewModeGallery" Color="#E8A93D" />
+      <SolidColorBrush x:Key="CViewModeGallery" Color="#2EC79F" />
       <SolidColorBrush x:Key="CViewModeCinema" Color="#6F55D6" />
       <SolidColorBrush x:Key="CViewModeResource" Color="#D63384" />
       <SolidColorBrush x:Key="CViewModeTv" Color="#1FA06A" />

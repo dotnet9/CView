@@ -40,5 +40,6 @@ public static class SnapsProducts
     {
         WizardLabels = [],
         RecommendedModelId = "cview-qwen3vl:4b",
+        AccentHex = "#17A88F", // 与 brand/cviewer/product.json 同源,快照即真机配色
     };
 }

@@ -9,11 +9,12 @@ using Tr = CView.Shell.Localization.Tr;
 
 namespace CView.Modules.Gallery.ViewModels;
 
-/// <summary>相簿条目芯片:展示名称与张数,点击打开,支持就地删除。</summary>
+/// <summary>相簿条目芯片:封面 + 名称 + 张数,点击打开,支持就地删除。</summary>
 public partial class AlbumItemViewModel : ObservableObject
 {
     private readonly Action<AlbumItemViewModel> _select;
     private readonly Action<AlbumItemViewModel> _delete;
+    private TimelineSampleViewModel? _coverSample;
 
     public AlbumItemViewModel(string id, string name, int count,
         Action<AlbumItemViewModel> select, Action<AlbumItemViewModel> delete)
@@ -36,6 +37,36 @@ public partial class AlbumItemViewModel : ObservableObject
 
     [ObservableProperty]
     public partial int Count { get; private set; }
+
+    /// <summary>芯片封面(对齐原型 .album-cover):AttachCover 后由宿主触发渲染。</summary>
+    public IImage? Cover => _coverSample?.Thumbnail;
+
+    /// <summary>挂封面样张(通知链转发,异步就绪即上屏)。</summary>
+    public void AttachCover(AssetRecord? coverAsset)
+    {
+        if (coverAsset is null || _coverSample is not null)
+        {
+            return;
+        }
+
+        _coverSample = new TimelineSampleViewModel(coverAsset);
+        _coverSample.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TimelineSampleViewModel.Thumbnail))
+            {
+                OnPropertyChanged(nameof(Cover));
+            }
+        };
+    }
+
+    public void LoadCover(ThumbnailService thumbnails) => _coverSample?.LoadThumbnail(thumbnails);
+
+    /// <summary>换库/重建芯片时释放位图。</summary>
+    public void UnloadCover()
+    {
+        _coverSample?.Unload();
+        _coverSample = null;
+    }
 
     [RelayCommand]
     private void Select() => _select(this);

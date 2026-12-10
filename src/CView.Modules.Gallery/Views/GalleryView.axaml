@@ -18,12 +18,13 @@
 
   <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
     <!-- 主区页头(对齐原型 .head):eyebrow + 标题/描述随状态切换;右侧扫描/添加文件夹 -->
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="16,12,16,2">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="16,16,16,4">
       <StackPanel Grid.Column="0" Spacing="1">
         <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.HeadEyebrow}" FontSize="9.5"
                    FontWeight="SemiBold" LetterSpacing="1.6"
                    Foreground="{DynamicResource CViewModeGallery}" />
-        <TextBlock Text="{Binding HeadTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,3,0,2"
+        <TextBlock Text="{Binding HeadTitle}" FontSize="24" FontWeight="SemiBold" LetterSpacing="-0.4"
+                   Margin="0,3,0,2"
                    Foreground="{arc:ArcDesignTokenResource Foreground}" />
         <TextBlock Text="{Binding HeadDesc}" FontSize="11"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
@@ -130,10 +131,19 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AlbumItemViewModel">
-                  <arc:Button Content="{Binding Name}" Variant="Secondary" Size="Small"
+                  <!-- 芯片带封面(对齐原型 .album-chip) -->
+                  <arc:Button Variant="Secondary" Size="Small"
                               Command="{Binding SelectCommand}"
                               Classes.selected="{Binding IsCurrent}"
-                              arc:Tooltip.Tip="{Binding Count}" />
+                              arc:Tooltip.Tip="{Binding Count}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                      <Border Width="30" Height="30" CornerRadius="6" ClipToBounds="True"
+                              Background="#22FFFFFF">
+                        <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                      </Border>
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </arc:Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -297,48 +307,64 @@
             <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.Exit}" Variant="Ghost" Click="OnExitPeopleClicked"
                         HorizontalAlignment="Right" Margin="16,0,0,0" />
           </StackPanel>
-          <ScrollViewer Grid.Row="1" MaxHeight="420" VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding PeopleGroups}">
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding PeopleGroups}" Margin="0,6,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
+                <!-- 人物封面卡(对齐原型 .person):大图封面 + 名字 + 张数;命名/合并/忽略收进卡身 -->
                 <DataTemplate x:DataType="vm:PersonGroupViewModel">
-                  <Border Padding="10" Margin="0,4" CornerRadius="10" BorderThickness="1"
-                          BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                  <Border Width="256" Margin="0,0,14,14" CornerRadius="11" ClipToBounds="True"
+                          BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                           Background="{DynamicResource CViewGlassFill}">
-                    <StackPanel Spacing="6">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Image Width="48" Height="48" Stretch="UniformToFill"
-                               Source="{Binding Cover}" />
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                   Width="140" TextTrimming="CharacterEllipsis"
-                                   Foreground="{arc:ArcDesignTokenResource Foreground}" />
-                        <arc:Input Width="120" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Gallery.People.NamePlaceholder}"
-                                   Text="{Binding NameInput}" />
-                        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.NameBtn}" Command="{Binding RenameCommand}"
-                                    IsVisible="{Binding !IsNamed}" />
-                        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.RenameBtn}" Command="{Binding RenameCommand}"
-                                    IsVisible="{Binding IsNamed}" />
-                        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.MergeBtn}" Variant="Ghost" Command="{Binding MergeCommand}" />
-                        <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.IgnoreBtn}" Variant="Ghost" Command="{Binding RemoveCommand}" />
-                        <TextBlock Text="{Binding Count}" VerticalAlignment="Center" Opacity="0.7"
-                                   FontSize="11"
-                                   Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                    <StackPanel>
+                      <Border Height="170" Background="#22FFFFFF">
+                        <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                      </Border>
+                      <StackPanel Margin="12,10" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                     TextTrimming="CharacterEllipsis" IsVisible="{Binding IsNamed}"
+                                     Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                          <TextBlock Grid.Column="1" Text="{Binding CountLabel}"
+                                     FontSize="10.5" VerticalAlignment="Center"
+                                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsNamed}">
+                          <arc:Input Width="118" Size="Small" PlaceholderText="{codewf:I18n Localization.CView_Gallery.People.NamePlaceholder}"
+                                     Text="{Binding NameInput}" />
+                          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.NameBtn}" Size="Small"
+                                      Command="{Binding RenameCommand}"
+                                      Background="{arc:ArcDesignTokenResource Accent}" Foreground="{arc:ArcDesignTokenResource AccentForeground}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsNamed}">
+                          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.RenameBtn}" Size="Small"
+                                      Variant="Secondary" Command="{Binding RenameCommand}" />
+                          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.MergeBtn}" Size="Small"
+                                      Variant="Secondary" Command="{Binding MergeCommand}" />
+                          <arc:Button Content="{codewf:I18n Localization.CView_Gallery.People.IgnoreBtn}" Size="Small"
+                                      Variant="Ghost" Command="{Binding RemoveCommand}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Faces}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Orientation="Horizontal" Spacing="4" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FaceCropItemViewModel">
+                              <arc:Button Click="OnFaceClicked" Padding="2" Background="Transparent"
+                                      BorderThickness="0">
+                                <Image Width="40" Height="40" Stretch="UniformToFill"
+                                       Source="{Binding Image}" />
+                              </arc:Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                       </StackPanel>
-                      <ItemsControl ItemsSource="{Binding Faces}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="4" />
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:FaceCropItemViewModel">
-                            <arc:Button Click="OnFaceClicked" Padding="2" Background="Transparent"
-                                    BorderThickness="0">
-                              <Image Width="40" Height="40" Stretch="UniformToFill"
-                                     Source="{Binding Image}" />
-                            </arc:Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
@@ -373,12 +399,12 @@
               <ItemsControl.ItemTemplate>
                 <!-- 场景封面卡(对齐原型 .scene):封面 + 标签 + 张数,点卡按标签进关键词墙 -->
                 <DataTemplate x:DataType="vm:SceneGroupViewModel">
-                  <Border Width="236" Margin="0,0,14,14" CornerRadius="11" ClipToBounds="True"
+                  <Border Width="256" Margin="0,0,14,14" CornerRadius="11" ClipToBounds="True"
                           BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                           Background="{DynamicResource CViewGlassFill}" Cursor="Hand"
                           Tapped="OnSceneCardTapped" Tag="{Binding Tag}">
                     <StackPanel>
-                      <Border Height="150" Background="#22FFFFFF">
+                      <Border Height="170" Background="#22FFFFFF">
                         <Image Source="{Binding Cover}" Stretch="UniformToFill" />
                       </Border>
                       <StackPanel Margin="12,10" Spacing="2">
@@ -450,7 +476,7 @@
       <Border IsVisible="{Binding InAlbumsMode}" Padding="16"
               HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
               Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
-        <Grid RowDefinitions="Auto,Auto,*" MaxWidth="1060" HorizontalAlignment="Center">
+        <Grid RowDefinitions="Auto,Auto,*" MaxWidth="1100" HorizontalAlignment="Center">
           <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4">
             <TextBlock Grid.Column="0" Text="{codewf:I18n Localization.CView_Gallery.Main.AlbumsNav}" FontSize="17"
                        FontWeight="SemiBold" VerticalAlignment="Center"
@@ -479,12 +505,12 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:AlbumCardViewModel">
-                    <Border Width="236" Margin="0,0,14,14" CornerRadius="11" ClipToBounds="True"
+                    <Border Width="256" Margin="0,0,14,14" CornerRadius="11" ClipToBounds="True"
                             BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                             Background="{DynamicResource CViewGlassFill}" Cursor="Hand"
                             Tapped="OnAlbumCardTapped">
                       <StackPanel>
-                        <Border Height="150" Background="#22FFFFFF">
+                        <Border Height="170" Background="#22FFFFFF">
                           <Image Source="{Binding Cover}" Stretch="UniformToFill" />
                         </Border>
                         <StackPanel Margin="12,10" Spacing="2">
@@ -507,7 +533,7 @@
       <Border IsVisible="{Binding InHealthSummary}" Padding="16"
               HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
               Background="{DynamicResource CViewOverlayFill}" ZIndex="40">
-        <Grid RowDefinitions="Auto,Auto,Auto,*" MaxWidth="1060" HorizontalAlignment="Center">
+        <Grid RowDefinitions="Auto,Auto,Auto,*" MaxWidth="1100" HorizontalAlignment="Center">
           <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4">
             <TextBlock Grid.Column="0" Text="{codewf:I18n Localization.CView_Gallery.Main.HealthPageTitle}" FontSize="17"
                        FontWeight="SemiBold" VerticalAlignment="Center"
@@ -536,7 +562,7 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:HealthGroupViewModel">
-                  <Border Width="248" Margin="0,0,14,14" Padding="14" CornerRadius="11"
+                  <Border Width="256" Margin="0,0,14,14" Padding="14" CornerRadius="11"
                           BorderThickness="1" BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
                           Background="{DynamicResource CViewGlassFill}">
                     <StackPanel Spacing="6">
@@ -544,6 +570,27 @@
                                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
                       <TextBlock Text="{Binding LiveCount}" FontSize="24" FontWeight="Bold"
                                  Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                      <!-- 占比条(对齐原型 .feature .line):按最大组归一 -->
+                      <Border Height="5" CornerRadius="8" Background="#EDF2EF">
+                        <Border Height="5" CornerRadius="8" HorizontalAlignment="Left"
+                                Background="{DynamicResource CViewModeGallery}"
+                                Width="{Binding BarPercent}" />
+                      </Border>
+                      <ItemsControl ItemsSource="{Binding Thumbs}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:TimelineSampleViewModel">
+                            <Border Width="64" Height="52" CornerRadius="7" ClipToBounds="True"
+                                    Background="#22FFFFFF">
+                              <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
                       <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.HealthBrowseGroup}"
                               HorizontalAlignment="Left" Click="OnBrowseHealthGroupClicked"
                               Background="{arc:ArcDesignTokenResource Accent}"
@@ -561,8 +608,48 @@
                  FontSize="{arc:ArcDesignTokenResource TypeLG}"
                  Foreground="{arc:ArcDesignTokenResource TextSecondary}"
                  IsVisible="{Binding !HasLibrary}" />
+      <!-- 回收站列表(对齐原型 .issue-list):逐项缩略图 + 恢复 / 永久删除 -->
+      <ScrollViewer Padding="16" IsVisible="{Binding IsTrashMode}"
+                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="900" HorizontalAlignment="Center">
+          <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.TrashEmpty}" FontSize="12" Margin="2,20,0,0"
+                     IsVisible="{Binding !HasTrashItems}"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+          <ItemsControl ItemsSource="{Binding TrashListItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhotoCellViewModel">
+                <Border Margin="0,0,0,10" Padding="12,10" CornerRadius="10" BorderThickness="1"
+                        BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                        Background="{DynamicResource CViewGlassFill}">
+                  <Grid ColumnDefinitions="72,*,Auto">
+                    <Border Width="72" Height="58" CornerRadius="7" ClipToBounds="True"
+                            Background="#22FFFFFF">
+                      <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Asset.FileName}" FontSize="11.5" FontWeight="SemiBold"
+                                 TextTrimming="CharacterEllipsis"
+                                 Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                      <TextBlock Text="{codewf:I18n Localization.CView_Gallery.Main.TrashItemHint}" FontSize="10.5"
+                                 Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.TrashRestoreOne}" Size="Small"
+                                  Variant="Secondary" Tag="{Binding Asset.Id}"
+                                  Click="OnTrashRestoreRowClicked" />
+                      <arc:Button Content="{codewf:I18n Localization.CView_Gallery.Main.TrashPurgeOne}" Size="Small"
+                                  Variant="Secondary" Tag="{Binding Asset.Id}"
+                                  Click="OnTrashPurgeRowClicked" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
       <ScrollViewer x:Name="GridScroller" Padding="12"
-                    IsVisible="{Binding ShowPhotoGrid}">
+                    IsVisible="{Binding ShowPhotoGridNormal}">
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
