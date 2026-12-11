@@ -1,7 +1,6 @@
 <Solution>
 
-  <!-- 全仓库视图:src/ 与 tests/ 下的每一个工程都在这里;
-       单独开发相纸时打开 CViewer.slnx 更干净。
+  <!-- 全仓库视图:src/ 与 tests/ 下的每一个工程都在这里。
        工程清单由 CView.Architecture.Tests 守着(dotnet test 的一部分):新增工程记得归进来。 -->
   <Folder Name="/Solution Items/">
     <File Path=".gitignore" />

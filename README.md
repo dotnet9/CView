@@ -4,7 +4,7 @@
 
 本地优先的照片库:文件夹图库(扫描/缩略图/虚拟化网格/查看器/相簿/智能相簿/时间轴/人物/场景)、体检(查重/相似/模糊/超大视频/损坏 + 保留建议一键清理)、照片编辑器(基调/曲线/HSL 八通道/.cube LUT/裁剪/旋转镜像)、端侧智能(SigLIP2 零样本标签/YuNet+SFace 人脸聚类/PP-OCR 文字识别/YOLO 物体检测/ZXing 二维码)、幻灯片与保险库、AI 助手与 MCP 服务。C# + Avalonia + TKCode.Arc(视觉复刻拾光 CView 2.0),目标桌面(Windows / Linux / macOS)与移动端(Android / iOS)。
 
-> 本仓原为「晰览 CView」三产品仓库(相纸 CViewer / 包场 CVideo / 卡带 CMusic)中的相纸与共享层,2026-12 拆分独立:共享层(Core / Playback / Content / Infrastructure / Shell)随本仓分发,三个仓库互不引用、各自演进(包场见 CVideo 仓,卡带见 CMusic 仓)。名字/标题/slogan/配色/模块/端口/推荐模型的唯一权威源是 `brand/cviewer/product.json`(运行时 `ShellProductFileLoader` 加载,用户目录 `product.cviewer.json` 可覆盖);Android/iOS 桌面名由 `tools/sync-product-manifests.ps1` 从 product.json 盖章,勿手改。数据目录 `%LOCALAPPDATA%\CView`(设置文件 `settings.cviewer.json`),MCP 端口 17900,AI 工具面 = 图库 36 件。
+> 本仓是「晰览 CView」家族中的相纸产品仓库,共享层(Core / Playback / Content / Infrastructure / Shell)随本仓维护并服务于本产品;产品专属能力位于 Gallery 模块。仓库独立演进,不依赖其他产品仓库。名字/标题/slogan/配色/模块/端口/推荐模型的唯一权威源是 `brand/cviewer/product.json`(运行时 `ShellProductFileLoader` 加载,用户目录 `product.cviewer.json` 可覆盖);Android/iOS 桌面名由 `tools/sync-product-manifests.ps1` 从 product.json 盖章,勿手改。数据目录 `%LOCALAPPDATA%\CView`(设置文件 `settings.cviewer.json`),MCP 端口 17900,AI 工具面 = 图库 36 件。
 
 ## 分层
 
@@ -34,7 +34,7 @@ dotnet run --project tests/CView.Snaps           # 界面快照
 pwsh build.ps1                                   # 打包(-FetchFfmpeg 先补 ffmpeg)
 ```
 
-全仓库视图是 `CView.slnx`(含跨工程守门工具 Checks / Snaps);单独开发相纸打开 `CViewer.slnx`,只装这一个产品用得到的工程。解决方案的工程清单由 `tests/CView.Architecture.Tests` 按引用闭包守着:新增工程漏归直接红。
+全仓库统一使用 `CView.slnx`,其中包含共享层、相纸产品工程及跨工程守门工具 Checks / Snaps。解决方案的工程清单由 `tests/CView.Architecture.Tests` 按引用闭包守着:新增工程漏归直接红。
 
 ### 移动端
 
@@ -50,7 +50,7 @@ dotnet workload install ios                      # iOS 工作负载(Windows 仅�
 
 ## 路线
 
-共享基座(原三产品共同沉淀,随本仓保留):
+共享基座(通用能力,随本仓维护):
 
 - [x] M0 骨架:分层 / Arc 主题(视觉复刻拾光 CView 2.0)
 - [x] M2 播放内核:libvlc 引擎、ffmpeg 探针与直连判定、外挂字幕(srt/vtt/ass/ssa)
