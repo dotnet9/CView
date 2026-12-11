@@ -13,7 +13,7 @@
 | `CView.Core` | 纯算法:网格布局、缩略图档位、感知哈希、EXIF/GPS 提纯;不依赖 UI |
 | `CView.Playback` | 播放内核:引擎抽象(libvlc / Arc 系统内核)、ffmpeg 管道、字幕解析;不依赖 UI(图库内嵌视频素材播放共用) |
 | `CView.Content` | 内容契约:源 → 内容 → 播放目标、搜索、任务接口 |
-| `CView.Infrastructure` | 图库 SQLite、AI 工具目录、MCP 调度、平台文件监听(含全部产品的领域服务,运行时按产品过滤) |
+| `CView.Infrastructure` | 图库 SQLite、AI 工具目录、MCP 调度、平台文件监听 |
 | `CView.Shell` | 共享壳层:数据驱动侧栏、播放窗、AI 面板、设置核心、主题 |
 | `CView.Modules.Gallery` | 功能层:图库模块视图 + 产品外壳 VM |
 | `CViewer.App` | 产品薄壳宿主(桌面 WinExe;Android/iOS 按开关多目标) |
